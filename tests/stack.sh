@@ -8,3 +8,4 @@ start_stack() {
   local log
   log=$(compose up --build --wait 2>&1) || { echo "$log"; exit 1; }
 }
+setup_code() { compose logs raff | grep -oE '[0-9a-f]{5}-[0-9a-f]{5}'; }

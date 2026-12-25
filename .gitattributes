@@ -1,3 +1,4 @@
 # Made by a program, so nobody has to read it.
 server/.sqlx/** linguist-generated
 *.lock linguist-generated
+web/openapi.json linguist-generated

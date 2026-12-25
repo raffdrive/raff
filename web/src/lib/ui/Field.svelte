@@ -1,0 +1,49 @@
+<script lang="ts">
+  import Eye from "@lucide/svelte/icons/eye";
+  import EyeOff from "@lucide/svelte/icons/eye-off";
+  import type { HTMLInputAttributes } from "svelte/elements";
+  import { m } from "#lib/paraglide/messages.js";
+
+  let {
+    label,
+    hint,
+    value = $bindable(),
+    type = "text",
+    ...rest
+  }: { label: string; hint?: string; value: string } & HTMLInputAttributes = $props();
+
+  const id = $props.id();
+  let visible = $state(false);
+</script>
+
+<div>
+  <label for={id} class="font-medium">{label}</label>
+  <div class="relative mt-1.5">
+    <input
+      {id}
+      type={visible ? "text" : type}
+      bind:value
+      aria-describedby={hint ? `${id}-hint` : undefined}
+      class={[
+        "h-11.5 w-full rounded-control border border-field bg-paper px-3 text-name caret-accent",
+        type === "password" && "pe-12",
+      ]}
+      {...rest}
+    />
+    {#if type === "password"}
+      <button
+        type="button"
+        class="absolute inset-y-0 end-0 grid w-11.5 place-items-center rounded-control text-mute hover:text-ink"
+        aria-label={visible ? m.password_hide() : m.password_show()}
+        onclick={() => (visible = !visible)}
+      >
+        {#if visible}
+          <EyeOff size={19} strokeWidth={1.75} />
+        {:else}
+          <Eye size={19} strokeWidth={1.75} />
+        {/if}
+      </button>
+    {/if}
+  </div>
+  {#if hint}<p id="{id}-hint" class="mt-1.5 text-small text-mute">{hint}</p>{/if}
+</div>

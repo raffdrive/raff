@@ -68,6 +68,15 @@
     background: var(--color-selected);
     color: var(--color-ink);
   }
+  ::placeholder {
+    color: var(--color-mute);
+    opacity: 1;
+  }
+  /* Browsers paint filled-in fields in their own colour, which is unreadable in dark mode. */
+  input:autofill {
+    box-shadow: inset 0 0 0 99px var(--color-soft);
+    -webkit-text-fill-color: var(--color-ink);
+  }
   :focus-visible {
     outline: 3px solid var(--color-accent);
     outline-offset: 2px;

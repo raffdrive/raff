@@ -1,7 +1,16 @@
 <script lang="ts">
+  import { createLogout } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import Button from "#lib/ui/Button.svelte";
+  import Trouble from "#lib/ui/Trouble.svelte";
 
+  let { data } = $props();
+
+  // Loads the page anew, so nothing of this person stays in the browser.
+  const logout = createLogout(() => ({
+    mutation: { onSuccess: () => location.assign("/login") },
+  }));
   const colours = [
     { value: "auto", name: m.colours_auto() },
     { value: "light", name: m.colours_light() },
@@ -30,4 +39,14 @@
       {/each}
     </div>
   </fieldset>
+</section>
+
+<section class="mt-10 grid max-w-160 justify-items-start gap-3">
+  <h2 class="text-subtitle font-semibold">{m.account()}</h2>
+  <p>
+    <span class="font-medium" dir="auto">{data.me.name}</span>
+    <span class="block text-mute" dir="auto">{data.me.email}</span>
+  </p>
+  <Button busy={logout.isPending} onclick={() => logout.mutate()}>{m.log_out()}</Button>
+  <Trouble error={logout.error} />
 </section>

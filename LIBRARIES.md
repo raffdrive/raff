@@ -39,6 +39,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `svelte-check` | Types inside Svelte files | Part of Svelte |
 | `oxlint` | Common mistakes | Fast, knows Svelte |
 | `oxfmt` | One style of writing | Same project as oxlint |
+| `@tanstack/svelte-query` | Asks the server, remembers answers, tries again | The hard parts of loading data |
+| `orval` | Makes the code that talks to our API from its description | No types written twice |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
 | `@tailwindcss/vite` | Lets Vite read it | Part of Tailwind |
 | `@inlang/paraglide-js` | Texts in several languages | A missing text does not build |

@@ -23,7 +23,7 @@ curl -s "http://$address/some/page" | grep -q '<!doctype html>' || fail "no page
 [[ $(status /api/nothing) == 404 ]] || fail "an unknown address of the API is not a 404"
 echo "ok  one command, and a page opens"
 
-code=$(compose logs raff | grep -oE '[0-9a-f]{5}-[0-9a-f]{5}') || fail "no code in the log"
+code=$(setup_code) || fail "no code in the log"
 cookies=$(mktemp)
 logged_in() { curl -s -b "$cookies" "http://$address/api/start" | grep -q '"name":"Sam"'; }
 curl -sf -c "$cookies" "http://$address/api/setup" --json \

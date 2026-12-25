@@ -16,3 +16,18 @@ export async function checkScreen(page: Page) {
     expect(tooWide, `${dir}: the page scrolls sideways`).toBeLessThanOrEqual(0);
   }
 }
+
+export const person = {
+  name: "Sam",
+  email: "sam@example.com",
+  password: "correct horse battery",
+};
+
+export async function logIn(page: Page, password = person.password) {
+  // Every test comes from its own address, so they do not slow each other down.
+  const address = `198.18.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+  await page.setExtraHTTPHeaders({ "x-forwarded-for": address });
+  await page.getByLabel("Email").fill(person.email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+}

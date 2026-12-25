@@ -2,7 +2,7 @@
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
 #   ./check server    one part: web, server, libraries, rules, start or browser
-#   ./check queries   not a check: notes down all queries again after you changed one
+#   ./check update    not a check: run it after you changed a query or an address of the API
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -21,10 +21,11 @@ server() (
   cargo nextest run --workspace --locked
 )
 
-queries() (
+update() (
   source tests/database.sh
   cd server
   cargo sqlx prepare --workspace -- --all-targets
+  UPDATE=1 cargo nextest run -p raff-api description
 )
 
 web() (
