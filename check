@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
-#   ./check server    one part: server, web, libraries or rules
+#   ./check server    one part: web, server, libraries, rules or start
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -32,12 +32,17 @@ libraries() (
   bun tests/libraries.ts
 )
 
+# Starts the real thing in containers.
+start() (
+  tests/start.sh
+)
+
 # Breaks each rule on purpose, to prove the checks above notice.
 rules() (
   tests/rules.sh
 )
 
-for part in "${@:-server web libraries rules}"; do
+for part in "${@:-web server libraries rules start}"; do
   for name in $part; do
     echo "== $name"
     "$name"

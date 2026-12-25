@@ -1,5 +1,68 @@
-//! The server: web addresses and nothing else. No SQL, and it never looks inside a file.
+use std::net::SocketAddr;
 
-fn main() {
-    println!("Raff {}", env!("CARGO_PKG_VERSION"));
+use axkit::telemetry;
+use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+/// Every setting can be changed with an environment variable, such as `RAFF__DATABASE__URL`.
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct Config {
+    http: Http,
+    database: Database,
+    telemetry: telemetry::Config,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct Http {
+    address: SocketAddr,
+}
+
+impl Default for Http {
+    fn default() -> Self {
+        Self {
+            address: ([0, 0, 0, 0], 8480).into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(default)]
+struct Database {
+    url: String,
+}
+
+impl Default for Database {
+    fn default() -> Self {
+        Self {
+            url: "postgres://raff:raff@localhost/raff".into(),
+        }
+    }
+}
+
+#[tokio::main]
+async fn main() -> Result<(), String> {
+    let config: Config = axkit::config::load("RAFF", &[]).map_err(|e| e.to_string())?;
+    if std::env::args().nth(1).as_deref() == Some("health") {
+        return health(config.http.address.port()).await;
+    }
+    let _logs = telemetry::init("raff", &config.telemetry);
+    let db = raff_db::connect(&config.database.url)
+        .await
+        .map_err(|e| format!("cannot open the database: {e}"))?;
+    raff_api::server(db).serve(config.http.address).await
+}
+
+/// `raff health`, for Docker: is the Raff in this container ready?
+async fn health(port: u16) -> Result<(), String> {
+    let ask = async {
+        let mut stream = tokio::net::TcpStream::connect(("127.0.0.1", port)).await?;
+        stream.write_all(b"GET /readyz HTTP/1.0\r\n\r\n").await?;
+        let mut answer = String::new();
+        stream.read_to_string(&mut answer).await?;
+        Ok::<_, std::io::Error>(answer)
+    };
+    let answer = ask.await.map_err(|e| e.to_string())?;
+    answer.contains(" 200 ").then_some(()).ok_or(answer)
 }

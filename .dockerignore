@@ -1,0 +1,9 @@
+*
+!server
+!web
+server/target
+# The build image already has the right Rust, without the extra tools.
+server/rust-toolchain.toml
+web/node_modules
+web/build
+web/.svelte-kit

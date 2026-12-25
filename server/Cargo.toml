@@ -25,3 +25,7 @@ unwrap_used = "deny"
 await_holding_lock = "deny"
 # Switching a rule off in one place needs a written reason.
 allow_attributes_without_reason = "deny"
+
+[profile.release]
+strip = "symbols"
+lto = "thin"

@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [server, web, libraries, rules]
+        part: [web, server, libraries, rules, start]
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -24,11 +24,11 @@ jobs:
         with:
           bun-version: 1.4.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: matrix.part != 'web'
+        if: contains('server libraries rules', matrix.part)
         with:
           workspaces: server
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
-        if: matrix.part != 'web'
+        if: contains('server libraries rules', matrix.part)
         with:
           tool: cargo-nextest@0.9,cargo-deny@0.22
       - run: ./check ${{ matrix.part }}

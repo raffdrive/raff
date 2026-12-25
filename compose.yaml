@@ -1,0 +1,30 @@
+# Everything Raff needs: docker compose up --wait
+# Then open http://localhost:8480
+name: raff
+
+services:
+  raff:
+    build: .
+    image: raff
+    ports: ["8480:8480"]
+    environment:
+      RAFF__DATABASE__URL: postgres://raff:raff@postgres/raff
+    restart: unless-stopped
+    mem_limit: 512m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: raff
+      # Only Raff can reach this database: it has no port to the outside.
+      POSTGRES_PASSWORD: raff
+    volumes: ["postgres:/var/lib/postgresql"]
+    restart: unless-stopped
+    mem_limit: 512m
+    shm_size: 128m
+
+volumes:
+  postgres:

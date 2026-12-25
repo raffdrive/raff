@@ -3,6 +3,17 @@
 Every library we ask for has a line here. A new one needs an answer to "why not our own?".
 The rule: a very good library wins, unless our own is about twice as good.
 
+## Server
+
+| Library | What for | Why not our own |
+| --- | --- | --- |
+| `axkit` | Web server on top of axum, API description, logs, clean stop | It is ours, in its own project |
+| `sqlx` | Talks to Postgres, checks every query while building | The hardest part to get right |
+| `tokio` | Many things at once | axum and sqlx are built on it |
+| `serde` | Settings and JSON | Everyone uses it |
+| `tracing` | Logs | axkit is built on it |
+| `rust-embed` | The website inside the program | 50 fiddly lines of build script |
+
 ## Web
 
 | Library | What for | Why not our own |

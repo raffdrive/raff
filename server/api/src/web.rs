@@ -1,0 +1,106 @@
+//! The website, packed inside the program.
+
+use axkit::ApiError;
+use axkit::axum::http::{HeaderMap, StatusCode, Uri, header};
+use axkit::axum::response::{IntoResponse, Response};
+
+#[derive(rust_embed::Embed)]
+#[folder = "../../web/build"]
+#[allow_missing = true]
+struct Files;
+
+/// A file of the website. Any other address is a page that the browser draws, so it gets the start
+/// file.
+pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
+    let path = uri.path().trim_start_matches('/');
+    let file = match Files::get(path) {
+        Some(file) => file,
+        // A page left open during an update may ask for parts that are gone. HTML would confuse it.
+        None if path.starts_with("_app/") || path.starts_with("api/") => {
+            return ApiError::not_found("There is nothing here.").into_response();
+        }
+        None => match Files::get("200.html") {
+            Some(file) => file,
+            None => {
+                return ApiError::internal("this program was built without the website")
+                    .into_response();
+            }
+        },
+    };
+    let etag = format!("\"{}\"", hex(&file.metadata.sha256_hash()));
+    // Vite puts a fingerprint in these names, so the same name never changes.
+    let cache = if path.starts_with("_app/immutable/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    };
+    let shared = [
+        (header::CACHE_CONTROL, cache),
+        (header::ETAG, &etag),
+        (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        (header::REFERRER_POLICY, "same-origin"),
+        // Which scripts may run is written in the page itself, by SvelteKit.
+        (header::CONTENT_SECURITY_POLICY, "frame-ancestors 'none'"),
+    ];
+    if headers
+        .get(header::IF_NONE_MATCH)
+        .is_some_and(|known| known.as_bytes() == etag.as_bytes())
+    {
+        return (StatusCode::NOT_MODIFIED, shared).into_response();
+    }
+    let kind = [(header::CONTENT_TYPE, file.metadata.mimetype())];
+    (shared, kind, file.data).into_response()
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn get(path: &str, known: Option<&str>) -> Response {
+        let mut headers = HeaderMap::new();
+        if let Some(known) = known {
+            headers.insert(header::IF_NONE_MATCH, known.parse().unwrap());
+        }
+        page(path.parse().unwrap(), headers).await
+    }
+
+    #[tokio::test]
+    async fn an_unknown_address_is_a_page_but_never_a_script_or_an_answer() {
+        for path in ["/_app/immutable/gone.js", "/api/nothing"] {
+            assert_eq!(
+                get(path, None).await.status(),
+                StatusCode::NOT_FOUND,
+                "{path}"
+            );
+        }
+        // Needs the website. `./check` builds it first.
+        if Files::get("200.html").is_none() {
+            return;
+        }
+        let page = get("/some/folder", None).await;
+        assert_eq!(page.headers()[header::CONTENT_TYPE], "text/html");
+        assert_eq!(page.headers()[header::CACHE_CONTROL], "no-cache");
+        let known = page.headers()[header::ETAG].to_str().unwrap();
+        assert_eq!(
+            get("/", Some(known)).await.status(),
+            StatusCode::NOT_MODIFIED
+        );
+    }
+
+    #[tokio::test]
+    async fn parts_with_a_fingerprint_are_kept_for_ever() {
+        for path in Files::iter().filter(|path| path.starts_with("_app/immutable/")) {
+            let part = get(&format!("/{path}"), None).await;
+            assert!(
+                part.headers()[header::CACHE_CONTROL]
+                    .to_str()
+                    .unwrap()
+                    .contains("immutable")
+            );
+        }
+    }
+}
