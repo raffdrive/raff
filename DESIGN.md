@@ -156,6 +156,7 @@ Whoever needs large letters gets them: every screen also works with letters twic
 | 1100px and up | Slim or wide, the user chooses | Beside the list, 380px |
 
 - The phone has the blue bar at the top, 56px, with the title of the screen. It stays there while scrolling. The bottom bar is paper with a line above, 56px, and only the icon of the current place has a small pill behind it.
+- The gesture line, the camera and round corners belong to the phone. Bars reach into those places with their colour only, and nothing to read or press is there. Browsers move the line in and out while scrolling, so the bottom bar keeps its room from the start.
 - List rows are 46px on the web and 66px on the phone. Tiles are at least 170px wide, and as many fit in a row as there is room for.
 - Everything you can press is at least 44px on the web and 48dp on Android.
 - Quick access is only on the start page: one row, four things at most, and it folds away.

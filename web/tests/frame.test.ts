@@ -62,6 +62,28 @@ test("the places can be pressed wherever a long list stands", async ({ page, isM
   expect(covered).toEqual([]);
 });
 
+test("the gesture line and the camera of a phone cover nothing", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only phones have them");
+  const chrome = await page.context().newCDPSession(page);
+  const keepsForItself = (insets: { top?: number; bottom?: number; bottomMax: number }) =>
+    chrome.send("Emulation.setSafeAreaInsetsOverride", { insets });
+  await page.goto("/settings");
+  const place = page.getByRole("link", { name: "Settings" });
+  const height = page.viewportSize()!.height;
+  // Chrome's own bar is there, then it goes away while scrolling, and the line is over the page.
+  for (const bottom of [0, 24]) {
+    await keepsForItself({ bottom, bottomMax: 24 });
+    const { y, height: tall } = (await place.boundingBox())!;
+    expect(y + tall).toBe(height - bottom);
+  }
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = (await page.getByText("Dark", { exact: true }).boundingBox())!;
+  expect(last.y + last.height).toBeLessThan((await place.boundingBox())!.y);
+
+  await keepsForItself({ top: 40, bottomMax: 0 });
+  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCSS("padding-top", "40px");
+});
+
 test("the side bar switch is remembered, and does not move away", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones have the places at the bottom");
   await page.goto("/");

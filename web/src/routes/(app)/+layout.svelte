@@ -44,12 +44,15 @@
   {m.skip_to_content()}
 </a>
 
-<!-- Phone: places at the bottom. Tablet: slim side bar. Desktop: slim or wide, as chosen. -->
-<div class="flex min-h-dvh flex-col-reverse tablet:flex-row">
+<!-- Phone: places at the bottom, and below the gesture line only their paper. Tablet: slim side bar.
+     Desktop: slim or wide, as chosen. -->
+<div
+  class="flex min-h-dvh flex-col max-tablet:pb-[calc(3.5rem+1px+var(--safe-bottom))] tablet:flex-row"
+>
   <nav
     aria-label={m.places()}
     data-wide={wide}
-    class="group sticky bottom-0 z-5 flex border-line bg-paper px-2 text-mute transition-[width] max-tablet:border-t tablet:top-0 tablet:h-dvh tablet:w-26 tablet:flex-col tablet:gap-1 tablet:bg-bar tablet:py-5 tablet:text-bar-ink desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
+    class="group z-5 flex border-line bg-paper px-2 text-mute transition-[width] max-tablet:fixed max-tablet:inset-x-0 max-tablet:bottom-[calc(env(safe-area-inset-bottom,0px)-var(--safe-bottom))] max-tablet:border-t max-tablet:pb-(--safe-bottom) tablet:sticky tablet:top-0 tablet:h-dvh tablet:w-26 tablet:flex-col tablet:gap-1 tablet:bg-bar tablet:py-5 tablet:text-bar-ink desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
   >
     <div
       class="hidden justify-center pb-5 tablet:flex desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:ps-2"
