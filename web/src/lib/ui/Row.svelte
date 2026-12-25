@@ -20,10 +20,11 @@
 
 <!-- One line of a list: what it is, more about it, and what you can do with it. -->
 <li class="grid gap-2 border-b border-line py-2.5 last:border-0">
-  <div class="flex min-h-11.5 items-center gap-4">
+  <!-- With large letters the button goes below, so the words keep their room. -->
+  <div class="flex min-h-11.5 flex-wrap items-center gap-x-4 gap-y-2">
     <Icon size={21} strokeWidth={1.75} class="shrink-0 text-mute" aria-hidden="true" />
-    <div class="min-w-0 flex-1">
-      <p class="text-name font-medium wrap-anywhere" dir="auto">{name}</p>
+    <div class="min-w-[min(9rem,80%)] flex-1">
+      <p class="text-name font-medium wrap-anywhere"><bdi>{name}</bdi></p>
       {#if text}<p class="text-mute wrap-anywhere">{text}</p>{/if}
     </div>
     {@render children?.()}

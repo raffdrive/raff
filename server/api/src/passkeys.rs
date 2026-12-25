@@ -15,7 +15,7 @@ use webauthn_rs::prelude::{
 use webauthn_rs::{Webauthn, WebauthnBuilder};
 use webauthn_rs_proto::ResidentKeyRequirement;
 
-use crate::device::{Client, LoggedIn, log_in};
+use crate::device::{Client, LoggedIn, Proof, log_in};
 use crate::limits::Limits;
 use crate::login::address;
 use crate::step::{self, Step};
@@ -52,10 +52,12 @@ fn refused() -> ApiError {
 #[post("/api/me/passkeys/new", ok = Value)]
 async fn prepare_passkey(
     State(db): State<Db>,
+    State(limits): State<Limits>,
     me: LoggedIn,
     jar: CookieJar,
 ) -> ApiResult<(CookieJar, Json<Value>)> {
     me.must_be_confirmed()?;
+    limits.one_more_visit(me.client.ip)?;
     let session = me.session;
     let known = passkeys::credential_ids(&db, session.person).await?;
     let webauthn = webauthn(&db, &me.client).await?;
@@ -97,6 +99,7 @@ async fn save_passkey(
     let data = serde_json::to_value(&passkey)?;
 
     let mut tx = db.begin().await?;
+    me.lock(&mut tx).await?;
     if !passkeys::add(&mut *tx, me.session.person, passkey.cred_id(), data, &name).await? {
         return Err(ApiError::conflict("This passkey exists already."));
     }
@@ -116,6 +119,7 @@ async fn remove_passkey(
     me.must_be_confirmed()?;
     let person = me.session.person;
     let mut tx = db.begin().await?;
+    me.lock(&mut tx).await?;
     let name = passkeys::remove(&mut *tx, person, id).await?;
     let name = name.ok_or_else(|| ApiError::not_found("This passkey does not exist."))?;
     if !people::can_log_in(&mut *tx, person).await? {
@@ -137,7 +141,7 @@ async fn ask_for_passkey(
     client: Client,
     jar: CookieJar,
 ) -> ApiResult<(CookieJar, Json<Value>)> {
-    limits.one_more_try(client.ip, None)?;
+    limits.one_more_visit(client.ip)?;
     let (options, state) = webauthn(&db, &client).await?.start_discoverable_authentication()?;
     let asked = Step::Passkey(Asked(state));
     let jar = step::start(&db, jar, &client, key::new()?, asked).await?;
@@ -152,8 +156,8 @@ async fn login_with_passkey(
     jar: CookieJar,
     Json(shown): Json<Value>,
 ) -> ApiResult<CookieJar> {
-    let (jar, person) = whose(&db, &client, jar, shown, None).await?;
-    log_in(&db, jar, &client, person, sessions::Method::Passkey, true).await
+    let (jar, person, passkey) = whose(&db, &client, jar, shown, None).await?;
+    log_in(db.begin().await?, jar, &client, person, Proof::Passkey(passkey)).await
 }
 
 /// Proves again who I am, with a passkey.
@@ -164,19 +168,19 @@ async fn confirm_with_passkey(
     jar: CookieJar,
     Json(shown): Json<Value>,
 ) -> ApiResult<CookieJar> {
-    let (jar, _) = whose(&db, &me.client, jar, shown, Some(me.session.person)).await?;
+    let (jar, ..) = whose(&db, &me.client, jar, shown, Some(me.session.person)).await?;
     sessions::confirm(&db, me.session.id).await?;
     Ok(jar)
 }
 
-/// Whose passkey did the browser show? `only`: nobody else will do.
+/// Whose passkey did the browser show, and which one? `only`: nobody else will do.
 async fn whose(
     db: &Db,
     client: &Client,
     jar: CookieJar,
     shown: Value,
     only: Option<Uuid>,
-) -> ApiResult<(CookieJar, Uuid)> {
+) -> ApiResult<(CookieJar, Uuid, Uuid)> {
     let (jar, Some((_, Step::Passkey(Asked(state))))) = step::take(db, jar, client).await? else {
         return Err(step::too_late());
     };
@@ -195,5 +199,5 @@ async fn whose(
     passkey.update_credential(&result.map_err(|_| refused())?);
     passkeys::used(&mut *tx, found.id, serde_json::to_value(passkey)?).await?;
     tx.commit().await?;
-    Ok((jar, person))
+    Ok((jar, person, found.id))
 }

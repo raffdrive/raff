@@ -42,12 +42,21 @@ pub fn server(
                 async move { raff_db::ping(&db).await.map_err(|e| e.to_string()) }
             }
         })
+        .task("limits", {
+            let limits = limits.clone();
+            |stop| async move {
+                let minute = Duration::from_mins(1);
+                while stop.run_until_cancelled(sleep(minute)).await.is_some() {
+                    limits.tidy();
+                }
+                Ok::<_, String>(())
+            }
+        })
         .task("housekeeping", {
-            let (db, limits) = (db.clone(), limits.clone());
+            let db = db.clone();
             |stop| async move {
                 let hour = Duration::from_hours(1);
                 while stop.run_until_cancelled(sleep(hour)).await.is_some() {
-                    limits.tidy();
                     if let Err(error) = raff_db::keep_house(&db).await {
                         tracing::error!(%error, "housekeeping failed, trying again in an hour");
                     }

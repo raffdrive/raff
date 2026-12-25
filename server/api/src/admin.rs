@@ -60,6 +60,7 @@ async fn save_sso(
         is_on: new.is_on,
     };
     let mut tx = db.begin().await?;
+    me.lock_as_admin(&mut tx).await?;
     if !sso::save(&mut *tx, save).await? {
         return Err(ApiError::bad_request("Please type the client secret."));
     }

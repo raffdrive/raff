@@ -70,18 +70,14 @@ pub struct Device {
     pub current: bool,
 }
 
-/// Logs a device in. Nothing if the person is switched off. If that happens at this very moment,
-/// the lock makes one of the two wait for the other.
-pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Option<Uuid>> {
+/// Logs a device in.
+pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
     query_scalar!(
         "insert into sessions
            (person_id, key_hash, kind, method, name, user_agent, first_ip, last_ip, ends_at,
             confirmed_at)
-         select id, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet,
-           now() + interval '60 days', case when $8 then now() else '-infinity' end
-         from people
-         where id = $1 and disabled_at is null
-         for share
+         values ($1, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet,
+           now() + interval '60 days', case when $8 then now() else '-infinity' end)
          returning id",
         new.person,
         new.key_hash,
@@ -92,7 +88,7 @@ pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Option<Uuid>
         new.ip.to_string(),
         new.is_fresh
     )
-    .fetch_optional(db)
+    .fetch_one(db)
     .await
 }
 
@@ -138,15 +134,24 @@ pub async fn used(db: impl PgExecutor<'_>, session: Uuid, ip: IpAddr) -> Result<
     .map(drop)
 }
 
-/// They just proved again who they are. False if the device was logged out in the meantime.
-pub async fn confirm(db: impl PgExecutor<'_>, session: Uuid) -> Result<bool> {
-    let done = query!(
-        "update sessions
-         set confirmed_at = now()
-         where id = $1 and ends_at > clock_timestamp()",
+/// Is this device still logged in, at this very moment?
+pub async fn is_in(db: impl PgExecutor<'_>, session: Uuid) -> Result<bool> {
+    query_scalar!(
+        r#"select exists (
+             select from sessions where id = $1 and ends_at > clock_timestamp()
+           ) as "is!""#,
         session
-    );
-    Ok(done.execute(db).await?.rows_affected() == 1)
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// They just proved again who they are.
+pub async fn confirm(db: impl PgExecutor<'_>, session: Uuid) -> Result<()> {
+    query!("update sessions set confirmed_at = now() where id = $1", session)
+        .execute(db)
+        .await
+        .map(drop)
 }
 
 /// The devices of one person, last used first.

@@ -39,7 +39,7 @@
 </script>
 
 <div class="mt-6 flex max-w-160 flex-wrap items-end gap-3">
-  <div class="min-w-52 flex-1">
+  <div class="min-w-[min(13rem,100%)] flex-1">
     <Field label={m.people_search()} type="search" autocomplete="off" bind:value={typed} />
   </div>
   <Button look="main" onclick={() => (inviting = true)}>
@@ -49,7 +49,7 @@
 </div>
 
 <div class="mt-3 max-w-160">
-  <Loaded query={people} rows={6}>
+  <Loaded name="people" query={people} rows={6}>
     {#snippet children(people)}
       <ul>
         {#each people as person (person.id)}

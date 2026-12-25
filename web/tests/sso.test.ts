@@ -48,7 +48,7 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await nora.getByRole("button", { name: "Add a passkey" }).click();
   await nora.getByRole("dialog").getByRole("button", { name: "Continue with Dex" }).click();
   await atTheSso(nora);
-  await expect(nora).toHaveURL("/settings");
+  await expect(nora.getByText("Now you can go on")).toBeVisible();
   await nora.getByRole("button", { name: "Add a passkey" }).click();
   await expect(nora.getByText(/^Passkey, /)).toBeVisible();
   await nora.getByRole("button", { name: "Disconnect" }).click();

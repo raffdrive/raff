@@ -3,10 +3,12 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { accept, createInvited } from "#lib/api/index.ts";
+  import { Refused } from "#lib/ask.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Bones from "#lib/ui/Bones.svelte";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";
+  import Form from "#lib/ui/Form.svelte";
   import SsoButtons from "#lib/ui/SsoButtons.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
 
@@ -16,13 +18,16 @@
   // The browser never sends what comes after the #, so no log on the way can contain it.
   const key = page.url.hash.slice(1);
   const who = createInvited();
-  who.mutate({ data: { key } });
+  const find = () => who.mutate({ data: { key } });
+  find();
   const choose = createMutation(() => ({
     mutationFn: () => accept({ key, password }),
     onSuccess: () => goto("/"),
   }));
 </script>
 
+<!-- Another link in the same tab changes only what comes after the #, so nothing loads by itself. -->
+<svelte:window onhashchange={() => location.reload()} />
 <svelte:head>
   <title>{m.invited_title()} – Raff</title>
 </svelte:head>
@@ -33,35 +38,38 @@
   {#if data.me}
     <p class="mt-4 rounded-control bg-panel p-3">{m.invited_other({ name: data.me.name })}</p>
   {/if}
-  <form
-    class="mt-7 grid gap-5"
-    onsubmit={(event) => {
-      event.preventDefault();
-      choose.mutate();
-    }}
-  >
-    <!-- So the browser saves the password for the right email. -->
-    <Field label={m.email()} autocomplete="username" readonly value={who.data.email} />
-    <Field
-      label={m.password_new()}
-      hint={m.password_rule()}
-      type="password"
-      autocomplete="new-password"
-      minlength={10}
-      maxlength={200}
-      required
-      bind:value={password}
-    />
-    <Trouble error={choose.error} />
-    <Button look="main" busy={choose.isPending}>{m.log_in()}</Button>
-  </form>
+  <div class="mt-7">
+    <Form
+      button={m.log_in()}
+      busy={choose.isPending}
+      error={choose.error}
+      onsend={() => choose.mutate()}
+    >
+      <!-- So the browser saves the password for the right email. -->
+      <Field label={m.email()} autocomplete="username" readonly value={who.data.email} />
+      <Field
+        label={m.password_new()}
+        hint={m.password_rule()}
+        type="password"
+        autocomplete="new-password"
+        minlength={10}
+        maxlength={200}
+        required
+        bind:value={password}
+      />
+    </Form>
+  </div>
   <div class="mt-3 grid gap-3">
     <SsoButtons all={data.sso} why="logIn" to="/" invitation={key} />
   </div>
 {:else if who.error}
   <h1 class="text-title font-semibold">{m.invited_title()}</h1>
   <div class="mt-4 mb-6"><Trouble error={who.error} /></div>
-  <a href="/login" class="font-medium text-accent underline">{m.log_in()}</a>
+  {#if who.error instanceof Refused}
+    <a href="/login" class="font-medium text-accent underline">{m.log_in()}</a>
+  {:else}
+    <Button onclick={find}>{m.try_again()}</Button>
+  {/if}
 {:else}
   <Bones>
     <span class="bone h-7 w-3/5"></span>

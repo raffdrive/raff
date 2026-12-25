@@ -9,8 +9,10 @@ FROM rust:1.99.0-slim-trixie AS server
 WORKDIR /raff
 COPY server server
 COPY --from=web /web/build web/build
-# The two caches make the second build much faster. They are not part of the result.
+# The two caches make the second build much faster. They are not part of the result. Cargo only
+# compares times, so everything of ours gets a new one: an older version must not reuse a newer one.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/raff/server/target \
+    find server web/build -path server/target -prune -o -type f -exec touch {} + && \
     cd server && cargo build --release --locked --bin raff && cp target/release/raff /usr/local/bin/
 RUN mkdir /data
 

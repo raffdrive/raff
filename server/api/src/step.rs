@@ -4,7 +4,7 @@
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::key;
-use raff_db::{Db, login_steps};
+use raff_db::{Db, PgExecutor, login_steps};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -15,8 +15,8 @@ use crate::{passkeys, sso};
 pub enum Step {
     /// They are at the SSO.
     Sso(sso::Away),
-    /// The password was right, the 6-digit code is still missing.
-    Code { person: Uuid },
+    /// The password with this fingerprint was right, the 6-digit code is still missing.
+    Code { person: Uuid, password: [u8; 32] },
     /// The browser is asking for a passkey.
     Passkey(passkeys::Asked),
     /// The browser is making a new passkey for somebody who is logged in.
@@ -44,7 +44,7 @@ pub async fn find(db: &Db, jar: &CookieJar, client: &Client) -> ApiResult<Option
 
 /// The step of this browser and its key.
 pub async fn take(
-    db: &Db,
+    db: impl PgExecutor<'_>,
     jar: CookieJar,
     client: &Client,
 ) -> ApiResult<(CookieJar, Option<(String, Step)>)> {

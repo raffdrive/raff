@@ -19,7 +19,7 @@ There is no settings file to edit.
 
 ## With https
 
-Passkeys, and logging in from other devices without anybody reading along, need https. Any proxy works. With [Caddy](https://caddyserver.com) this is the whole file:
+Passkeys, and logging in from other devices without anybody reading along, need https. For that you put a proxy in front, on the same computer. With [Caddy](https://caddyserver.com) this is the whole file:
 
 ```
 files.example.com {
@@ -27,7 +27,24 @@ files.example.com {
 }
 ```
 
+Other proxies work too, if they pass on two things: the address that people typed, and the address of whoever is asking. Caddy does it by itself. For nginx:
+
+```
+proxy_pass http://localhost:8480;
+proxy_set_header Host $http_host;
+proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+```
+
 Open Raff there and do the setup, so it knows its address. Did you set it up somewhere else? Admin, Server, "Use this address from now on".
+
+## At home without https
+
+Only this computer can open Raff. To let in your whole network without a proxy, put this into a file named `.env` next to `compose.yaml`:
+
+```sh
+RAFF_PORT=8480   # for every device in the network, not only this computer
+RAFF_PROXIES=0   # nothing is in front, so believe nobody who says otherwise
+```
 
 ## Log in with your SSO
 
@@ -41,7 +58,7 @@ Admin, Server, "Add an SSO". It shows the address that your SSO wants to know (r
 | Google | `https://accounts.google.com` |
 | Another one | whatever it calls issuer. It has to speak OpenID Connect |
 
-Does your SSO have a certificate from your own authority? Put that certificate into the container and set `SSL_CERT_FILE` to its path.
+Does your SSO have a certificate from your own authority? Put a file into the container and set `SSL_CERT_FILE` to its path. It replaces the usual list, so if you also use an SSO on the internet, the file needs both.
 
 If the SSO is down, everybody who is logged in stays logged in.
 
@@ -54,11 +71,11 @@ docker compose exec -T postgres pg_dump -U raff raff > raff.sql
 docker compose cp raff:/data/key - > raff-key.tar
 ```
 
-And back, into a new and empty Raff:
+And back, into a new and empty Raff. If the second line shows an error, nothing was restored:
 
 ```sh
 docker compose up --wait postgres
-docker compose exec -T postgres psql -q -U raff raff < raff.sql
+docker compose exec -T postgres psql -q -1 -v ON_ERROR_STOP=1 -U raff raff < raff.sql
 docker compose create raff
 docker compose cp - raff:/data < raff-key.tar
 docker compose up --wait
@@ -81,7 +98,7 @@ All of them are environment variables, and none is needed.
 | Name | What it does |
 | --- | --- |
 | `RAFF__DATABASE__URL` | Another Postgres, version 18 or newer. Raff's user has to own the database |
-| `RAFF__HTTP__PROXIES` | How many proxies are in front, 1 if nothing is set. Raff needs it to know who is asking, for the list of devices and to slow down whoever tries many passwords. Nothing in front? Then 0 |
+| `RAFF__HTTP__PROXIES` | How many proxies are in front, 1 if nothing is set. Raff needs it to know who is asking, for the list of devices and to slow down whoever tries many passwords |
 | `RAFF__DATA` | The folder for the key |
 
 ## Working on it

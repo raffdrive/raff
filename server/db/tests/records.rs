@@ -25,6 +25,5 @@ async fn actions_and_settings() {
     settings::set(&db, "size", 1).await.unwrap();
     settings::set(&db, "size", 2).await.unwrap();
     assert_eq!(settings::get(&db, "size").await.unwrap(), Some(2));
-    settings::remove(&db, "size").await.unwrap();
-    assert_eq!(settings::get::<i32>(&db, "size").await.unwrap(), None);
+    assert_eq!(settings::get::<i32>(&db, "colour").await.unwrap(), None);
 }

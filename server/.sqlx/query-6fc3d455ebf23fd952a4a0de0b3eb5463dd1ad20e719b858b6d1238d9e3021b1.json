@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with\n           recovery as (delete from recovery_codes where person_id = $1),\n           keys as (delete from passkeys where person_id = $1),\n           sso as (delete from sso_identities where person_id = $1)\n         delete from person_secrets where person_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6fc3d455ebf23fd952a4a0de0b3eb5463dd1ad20e719b858b6d1238d9e3021b1"
+}

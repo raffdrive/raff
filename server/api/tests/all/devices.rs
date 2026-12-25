@@ -111,6 +111,7 @@ async fn the_address_behind_a_proxy_is_only_believed_in_our_own_network() {
         ("::ffff:10.0.0.1", "2001:db8::5", "2001:db8::5"),
         ("203.0.113.7", "6.6.6.6", "203.0.113.7"),
         ("172.18.0.2", "nonsense", "172.18.0.2"),
+        ("172.18.0.2", "\u{ff}, 198.51.100.4", "198.51.100.4"),
     ];
     for (peer, header, expected) in cases {
         run(&db, "update sessions set last_used_at = now() - interval '2 hours'").await;

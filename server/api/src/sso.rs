@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Client, LoggedIn, log_in};
+use crate::device::{Client, LoggedIn, Proof, log_in};
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name};
 use crate::oidc::{Oidc, Trip, Trouble, Visitor};
@@ -88,7 +88,7 @@ async fn leave(
     Path(id): Path<Uuid>,
     Json(Leave { why, to, invitation }): Json<Leave>,
 ) -> ApiResult<(CookieJar, Json<Left>)> {
-    limits.one_more_try(client.ip, None)?;
+    limits.one_more_visit(client.ip)?;
     let session = match why {
         Why::LogIn => None,
         Why::Confirm => Some(me?.session.id),
@@ -163,9 +163,8 @@ async fn come_back(
     };
     let (why, to) = (away.why, away.to.clone());
     match arrive(&db, &oidc, &client, me.as_ref(), away, back).await? {
-        Ok((person, is_fresh)) if why == Why::LogIn => {
-            let jar = log_in(&db, jar, &client, person, sessions::Method::Sso, is_fresh).await?;
-            Ok((jar, Redirect::to(&to)))
+        Ok((person, proof)) if why == Why::LogIn => {
+            Ok((log_in(db.begin().await?, jar, &client, person, proof).await?, Redirect::to(&to)))
         }
         Ok(_) => Ok((jar, Redirect::to(&to))),
         Err(problem) => {
@@ -175,7 +174,7 @@ async fn come_back(
     }
 }
 
-/// Who is it, and may they do what they came for? Also says whether they just proved who they are.
+/// Who is it, and may they do what they came for?
 async fn arrive(
     db: &Db,
     oidc: &Oidc,
@@ -183,7 +182,7 @@ async fn arrive(
     me: Option<&LoggedIn>,
     away: Away,
     back: Back,
-) -> ApiResult<Result<(Uuid, bool), Problem>> {
+) -> ApiResult<Result<(Uuid, Proof), Problem>> {
     let Some(sso) = sso::find(db, away.provider).await? else { return Ok(Err(Problem::Refused)) };
     let from_another = back.iss.is_some_and(|iss| iss != sso.issuer);
     let Some(code) = back.code.filter(|_| !from_another) else { return Ok(Err(Problem::Refused)) };
@@ -194,11 +193,13 @@ async fn arrive(
             return Ok(Err(Problem::Broken));
         }
     };
+    // That took a moment. Is this SSO still on, and may it still bring new people?
+    let Some(sso) = sso::find(db, sso.id).await? else { return Ok(Err(Problem::Refused)) };
     let known = sso::known(db, sso.id, &visitor.subject).await?;
     if known.as_ref().is_some_and(|known| known.is_disabled) {
         return Ok(Err(Problem::Refused));
     }
-    let is_fresh = visitor.just_proved_it;
+    let (subject, is_fresh) = (visitor.subject.clone(), visitor.just_proved_it);
     let person = match (away.why, known.map(|known| known.person), me) {
         (Why::LogIn, known, _) if let Some(link) = &away.invitation => {
             accept(db, client, &sso, visitor, link, known).await?
@@ -216,7 +217,7 @@ async fn arrive(
         }
         (Why::Confirm, ..) => Err(Problem::Refused),
     };
-    Ok(person.map(|person| (person, is_fresh)))
+    Ok(person.map(|person| (person, Proof::Sso { provider: sso.id, subject, is_fresh })))
 }
 
 /// Somebody we do not know yet. The email never decides who they are, or whoever changes their
@@ -232,6 +233,10 @@ async fn new_person(
     let name = visitor.name.unwrap_or_default();
     let name = checked_name(&name).unwrap_or(email);
     let mut tx = db.begin().await?;
+    if people::is_email_off(&mut *tx, email).await? {
+        // Or whoever an admin switched off would come back as somebody new.
+        return Ok(Err(Problem::Refused));
+    }
     let Some(person) = people::add(&mut *tx, name, email, false).await? else {
         return Ok(Err(Problem::EmailTaken));
     };
@@ -263,7 +268,7 @@ async fn accept(
     if !use_link(&mut tx, link, person, client, &sso.name).await? {
         return Ok(Err(Problem::TooLate));
     }
-    if known.is_none() && !sso::connect(&mut *tx, sso.id, &visitor.subject, person).await? {
+    if !sso::connect(&mut *tx, sso.id, &visitor.subject, person).await? {
         return Ok(Err(Problem::OtherPerson));
     }
     tx.commit().await?;
@@ -277,6 +282,7 @@ async fn connect(
     visitor: Visitor,
 ) -> ApiResult<Result<Uuid, Problem>> {
     let mut tx = db.begin().await?;
+    me.lock(&mut tx).await?;
     if !sso::connect(&mut *tx, sso.id, &visitor.subject, me.session.person).await? {
         return Ok(Err(Problem::OtherPerson));
     }
@@ -296,6 +302,7 @@ async fn disconnect(
     me.must_be_confirmed()?;
     let person = me.session.person;
     let mut tx = db.begin().await?;
+    me.lock(&mut tx).await?;
     if let Some(name) = sso::disconnect(&mut *tx, id, person).await? {
         if !people::can_log_in(&mut *tx, person).await? {
             return Err(ApiError::conflict(

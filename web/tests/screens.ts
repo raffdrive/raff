@@ -3,19 +3,22 @@ import { createHmac } from "node:crypto";
 import { type Browser, expect, type Page } from "@playwright/test";
 import { sam } from "../playwright.config.ts";
 
-/** Checks the open page in light, dark and right-to-left: readable, usable by everyone, nothing cut off. */
+/** Checks the open page in light, dark, right-to-left and with large letters: usable by everyone. */
 export async function checkScreen(page: Page) {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map((v) => `${colorScheme}: ${v.help}: ${v.nodes[0]?.html}`)).toEqual([]);
   }
-  for (const dir of ["rtl", "ltr"]) {
-    const tooWide = await page.evaluate((value) => {
-      document.documentElement.dir = value;
-      return document.documentElement.scrollWidth - window.innerWidth;
-    }, dir);
-    expect(tooWide, `${dir}: the page scrolls sideways`).toBeLessThanOrEqual(0);
+  for (const look of [{ dir: "rtl" }, { letters: "200%" }, {}]) {
+    const tooWide = await page.evaluate(({ dir = "ltr", letters = "" }) => {
+      const all = document.documentElement;
+      all.dir = dir;
+      all.style.fontSize = letters;
+      const boxes = [all, ...document.querySelectorAll("dialog")];
+      return Math.max(...boxes.map((box) => box.scrollWidth - box.clientWidth));
+    }, look);
+    expect(tooWide, `cut off at the side with ${JSON.stringify(look)}`).toBeLessThanOrEqual(0);
   }
 }
 
@@ -64,11 +67,11 @@ export async function newBrowser(browser: Browser) {
 }
 
 /** Sam invites somebody new, who then has Raff open in a browser of their own. */
-export async function newPerson(browser: Browser) {
+export async function newPerson(browser: Browser, { isAdmin = false } = {}) {
   const email = `ida-${crypto.randomUUID()}@example.com`;
   const admin = await browser.newContext({ storageState: sam });
   const answer = await admin.request.post("/api/admin/people", {
-    data: { name: "Ida", email, isAdmin: false },
+    data: { name: "Ida", email, isAdmin },
   });
   const { link } = await answer.json();
   const page = await newBrowser(browser);

@@ -1,7 +1,12 @@
+use std::time::Duration;
+
 use axkit::axum::http::StatusCode;
 use raff_db::testing::run;
+use raff_db::{codes, people};
 use serde_json::{Value, json};
+use tokio::time::sleep;
 use totp_rs::{Builder, Secret};
+use uuid::Uuid;
 
 use crate::browser::{Browser, PASSWORD, raff, owner, person};
 
@@ -33,6 +38,10 @@ async fn password(browser: &mut Browser) -> Value {
 
 async fn code(browser: &mut Browser, code: &str) -> StatusCode {
     browser.send("POST", "/api/login/code", json!({ "code": code })).await.0
+}
+
+async fn id(browser: &mut Browser) -> Uuid {
+    browser.get("/api/start").await.1["me"]["id"].as_str().unwrap().parse().unwrap()
 }
 
 async fn is_in(browser: &mut Browser) -> bool {
@@ -88,6 +97,45 @@ async fn a_recovery_code_works_once() {
 }
 
 #[tokio::test]
+async fn one_password_and_two_recovery_codes_are_one_login() {
+    let (raff, db) = raff().await;
+    let mut owner = owner(&raff).await;
+    let (_, _, recovery) = turn_on(&mut owner).await;
+    let mut phone = Browser::new(&raff);
+    password(&mut phone).await;
+    let mut same = Browser::new(&raff);
+    same.cookies = phone.cookies.clone();
+    let mut tx = db.begin().await.unwrap();
+    people::lock(&mut *tx, id(&mut owner).await).await.unwrap();
+    let (one, two, ()) =
+        tokio::join!(code(&mut phone, &recovery[0]), code(&mut same, &recovery[1]), async {
+            sleep(Duration::from_millis(200)).await; // both of them wait for us now
+            tx.commit().await.unwrap();
+        });
+    let mut both = [one, two];
+    both.sort();
+    assert_eq!(both, [StatusCode::OK, StatusCode::CONFLICT]);
+    let left = &owner.get("/api/me/ways").await.1["recoveryCodesLeft"];
+    assert_eq!(left, 9, "the other code did not help, so it is still good");
+}
+
+#[tokio::test]
+async fn turning_them_on_while_somebody_logs_in() {
+    let (raff, db) = raff().await;
+    let mut owner = owner(&raff).await;
+    let sam = id(&mut owner).await;
+    let mut tx = db.begin().await.unwrap();
+    people::lock(&mut *tx, sam).await.unwrap();
+    let mut thief = Browser::new(&raff);
+    let login = json!({ "email": "sam@example.com", "password": PASSWORD });
+    let thief = tokio::spawn(async move { thief.send("POST", "/api/login", login).await.0 });
+    sleep(Duration::from_millis(400)).await; // the password was right, and now they wait for us
+    codes::turn_on(&mut tx, sam, b"a secret", 1, &[]).await.unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(thief.await.unwrap(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
 async fn guessing_codes_is_hopeless() {
     let (raff, _db) = raff().await;
     let mut owner = owner(&raff).await;
@@ -122,7 +170,7 @@ async fn turning_them_on_needs_a_code_that_works() {
         assert_eq!(status, StatusCode::PRECONDITION_REQUIRED, "{method}");
     }
     // Switched off after the password and before the code.
-    let (secret, _, _) = {
+    let (secret, _, recovery) = {
         run(&db, "update sessions set confirmed_at = now()").await;
         turn_on(&mut owner).await
     };
@@ -131,6 +179,14 @@ async fn turning_them_on_needs_a_code_that_works() {
     run(&db, "update people set disabled_at = now()").await;
     assert_eq!(code(&mut phone, &app(&secret, 1)).await, StatusCode::FORBIDDEN);
     run(&db, "update people set disabled_at = null").await;
+    assert!(!is_in(&mut phone).await);
+
+    // The password was changed after the first half, so the second half is worth nothing.
+    run(&db, "delete from login_steps").await;
+    password(&mut phone).await;
+    let change = json!({ "old": PASSWORD, "new": "a completely new one" });
+    assert_eq!(owner.send("PUT", "/api/me/password", change).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(code(&mut phone, &recovery[0]).await, StatusCode::FORBIDDEN);
     assert!(!is_in(&mut phone).await);
 
     // The codes of one person say nothing about somebody else.

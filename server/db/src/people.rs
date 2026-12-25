@@ -23,14 +23,19 @@ pub struct Person {
     pub invited_until: Option<OffsetDateTime>,
 }
 
-/// What an admin can change about somebody.
+/// What an admin changes about somebody. What is missing stays as it is, even if another admin
+/// changed it a moment ago.
 #[derive(Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Change {
-    pub name: String,
-    pub email: String,
-    pub is_admin: bool,
-    pub is_off: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_admin: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub is_off: Option<bool>,
 }
 
 /// What a login needs to know.
@@ -119,14 +124,15 @@ pub async fn change_password(
     Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
-/// Sets the password, whatever it was before.
-pub async fn set_password(db: impl PgExecutor<'_>, person: Uuid, new: &str) -> Result<()> {
+/// Password, codes, passkeys and SSO: nothing of it lets anybody in any more.
+pub async fn forget_ways_in(db: impl PgExecutor<'_>, person: Uuid) -> Result<()> {
     query!(
-        "insert into person_secrets (person_id, password_hash) values ($1, $2)
-         on conflict (person_id)
-           do update set password_hash = excluded.password_hash, changed_at = now()",
-        person,
-        new
+        "with
+           recovery as (delete from recovery_codes where person_id = $1),
+           keys as (delete from passkeys where person_id = $1),
+           sso as (delete from sso_identities where person_id = $1)
+         delete from person_secrets where person_id = $1",
+        person
     )
     .execute(db)
     .await
@@ -155,14 +161,29 @@ pub async fn search(db: impl PgExecutor<'_>, text: &str) -> Result<Vec<Person>> 
     .await
 }
 
-/// Is this person switched on? Nobody can change that until this transaction ends.
+/// Is this person switched on? Until this transaction ends, nobody else can change that, log them
+/// in, or change how they log in.
 ///
 /// Whoever locks more than one thing locks the person first. Otherwise two could wait for each
 /// other.
-pub async fn is_on(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
-    let found =
-        query!("select from people where id = $1 and disabled_at is null for share", person);
+pub async fn lock(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
+    let found = query!(
+        "select from people where id = $1 and disabled_at is null for no key update",
+        person
+    );
     Ok(found.fetch_optional(db).await?.is_some())
+}
+
+/// Is somebody with this email switched off?
+pub async fn is_email_off(db: impl PgExecutor<'_>, email: &str) -> Result<bool> {
+    query_scalar!(
+        r#"select exists (
+             select from people where lower(email) = lower($1) and disabled_at is not null
+           ) as "is!""#,
+        email
+    )
+    .fetch_one(db)
+    .await
 }
 
 /// All admins. Until this transaction ends, nobody else can change them, so there is always one
@@ -185,12 +206,15 @@ pub enum Changed {
 pub async fn change(db: impl PgExecutor<'_>, person: Uuid, new: &Change) -> Result<Changed> {
     let done = query!(
         "update people
-         set name = $2, email = $3, is_admin = $4,
-           disabled_at = case when $5 then coalesce(disabled_at, now()) end
+         set name = coalesce($2, name), email = coalesce($3, email),
+           is_admin = coalesce($4, is_admin),
+           disabled_at = case
+             when coalesce($5, disabled_at is not null) then coalesce(disabled_at, now())
+           end
          where id = $1",
         person,
-        new.name,
-        new.email,
+        new.name.as_deref(),
+        new.email.as_deref(),
         new.is_admin,
         new.is_off
     );

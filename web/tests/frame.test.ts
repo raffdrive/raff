@@ -43,6 +43,25 @@ test("all places are loaded before somebody goes there", async ({ page }) => {
   await expect(page.getByText("sam@example.com")).toBeVisible();
 });
 
+test("the places can be pressed wherever a long list stands", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only phones have them on top of the list");
+  const line = { name: "Ida", email: "", isAdmin: false, isOff: false, lastSeenAt: null };
+  const people = Array.from({ length: 40 }, (_, id) => ({ ...line, id, invitedUntil: null }));
+  await page.route("/api/admin/people?*", (route) => route.fulfill({ json: people }));
+  await page.goto("/admin");
+  await expect(page.getByRole("listitem")).toHaveCount(40);
+  const covered = await page.evaluate(() => {
+    const link = document.querySelector('nav a[href="/settings"]')!;
+    const { x, y, width, height } = link.getBoundingClientRect();
+    return Array.from({ length: 100 }, (_, step) => {
+      window.scrollTo(0, step);
+      const onTop = document.elementFromPoint(x + width / 2, y + height / 2);
+      return link.contains(onTop) ? undefined : onTop?.outerHTML;
+    }).filter(Boolean);
+  });
+  expect(covered).toEqual([]);
+});
+
 test("the side bar switch is remembered, and does not move away", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones have the places at the bottom");
   await page.goto("/");

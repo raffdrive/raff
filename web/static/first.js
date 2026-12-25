@@ -4,3 +4,5 @@ try {
 } catch {
   // Nothing chosen on this device yet.
 }
+// The letters too, so the first words do not change their look a moment later.
+void document.fonts.load('1em "Readex Pro Variable"');

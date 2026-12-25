@@ -3,7 +3,7 @@ import { m } from "#lib/paraglide/messages.js";
 
 /** What to tell a person when something did not work: what happened, and what they can do. */
 export function explain(error: Error): string {
-  if (error instanceof DOMException) {
+  if (error instanceof DOMException && error.name !== "TimeoutError") {
     // Only passkeys end up here. The browser does not say more, on purpose.
     if (error.name === "InvalidStateError") return m.problem_passkey_known();
     return m.problem_passkey();

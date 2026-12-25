@@ -7,16 +7,19 @@
     createRemovePasskey,
     createWays,
     type Me,
+    type Passkey,
     type SsoButton,
   } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { addPasskey, passkeysWork } from "#lib/passkey.ts";
   import Button from "#lib/ui/Button.svelte";
+  import Dialog from "#lib/ui/Dialog.svelte";
+  import Form from "#lib/ui/Form.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Row from "#lib/ui/Row.svelte";
   import SsoButtons from "#lib/ui/SsoButtons.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
-  import { ago } from "#lib/when.ts";
+  import { ago, day } from "#lib/when.ts";
   import Codes from "./Codes.svelte";
   import Password from "./Password.svelte";
 
@@ -25,28 +28,34 @@
   const ways = createWays();
   const add = createMutation(() => ({ mutationFn: addPasskey }));
   const remove = createRemovePasskey();
+  let removing = $state<Passkey>();
   const disconnect = createDisconnect();
 </script>
 
 <!-- All the ways to log in. -->
-<Loaded query={ways} rows={2}>
+<Loaded name="ways" query={ways} rows={3}>
   {#snippet children(ways)}
     <ul>
       <Password isSet={ways.hasPassword} email={me.email} />
       {#if ways.hasPassword}
         <Codes isOn={ways.hasCodes} left={ways.recoveryCodesLeft} />
       {/if}
-      {#each ways.passkeys as { id, name, lastUsedAt } (id)}
+      {#each ways.passkeys as passkey (passkey.id)}
         <Row
           icon={Fingerprint}
-          name={m.passkey_of({ name })}
-          text={lastUsedAt ? m.used({ when: ago(lastUsedAt) }) : m.not_used()}
-          error={remove.variables?.id === id ? remove.error : null}
+          name={m.passkey_of(passkey)}
+          text="{passkey.lastUsedAt
+            ? m.used({ when: ago(passkey.lastUsedAt) })
+            : m.not_used()} · {m.added({
+            day: day(passkey.createdAt),
+          })}"
         >
           <Button
-            aria-label="{m.remove()}: {m.passkey_of({ name })}"
-            busy={remove.isPending && remove.variables.id === id}
-            onclick={() => remove.mutate({ id })}
+            aria-label="{m.remove()}: {m.passkey_of(passkey)}"
+            onclick={() => {
+              remove.reset();
+              removing = passkey;
+            }}
           >
             {m.remove()}
           </Button>
@@ -87,3 +96,19 @@
     </div>
   {/snippet}
 </Loaded>
+
+{#if removing}
+  <Dialog title={m.passkey_remove_title()} onclose={() => (removing = undefined)}>
+    <Form
+      button={m.remove()}
+      busy={remove.isPending}
+      error={remove.error}
+      onsend={() =>
+        remove.mutate({ id: removing!.id }, { onSuccess: () => (removing = undefined) })
+      }
+      oncancel={() => (removing = undefined)}
+    >
+      <p>{m.passkey_remove_text(removing)}</p>
+    </Form>
+  </Dialog>
+{/if}

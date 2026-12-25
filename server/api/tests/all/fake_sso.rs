@@ -21,6 +21,8 @@ pub struct FakeSso {
     pub address: String,
     /// What it says about whoever comes with this code, and the PKCE question that belongs to it.
     codes: Arc<Mutex<HashMap<String, (Value, String)>>>,
+    /// Whoever holds this lets Raff wait for the answer.
+    pub slow: Arc<tokio::sync::Mutex<()>>,
 }
 
 /// Every number makes another key.
@@ -37,7 +39,7 @@ impl FakeSso {
     pub async fn start() -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
-        let fake = Self { address, codes: Arc::default() };
+        let fake = Self { address, codes: Arc::default(), slow: Arc::default() };
         let answers = Router::new()
             .route("/.well-known/openid-configuration", get(Self::about))
             .route("/keys", get(Self::keys))
@@ -96,6 +98,7 @@ impl FakeSso {
         headers: HeaderMap,
         Form(form): Form<HashMap<String, String>>,
     ) -> (StatusCode, Json<Value>) {
+        drop(fake.slow.lock().await);
         let refused = (StatusCode::BAD_REQUEST, Json(json!({ "error": "invalid_grant" })));
         let Some((mut says, question)) = fake.codes.lock().unwrap().remove(&form["code"]) else {
             return refused;

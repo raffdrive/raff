@@ -20,18 +20,24 @@
     oncancel?: () => void;
     children: Snippet;
   } = $props();
+
+  // A moment passes until `busy` is there. A key that bounces is faster and would send it twice.
+  let justSent = false;
 </script>
 
 <form
   class="grid gap-5"
   onsubmit={(event) => {
     event.preventDefault();
-    if (!busy) onsend();
+    if (busy || justSent) return;
+    justSent = true;
+    setTimeout(() => (justSent = false), 50);
+    onsend();
   }}
 >
   {@render children()}
   <Trouble {error} />
-  <div class="grid auto-cols-fr grid-flow-col gap-3">
+  <div class="flex flex-wrap gap-3 *:flex-1">
     {#if oncancel}<Button type="button" onclick={oncancel}>{m.cancel()}</Button>{/if}
     <Button look="main" {busy}>{button}</Button>
   </div>

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from people where id = $1 and disabled_at is null for no key update",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9e0cf0178ca8f30297942433d75abf1d8d78c972d56464f66178eea228a00889"
+}

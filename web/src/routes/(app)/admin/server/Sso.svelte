@@ -22,8 +22,8 @@
     isOn: old?.isOn ?? true,
   });
   let removing = $state(false);
-  const save = createSaveSso(() => ({ mutation: { onSuccess: onclose } }));
-  const remove = createRemoveSso(() => ({ mutation: { onSuccess: onclose } }));
+  const save = createSaveSso();
+  const remove = createRemoveSso();
 </script>
 
 <Dialog title={old?.name ?? m.sso_add()} {onclose}>
@@ -32,7 +32,7 @@
       button={m.remove()}
       busy={remove.isPending}
       error={remove.error}
-      onsend={() => remove.mutate({ id: old.id })}
+      onsend={() => remove.mutate({ id: old.id }, { onSuccess: onclose })}
       oncancel={() => (removing = false)}
     >
       <p>{m.sso_remove_text({ people: old.people })}</p>
@@ -46,7 +46,10 @@
         busy={save.isPending}
         error={save.error}
         onsend={() =>
-          save.mutate({ data: { ...data, clientSecret: data.clientSecret || undefined } })
+          save.mutate(
+            { data: { ...data, clientSecret: data.clientSecret || undefined } },
+            { onSuccess: onclose },
+          )
         }
         oncancel={onclose}
       >

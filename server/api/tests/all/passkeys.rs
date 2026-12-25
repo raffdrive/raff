@@ -179,3 +179,32 @@ async fn nobody_removes_their_only_way_in() {
     let mut phone = Browser::new(&raff);
     assert_eq!(log_in(&mut phone, &mut finger).await, StatusCode::OK, "it is still there");
 }
+
+#[tokio::test]
+async fn two_ways_in_that_go_at_the_same_moment() {
+    let (raff, db) = raff().await;
+    let sam = person(&db, "sam").await;
+    let mut laptop = Browser::logged_in(&raff, &db, sam).await;
+    let mut phone = Browser::logged_in(&raff, &db, sam).await;
+    run(&db, "insert into sso_providers (name, issuer, client_id, client_secret) values ('x', 'x', 'x', '')").await;
+    for _ in 0..10 {
+        for both in [
+            "insert into passkeys (person_id, credential_id, data, name)
+               select id, 'x', '{}', 'x' from people on conflict do nothing",
+            "insert into sso_identities (provider_id, subject, person_id)
+               select s.id, 'sam', p.id from sso_providers s, people p on conflict do nothing",
+        ] {
+            run(&db, both).await;
+        }
+        let ways = laptop.get("/api/me/ways").await.1;
+        let passkey = format!("/api/me/passkeys/{}", ways["passkeys"][0]["id"].as_str().unwrap());
+        let sso = format!("/api/me/sso/{}", ways["sso"][0].as_str().unwrap());
+        let (one, two) = tokio::join!(
+            laptop.send("DELETE", &passkey, Value::Null),
+            phone.send("DELETE", &sso, Value::Null)
+        );
+        let mut answers = [one.0, two.0];
+        answers.sort();
+        assert_eq!(answers, [StatusCode::NO_CONTENT, StatusCode::CONFLICT], "one has to stay");
+    }
+}

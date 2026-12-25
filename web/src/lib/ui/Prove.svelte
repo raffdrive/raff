@@ -23,7 +23,7 @@
 
 <Dialog title={m.prove_title()} onclose={() => done(false)}>
   <p class="mb-5 text-mute">{m.prove_text()}</p>
-  <Loaded query={ways}>
+  <Loaded name="prove" query={ways}>
     {#snippet shape()}
       <span class="bone h-3 w-24"></span>
       <span class="bone mt-2.5 h-11.5 rounded-control"></span>
@@ -53,11 +53,14 @@
           </Button>
           <Trouble error={withPasskey.error} />
         {/if}
-        <SsoButtons
-          all={sso.filter(({ id }) => mine.includes(id))}
-          why="confirm"
-          to={page.url.pathname}
-        />
+        {#if mine.length}
+          <SsoButtons
+            all={sso.filter(({ id }) => mine.includes(id))}
+            why="confirm"
+            to="{page.url.pathname}?proved"
+          />
+          <p class="text-small text-mute">{m.prove_sso()}</p>
+        {/if}
       </div>
     {/snippet}
   </Loaded>

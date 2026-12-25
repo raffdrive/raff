@@ -145,7 +145,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Body** (400, 14.5px): everything else. Numbers have equal widths so columns line up.
 - **Small** (400, 12.5px): the second line in tiles. Nothing is smaller.
 
-On Android all sizes are `sp`, so they grow with the phone's text setting. Rows grow in height; text is never cut to keep a row short.
+Whoever needs large letters gets them: every screen also works with letters twice the size, on the web and with `sp` on Android. Rows grow in height, buttons go below, and text is never cut to keep a row short. What somebody types is 16px on the phone, or Safari zooms in.
 
 ## Layout
 
@@ -192,12 +192,12 @@ Shown in the row as icon plus words: uploading with percent, checking for viruse
 One filled blue button per screen. The rest are quiet (soft blue). Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
 
 ### Focus
-A 3px ring in `accent`, 2px away from the control. On the blue side bar the ring is white.
+A 3px ring in `accent`, 2px away from the control. On the blue side bar the ring is white, and dark blue on its white current place.
 
 ### Empty, loading, offline
 - **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
 - **Loading:** first, avoid it. All places load quietly once the app is open, a link loads its screen as soon as a finger or the mouse reaches it, and what was seen in the last hour stays. What is still missing shows as bones.
-- **Bones:** the real frame, titles and buttons are there from the start, and only the unknown parts are bones, in the real row height, so nothing jumps when the content comes. They keep their place at once and become visible after 100 ms, so a quick answer does not flicker. The first moment of the app has bones too, never an empty page.
+- **Bones:** the real frame, titles and buttons are there from the start, and only the unknown parts are bones, in the real row height, so nothing jumps when the content comes. They keep their place at once and become visible after 100 ms, so a quick answer does not flicker. The first moment of the app has bones too, never an empty page. Bones on the screen never blink, and they take the room their part needed the last time.
 - **Every new screen brings its bones with it.** Without them it is not finished.
 - **Offline:** what is saved on the phone stays usable, and one line at the top says so.
 

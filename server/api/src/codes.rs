@@ -3,13 +3,13 @@
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::{code, key, vault::Vault};
-use raff_db::{Db, actions, codes, sessions};
+use raff_db::{Db, PgConnection, actions, codes, people};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::device::{Client, LoggedIn, log_in};
+use crate::device::{Client, LoggedIn, Proof, log_in};
 use crate::limits::Limits;
 use crate::step::{self, Step};
 
@@ -68,6 +68,7 @@ async fn turn_codes_on(
     let hashes = recovery_codes.iter().map(|code| key::fingerprint(&key::typed(code)).to_vec());
 
     let mut tx = db.begin().await?;
+    me.lock(&mut tx).await?;
     codes::turn_on(&mut tx, person, &locked, step, &hashes.collect::<Vec<_>>()).await?;
     actions::add(&mut *tx, me.who(), actions::What::CodeOn, json!({})).await?;
     tx.commit().await?;
@@ -79,6 +80,7 @@ async fn turn_codes_on(
 async fn turn_codes_off(State(db): State<Db>, me: LoggedIn) -> ApiResult<StatusCode> {
     me.must_be_confirmed()?;
     let mut tx = db.begin().await?;
+    me.lock(&mut tx).await?;
     codes::turn_off(&mut tx, me.session.person).await?;
     actions::add(&mut *tx, me.who(), actions::What::CodeOff, json!({})).await?;
     tx.commit().await?;
@@ -102,23 +104,34 @@ async fn login_with_code(
     Json(typed): Json<Typed>,
 ) -> ApiResult<CookieJar> {
     // Only a right code uses the step up, so they may try again until its time is over.
-    let Some(Step::Code { person }) = step::find(&db, &jar, &client).await? else {
+    let Some(Step::Code { person, password }) = step::find(&db, &jar, &client).await? else {
         return Err(step::too_late());
     };
     limits.one_more_code(person)?;
-    if !is_right(&db, &vault, person, &typed.code).await? {
+    // All in one, so nobody loses a recovery code without getting in.
+    let mut tx = db.begin().await?;
+    people::lock(&mut *tx, person).await?;
+    if !is_right(&mut tx, &vault, person, &typed.code).await? {
         // Worth a line of its own: whoever this is, they know the password.
         let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
-        actions::add(&db, who, actions::What::LoginFailed, json!({ "code": true })).await?;
+        actions::add(&mut *tx, who, actions::What::LoginFailed, json!({ "code": true })).await?;
+        tx.commit().await?;
         return Err(ApiError::forbidden("This code is wrong, or it was used before."));
     }
-    let (jar, _) = step::take(&db, jar, &client).await?;
-    log_in(&db, jar, &client, person, sessions::Method::Password, true).await
+    let (jar, Some(_)) = step::take(&mut *tx, jar, &client).await? else {
+        return Err(step::too_late());
+    };
+    log_in(tx, jar, &client, person, Proof::Password { hash: password, with_code: true }).await
 }
 
-async fn is_right(db: &Db, vault: &Vault, person: Uuid, typed: &str) -> ApiResult<bool> {
+async fn is_right(
+    db: &mut PgConnection,
+    vault: &Vault,
+    person: Uuid,
+    typed: &str,
+) -> ApiResult<bool> {
     let typed = key::typed(typed);
-    let locked = codes::secret(db, person).await?;
+    let locked = codes::secret(&mut *db, person).await?;
     let is_on = locked.is_some();
     let secret = locked.and_then(|locked| vault.unlock(&place(person), &locked));
     if is_on && secret.is_none() {

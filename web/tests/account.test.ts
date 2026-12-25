@@ -16,7 +16,10 @@ test("a finger is enough to log in", async ({ browser }) => {
   await page.goto("/settings");
   await expect(page.getByText("Used this minute")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
+  await checkScreen(page);
+  await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
   await expect(page.getByText(/^Passkey, /)).toBeHidden();
+  await expect(page.locator("#content"), "the button is gone").toBeFocused();
 
   // The browser still offers it, but Raff does not know it any more.
   await page.getByRole("button", { name: "Log out", exact: true }).click();
@@ -42,7 +45,7 @@ test("6-digit codes, and what happens without the phone", async ({ browser }) =>
   const recovery = (await dialog.getByLabel("Recovery codes").last().textContent())!.trim();
   expect(recovery.split("\n")).toHaveLength(10);
   await dialog.getByRole("button", { name: "I saved them" }).click();
-  await expect(page.getByText("On. 10 recovery codes left.")).toBeVisible();
+  await expect(page.getByText("On. Recovery codes left: 10.")).toBeVisible();
 
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await logIn(page, { email });
@@ -60,8 +63,9 @@ test("6-digit codes, and what happens without the phone", async ({ browser }) =>
   await logIn(laptop, { email });
   await laptop.getByLabel("6-digit code").fill(recovery.split("\n")[0]!);
   await laptop.getByRole("button", { name: "Log in" }).click();
-  await expect(laptop.getByText("On. 9 recovery codes left.")).toBeVisible();
+  await expect(laptop.getByText("On. Recovery codes left: 9.")).toBeVisible();
   await laptop.getByRole("button", { name: "Turn off" }).click();
+  await laptop.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
   await expect(laptop.getByRole("button", { name: "Turn on" })).toBeVisible();
 });
 
@@ -97,22 +101,14 @@ test("a lost device is logged out from here", async ({ browser }) => {
 
   await page.goto("/settings");
   const line = page.getByRole("listitem").filter({ hasText: /Used .* · 198\.18\./ });
-  // The line goes at once. If the server says no, it comes back and tells why.
-  const { promise: waiting, resolve: refuse } = Promise.withResolvers<void>();
-  await page.route("/api/devices/*", async (route) => {
-    await waiting;
-    await route.fulfill({ status: 500, json: {} });
-  });
+  // It is only gone from the list when it is really logged out.
+  await expect(line).toBeVisible();
+  await page.context().setOffline(true);
+  await line.getByRole("button", { name: "Log out" }).click();
+  await expect(line).toContainText("Raff does not answer");
+  await page.context().setOffline(false);
   await line.getByRole("button", { name: "Log out" }).click();
   await expect(line).toBeHidden();
-  refuse();
-  await expect(line).toContainText("a problem on the server");
-
-  await page.unroute("/api/devices/*");
-  const done = page.waitForResponse("/api/devices/*");
-  await line.getByRole("button", { name: "Log out" }).click();
-  await expect(line).toBeHidden();
-  await done;
   // Whatever it does next, it is out.
   await lost.getByRole("button", { name: "Turn on" }).click();
   await expect(lost).toHaveURL(/\/login/);

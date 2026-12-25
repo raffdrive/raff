@@ -33,6 +33,8 @@ pub struct Oidc {
 pub struct Trip {
     /// When they left, in seconds since 1970.
     started: i64,
+    /// We asked for a new login, even if the SSO still knows them.
+    again: bool,
     nonce: Nonce,
     verifier: PkceCodeVerifier,
 }
@@ -43,8 +45,8 @@ pub struct Visitor {
     pub subject: String,
     pub name: Option<String>,
     pub email: Option<String>,
-    /// They really logged in at the SSO, and it did not just remember them. An SSO that does not say
-    /// when that was gets our trust: it is the one who decides here.
+    /// They really logged in at the SSO, and it did not just remember them. If it does not say when
+    /// that was, it still has to do what we asked for.
     pub just_proved_it: bool,
 }
 
@@ -124,7 +126,7 @@ impl Oidc {
             request = request.add_prompt(CoreAuthPrompt::Login).set_max_age(Duration::ZERO);
         }
         let (url, _, nonce) = request.url();
-        Ok((url.into(), Trip { started: now(), nonce, verifier }))
+        Ok((url.into(), Trip { started: now(), again, nonce, verifier }))
     }
 
     /// Trades the code they brought back for who they are. The library checks who signed the answer,
@@ -163,7 +165,9 @@ impl Oidc {
             name: name.map(|name| name.to_string()),
             // Without this, somebody could type the email of their boss at the SSO.
             email: email.filter(|_| is_checked != Some(false)).map(|email| email.to_string()),
-            just_proved_it: claims.auth_time().is_none_or(|at| at.timestamp() > trip.started - 60),
+            just_proved_it: claims
+                .auth_time()
+                .map_or(trip.again, |at| at.timestamp() > trip.started - 60),
         })
     }
 }

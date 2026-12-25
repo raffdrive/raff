@@ -25,7 +25,7 @@
       bind:value
       aria-describedby={hint ? `${id}-hint` : undefined}
       class={[
-        "h-11.5 w-full rounded-control border border-field bg-paper px-3 text-name caret-accent",
+        "h-11.5 w-full rounded-control border border-field bg-paper px-3 text-name caret-accent max-tablet:text-[1rem]",
         type === "password" && "pe-12",
       ]}
       {...rest}

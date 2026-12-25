@@ -1,7 +1,11 @@
+use std::net::Ipv6Addr;
+use std::time::Duration;
+
 use axkit::axum::http::StatusCode;
 use serde_json::{Value, json};
+use tokio::{task::JoinSet, time::sleep};
 
-use crate::browser::{Browser, CODE, PASSWORD, raff, sam};
+use crate::browser::{Browser, CODE, PASSWORD, raff, owner, sam};
 
 async fn log_in(browser: &mut Browser, email: &str, password: &str) -> (StatusCode, Value) {
     browser.send("POST", "/api/login", json!({ "email": email, "password": password })).await
@@ -102,6 +106,43 @@ async fn many_tries_are_slowed_down_but_nobody_else_is_locked_out() {
     let mut owner = Browser::new(&raff);
     owner.peer = [198, 51, 100, 9].into();
     assert_eq!(log_in(&mut owner, "sam@example.com", PASSWORD).await.0, StatusCode::OK);
+
+    // All networks of one IPv6 connection are one address.
+    for (net, expected) in [(1, StatusCode::FORBIDDEN), (2, StatusCode::TOO_MANY_REQUESTS)] {
+        thief.peer = Ipv6Addr::new(0x2001, 0xdb8, 0, net, 0, 0, 0, 1).into();
+        for _ in 0..10 {
+            let (status, _) = log_in(&mut thief, "sam@example.com", "a wrong password").await;
+            assert_eq!(status, expected);
+        }
+    }
+}
+
+/// Checking a password takes a moment, and the thief sends theirs right before it changes.
+#[tokio::test]
+async fn a_login_with_the_old_password_does_not_survive_its_change() {
+    let (raff, _db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let (mut old, mut new) = (PASSWORD, "a whole new password");
+    for round in 0..8 {
+        let mut thieves = JoinSet::new();
+        for number in 0..6 {
+            let mut thief = Browser::new(&raff);
+            thief.peer = [198, 51, round, number].into();
+            thieves.spawn(async move {
+                sleep(Duration::from_millis(12 * u64::from(number))).await;
+                log_in(&mut thief, "sam@example.com", old).await;
+                thief
+            });
+        }
+        sam.peer = [203, 0, 113, round].into();
+        let change = json!({ "old": old, "new": new });
+        let (status, _) = sam.send("PUT", "/api/me/password", change).await;
+        assert_eq!(status, StatusCode::NO_CONTENT);
+        for mut thief in thieves.join_all().await {
+            assert_eq!(me(&mut thief).await, Value::Null, "round {round}");
+        }
+        (old, new) = (new, old);
+    }
 }
 
 #[tokio::test]

@@ -6,8 +6,9 @@ import {
   savePasskey,
 } from "#lib/api/index.ts";
 
-/** Browsers offer passkeys only over https, and on this very computer. */
-export const passkeysWork = () => "PublicKeyCredential" in window;
+/** Browsers offer passkeys only over https, and on this very computer. Older ones lack a part. */
+export const passkeysWork = () =>
+  "parseRequestOptionsFromJSON" in (window.PublicKeyCredential ?? {});
 
 /** Makes a passkey on this device, or on a phone or security key that the browser offers. */
 export async function addPasskey() {

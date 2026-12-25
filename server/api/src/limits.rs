@@ -19,6 +19,9 @@ struct Inner {
     together: DefaultKeyedRateLimiter<u64>,
     /// One address, maybe a whole office behind it: 100 tries, then one every second.
     address: DefaultKeyedRateLimiter<u64>,
+    /// The same without anything to guess, such as opening an invitation: 1000, then 10 every
+    /// second. A whole company may do that on the same morning.
+    visits: DefaultKeyedRateLimiter<u64>,
     /// One account from anywhere: 100 tries, then one every 10 seconds. Higher than the first, so a
     /// stranger cannot easily lock somebody out.
     anywhere: DefaultKeyedRateLimiter<u64>,
@@ -31,36 +34,38 @@ impl Default for Limits {
     fn default() -> Self {
         Self(Arc::new(Inner {
             hasher: RandomState::new(),
-            together: limiter(10, 30),
-            address: limiter(100, 1),
-            anywhere: limiter(100, 10),
-            codes: limiter(10, 300),
+            together: limiter(10, Duration::from_secs(30)),
+            address: limiter(100, Duration::from_secs(1)),
+            visits: limiter(1000, Duration::from_millis(100)),
+            anywhere: limiter(100, Duration::from_secs(10)),
+            codes: limiter(10, Duration::from_mins(5)),
         }))
     }
 }
 
-fn limiter(tries: u32, then_every_seconds: u64) -> DefaultKeyedRateLimiter<u64> {
+fn limiter(tries: u32, then_every: Duration) -> DefaultKeyedRateLimiter<u64> {
     let tries = NonZeroU32::new(tries).unwrap_or(NonZeroU32::MIN);
-    let quota = Quota::with_period(Duration::from_secs(then_every_seconds));
+    let quota = Quota::with_period(then_every);
     RateLimiter::keyed(quota.unwrap_or(Quota::per_second(tries)).allow_burst(tries))
 }
 
 impl Limits {
     /// Ask before every try. `what` is what they try to open, such as "login sam@example.com". It
     /// may be something that does not exist.
-    pub fn one_more_try(&self, ip: IpAddr, what: Option<&str>) -> ApiResult<()> {
-        let Inner { hasher, together, address, anywhere, codes: _ } = &*self.0;
-        if together.len() + anywhere.len() > 100_000 {
-            self.tidy(); // somebody uses many addresses, so do not wait for the next hour
-        }
+    pub fn one_more_try(&self, ip: IpAddr, what: &str) -> ApiResult<()> {
+        let Inner { hasher, together, address, anywhere, .. } = &*self.0;
         let ip = network(ip);
         // Fingerprints instead of the texts, so long texts do not fill the memory.
         let allowed = address.check_key(&hasher.hash_one(ip)).is_ok()
-            && what.is_none_or(|what| {
-                together.check_key(&hasher.hash_one((ip, what))).is_ok()
-                    && anywhere.check_key(&hasher.hash_one(what)).is_ok()
-            });
+            && together.check_key(&hasher.hash_one((ip, what))).is_ok()
+            && anywhere.check_key(&hasher.hash_one(what)).is_ok();
         allowed.then_some(()).ok_or_else(too_many)
+    }
+
+    /// Ask before everything else that a stranger can do and that costs us something.
+    pub fn one_more_visit(&self, ip: IpAddr) -> ApiResult<()> {
+        let ip = self.0.hasher.hash_one(network(ip));
+        self.0.visits.check_key(&ip).map_err(|_| too_many())
     }
 
     /// Ask before every 6-digit code.
@@ -71,7 +76,8 @@ impl Limits {
 
     /// Forgets everybody who has all tries back.
     pub fn tidy(&self) {
-        for limiter in [&self.0.together, &self.0.address, &self.0.anywhere, &self.0.codes] {
+        let Inner { hasher: _, together, address, visits, anywhere, codes } = &*self.0;
+        for limiter in [together, address, visits, anywhere, codes] {
             limiter.retain_recent();
             limiter.shrink_to_fit();
         }
@@ -82,10 +88,24 @@ fn too_many() -> ApiError {
     ApiError::new(StatusCode::TOO_MANY_REQUESTS, "Too many tries. Please wait a few minutes.")
 }
 
-/// With IPv6 everybody has a whole network of addresses, so the network counts as one.
+/// With IPv6 one connection often has 256 networks, and a free tunnel 65536. They count as one.
 fn network(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,
-        IpAddr::V6(v6) => IpAddr::V6((v6.to_bits() >> 64 << 64).into()),
+        IpAddr::V6(v6) => IpAddr::V6((v6.to_bits() >> 80 << 80).into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_whole_company_comes_on_its_first_day() {
+        let (limits, office) = (Limits::default(), [203, 0, 113, 7].into());
+        let let_in = (0..1100).filter(|_| limits.one_more_visit(office).is_ok()).count();
+        assert!((1000..1010).contains(&let_in), "{let_in}");
+        assert!(limits.one_more_visit([203, 0, 113, 8].into()).is_ok(), "somebody else");
+        assert!(limits.one_more_try(office, "login sam").is_ok(), "a password is another matter");
     }
 }

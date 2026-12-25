@@ -3,10 +3,13 @@
   import { m } from "#lib/paraglide/messages.js";
 
   let { rows, children }: { rows?: number; children?: Snippet } = $props();
+
+  // The first moment of the app has bones already, see app.html. These go on without a pause.
+  const isFirst = !!document.getElementById("frame");
 </script>
 
 <!-- What is still on its way, in the shape it will have. Without a shape of its own: lines of a list. -->
-<div class="bones" role="status" aria-label={m.loading()}>
+<div class={isFirst ? "bones-now" : "bones"} role="status" aria-label={m.loading()}>
   {#if children}
     {@render children()}
   {:else}

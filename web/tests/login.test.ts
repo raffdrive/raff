@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { checkScreen, expectTrouble, logIn } from "./screens.ts";
+import { checkScreen, expectTrouble, logIn, newPerson } from "./screens.ts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -44,4 +44,32 @@ test("an address that does not exist", async ({ page }) => {
   await page.goto("/nothing/here");
   await expect(page.getByRole("heading", { name: "There is nothing here" })).toBeVisible();
   await checkScreen(page);
+});
+
+test("an old page out of the memory of the browser is loaded anew", async ({ browser }) => {
+  // Back after a log-out would show the person again. The small browser of the tests has no such
+  // memory, so it only hears what a real one says.
+  const { page } = await newPerson(browser);
+  await page.context().clearCookies();
+  await page.evaluate(() => {
+    const shown = new PageTransitionEvent("pageshow", { persisted: true });
+    setTimeout(() => window.dispatchEvent(shown)); // later, because the page is gone right after it
+  });
+  await expect(page).toHaveURL(/\/login/);
+});
+
+test("somebody else logs in, in another tab", async ({ browser }) => {
+  const { page, email } = await newPerson(browser);
+  await page.goto("/settings");
+  await expect(page.getByText(email)).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/settings");
+  await other.getByRole("button", { name: "Log out", exact: true }).click();
+  await expect(other).toHaveURL("/login");
+  await logIn(other);
+  await expect(other).toHaveURL("/");
+  // Somebody looks at the first tab again.
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByText("sam@example.com")).toBeVisible();
+  await expect(page.getByText(email)).toBeHidden();
 });

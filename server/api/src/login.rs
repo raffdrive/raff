@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Admin, Client, LoggedIn, log_in, renew};
+use crate::device::{Admin, Client, LoggedIn, Proof, log_in, renew};
 use crate::limits::Limits;
 use crate::step::{self, Step};
 
@@ -125,7 +125,7 @@ async fn setup(
     jar: CookieJar,
     Json(new): Json<Setup>,
 ) -> ApiResult<CookieJar> {
-    limits.one_more_try(client.ip, None)?;
+    limits.one_more_try(client.ip, "setup")?;
     if !code.is(&new.code) {
         return Err(ApiError::forbidden("This is not the code from the log."));
     }
@@ -142,8 +142,8 @@ async fn setup(
     people::change_password(&mut *tx, person, None, &hash).await?;
     let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
     actions::add(&mut *tx, who, actions::What::Setup, json!({})).await?;
-    tx.commit().await?;
-    log_in(&db, jar, &client, person, sessions::Method::Password, true).await
+    let proof = Proof::Password { hash: key::fingerprint(&hash), with_code: false };
+    log_in(tx, jar, &client, person, proof).await
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -169,20 +169,24 @@ async fn login(
     Json(login): Json<Login>,
 ) -> ApiResult<(CookieJar, Json<HalfWay>)> {
     let email = login.email.trim().to_lowercase();
-    limits.one_more_try(client.ip, Some(&format!("login {email}")))?;
+    limits.one_more_try(client.ip, &format!("login {email}"))?;
     let found = match checked_email(&email) {
         Ok(email) => people::login(&db, email).await?,
         Err(_) => None,
     };
     let needs_code = found.as_ref().is_some_and(|f| f.has_codes);
     let (person, hash) = found.map(|f| (f.person, f.password_hash)).unzip();
-    let is_right = password::is_right(login.password, hash.flatten()).await.ok_or_else(busy)?;
+    let hash = hash.flatten();
+    let password = key::fingerprint(hash.as_deref().unwrap_or_default());
+    let is_right = password::is_right(login.password, hash).await.ok_or_else(busy)?;
     match person {
         Some(person) if is_right => {
             let jar = if needs_code {
-                step::start(&db, jar, &client, key::new()?, Step::Code { person }).await?
+                let step = Step::Code { person, password };
+                step::start(&db, jar, &client, key::new()?, step).await?
             } else {
-                log_in(&db, jar, &client, person, sessions::Method::Password, true).await?
+                let proof = Proof::Password { hash: password, with_code: false };
+                log_in(db.begin().await?, jar, &client, person, proof).await?
             };
             Ok((jar, Json(HalfWay { needs_code })))
         }
@@ -217,7 +221,7 @@ async fn change_password(
     Json(passwords): Json<NewPassword>,
 ) -> ApiResult<StatusCode> {
     let person = me.session.person;
-    limits.one_more_try(me.client.ip, Some(&format!("password {person}")))?;
+    limits.one_more_try(me.client.ip, &format!("password {person}"))?;
     let old = people::password_hash(&db, person).await?;
     if old.is_none() {
         me.must_be_confirmed()?;
@@ -226,13 +230,13 @@ async fn change_password(
     }
     let new = new_password(passwords.new).await?;
 
-    // Checking took a moment. If the device or the old password is gone by now, nothing changes.
+    // Checking took a moment. If the old password is gone by now, nothing changes.
     let mut tx = db.begin().await?;
-    if !people::change_password(&mut *tx, person, old.as_deref(), &new).await?
-        || !sessions::confirm(&mut *tx, me.session.id).await?
-    {
-        return Err(ApiError::conflict("Something else changed just now. Please try again."));
+    me.lock(&mut tx).await?;
+    if !people::change_password(&mut *tx, person, old.as_deref(), &new).await? {
+        return Err(ApiError::conflict("Your password was changed just now. Please try again."));
     }
+    sessions::confirm(&mut *tx, me.session.id).await?;
     sessions::end_others(&mut *tx, person, me.session.id).await?;
     actions::add(&mut *tx, me.who(), actions::What::PasswordChanged, json!({})).await?;
     tx.commit().await?;
@@ -278,7 +282,7 @@ async fn confirm(
     Json(Confirm { password }): Json<Confirm>,
 ) -> ApiResult<StatusCode> {
     let person = me.session.person;
-    limits.one_more_try(me.client.ip, Some(&format!("password {person}")))?;
+    limits.one_more_try(me.client.ip, &format!("password {person}"))?;
     let hash = people::password_hash(&db, person).await?;
     if !password::is_right(password, hash).await.ok_or_else(busy)? {
         return Err(ApiError::forbidden("The password is wrong."));

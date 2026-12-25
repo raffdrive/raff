@@ -1,8 +1,12 @@
+use std::time::Duration;
+
 use axkit::axum::Router;
 use axkit::axum::http::StatusCode;
 use raff_core::key::fingerprint;
-use raff_db::{Db, login_steps, sessions};
-use serde_json::{Value, json};
+use raff_db::testing::run;
+use raff_db::{Db, login_steps, people, sessions};
+use serde_json::{Value, from_value, json};
+use tokio::time::sleep;
 use uuid::Uuid;
 
 use crate::browser::{Browser, PASSWORD, raff, owner, person};
@@ -105,9 +109,11 @@ async fn an_email_that_nobody_checked_does_not_count() {
 async fn an_sso_that_only_remembers_somebody_is_not_a_proof() {
     let (raff, _db, sso, _owner, id) = with_sso().await;
     let mut ida = Browser::new(&raff);
+    let now = time::OffsetDateTime::now_utc().unix_timestamp();
     for (auth_time, expected) in [
-        (1_700_000_000, StatusCode::PRECONDITION_REQUIRED),
-        (time::OffsetDateTime::now_utc().unix_timestamp(), StatusCode::CONFLICT), // no password
+        (json!(1_700_000_000), StatusCode::PRECONDITION_REQUIRED),
+        (json!(null), StatusCode::PRECONDITION_REQUIRED), // it does not say when that was
+        (json!(now), StatusCode::CONFLICT),               // but there is no password
     ] {
         let question = leave(&mut ida, &id, "logIn").await;
         let query = sso.log_in(&question, "ida", json!({ "auth_time": auth_time }));
@@ -158,7 +164,7 @@ async fn a_login_works_once_in_the_same_browser_and_in_time() {
     assert_eq!(come_back(&mut ida, &query).await, format!("{AWAY}TooLate"), "a second time");
 
     login_steps::start(&db, &fingerprint("old"), json!({ "never": "read" })).await.unwrap();
-    raff_db::testing::run(&db, "update login_steps set expires_at = now()").await;
+    run(&db, "update login_steps set expires_at = now()").await;
     let old = login_steps::take::<Value>(&db, &fingerprint("old")).await.unwrap();
     assert_eq!(old, None);
     raff_db::keep_house(&db).await.unwrap();
@@ -221,10 +227,16 @@ async fn only_invited_people_if_the_admin_wants_that() {
     let no = round_trip(&mut leo, &sso, &id, "logIn", "leo").await;
     assert_eq!(no, format!("{AWAY}NotInvited"));
 
-    raff_db::testing::run(&db, "update people set disabled_at = now() where name = 'ida'").await;
+    run(&db, "update people set disabled_at = now() where name = 'ida'").await;
     assert_eq!(me(&mut ida).await, Value::Null);
     let no = round_trip(&mut ida, &sso, &id, "logIn", "ida").await;
     assert_eq!(no, format!("{AWAY}Refused"), "switched off");
+
+    // Not as somebody new either, with another account at the SSO but the same email.
+    save(&mut owner, &sso, json!({})).await;
+    let question = leave(&mut leo, &id, "logIn").await;
+    let query = sso.log_in(&question, "ida at work", json!({ "email": "IDA@example.com" }));
+    assert_eq!(come_back(&mut leo, &query).await, format!("{AWAY}Refused"));
 }
 
 #[tokio::test]
@@ -266,7 +278,7 @@ async fn proving_again_who_i_am() {
     let (_raff, db, sso, mut owner, id) = with_sso().await;
     round_trip(&mut owner, &sso, &id, "connect", "sam").await;
     let forget = "update sessions set confirmed_at = now() - interval '11 minutes'";
-    raff_db::testing::run(&db, forget).await;
+    run(&db, forget).await;
     let address = "/api/admin/address";
     let refused = StatusCode::PRECONDITION_REQUIRED;
     assert_eq!(owner.send("PUT", address, Value::Null).await.0, refused);
@@ -284,7 +296,7 @@ async fn proving_again_who_i_am() {
     assert_eq!(round_trip(&mut owner, &sso, &id, "confirm", "sam").await, "/photos");
     assert_eq!(owner.send("PUT", address, Value::Null).await.0, StatusCode::NO_CONTENT);
 
-    raff_db::testing::run(&db, forget).await;
+    run(&db, forget).await;
     let password = |password| json!({ "password": password });
     let wrong = owner.send("POST", "/api/confirm", password("not it")).await.0;
     assert_eq!(wrong, StatusCode::FORBIDDEN);
@@ -352,9 +364,41 @@ async fn admins_look_after_it() {
 }
 
 #[tokio::test]
+async fn an_sso_changes_while_somebody_is_on_the_way_back() {
+    let (raff, _db, sso, mut owner, id) = with_sso().await;
+    for (change, problem) in [("newPeople", "NotInvited"), ("isOn", "Refused")] {
+        let mut ida = Browser::new(&raff);
+        let question = leave(&mut ida, &id, "logIn").await;
+        let query = sso.log_in(&question, "ida", json!({}));
+        let slow = sso.slow.lock().await;
+        let ida = tokio::spawn(async move { come_back(&mut ida, &query).await });
+        sleep(Duration::from_millis(200)).await; // now Raff waits for the SSO
+        save(&mut owner, &sso, json!({ change: false })).await;
+        drop(slow);
+        assert_eq!(ida.await.unwrap(), format!("{AWAY}{problem}"));
+    }
+}
+
+#[tokio::test]
+async fn whoever_is_no_admin_any_more_saves_nothing() {
+    let (raff, db, sso, ..) = with_sso().await;
+    let ida = person(&db, "ida").await;
+    run(&db, "update people set is_admin = true").await;
+    let mut phone = Browser::logged_in(&raff, &db, ida).await;
+    let mut tx = db.begin().await.unwrap();
+    people::lock(&mut *tx, ida).await.unwrap();
+    let change = json!({ "name": "Mine", "issuer": sso.address, "clientId": "me", "newPeople": true, "isOn": true });
+    let phone = tokio::spawn(async move { phone.send("PUT", "/api/admin/sso", change).await.0 });
+    sleep(Duration::from_millis(200)).await; // Raff asked the SSO, and now it waits for us
+    people::change(&mut *tx, ida, &from_value(json!({ "isAdmin": false })).unwrap()).await.unwrap();
+    tx.commit().await.unwrap();
+    assert_eq!(phone.await.unwrap(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
 async fn a_silent_sso_disturbs_nobody() {
     let (raff, db, _sso, mut owner, id) = with_sso().await;
-    raff_db::testing::run(&db, "update sso_providers set issuer = 'http://127.0.0.1:1'").await;
+    run(&db, "update sso_providers set issuer = 'http://127.0.0.1:1'").await;
     let mut ida = Browser::new(&raff);
     let start = format!("/api/sso/{id}/start");
     let (status, answer) = ida.send("POST", &start, json!({ "why": "logIn", "to": "/" })).await;

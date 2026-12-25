@@ -209,15 +209,16 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "axkit"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33adf562ea459fae14df664389e6c87ef08d21a487c7e256090e30ecf6f670e0"
+checksum = "244e584ca962a2333f2a39e90f4799481f3293a5a81409066c596096d5d8f6fd"
 dependencies = [
  "axkit-macros",
  "axum",
  "axum-extra",
  "config",
  "dotenvy",
+ "hyper-util",
  "inventory",
  "jsonschema",
  "scalar_api_reference",
@@ -225,6 +226,7 @@ dependencies = [
  "serde_json",
  "tokio",
  "tokio-util",
+ "tower",
  "tower-http 0.7.1",
  "tracing",
  "tracing-subscriber",
@@ -234,9 +236,9 @@ dependencies = [
 
 [[package]]
 name = "axkit-macros"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3d9b9155fe06d2ded416d2c5c2a3ad9f98ce269c9686d6e1aec87744b944d3c0"
+checksum = "da6cbda0b05127d4791498900772287382ee14a24e7fb374ec5594006a24885b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1111,7 +1113,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -2830,7 +2832,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4662,7 +4664,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]

@@ -5,12 +5,12 @@ use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::key;
 use raff_db::people::{Change, Changed, Person};
-use raff_db::{Db, PgConnection, actions, codes, invitations, people, sessions};
+use raff_db::{Db, PgConnection, actions, invitations, people, sessions};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Admin, Client, log_in};
+use crate::device::{Admin, Client, Proof, log_in};
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name, new_password};
 
@@ -76,7 +76,7 @@ async fn invite_again(
 ) -> ApiResult<Json<Link>> {
     me.must_be_confirmed()?;
     let mut tx = db.begin().await?;
-    if !people::is_on(&mut *tx, person).await? {
+    if !people::lock(&mut *tx, person).await? {
         return Err(ApiError::not_found("This person does not exist, or is switched off."));
     }
     let detail = json!({ "person": person });
@@ -95,13 +95,14 @@ async fn make_link(tx: &mut PgConnection, person: Uuid) -> ApiResult<String> {
 
 /// `raff link <email>` on the server itself, without a login.
 pub async fn link_for(db: &Db, email: &str) -> ApiResult<String> {
-    let found = people::login(db, email).await?;
-    let found = found.ok_or_else(|| ApiError::not_found("Nobody can log in with this email."))?;
+    let nobody = || ApiError::not_found("Nobody can log in with this email.");
+    let person = people::login(db, email).await?.ok_or_else(nobody)?.person;
     let mut tx = db.begin().await?;
+    people::lock(&mut *tx, person).await?.then_some(()).ok_or_else(nobody)?;
     let who = actions::Who { person: None, session: None, ip: None };
-    let detail = json!({ "person": found.person, "on": "the server" });
+    let detail = json!({ "person": person, "on": "the server" });
     actions::add(&mut *tx, who, actions::What::PersonInvited, detail).await?;
-    let link = make_link(&mut tx, found.person).await?;
+    let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
     Ok(link)
 }
@@ -119,21 +120,24 @@ async fn change_person(
     Json(mut new): Json<Change>,
 ) -> ApiResult<StatusCode> {
     me.must_be_confirmed()?;
-    new.name = checked_name(&new.name)?.into();
-    new.email = checked_email(&new.email)?.into();
-    if person == me.session.person && (!new.is_admin || new.is_off) {
+    if let Some(name) = &mut new.name {
+        *name = checked_name(name)?.into();
+    }
+    if let Some(email) = &mut new.email {
+        *email = checked_email(email)?.into();
+    }
+    let is_off = new.is_off == Some(true);
+    if person == me.session.person && (is_off || new.is_admin == Some(false)) {
         return Err(ApiError::conflict("Another admin has to do this for you."));
     }
     let mut tx = db.begin().await?;
-    if !people::lock_admins(&mut *tx).await?.contains(&me.session.person) {
-        return Err(ApiError::forbidden("Only an admin can do this."));
-    }
+    me.lock_as_admin(&mut tx).await?;
     match people::change(&mut *tx, person, &new).await? {
         Changed::Yes => {}
         Changed::NoSuchPerson => return Err(ApiError::not_found("This person does not exist.")),
         Changed::EmailTaken => return Err(taken()),
     }
-    if new.is_off {
+    if is_off {
         invitations::remove(&mut *tx, person).await?;
         sessions::end_all(&mut *tx, person).await?;
     }
@@ -167,7 +171,7 @@ async fn invited(
     client: Client,
     Json(Key { key }): Json<Key>,
 ) -> ApiResult<Json<Invited>> {
-    limits.one_more_try(client.ip, None)?;
+    limits.one_more_visit(client.ip)?;
     let invited = invitations::find(&db, &key::fingerprint(&key)).await?.ok_or_else(no_link)?;
     Ok(Json(Invited { name: invited.name, email: invited.email }))
 }
@@ -180,7 +184,8 @@ struct Accept {
 }
 
 /// Uses a link up, for a password or for an SSO. Whoever has a link may have lost everything else,
-/// so the 6-digit codes are off afterwards and all devices are logged out. False if it is too late.
+/// maybe to a thief. So nothing from before lets anybody in: no password, code, passkey, SSO or
+/// device. The caller adds the new way in. False if it is too late.
 pub async fn use_link(
     tx: &mut PgConnection,
     key: &[u8],
@@ -188,10 +193,10 @@ pub async fn use_link(
     client: &Client,
     with: &str,
 ) -> ApiResult<bool> {
-    if !people::is_on(&mut *tx, person).await? || !invitations::use_up(&mut *tx, key).await? {
+    if !people::lock(&mut *tx, person).await? || !invitations::use_up(&mut *tx, key).await? {
         return Ok(false);
     }
-    codes::turn_off(tx, person).await?;
+    people::forget_ways_in(&mut *tx, person).await?;
     sessions::end_all(&mut *tx, person).await?;
     let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
     let detail = json!({ "with": with });
@@ -208,7 +213,7 @@ async fn accept(
     jar: CookieJar,
     Json(Accept { key, password }): Json<Accept>,
 ) -> ApiResult<CookieJar> {
-    limits.one_more_try(client.ip, None)?;
+    limits.one_more_visit(client.ip)?;
     let key = key::fingerprint(&key);
     let person = invitations::find(&db, &key).await?.ok_or_else(no_link)?.person;
     let new = new_password(password).await?;
@@ -216,7 +221,7 @@ async fn accept(
     if !use_link(&mut tx, &key, person, &client, "password").await? {
         return Err(no_link());
     }
-    people::set_password(&mut *tx, person, &new).await?;
-    tx.commit().await?;
-    log_in(&db, jar, &client, person, sessions::Method::Password, true).await
+    people::change_password(&mut *tx, person, None, &new).await?;
+    let proof = Proof::Password { hash: key::fingerprint(&new), with_code: false };
+    log_in(tx, jar, &client, person, proof).await
 }

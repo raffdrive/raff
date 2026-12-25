@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { page } from "$app/state";
+  import { m } from "#lib/paraglide/messages.js";
+
   let { text }: { text: string } = $props();
 </script>
 
@@ -12,3 +15,7 @@
 >
   {text}
 </h1>
+<!-- Back from the SSO, where they proved who they are. What they wanted to do is not done yet. -->
+{#if page.url.searchParams.has("proved")}
+  <p role="status" class="mt-4 max-w-160 rounded-control bg-panel p-3">{m.prove_done()}</p>
+{/if}

@@ -4,12 +4,11 @@ use std::net::{IpAddr, SocketAddr};
 use axkit::axum::Router;
 use axkit::axum::body::{Body, to_bytes};
 use axkit::axum::extract::ConnectInfo;
-use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
-use axum_extra::extract::cookie::CookieJar;
-use raff_api::device::{Client, Proxies, log_in};
+use axkit::axum::http::{Request, StatusCode, header};
+use raff_api::device::Proxies;
 use raff_api::login::SetupCode;
-use raff_core::vault::Vault;
-use raff_db::{Db, sessions::Method, testing};
+use raff_core::{key, vault::Vault};
+use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -74,16 +73,19 @@ impl Browser {
     /// Logs in without asking for a password.
     pub async fn logged_in(raff: &Router, db: &Db, person: Uuid) -> Self {
         let mut browser = Self::new(raff);
-        let client = Client {
+        let key = key::new().unwrap();
+        let new = sessions::New {
+            person,
+            key_hash: &key::fingerprint(&key),
+            kind: sessions::Kind::Web,
+            method: sessions::Method::Password,
+            is_fresh: true,
+            name: "Firefox on Windows",
+            user_agent: "",
             ip: browser.peer,
-            user_agent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0".into(),
-            https: true,
-            origin: None,
         };
-        let jar = CookieJar::from_headers(&HeaderMap::new());
-        let jar = log_in(db, jar, &client, person, Method::Password, true).await.unwrap();
-        let cookie = jar.iter().next().unwrap();
-        browser.cookies.insert(cookie.name().into(), cookie.value().into());
+        sessions::start(db, new).await.unwrap();
+        browser.cookies.insert("__Host-raff".into(), key);
         browser
     }
 
@@ -107,7 +109,7 @@ impl Browser {
             request = request.header("sec-fetch-site", "same-origin");
         }
         if let Some(ip) = self.forwarded_for {
-            request = request.header("x-forwarded-for", ip);
+            request = request.header("x-forwarded-for", ip.as_bytes());
         }
         let body = if body.is_null() {
             Body::empty()

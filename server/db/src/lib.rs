@@ -6,6 +6,9 @@ use sqlx::migrate::Migrator;
 use sqlx::postgres::PgPoolOptions;
 pub use sqlx::{Error, PgConnection, PgExecutor, PgPool as Db};
 
+/// Several changes that happen together or not at all.
+pub type Tx = sqlx::Transaction<'static, sqlx::Postgres>;
+
 pub mod actions;
 pub mod codes;
 pub mod invitations;

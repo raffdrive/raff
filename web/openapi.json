@@ -42,27 +42,33 @@
         "type": "object"
       },
       "Change": {
-        "description": "What an admin can change about somebody.",
+        "description": "What an admin changes about somebody. What is missing stays as it is, even if another admin\nchanged it a moment ago.",
         "properties": {
           "email": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "isAdmin": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "isOff": {
-            "type": "boolean"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "name": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "required": [
-          "name",
-          "email",
-          "isAdmin",
-          "isOff"
-        ],
         "type": "object"
       },
       "Confirm": {

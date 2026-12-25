@@ -22,8 +22,10 @@
 </script>
 
 <Section title={m.address()} text={m.address_text()}>
-  <Loaded query={address}>
-    {#snippet shape()}<span class="bone my-1 h-3.5 w-64 max-w-full"></span>{/snippet}
+  <Loaded name="address" query={address}>
+    {#snippet shape()}
+      <div class="py-1"><span class="bone h-3.25 w-64 max-w-full"></span></div>
+    {/snippet}
     {#snippet children({ address })}
       <p class="text-name font-medium wrap-anywhere">{address}</p>
       {#if address !== location.origin}
@@ -38,7 +40,7 @@
 </Section>
 
 <Section title={m.sso()} text={m.sso_text()}>
-  <Loaded query={all}>
+  <Loaded name="sso" query={all}>
     {#snippet children(all)}
       <ul>
         {#each all as sso (sso.id)}

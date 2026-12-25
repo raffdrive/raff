@@ -6,18 +6,24 @@
   let { text, label }: { text: string; label: string } = $props();
 
   let copied = $state(false);
+  let shown: HTMLElement;
 
   async function copy() {
-    // Without https the browser has no clipboard. The text can still be selected.
-    await navigator.clipboard?.writeText(text);
-    copied = !!navigator.clipboard;
-    setTimeout(() => (copied = false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+      setTimeout(() => (copied = false), 2000);
+    } catch {
+      // Without https the browser has no clipboard. Selected, it is only one step away.
+      getSelection()?.selectAllChildren(shown);
+    }
   }
 </script>
 
 <!-- Something to pass on: a link, a secret, a list of codes. -->
 <div class="flex items-start gap-1 rounded-control bg-panel ps-3">
   <code
+    bind:this={shown}
     class="flex-1 py-3 text-small whitespace-pre-wrap wrap-anywhere select-all"
     aria-label={label}
   >

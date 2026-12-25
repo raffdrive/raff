@@ -9,9 +9,12 @@
   const share = () => navigator.share({ url: link }).catch(() => {});
 </script>
 
-<p class="mb-4 text-mute">{m.link_text({ name })}</p>
+<!-- The dialog has something new to say, so a screen reader goes on here. -->
+<p class="mb-4 text-mute outline-none" tabindex="-1" {@attach (text) => text.focus()}>
+  {m.link_text({ name })}
+</p>
 <Copy text={link} label={m.link()} />
-<div class="mt-5 grid auto-cols-fr grid-flow-col gap-3">
+<div class="mt-5 flex flex-wrap gap-3 *:flex-1">
   <Button onclick={onclose}>{m.close()}</Button>
   {#if "share" in navigator}<Button look="main" onclick={share}>{m.share()}</Button>{/if}
 </div>

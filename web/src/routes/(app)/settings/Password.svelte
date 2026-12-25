@@ -13,7 +13,7 @@
   let open = $state(false);
   let old = $state("");
   let fresh = $state("");
-  const change = createChangePassword(() => ({ mutation: { onSuccess: () => (open = false) } }));
+  const change = createChangePassword();
 
   function start() {
     old = fresh = "";
@@ -30,7 +30,12 @@
         button={m.save()}
         busy={change.isPending}
         error={change.error}
-        onsend={() => change.mutate({ data: { old: isSet ? old : undefined, new: fresh } })}
+        onsend={() =>
+          change.mutate(
+            { data: { old: isSet ? old : undefined, new: fresh } },
+            { onSuccess: () => (open = false) },
+          )
+        }
         oncancel={() => (open = false)}
       >
         <!-- For the password manager of the browser: whose password this is. -->

@@ -16,6 +16,7 @@
   const prepare = createNewCodes();
   const turnOn = createTurnCodesOn();
   const turnOff = createTurnCodesOff();
+  let turningOff = $state(false);
 
   function close() {
     prepare.reset();
@@ -38,16 +39,29 @@
   icon={Smartphone}
   name={m.codes()}
   text={isOn ? m.codes_on({ left }) : m.codes_off()}
-  error={prepare.error ?? turnOff.error}
+  error={prepare.error}
 >
   {#if isOn}
-    <Button busy={turnOff.isPending} onclick={() => turnOff.mutate()}>{m.turn_off()}</Button>
+    <Button onclick={() => (turningOff = true)}>{m.turn_off()}</Button>
   {:else}
     <Button busy={prepare.isPending} onclick={() => prepare.mutate()}>{m.turn_on()}</Button>
   {/if}
 
+  {#if turningOff}
+    <Dialog title={m.codes_off_title()} onclose={() => (turningOff = false)}>
+      <Form
+        button={m.turn_off()}
+        busy={turnOff.isPending}
+        error={turnOff.error}
+        onsend={() => turnOff.mutate(undefined, { onSuccess: () => (turningOff = false) })}
+        oncancel={() => (turningOff = false)}
+      >
+        <p>{m.codes_off_text()}</p>
+      </Form>
+    </Dialog>
+  {/if}
   {#if turnOn.data}
-    <Dialog title={m.recovery_title()} onclose={close}>
+    <Dialog title={m.recovery_title()} onclose={close} stays>
       <p class="mb-4 text-mute">{m.recovery_text()}</p>
       <Copy text={turnOn.data.recoveryCodes.join("\n")} label={m.recovery_title()} />
       <div class="mt-5 grid">
@@ -59,7 +73,7 @@
       <p class="mb-4 text-mute">{m.codes_scan()}</p>
       <svg
         viewBox="0 0 {picture.size} {picture.size}"
-        class="mx-auto w-52 rounded-control"
+        class="mx-auto w-[min(13rem,100%)] rounded-control"
         shape-rendering="crispEdges"
         role="img"
         aria-label={m.codes_picture()}

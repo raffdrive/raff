@@ -68,17 +68,22 @@ async fn a_link_lets_one_person_in_once() {
 }
 
 #[tokio::test]
-async fn whoever_lost_everything_gets_a_new_link() {
+async fn a_new_link_ends_every_way_in_from_before() {
     let (raff, db) = raff().await;
     let mut owner = owner(&raff).await;
     let ida = person(&db, "ida").await;
     let mut old_phone = Browser::logged_in(&raff, &db, ida).await;
-    run(
-        &db,
+    for way in [
         "insert into person_secrets (person_id, password_hash, totp_secret)
-              select id, 'x', 'x' from people where name = 'ida'",
-    )
-    .await;
+           select id, 'x', 'x' from people where name = 'ida'",
+        "insert into passkeys (person_id, credential_id, data, name)
+           select id, id::text::bytea, '{}', 'a thief' from people",
+        "insert into sso_providers (name, issuer, client_id, client_secret) values ('x', 'x', 'x', '')",
+        "insert into sso_identities (provider_id, subject, person_id)
+           select s.id, p.id, p.id from sso_providers s, people p",
+    ] {
+        run(&db, way).await;
+    }
 
     let again = format!("/api/admin/people/{ida}/link");
     let (_, link) = owner.send("POST", &again, Value::Null).await;
@@ -86,7 +91,24 @@ async fn whoever_lost_everything_gets_a_new_link() {
     assert_eq!(accept(&mut laptop, &key(&link), PASSWORD).await, StatusCode::OK);
     assert!(is_in(&mut laptop).await);
     assert!(!is_in(&mut old_phone).await, "the lost phone is out");
-    assert_eq!(laptop.get("/api/me/ways").await.1["hasCodes"], false);
+    let ways = json!({ "hasPassword": true, "hasCodes": false, "recoveryCodesLeft": 0, "passkeys": [], "sso": [] });
+    assert_eq!(laptop.get("/api/me/ways").await.1, ways, "only the new password");
+    let sams = owner.get("/api/me/ways").await.1;
+    assert_eq!(sams["passkeys"].as_array().unwrap().len(), 1, "nobody else loses anything");
+}
+
+#[tokio::test]
+async fn two_admins_change_the_same_person() {
+    let (raff, db) = raff().await;
+    let mut owner = owner(&raff).await;
+    let address = format!("/api/admin/people/{}", person(&db, "ida").await);
+    // One of them takes everything away, the other has the old dialog open and corrects the name.
+    for change in [json!({ "isAdmin": true }), json!({ "isOff": true }), json!({ "name": "Ida" })] {
+        assert_eq!(owner.send("PUT", &address, change).await.0, StatusCode::NO_CONTENT);
+    }
+    let ida = &find(&mut owner, "ida").await[0];
+    let now = (&ida["name"], &ida["email"], &ida["isAdmin"], &ida["isOff"]);
+    assert_eq!(now, (&json!("Ida"), &json!("ida@example.com"), &json!(true), &json!(true)));
 }
 
 #[tokio::test]
@@ -95,7 +117,7 @@ async fn switched_off_means_out() {
     let mut owner = owner(&raff).await;
     let ida = person(&db, "ida").await;
     let mut phone = Browser::logged_in(&raff, &db, ida).await;
-    let change = |is_off| json!({ "name": "Ida", "email": "ida@example.com", "isAdmin": false, "isOff": is_off });
+    let change = |is_off| json!({ "isOff": is_off });
     let address = format!("/api/admin/people/{ida}");
     let open = {
         let again = format!("{address}/link");
@@ -122,7 +144,7 @@ async fn using_a_link_while_an_admin_switches_the_person_off() {
     let mut owner = owner(&raff).await;
     let ida = person(&db, "ida").await;
     let address = format!("/api/admin/people/{ida}");
-    let change = |is_off| json!({ "name": "Ida", "email": "ida@example.com", "isAdmin": true, "isOff": is_off });
+    let change = |is_off| json!({ "isOff": is_off });
     let mut phone = Browser::logged_in(&raff, &db, ida).await;
     for _ in 0..10 {
         let link = key(&owner.send("POST", &format!("{address}/link"), Value::Null).await.1);
@@ -144,18 +166,16 @@ async fn there_is_always_an_admin() {
     let sam_id = sam.get("/api/start").await.1["me"]["id"].as_str().unwrap().to_owned();
     let ida_id = person(&db, "ida").await;
     let mut ida = Browser::logged_in(&raff, &db, ida_id).await;
-    let line = |name: &str, is_admin| json!({ "name": name, "email": format!("{name}@example.com"), "isAdmin": is_admin, "isOff": false });
+    let admin = |is_admin| json!({ "isAdmin": is_admin });
     let (sams, idas) =
         (format!("/api/admin/people/{sam_id}"), format!("/api/admin/people/{ida_id}"));
 
-    assert_eq!(sam.send("PUT", &sams, line("sam", false)).await.0, StatusCode::CONFLICT);
-    assert_eq!(sam.send("PUT", &idas, line("ida", true)).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(sam.send("PUT", &sams, admin(false)).await.0, StatusCode::CONFLICT);
+    assert_eq!(sam.send("PUT", &idas, admin(true)).await.0, StatusCode::NO_CONTENT);
 
     // Each throws the other out at the same moment.
-    let (one, two) = tokio::join!(
-        sam.send("PUT", &idas, line("ida", false)),
-        ida.send("PUT", &sams, line("sam", false))
-    );
+    let (one, two) =
+        tokio::join!(sam.send("PUT", &idas, admin(false)), ida.send("PUT", &sams, admin(false)));
     let mut answers = [one.0, two.0];
     answers.sort();
     assert_eq!(answers, [StatusCode::NO_CONTENT, StatusCode::FORBIDDEN]);

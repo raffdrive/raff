@@ -34,6 +34,10 @@ test("an admin invites somebody and later switches them off", async ({ page, bro
   await leo.goto(link);
   await expectTrouble(leo, "This link was used already");
   await checkScreen(leo);
+  // A newer link in the same tab changes only what comes after the #.
+  await leo.goto(link.replace(/#.*/, "#newer"));
+  const asked = await leo.waitForRequest("/api/invited/who");
+  expect(asked.postDataJSON()).toEqual({ key: "newer" });
 
   await page.getByLabel("Search").fill(name.toUpperCase());
   await expect(page.getByRole("listitem")).toHaveCount(1);
@@ -41,13 +45,30 @@ test("an admin invites somebody and later switches them off", async ({ page, bro
   await page.getByRole("button", { name: `Change: ${name}` }).click();
   await checkScreen(page);
   await dialog.getByLabel("Switched off").check();
+  await expect(dialog.getByRole("button", { name: "Make a new link" })).toBeDisabled();
+  const saved = page.waitForRequest("/api/admin/people/*");
   await dialog.getByRole("button", { name: "Save" }).click();
+  expect((await saved).postDataJSON(), "only what is different").toEqual({ isOff: true });
   await expect(page.getByRole("listitem")).toContainText("switched off");
   await leo.goto("/settings");
   await expect(leo).toHaveURL(/\/login/);
 
   await page.getByLabel("Search").fill("nobody has this name");
   await expect(page.getByText("Nobody fits this search.")).toBeVisible();
+});
+
+test("what an admin changes about themselves shows everywhere at once", async ({ browser }) => {
+  const { page, email } = await newPerson(browser, { isAdmin: true });
+  await page.getByRole("link", { name: "Admin" }).click();
+  await page.getByLabel("Search").fill(email);
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "Change: Ida" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Ida Lund");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByText("Ida Lund")).toBeVisible();
 });
 
 test("a new link for somebody who lost everything", async ({ page, browser }) => {

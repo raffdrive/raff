@@ -102,7 +102,7 @@ pub async fn save(db: impl PgExecutor<'_>, sso: Save<'_>) -> Result<bool> {
          on conflict (issuer) do update
            set name = excluded.name,
                client_id = excluded.client_id,
-               client_secret = excluded.client_secret,
+               client_secret = coalesce($4, sso_providers.client_secret),
                new_people = excluded.new_people,
                disabled_at = excluded.disabled_at",
         sso.issuer,
