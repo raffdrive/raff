@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Breaks every rule on purpose, in a copy, and makes sure the checks notice.
 set -euo pipefail
-copy=$(mktemp -d)
+export CARGO_TARGET_DIR=~/.cache/raff-rules # builds the libraries only once, and not in /tmp
+mkdir -p "$CARGO_TARGET_DIR" && copy=$(mktemp -d "$CARGO_TARGET_DIR/copy-XXXX")
 trap 'rm -rf "$copy"' EXIT
 rsync -a --filter=':- .gitignore' --exclude=.git "$(dirname "$0")/../" "$copy"
 cd "$copy"

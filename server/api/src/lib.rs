@@ -6,10 +6,13 @@ use axkit::axum::Router;
 use raff_db::Db;
 use tokio::time::sleep;
 
+use crate::device::Proxies;
+
+pub mod device;
 mod web;
 
 /// Everything Raff answers to.
-pub fn server(db: Db) -> axkit::Server {
+pub fn server(db: Db, proxies: Proxies) -> axkit::Server {
     axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
         .ready("database", {
@@ -32,4 +35,5 @@ pub fn server(db: Db) -> axkit::Server {
             }
         })
         .state(db)
+        .state(proxies)
 }

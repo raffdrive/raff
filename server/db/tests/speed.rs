@@ -9,9 +9,20 @@ use sqlx::{AssertSqlSafe, Row, query_scalar};
 /// These stay small, so reading all of them is fine.
 const SMALL: [&str; 1] = ["settings"];
 
+/// Postgres plans differently for empty tables. Every table that can grow gets a line here.
+const MANY: &str = "
+    insert into people (name, email) select n, n || '@example.com' from generate_series(1, 2000) n;
+    insert into sessions (person_id, key_hash, kind, method, name, first_ip, last_ip, ends_at)
+      select id, uuid_send(id), 'web', 'password', 'x', '::1', '::1', now() from people;
+    insert into login_steps select uuid_send(id), '{}', now() from people;
+    insert into actions (person_id, action) select id, 'login' from people;
+    analyze;
+";
+
 #[tokio::test]
 async fn every_query_goes_straight_to_its_rows() {
     let db = testing::ready().await;
+    sqlx::raw_sql(MANY).execute(&db).await.unwrap();
     let mut db = db.acquire().await.unwrap();
     // Postgres now reads a whole table only if there is no other way.
     sqlx::query("set enable_seqscan = off").execute(&mut *db).await.unwrap();

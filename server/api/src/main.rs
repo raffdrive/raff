@@ -1,6 +1,7 @@
 use std::net::SocketAddr;
 
 use axkit::telemetry;
+use raff_api::device::Proxies;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -17,11 +18,13 @@ struct Config {
 #[serde(default)]
 struct Http {
     address: SocketAddr,
+    /// How many proxies are in front, such as Caddy or Traefik. Without one: 0.
+    proxies: usize,
 }
 
 impl Default for Http {
     fn default() -> Self {
-        Self { address: ([0, 0, 0, 0], 8480).into() }
+        Self { address: ([0, 0, 0, 0], 8480).into(), proxies: 1 }
     }
 }
 
@@ -49,7 +52,7 @@ async fn main() -> Result<(), String> {
         .map_err(|e| format!("cannot open the database: {e}"))?;
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
-    raff_api::server(db).serve(config.http.address).await
+    raff_api::server(db, Proxies(config.http.proxies)).serve(config.http.address).await
 }
 
 /// `raff health`, for Docker: is the Raff in this container ready?

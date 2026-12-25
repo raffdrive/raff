@@ -8,6 +8,7 @@ pub use sqlx::{Error, PgPool as Db};
 
 pub mod actions;
 pub mod people;
+pub mod sessions;
 pub mod settings;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -42,7 +43,8 @@ pub async fn update(db: &Db) -> Result<(), Error> {
 
 /// Small regular work: at every start, and then every hour.
 pub async fn keep_house(db: &Db) -> Result<(), Error> {
-    actions::make_room(db).await
+    actions::make_room(db).await?;
+    sessions::forget_old(db).await
 }
 
 /// All steps in `migrations/`. A database that is newer than this program is fine, so the way back

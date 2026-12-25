@@ -1,0 +1,6 @@
+//! Uses Raff like a browser does, with a real Postgres behind it.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test may fail")]
+
+mod browser;
+mod devices;
+mod doors;

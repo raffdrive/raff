@@ -26,3 +26,8 @@ pub async fn ready() -> Db {
     crate::update(&db).await.unwrap();
     db
 }
+
+/// Changes something behind the back of the program, for example the time.
+pub async fn run(db: &Db, sql: &'static str) {
+    sqlx::query(sql).execute(db).await.unwrap();
+}

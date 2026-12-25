@@ -1,1 +1,4 @@
-//! The rules of Raff: who may do what. No SQL and no web addresses.
+//! The rules of Raff. No SQL and no web addresses, so every rule is easy to test.
+
+pub mod device;
+pub mod key;

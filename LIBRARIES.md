@@ -14,6 +14,12 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `serde_json` | JSON inside the database | Same project as serde |
 | `time` | Dates and times | Time zones and calendars; sqlx knows it |
 | `uuid` | The id of every row | sqlx knows it, already inside |
+| `axum-extra` | Reads and writes cookies | Part of axum |
+| `utoipa` | Describes the API, so the website's code for it is made by a program | axkit is built on it |
+| `getrandom` | Random keys from the system | Never write this yourself |
+| `sha2` | Fingerprints of keys | Never write this yourself |
+| `base64` | Keys as text | Tiny, already inside |
+| `tower` | Only in tests: sends requests without a network | axum is built on it |
 | `tracing` | Logs | axkit is built on it |
 | `rust-embed` | The website inside the program | 50 fiddly lines of build script |
 

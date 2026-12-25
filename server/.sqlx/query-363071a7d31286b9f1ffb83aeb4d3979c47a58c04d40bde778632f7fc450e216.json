@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sessions\n         set ends_at = now()\n         where id = $1 and person_id = $2 and ends_at > now()\n         returning name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "363071a7d31286b9f1ffb83aeb4d3979c47a58c04d40bde778632f7fc450e216"
+}

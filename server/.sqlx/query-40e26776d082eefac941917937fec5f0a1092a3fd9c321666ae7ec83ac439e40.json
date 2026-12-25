@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.id, p.id as person, p.name, p.email, p.is_admin, s.confirmed_at,\n             s.last_used_at < now() - interval '1 hour'\n               or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)\n               as \"write_use!\"\n           from sessions s\n           join people p on p.id = s.person_id\n           where s.key_hash = $1\n             and s.ends_at > now()\n             and s.kind <> 'webdav'\n             and p.disabled_at is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "person",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "is_admin",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "is_admin"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "confirmed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "confirmed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "write_use!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "40e26776d082eefac941917937fec5f0a1092a3fd9c321666ae7ec83ac439e40"
+}
