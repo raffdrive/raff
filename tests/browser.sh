@@ -10,4 +10,4 @@ export RAFF_URL RAFF_CODE
 start_stack dex
 RAFF_SSO=$(compose port dex 5556)
 export RAFF_SSO
-cd web && bunx playwright test "$@"
+cd web && bunx playwright test --project desktop --project phone "$@"

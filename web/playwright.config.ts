@@ -23,5 +23,11 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: sam },
     },
     { name: "phone", dependencies: ["setup"], use: { ...devices["Pixel 7"], storageState: sam } },
+    {
+      name: "speed",
+      testMatch: "speed.ts",
+      fullyParallel: false,
+      use: { ...devices["Pixel 7"], storageState: sam, trace: "off" },
+    },
   ],
 });

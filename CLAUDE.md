@@ -4,6 +4,7 @@ A person reads every line. Write less, and make it easy to read.
 
 - One change does one thing, about 400 lines or less. Tests come first.
 - Run `./check` before you say it is done.
+- Before a phase is reviewed, run `./check speed` alone. Its numbers belong to the review.
 - After changing a query or an address of the API, run `./check update`.
 - The version before must still work with your tables: add, never remove or rename.
 - Very good library, or our own? The library, unless ours is about twice as good. Add the line to `LIBRARIES.md`.

@@ -28,6 +28,16 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rolldownOptions: {
+      // What two screens share comes in one file. Otherwise every button and every word is a file of
+      // its own. SvelteKit notices a new version by starting in steps, so the order has to stay.
+      output: {
+        codeSplitting: { groups: [{ name: "shared", minShareCount: 2 }] },
+        strictExecutionOrder: true,
+      },
+    },
+  },
   // `bun run dev` shows changes at once and asks a running Raff for the data.
   server: { proxy: { "/api": "http://localhost:8480" } },
 });

@@ -198,7 +198,7 @@ A 3px ring in `accent`, 2px away from the control. On the blue side bar the ring
 - **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
 - **Loading:** first, avoid it. All places load quietly once the app is open, a link loads its screen as soon as a finger or the mouse reaches it, and what was seen in the last hour stays. What is still missing shows as bones.
 - **Bones:** the real frame, titles and buttons are there from the start, and only the unknown parts are bones, in the real row height, so nothing jumps when the content comes. They keep their place at once and become visible after 100 ms, so a quick answer does not flicker. The first moment of the app has bones too, never an empty page. Bones on the screen never blink, and they take the room their part needed the last time.
-- **Every new screen brings its bones with it.** Without them it is not finished.
+- **Every new screen brings its bones with it, and is measured.** Without that it is not finished. `web/tests/feel.test.ts` looks at every single frame for blinks and jumps, and `./check speed` says how long a slow phone waits. Going from place to place takes less than 100 ms.
 - **Offline:** what is saved on the phone stays usable, and one line at the top says so.
 
 ### Motion
