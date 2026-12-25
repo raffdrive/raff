@@ -1,0 +1,4 @@
+[install]
+exact = true
+# Hacked packages are usually found within days, so nothing newer than 3 days comes in.
+minimumReleaseAge = 259200

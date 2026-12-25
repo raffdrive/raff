@@ -1,0 +1,12 @@
+[package]
+name = "raff-api"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "raff"
+path = "src/main.rs"
+
+[lints]
+workspace = true

@@ -1,0 +1,30 @@
+# Which libraries may come in. Checked by `cargo deny`.
+
+[graph]
+all-features = true
+
+[advisories]
+# Known security holes always stop the change. This line is about libraries nobody looks after.
+unmaintained = "workspace"
+
+[bans]
+multiple-versions = "allow"
+wildcards = "deny"
+allow-wildcard-paths = true
+deny = [
+  # SQL lives in db/ only.
+  { crate = "sqlx", wrappers = ["raff-db"] },
+  # Only the helper reads what is inside a file.
+  { crate = "libvips", wrappers = ["raff-helper"] },
+  { crate = "tantivy", wrappers = ["raff-helper"] },
+  { crate = "xberg", wrappers = ["raff-helper"] },
+]
+
+[licenses]
+private = { ignore = true }
+unused-allowed-license = "allow"
+allow = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "Unicode-3.0", "Zlib"]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

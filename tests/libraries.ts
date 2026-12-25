@@ -1,0 +1,32 @@
+// Two checks that no ready-made tool does for us:
+// 1. every library we ask for has a line in LIBRARIES.md, and every line is still used
+// 2. every web package has a licence we may use (server/deny.toml does this for Rust)
+import { $, Glob } from "bun";
+
+const licences = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MPL-2.0"];
+const root = `${import.meta.dir}/..`;
+const problems: string[] = [];
+
+type Crate = { dependencies: { name: string; path?: string }[] };
+const server: { packages: Crate[] } =
+  await $`cargo metadata --no-deps --format-version 1 --manifest-path ${root}/server/Cargo.toml`.json();
+const web = await Bun.file(`${root}/web/package.json`).json();
+const used = new Set([
+  ...server.packages.flatMap((p) => p.dependencies.filter((d) => !d.path).map((d) => d.name)),
+  ...Object.keys({ ...web.dependencies, ...web.devDependencies }),
+]);
+const list = await Bun.file(`${root}/LIBRARIES.md`).text();
+const listed = new Set([...list.matchAll(/^\| `([^`]+)`/gm)].map((m) => m[1]!));
+
+for (const name of used.difference(listed)) problems.push(`${name}: not in LIBRARIES.md`);
+for (const name of listed.difference(used)) problems.push(`${name}: in LIBRARIES.md, but not used`);
+
+for (const file of new Glob("**/package.json").scanSync({ cwd: `${root}/web/node_modules`, dot: true })) {
+  // Only the package's own file, not examples and parts inside it.
+  if (!/(^|node_modules\/)(@[^/]+\/)?[^/]+\/package\.json$/.test(file)) continue;
+  const { name, version, license } = await Bun.file(`${root}/web/node_modules/${file}`).json();
+  if (version && !licences.includes(license)) problems.push(`${name}: licence ${JSON.stringify(license)}`);
+}
+
+for (const problem of problems) console.error(`error: ${problem}`);
+process.exit(problems.length ? 1 : 0);

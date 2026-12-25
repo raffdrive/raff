@@ -1,0 +1,26 @@
+{
+  "include": ["**/*.sql", "**/*.toml", "**/*.sh", "**/*.yml", "check", "tests/**"],
+  "exclude": ["**/Cargo.lock", "web/bun.lock"],
+  "rules": [
+    {
+      "path": "server/db/**",
+      "merge_system_rule": true,
+      "rule": "All queries of one area sit in one file, one function per query, one sentence on top. A query that shows or changes a file asks access_of. Long queries use named steps (with), not queries inside queries. No query may read a whole big table. Table changes must also work with the previous version of the program."
+    },
+    {
+      "path": "server/helper/**",
+      "merge_system_rule": true,
+      "rule": "Every job must be safe to do twice. Every file is read in its own short-lived process with a memory and a time limit."
+    },
+    {
+      "path": "server/**/*.rs",
+      "merge_system_rule": true,
+      "rule": "No SQL here. Every list, buffer and queue in memory has a fixed limit. One failing request may only hurt that request. A file is confirmed only after it is on disk and in the database. Secrets never reach a log or an error message."
+    },
+    {
+      "path": "web/**",
+      "merge_system_rule": true,
+      "rule": "Follow DESIGN.md. Everything works with the keyboard and a screen reader, in light and dark, and from right to left. Server data goes through TanStack Query, never fetch by hand."
+    }
+  ]
+}

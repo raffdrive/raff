@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Every automatic check. GitHub runs this same file.
+#   ./check           everything
+#   ./check server    one part: server, web, libraries or rules
+set -euo pipefail
+cd "$(dirname "$0")"
+
+server() (
+  cd server
+  if grep -LPz '\n\[lints\]\nworkspace = true\n' ./*/Cargo.toml | grep .; then
+    echo "error: this part does not take over the shared rules (lints)"
+    exit 1
+  fi
+  cargo fmt --all --check
+  cargo clippy --workspace --all-targets --locked -- --deny warnings
+  cargo nextest run --workspace --locked --no-tests=pass
+)
+
+web() (
+  cd web
+  bun install --frozen-lockfile
+  bun run format --check
+  bun run lint
+  bun run types
+  bun run build
+)
+
+# Known security holes, licences, and which part may use what.
+libraries() (
+  (cd server && cargo deny --locked check)
+  (cd web && bun install --frozen-lockfile && bun audit)
+  bun tests/libraries.ts
+)
+
+# Breaks each rule on purpose, to prove the checks above notice.
+rules() (
+  tests/rules.sh
+)
+
+for part in "${@:-server web libraries rules}"; do
+  for name in $part; do
+    echo "== $name"
+    "$name"
+  done
+done
+echo "All good."
