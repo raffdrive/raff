@@ -7,7 +7,7 @@ use serde_json::Value;
 use sqlx::{AssertSqlSafe, Row, query_scalar};
 
 /// These stay small, so reading all of them is fine.
-const SMALL: [&str; 1] = ["settings"];
+const SMALL: [&str; 2] = ["settings", "sso_providers"];
 
 /// Postgres plans differently for empty tables. Every table that can grow gets a line here.
 const MANY: &str = "
@@ -17,6 +17,9 @@ const MANY: &str = "
       select id, uuid_send(id), 'web', 'password', 'x', '::1', '::1', now() from people;
     insert into login_steps select uuid_send(id), '{}', now() from people;
     insert into actions (person_id, action) select id, 'login' from people;
+    insert into sso_providers (name, issuer, client_id, client_secret) values ('x', 'x', 'x', '');
+    insert into sso_identities (provider_id, subject, person_id)
+      select p.id, n.id, n.id from sso_providers p, people n;
     analyze;
 ";
 

@@ -3,3 +3,4 @@
 pub mod device;
 pub mod key;
 pub mod password;
+pub mod vault;

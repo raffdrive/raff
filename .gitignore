@@ -1,4 +1,5 @@
 target/
+/server/data/
 node_modules/
 .svelte-kit/
 web/build/

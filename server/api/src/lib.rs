@@ -3,22 +3,34 @@
 use std::time::Duration;
 
 use axkit::axum::Router;
+use raff_core::vault::Vault;
 use raff_db::Db;
 use tokio::time::sleep;
 
 use crate::device::Proxies;
 use crate::limits::Limits;
 use crate::login::SetupCode;
+use crate::oidc::Oidc;
 
+mod admin;
 pub mod device;
 mod limits;
 pub mod login;
+mod oidc;
+mod sso;
+mod step;
 mod web;
 
 /// Everything Raff answers to.
-pub fn server(db: Db, proxies: Proxies, setup_code: SetupCode) -> axkit::Server {
+pub fn server(
+    db: Db,
+    vault: Vault,
+    proxies: Proxies,
+    setup_code: SetupCode,
+) -> Result<axkit::Server, String> {
     let limits = Limits::default();
-    axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
+    let oidc = Oidc::new(vault).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
+    let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
         .ready("database", {
             let db = db.clone();
@@ -44,4 +56,6 @@ pub fn server(db: Db, proxies: Proxies, setup_code: SetupCode) -> axkit::Server 
         .state(proxies)
         .state(setup_code)
         .state(limits)
+        .state(oidc);
+    Ok(server)
 }

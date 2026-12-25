@@ -1,13 +1,7 @@
 use axkit::axum::http::StatusCode;
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, CODE, raff};
-
-const PASSWORD: &str = "correct horse battery";
-
-fn sam(code: &str) -> Value {
-    json!({ "code": code, "name": "Sam", "email": "Sam@example.com", "password": PASSWORD })
-}
+use crate::browser::{Browser, CODE, PASSWORD, raff, sam};
 
 async fn log_in(browser: &mut Browser, email: &str, password: &str) -> (StatusCode, Value) {
     browser.send("POST", "/api/login", json!({ "email": email, "password": password })).await
@@ -21,7 +15,7 @@ async fn me(browser: &mut Browser) -> Value {
 async fn the_first_person_needs_the_code_and_is_the_only_one() {
     let (raff, _db) = raff().await;
     let mut owner = Browser::new(&raff);
-    assert_eq!(owner.get("/api/start").await.1, json!({ "isSetUp": false, "me": null }));
+    assert_eq!(owner.get("/api/start").await.1, json!({ "isSetUp": false, "me": null, "sso": [] }));
     let (status, _) = owner.send("POST", "/api/setup", sam("12345-abcdf")).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
 

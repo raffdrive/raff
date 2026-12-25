@@ -9,7 +9,7 @@ use serde_json::json;
 #[tokio::test]
 async fn actions_and_settings() {
     let db = testing::ready().await;
-    let person = people::add(&db, "Sam", "sam@example.com", false).await.unwrap();
+    let person = people::add(&db, "Sam", "sam@example.com", false).await.unwrap().unwrap();
     for ip in ["203.0.113.7", "2001:db8::7"] {
         let ip: IpAddr = ip.parse().unwrap();
         let who = Who { person: Some(person), session: None, ip: Some(ip) };

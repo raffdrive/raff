@@ -4,11 +4,13 @@ use std::net::{IpAddr, SocketAddr};
 use axkit::axum::Router;
 use axkit::axum::body::{Body, to_bytes};
 use axkit::axum::extract::ConnectInfo;
-use axkit::axum::http::{Request, StatusCode, header};
-use raff_api::device::Proxies;
+use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
+use axum_extra::extract::cookie::CookieJar;
+use raff_api::device::{Client, Proxies, log_in};
 use raff_api::login::SetupCode;
-use raff_db::{Db, testing};
-use serde_json::Value;
+use raff_core::vault::Vault;
+use raff_db::{Db, sessions::Method, testing};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -17,12 +19,27 @@ pub const CODE: &str = "12345-abcde";
 /// A new Raff with an empty database. Every answer is compared with the API description.
 pub async fn raff() -> (Router, Db) {
     let db = testing::ready().await;
-    let code = SetupCode(CODE.into());
-    (raff_api::server(db.clone(), Proxies(1), code).check_responses().into_router(), db)
+    let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
+    let raff = raff_api::server(db.clone(), vault, Proxies(1), SetupCode(CODE.into()));
+    (raff.unwrap().check_responses().into_router(), db)
+}
+
+pub const PASSWORD: &str = "correct horse battery";
+
+pub fn sam(code: &str) -> Value {
+    json!({ "code": code, "name": "Sam", "email": "Sam@example.com", "password": PASSWORD })
+}
+
+/// Sam sets Raff up and is its admin.
+pub async fn owner(raff: &Router) -> Browser {
+    let mut owner = Browser::new(raff);
+    assert_eq!(owner.send("POST", "/api/setup", sam(CODE)).await.0, StatusCode::OK);
+    owner
 }
 
 pub async fn person(db: &Db, name: &str) -> Uuid {
-    raff_db::people::add(db, name, &format!("{name}@example.com"), false).await.unwrap()
+    let email = format!("{name}@example.com");
+    raff_db::people::add(db, name, &email, false).await.unwrap().unwrap()
 }
 
 /// One browser with its own cookies. Its fields can be changed to play somebody else.
@@ -31,6 +48,8 @@ pub struct Browser {
     pub cookies: HashMap<String, String>,
     /// The whole line of the last cookie it got.
     pub last_cookie: String,
+    /// Where the last answer sent it.
+    pub location: String,
     pub peer: IpAddr,
     pub forwarded_for: Option<&'static str>,
     pub origin: &'static str,
@@ -44,11 +63,28 @@ impl Browser {
             raff: raff.clone(),
             cookies: HashMap::new(),
             last_cookie: String::new(),
+            location: String::new(),
             peer: [203, 0, 113, 7].into(),
             forwarded_for: None,
             origin: "https://files.example.com",
             sent_from: None,
         }
+    }
+
+    /// Logs in without asking for a password.
+    pub async fn logged_in(raff: &Router, db: &Db, person: Uuid) -> Self {
+        let mut browser = Self::new(raff);
+        let client = Client {
+            ip: browser.peer,
+            user_agent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0".into(),
+            https: true,
+            origin: None,
+        };
+        let jar = CookieJar::from_headers(&HeaderMap::new());
+        let jar = log_in(db, jar, &client, person, Method::Password, true).await.unwrap();
+        let cookie = jar.iter().next().unwrap();
+        browser.cookies.insert(cookie.name().into(), cookie.value().into());
+        browser
     }
 
     pub async fn get(&mut self, path: &str) -> (StatusCode, Value) {
@@ -89,6 +125,9 @@ impl Browser {
                 self.cookies.insert(name.into(), value.into());
                 self.last_cookie = line.into();
             }
+        }
+        if let Some(location) = answer.headers().get(header::LOCATION) {
+            self.location = location.to_str().unwrap().into();
         }
         let status = answer.status();
         let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();

@@ -26,7 +26,7 @@ echo "ok  one command, and a page opens"
 code=$(setup_code) || fail "no code in the log"
 cookies=$(mktemp)
 logged_in() { curl -s -b "$cookies" "http://$address/api/start" | grep -q '"name":"Sam"'; }
-curl -sf -c "$cookies" "http://$address/api/setup" --json \
+curl -sf -c "$cookies" "http://$address/api/setup" -H "Origin: http://$address" --json \
   "{\"code\":\"$code\",\"name\":\"Sam\",\"email\":\"sam@example.com\",\"password\":\"correct horse\"}" ||
   fail "the code from the log does not work"
 logged_in || fail "not logged in after the setup"

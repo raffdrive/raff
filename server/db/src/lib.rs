@@ -7,9 +7,11 @@ use sqlx::postgres::PgPoolOptions;
 pub use sqlx::{Error, PgPool as Db};
 
 pub mod actions;
+pub mod login_steps;
 pub mod people;
 pub mod sessions;
 pub mod settings;
+pub mod sso;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -44,6 +46,7 @@ pub async fn update(db: &Db) -> Result<(), Error> {
 /// Small regular work: at every start, and then every hour.
 pub async fn keep_house(db: &Db) -> Result<(), Error> {
     actions::make_room(db).await?;
+    login_steps::forget_old(db).await?;
     sessions::forget_old(db).await
 }
 

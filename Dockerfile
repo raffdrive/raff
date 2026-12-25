@@ -12,10 +12,14 @@ COPY --from=web /web/build web/build
 # The two caches make the second build much faster. They are not part of the result.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/raff/server/target \
     cd server && cargo build --release --locked --bin raff && cp target/release/raff /usr/local/bin/
+RUN mkdir /data
 
 # Nothing but the program: no shell, no package manager, not root.
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=server /usr/local/bin/raff /usr/local/bin/
+COPY --from=server --chown=nonroot:nonroot /data /data
+ENV RAFF__DATA=/data
+VOLUME /data
 EXPOSE 8480
 HEALTHCHECK --interval=30s --start-interval=1s --start-period=60s CMD ["raff", "health"]
 CMD ["raff"]

@@ -31,6 +31,8 @@ pub struct New<'a> {
     pub key_hash: &'a [u8],
     pub kind: Kind,
     pub method: Method,
+    /// They just proved who they are.
+    pub is_fresh: bool,
     pub name: &'a str,
     pub user_agent: &'a str,
     pub ip: IpAddr,
@@ -72,9 +74,11 @@ pub struct Device {
 pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
     query_scalar!(
         "insert into sessions
-           (person_id, key_hash, kind, method, name, user_agent, first_ip, last_ip, ends_at)
+           (person_id, key_hash, kind, method, name, user_agent, first_ip, last_ip, ends_at,
+            confirmed_at)
          values
-           ($1, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet, now() + interval '60 days')
+           ($1, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet, now() + interval '60 days',
+            case when $8 then now() else '-infinity' end)
          returning id",
         new.person,
         new.key_hash,
@@ -82,7 +86,8 @@ pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
         new.method as _,
         new.name,
         new.user_agent,
-        new.ip.to_string()
+        new.ip.to_string(),
+        new.is_fresh
     )
     .fetch_one(db)
     .await

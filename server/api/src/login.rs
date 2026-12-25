@@ -5,17 +5,17 @@ use std::sync::Arc;
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::{key, password};
-use raff_db::{Db, actions, people, sessions, settings};
+use raff_db::{Db, actions, people, sessions, settings, sso};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Client, LoggedIn, log_in, renew};
+use crate::device::{Admin, Client, LoggedIn, log_in, renew};
 use crate::limits::Limits;
 
 /// Settings that Raff writes when it is set up.
 const SET_UP: &str = "set_up";
-pub const ADDRESS: &str = "address";
+const ADDRESS: &str = "address";
 
 /// Shown in the log of a new Raff. So only its owner can set it up, and not the first stranger.
 #[derive(Clone)]
@@ -33,6 +33,29 @@ pub async fn is_set_up(db: &Db) -> Result<bool, raff_db::Error> {
     Ok(settings::get::<bool>(db, SET_UP).await?.is_some())
 }
 
+/// Where people reach this Raff, such as `https://files.example.com`.
+pub async fn address(db: &Db) -> ApiResult<String> {
+    let address = settings::get(db, ADDRESS).await?;
+    address.ok_or_else(|| ApiError::internal("the address of this Raff is missing"))
+}
+
+/// From now on people reach Raff at the address where this admin has it open.
+#[put("/api/admin/address")]
+async fn move_here(State(db): State<Db>, Admin(me): Admin) -> ApiResult<StatusCode> {
+    me.must_be_confirmed()?;
+    let address = origin(&me.client)?;
+    let mut tx = db.begin().await?;
+    settings::set(&mut *tx, ADDRESS, address).await?;
+    let detail = json!({ "address": address });
+    actions::add(&mut *tx, me.who(), actions::What::AddressChanged, detail).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn origin(client: &Client) -> ApiResult<&str> {
+    client.origin.as_deref().ok_or_else(|| ApiError::bad_request("Please use a browser."))
+}
+
 /// What the website needs to know first.
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -40,6 +63,8 @@ struct Start {
     /// If not, this Raff is new and wants its first person.
     is_set_up: bool,
     me: Option<Me>,
+    /// The other ways to log in.
+    sso: Vec<sso::SsoButton>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -67,7 +92,7 @@ async fn start(
     let me = me.map(|s| Me { id: s.person, name: s.name, email: s.email, is_admin: s.is_admin });
     let is_set_up = me.is_some() || is_set_up(&db).await?;
     let jar = if me.is_some() { renew(jar, &client) } else { jar };
-    Ok((jar, Json(Start { is_set_up, me })))
+    Ok((jar, Json(Start { is_set_up, me, sso: sso::buttons(&db).await? })))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -100,15 +125,14 @@ async fn setup(
     if !settings::set_once(&mut *tx, SET_UP, true).await? {
         return Err(ApiError::conflict("This Raff is already set up."));
     }
-    if let Some(address) = &client.origin {
-        settings::set(&mut *tx, ADDRESS, address).await?;
-    }
+    settings::set(&mut *tx, ADDRESS, origin(&client)?).await?;
     let person = people::add(&mut *tx, name, email, true).await?;
+    let person = person.ok_or_else(|| ApiError::conflict("This email is taken."))?;
     people::change_password(&mut *tx, person, None, &hash).await?;
     let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
     actions::add(&mut *tx, who, actions::What::Setup, json!({})).await?;
     tx.commit().await?;
-    log_in(&db, jar, &client, person, sessions::Method::Password).await
+    log_in(&db, jar, &client, person, sessions::Method::Password, true).await
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -136,7 +160,7 @@ async fn login(
     let is_right = password::is_right(login.password, hash.flatten()).await.ok_or_else(busy)?;
     match person {
         Some(person) if is_right => {
-            log_in(&db, jar, &client, person, sessions::Method::Password).await
+            log_in(&db, jar, &client, person, sessions::Method::Password, true).await
         }
         _ => {
             if person.is_some() {
@@ -191,6 +215,46 @@ async fn change_password(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct Ways {
+    has_password: bool,
+    /// The IDs of the connected SSOs.
+    sso: Vec<Uuid>,
+}
+
+/// How I can log in.
+#[get("/api/me/ways")]
+async fn ways(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Ways>> {
+    Ok(Json(Ways {
+        has_password: people::password_hash(&db, me.session.person).await?.is_some(),
+        sso: sso::of_person(&db, me.session.person).await?,
+    }))
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Confirm {
+    password: String,
+}
+
+/// Proves again who I am, before something important. Lasts ten minutes.
+#[post("/api/confirm")]
+async fn confirm(
+    State(db): State<Db>,
+    State(limits): State<Limits>,
+    me: LoggedIn,
+    Json(Confirm { password }): Json<Confirm>,
+) -> ApiResult<StatusCode> {
+    let person = me.session.person;
+    limits.one_more_try(me.client.ip, Some(&format!("password {person}")))?;
+    let hash = people::password_hash(&db, person).await?;
+    if !password::is_right(password, hash).await.ok_or_else(busy)? {
+        return Err(ApiError::forbidden("The password is wrong."));
+    }
+    sessions::confirm(&db, me.session.id).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 fn busy() -> ApiError {
     ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Many people log in right now. Try again.")
 }
@@ -202,14 +266,14 @@ async fn new_password(password: String) -> ApiResult<String> {
     }
 }
 
-fn checked_name(name: &str) -> ApiResult<&str> {
+pub fn checked_name(name: &str) -> ApiResult<&str> {
     let name = name.trim();
     let fits = (1..=200).contains(&name.chars().count()) && !name.contains(char::is_control);
     fits.then_some(name).ok_or_else(|| ApiError::bad_request("Please type a name."))
 }
 
 /// Only a rough look. Whether an email really works, only a sent message can tell.
-fn checked_email(email: &str) -> ApiResult<&str> {
+pub fn checked_email(email: &str) -> ApiResult<&str> {
     let email = email.trim();
     let looks_right = email.len() <= 254
         && !email.contains(|c: char| c.is_whitespace() || c.is_control())

@@ -6,6 +6,11 @@ all-features = true
 [advisories]
 # Known security holes always stop the change. This line is about libraries nobody looks after.
 unmaintained = "workspace"
+ignore = [
+  # The hole can tell a private RSA key to whoever measures how long we take to use it. Raff has no
+  # private RSA key: it only checks what an SSO signed. Goes away when openidconnect uses rsa 0.10.
+  { id = "RUSTSEC-2023-0071", reason = "we only check signatures, with public keys" },
+]
 
 [bans]
 multiple-versions = "allow"

@@ -26,6 +26,9 @@ pub enum What {
     SsoAdded,
     SsoChanged,
     SsoRemoved,
+    SsoConnected,
+    SsoDisconnected,
+    AddressChanged,
 }
 
 /// Who did it, and from where.

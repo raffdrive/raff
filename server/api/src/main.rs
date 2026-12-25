@@ -1,19 +1,33 @@
 use std::net::SocketAddr;
+use std::path::PathBuf;
 
 use axkit::telemetry;
 use raff_api::device::Proxies;
 use raff_api::login::{SetupCode, is_set_up};
-use raff_core::{key, password};
+use raff_core::{key, password, vault::Vault};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Every setting can be changed with an environment variable, such as `RAFF__DATABASE__URL`.
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(default)]
 struct Config {
+    /// The folder for everything that is not in the database.
+    data: PathBuf,
     http: Http,
     database: Database,
     telemetry: telemetry::Config,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            data: "data".into(),
+            http: Http::default(),
+            database: Database::default(),
+            telemetry: telemetry::Config::default(),
+        }
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -54,12 +68,15 @@ async fn main() -> Result<(), String> {
         .map_err(|e| format!("cannot open the database: {e}"))?;
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
+    let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
+    let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
     let code = SetupCode(key::to_type().map_err(|e| e.to_string())?.into());
     if !is_set_up(&db).await.map_err(|e| e.to_string())? {
         tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
     }
     password::is_right(String::new(), None).await; // the first one is slower, so do it now
-    raff_api::server(db, Proxies(config.http.proxies), code).serve(config.http.address).await
+    let server = raff_api::server(db, vault, Proxies(config.http.proxies), code)?;
+    server.serve(config.http.address).await
 }
 
 /// `raff health`, for Docker: is the Raff in this container ready?

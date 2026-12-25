@@ -1,0 +1,327 @@
+use axkit::axum::Router;
+use axkit::axum::http::StatusCode;
+use raff_core::key::fingerprint;
+use raff_db::{Db, login_steps, sessions};
+use serde_json::{Value, json};
+use uuid::Uuid;
+
+use crate::browser::{Browser, PASSWORD, raff, owner, person};
+use crate::fake_sso::{FakeSso, SECRET};
+
+const AWAY: &str = "/login?problem=";
+
+/// A Raff with an SSO that brings new people, and its owner, who is logged in.
+async fn with_sso() -> (Router, Db, FakeSso, Browser, String) {
+    let (raff, db) = raff().await;
+    let sso = FakeSso::start().await;
+    let mut owner = owner(&raff).await;
+    save(&mut owner, &sso, json!({ "clientSecret": SECRET })).await;
+    let id = owner.get("/api/start").await.1["sso"][0]["id"].as_str().unwrap().to_owned();
+    (raff, db, sso, owner, id)
+}
+
+async fn save(owner: &mut Browser, sso: &FakeSso, change: Value) {
+    let mut all = json!({
+        "name": "Company", "issuer": sso.address, "clientId": "raff", "newPeople": true, "isOn": true,
+    });
+    for (name, value) in change.as_object().unwrap() {
+        all[name] = value.clone();
+    }
+    let (status, answer) = owner.send("PUT", "/api/admin/sso", all).await;
+    assert_eq!(status, StatusCode::NO_CONTENT, "{answer}");
+}
+
+/// Goes to the SSO.
+async fn leave(browser: &mut Browser, id: &str, why: &str) -> Value {
+    let to = json!({ "why": why, "to": "/photos" });
+    let (status, answer) = browser.send("POST", &format!("/api/sso/{id}/start"), to).await;
+    assert_eq!(status, StatusCode::OK, "{answer}");
+    answer
+}
+
+/// Comes back from the SSO and says where Raff sends them.
+async fn come_back(browser: &mut Browser, query: &str) -> String {
+    browser.location.clear();
+    let (status, answer) = browser.get(&format!("/api/sso/callback?{query}")).await;
+    assert_eq!(status, StatusCode::SEE_OTHER, "{answer}");
+    browser.location.clone()
+}
+
+async fn round_trip(
+    browser: &mut Browser,
+    sso: &FakeSso,
+    id: &str,
+    why: &str,
+    who: &str,
+) -> String {
+    let question = leave(browser, id, why).await;
+    come_back(browser, &sso.log_in(&question, who, json!({}))).await
+}
+
+async fn me(browser: &mut Browser) -> Value {
+    browser.get("/api/start").await.1["me"].clone()
+}
+
+#[tokio::test]
+async fn somebody_new_gets_in_and_is_the_same_person_next_time() {
+    let (raff, _db, sso, mut owner, id) = with_sso().await;
+    let (mut laptop, mut phone) = (Browser::new(&raff), Browser::new(&raff));
+    assert_eq!(round_trip(&mut laptop, &sso, &id, "logIn", "ida").await, "/photos");
+    assert!(laptop.last_cookie.starts_with("__Host-raff="));
+    let ida = me(&mut laptop).await;
+    assert_eq!((&ida["name"], &ida["email"]), (&json!("ida"), &json!("ida@example.com")));
+    assert_eq!(ida["isAdmin"], false);
+
+    // Her email at the SSO changed. She stays who she is.
+    let question = leave(&mut phone, &id, "logIn").await;
+    let query = sso.log_in(&question, "ida", json!({ "email": "sam@example.com" }));
+    assert_eq!(come_back(&mut phone, &query).await, "/photos");
+    assert_eq!(me(&mut phone).await["id"], ida["id"]);
+    assert_eq!(owner.get("/api/admin/sso").await.1[0]["people"], 1);
+}
+
+#[tokio::test]
+async fn an_sso_that_hides_the_email_is_asked_for_it() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    let mut browser = Browser::new(&raff);
+    let question = leave(&mut browser, &id, "logIn").await;
+    let query = sso.log_in(&question, "quiet", json!({ "email": null, "name": null }));
+    assert_eq!(come_back(&mut browser, &query).await, "/photos");
+    let quiet = me(&mut browser).await;
+    assert_eq!((&quiet["name"], &quiet["email"]), (&json!("quiet@sso"), &json!("quiet@sso")));
+}
+
+#[tokio::test]
+async fn an_email_that_nobody_checked_does_not_count() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    let mut thief = Browser::new(&raff);
+    let question = leave(&mut thief, &id, "logIn").await;
+    let boss = json!({ "email": "boss@example.com", "email_verified": false });
+    let query = sso.log_in(&question, "thief", boss);
+    assert_eq!(come_back(&mut thief, &query).await, format!("{AWAY}NoEmail"));
+}
+
+#[tokio::test]
+async fn an_sso_that_only_remembers_somebody_is_not_a_proof() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    let mut ida = Browser::new(&raff);
+    for (auth_time, expected) in [
+        (1_700_000_000, StatusCode::PRECONDITION_REQUIRED),
+        (time::OffsetDateTime::now_utc().unix_timestamp(), StatusCode::CONFLICT), // no password
+    ] {
+        let question = leave(&mut ida, &id, "logIn").await;
+        let query = sso.log_in(&question, "ida", json!({ "auth_time": auth_time }));
+        assert_eq!(come_back(&mut ida, &query).await, "/photos");
+        let remove = format!("/api/me/sso/{id}");
+        assert_eq!(ida.send("DELETE", &remove, Value::Null).await.0, expected);
+    }
+}
+
+#[tokio::test]
+async fn lies_do_not_get_in() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    let lies = [
+        ("for another program", json!({ "aud": "photos" })),
+        ("from another SSO", json!({ "iss": "https://sso.example.com" })),
+        ("from another login", json!({ "nonce": "something else" })),
+        ("too old", json!({ "exp": 1_700_000_000, "iat": 1_600_000_000 })),
+        ("signed by somebody else", json!({ "key": 2 })),
+        ("not signed", json!({ "alg": "none" })),
+        ("signed in a way it never does", json!({ "alg": "HS256" })),
+    ];
+    for (what, lie) in lies {
+        let mut browser = Browser::new(&raff);
+        let question = leave(&mut browser, &id, "logIn").await;
+        let query = sso.log_in(&question, "ida", lie);
+        assert_eq!(come_back(&mut browser, &query).await, format!("{AWAY}Broken"), "{what}");
+        assert_eq!(me(&mut browser).await, Value::Null, "{what}");
+    }
+}
+
+#[tokio::test]
+async fn a_login_works_once_in_the_same_browser_and_in_time() {
+    let (raff, db, sso, _owner, id) = with_sso().await;
+    let (mut ida, mut thief) = (Browser::new(&raff), Browser::new(&raff));
+
+    // A thief sends Ida the link that would log her in to the account of the thief.
+    let question = leave(&mut thief, &id, "logIn").await;
+    let query = sso.log_in(&question, "thief", json!({}));
+    assert_eq!(come_back(&mut ida, &query).await, format!("{AWAY}TooLate"));
+    leave(&mut ida, &id, "logIn").await; // now with a cookie, but of another login
+    assert_eq!(come_back(&mut ida, &query).await, format!("{AWAY}TooLate"));
+
+    let question = leave(&mut ida, &id, "logIn").await;
+    let query = sso.log_in(&question, "ida", json!({}));
+    let cookies = ida.cookies.clone();
+    assert_eq!(come_back(&mut ida, &query).await, "/photos");
+    ida.cookies = cookies;
+    assert_eq!(come_back(&mut ida, &query).await, format!("{AWAY}TooLate"), "a second time");
+
+    login_steps::start(&db, &fingerprint("old"), json!({ "never": "read" })).await.unwrap();
+    raff_db::testing::run(&db, "update login_steps set expires_at = now()").await;
+    let old = login_steps::take::<Value>(&db, &fingerprint("old")).await.unwrap();
+    assert_eq!(old, None);
+    raff_db::keep_house(&db).await.unwrap();
+}
+
+#[tokio::test]
+async fn the_sso_says_no() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    let mut browser = Browser::new(&raff);
+    let question = leave(&mut browser, &id, "logIn").await;
+    let query = sso.log_in(&question, "ida", json!({}));
+    let state = query.split('&').next().unwrap();
+    let no = come_back(&mut browser, &format!("{state}&error=access_denied")).await;
+    assert_eq!(no, format!("{AWAY}Refused"));
+
+    let question = leave(&mut browser, &id, "logIn").await;
+    let query = sso.log_in(&question, "ida", json!({}));
+    let from_another = come_back(&mut browser, &format!("{query}&iss=https://evil.example")).await;
+    assert_eq!(from_another, format!("{AWAY}Refused"));
+}
+
+#[tokio::test]
+async fn the_email_never_decides_who_somebody_is() {
+    let (raff, db, sso, mut owner, id) = with_sso().await;
+    let mut thief = Browser::new(&raff);
+    let question = leave(&mut thief, &id, "logIn").await;
+    let query = sso.log_in(&question, "thief", json!({ "email": "SAM@example.com" }));
+    assert_eq!(come_back(&mut thief, &query).await, format!("{AWAY}EmailTaken"));
+
+    // Sam is logged in and connects it. From then on it works.
+    assert_eq!(round_trip(&mut owner, &sso, &id, "connect", "sam").await, "/photos");
+    let mut phone = Browser::new(&raff);
+    assert_eq!(round_trip(&mut phone, &sso, &id, "logIn", "sam").await, "/photos");
+    assert_eq!(me(&mut phone).await["id"], me(&mut owner).await["id"]);
+    assert_eq!(owner.get("/api/me/ways").await.1, json!({ "hasPassword": true, "sso": [id] }));
+
+    // Somebody else cannot connect the same account.
+    let ida = person(&db, "ida").await;
+    let mut ida = Browser::logged_in(&raff, &db, ida).await;
+    let taken = round_trip(&mut ida, &sso, &id, "connect", "sam").await;
+    assert_eq!(taken, "/settings?problem=OtherPerson");
+
+    let (status, _) = owner.send("DELETE", &format!("/api/me/sso/{id}"), Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let taken = round_trip(&mut phone, &sso, &id, "logIn", "sam").await;
+    assert_eq!(taken, format!("{AWAY}EmailTaken"));
+}
+
+#[tokio::test]
+async fn only_invited_people_if_the_admin_wants_that() {
+    let (raff, db, sso, mut owner, id) = with_sso().await;
+    let mut ida = Browser::new(&raff);
+    assert_eq!(round_trip(&mut ida, &sso, &id, "logIn", "ida").await, "/photos");
+    save(&mut owner, &sso, json!({ "newPeople": false })).await; // the secret stays
+    assert_eq!(round_trip(&mut ida, &sso, &id, "logIn", "ida").await, "/photos");
+    let mut leo = Browser::new(&raff);
+    let no = round_trip(&mut leo, &sso, &id, "logIn", "leo").await;
+    assert_eq!(no, format!("{AWAY}NotInvited"));
+
+    raff_db::testing::run(&db, "update people set disabled_at = now() where name = 'ida'").await;
+    assert_eq!(me(&mut ida).await, Value::Null);
+    let no = round_trip(&mut ida, &sso, &id, "logIn", "ida").await;
+    assert_eq!(no, format!("{AWAY}Refused"), "switched off");
+}
+
+#[tokio::test]
+async fn proving_again_who_i_am() {
+    let (_raff, db, sso, mut owner, id) = with_sso().await;
+    round_trip(&mut owner, &sso, &id, "connect", "sam").await;
+    let forget = "update sessions set confirmed_at = now() - interval '11 minutes'";
+    raff_db::testing::run(&db, forget).await;
+    let address = "/api/admin/address";
+    let refused = StatusCode::PRECONDITION_REQUIRED;
+    assert_eq!(owner.send("PUT", address, Value::Null).await.0, refused);
+
+    // With somebody else's account, or if the SSO did not really ask again.
+    round_trip(&mut owner, &sso, &id, "confirm", "leo").await;
+    let question = leave(&mut owner, &id, "confirm").await;
+    for wish in ["prompt=login", "max_age=0"] {
+        assert!(question["url"].as_str().unwrap().contains(wish));
+    }
+    let query = sso.log_in(&question, "sam", json!({ "auth_time": 1_700_000_000 }));
+    assert_eq!(come_back(&mut owner, &query).await, "/settings?problem=Refused");
+    assert_eq!(owner.send("PUT", address, Value::Null).await.0, refused);
+
+    assert_eq!(round_trip(&mut owner, &sso, &id, "confirm", "sam").await, "/photos");
+    assert_eq!(owner.send("PUT", address, Value::Null).await.0, StatusCode::NO_CONTENT);
+
+    raff_db::testing::run(&db, forget).await;
+    let password = |password| json!({ "password": password });
+    let wrong = owner.send("POST", "/api/confirm", password("not it")).await.0;
+    assert_eq!(wrong, StatusCode::FORBIDDEN);
+    assert_eq!(owner.send("PUT", address, Value::Null).await.0, refused);
+    let right = owner.send("POST", "/api/confirm", password(PASSWORD)).await.0;
+    assert_eq!(right, StatusCode::NO_CONTENT);
+    assert_eq!(owner.send("PUT", address, Value::Null).await.0, StatusCode::NO_CONTENT);
+}
+
+#[tokio::test]
+async fn people_only_go_to_our_own_pages_afterwards() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    for to in ["//evil.example", "https://evil.example", "/\\evil.example", "/\t/evil.example", ""]
+    {
+        let mut browser = Browser::new(&raff);
+        let leave = json!({ "why": "logIn", "to": to });
+        let (_, question) = browser.send("POST", &format!("/api/sso/{id}/start"), leave).await;
+        let query = sso.log_in(&question, "ida", json!({}));
+        assert_eq!(come_back(&mut browser, &query).await, "/", "{to:?}");
+    }
+    let mut browser = Browser::new(&raff);
+    browser.origin = "http://192.168.1.10:8480";
+    let there = leave(&mut browser, &id, "logIn").await;
+    assert_eq!(there["url"], "https://files.example.com/login");
+}
+
+#[tokio::test]
+async fn admins_look_after_it() {
+    let (raff, db, sso, mut owner, id) = with_sso().await;
+    let two = FakeSso::start().await;
+    for address in ["http://127.0.0.1:1", "company", &two.address] {
+        let new = json!({ "name": "Two", "issuer": address, "clientId": "raff", "newPeople": true, "isOn": true });
+        let (status, _) = owner.send("PUT", "/api/admin/sso", new).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{address}: no SSO there, or no secret");
+    }
+    // Copied in another way, but the same SSO.
+    for end in ["/", "/.well-known/openid-configuration"] {
+        save(&mut owner, &sso, json!({ "issuer": format!("{}{end}", sso.address) })).await;
+    }
+    let (_, all) = owner.get("/api/admin/sso").await;
+    assert_eq!(all.as_array().unwrap().len(), 1);
+    assert!(!all.to_string().to_lowercase().contains("secret"));
+
+    // Switched off, nobody can log in with it. Whoever is logged in stays.
+    let mut ida = Browser::new(&raff);
+    round_trip(&mut ida, &sso, &id, "logIn", "ida").await;
+    save(&mut owner, &sso, json!({ "isOn": false })).await;
+    let start = format!("/api/sso/{id}/start");
+    let (status, _) = ida.send("POST", &start, json!({ "why": "logIn", "to": "/" })).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(ida.get("/api/start").await.1["sso"], json!([]));
+    save(&mut owner, &sso, json!({ "clientSecret": " " })).await; // on again, the secret stays
+    let question = leave(&mut ida, &id, "logIn").await;
+    save(&mut owner, &sso, json!({ "isOn": false })).await;
+    let query = sso.log_in(&question, "ida", json!({}));
+    assert_eq!(come_back(&mut ida, &query).await, format!("{AWAY}Refused"));
+    assert_eq!(me(&mut ida).await["name"], "ida");
+
+    let away = format!("/api/admin/sso/{id}");
+    assert_eq!(owner.send("DELETE", &away, Value::Null).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(owner.send("DELETE", &away, Value::Null).await.0, StatusCode::NOT_FOUND);
+    assert_eq!(me(&mut ida).await["name"], "ida");
+    let ida = me(&mut ida).await["id"].as_str().unwrap().parse::<Uuid>().unwrap();
+    assert_eq!(sessions::list(&db, ida, ida).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn a_silent_sso_disturbs_nobody() {
+    let (raff, db, _sso, mut owner, id) = with_sso().await;
+    raff_db::testing::run(&db, "update sso_providers set issuer = 'http://127.0.0.1:1'").await;
+    let mut ida = Browser::new(&raff);
+    let start = format!("/api/sso/{id}/start");
+    let (status, answer) = ida.send("POST", &start, json!({ "why": "logIn", "to": "/" })).await;
+    assert_eq!(status, StatusCode::BAD_GATEWAY);
+    assert_eq!(answer["message"], "Company does not answer.");
+    assert_eq!(me(&mut owner).await["name"], "Sam");
+}

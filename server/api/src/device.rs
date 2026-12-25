@@ -17,6 +17,7 @@ use uuid::Uuid;
 const SAFE_COOKIE: &str = "__Host-raff";
 /// For a Raff at home without https. Over https nobody believes this one.
 const COOKIE: &str = "raff";
+const DAY: time::Duration = time::Duration::DAY;
 
 /// Somebody who is logged in. Every address that needs a login asks for this.
 pub struct LoggedIn {
@@ -37,6 +38,19 @@ impl LoggedIn {
             session: Some(self.session.id),
             ip: Some(self.client.ip),
         }
+    }
+}
+
+/// An admin who is logged in.
+pub struct Admin(pub LoggedIn);
+
+impl<S: Send + Sync> FromRequestParts<S> for Admin {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &S) -> ApiResult<Self> {
+        let me = LoggedIn::from_request_parts(parts, state).await?;
+        let refused = || ApiError::forbidden("Only an admin can do this.");
+        me.session.is_admin.then_some(Self(me)).ok_or_else(refused)
     }
 }
 
@@ -62,6 +76,13 @@ impl axkit::Security for LoggedIn {
     const NAME: &'static str = "device";
     fn scheme() -> SecurityScheme {
         SecurityScheme::ApiKey(ApiKey::Cookie(ApiKeyValue::new(SAFE_COOKIE)))
+    }
+}
+
+impl axkit::Security for Admin {
+    const NAME: &'static str = LoggedIn::NAME;
+    fn scheme() -> SecurityScheme {
+        LoggedIn::scheme()
     }
 }
 
@@ -133,13 +154,15 @@ fn is_our_network(ip: IpAddr) -> bool {
     }
 }
 
-/// Logs this browser in. If it was logged in before, that ends.
+/// Logs this browser in. If it was logged in before, that ends. `is_fresh`: they just proved who
+/// they are, and not some time ago at the SSO.
 pub async fn log_in(
     db: &Db,
     jar: CookieJar,
     client: &Client,
     person: Uuid,
     method: sessions::Method,
+    is_fresh: bool,
 ) -> ApiResult<CookieJar> {
     let key = key::new()?;
     let name = device::name(&client.user_agent);
@@ -152,6 +175,7 @@ pub async fn log_in(
         key_hash: &key::fingerprint(&key),
         kind: sessions::Kind::Web,
         method,
+        is_fresh,
         name: &name,
         user_agent: &client.user_agent,
         ip: client.ip,
@@ -161,22 +185,28 @@ pub async fn log_in(
     let detail = json!({ "device": name, "method": method });
     actions::add(&mut *tx, who, actions::What::Login, detail).await?;
     tx.commit().await?;
-    Ok(jar.add(cookie(client.cookie(), key)))
+    Ok(jar.add(cookie(client.cookie(), key, 400 * DAY)))
 }
 
 /// Browsers forget a cookie after 400 days, so it is handed out again whenever the website opens.
 pub fn renew(jar: CookieJar, client: &Client) -> CookieJar {
     let key = jar.get(client.cookie()).map(|old| old.value().to_owned());
-    key.map(|key| cookie(client.cookie(), key)).into_iter().fold(jar, CookieJar::add)
+    key.map(|key| cookie(client.cookie(), key, 400 * DAY)).into_iter().fold(jar, CookieJar::add)
 }
 
-fn cookie(name: &'static str, key: String) -> Cookie<'static> {
+/// Ties a login that is only half done to this browser.
+pub fn step_cookie(client: &Client, key: String) -> Cookie<'static> {
+    let name = if client.https { "__Host-raff-step" } else { "raff-step" };
+    cookie(name, key, 10 * time::Duration::MINUTE)
+}
+
+fn cookie(name: &'static str, key: String, lasts: time::Duration) -> Cookie<'static> {
     Cookie::build((name, key))
         .path("/")
         .http_only(true)
-        .secure(name == SAFE_COOKIE)
+        .secure(name.starts_with("__Host-"))
         .same_site(SameSite::Lax)
-        .max_age(time::Duration::days(400))
+        .max_age(lasts)
         .build()
 }
 
@@ -193,7 +223,7 @@ async fn logout(State(db): State<Db>, client: Client, jar: CookieJar) -> ApiResu
         actions::add(&mut *tx, who, actions::What::Logout, json!({})).await?;
     }
     tx.commit().await?;
-    Ok(jar.remove(cookie(client.cookie(), String::new())))
+    Ok(jar.remove(cookie(client.cookie(), String::new(), DAY)))
 }
 
 /// My devices, last used first.

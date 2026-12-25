@@ -19,6 +19,9 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `getrandom` | Random keys from the system | Never write this yourself |
 | `sha2` | Fingerprints of keys | Never write this yourself |
 | `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
+| `openidconnect` | Logging in with any SSO | Checking the answers of an SSO is easy to get wrong |
+| `reqwest` | Asks the SSO; trusts the certificates of the system | openidconnect is built on it |
+| `chacha20poly1305` | Locks the secrets in the database | Never write this yourself |
 | `governor` | Slows down whoever tries many passwords | Exact and with little memory |
 | `base64` | Keys as text | Tiny, already inside |
 | `tower` | Only in tests: sends requests without a network | axum is built on it |

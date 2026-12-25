@@ -1,32 +1,10 @@
 use std::net::IpAddr;
 
-use axkit::axum::Router;
-use axkit::axum::http::{HeaderMap, StatusCode};
-use axum_extra::extract::cookie::CookieJar;
-use raff_api::device::{Client, log_in};
-use raff_db::{Db, sessions::Method, testing::run};
+use axkit::axum::http::StatusCode;
+use raff_db::testing::run;
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use crate::browser::{Browser, raff, person};
-
-/// Logs in without asking for a password.
-async fn logged_in(raff: &Router, db: &Db, person: Uuid) -> Browser {
-    let mut browser = Browser::new(raff);
-    let client = Client {
-        ip: browser.peer,
-        user_agent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0".into(),
-        https: true,
-        origin: None,
-    };
-    let jar =
-        log_in(db, CookieJar::from_headers(&HeaderMap::new()), &client, person, Method::Password)
-            .await
-            .unwrap();
-    let cookie = jar.iter().next().unwrap();
-    browser.cookies.insert(cookie.name().into(), cookie.value().into());
-    browser
-}
 
 async fn is_in(browser: &mut Browser) -> bool {
     browser.get("/api/devices").await.0 == StatusCode::OK
@@ -42,7 +20,7 @@ async fn a_device_that_was_logged_out_is_out_with_its_next_request() {
     let (raff, db) = raff().await;
     let sam = person(&db, "sam").await;
     let (mut laptop, mut phone) =
-        (logged_in(&raff, &db, sam).await, logged_in(&raff, &db, sam).await);
+        (Browser::logged_in(&raff, &db, sam).await, Browser::logged_in(&raff, &db, sam).await);
 
     let (_, devices) = laptop.get("/api/devices").await;
     assert_eq!(devices.as_array().unwrap().len(), 2);
@@ -57,8 +35,8 @@ async fn a_device_that_was_logged_out_is_out_with_its_next_request() {
 #[tokio::test]
 async fn nobody_can_log_out_the_device_of_somebody_else() {
     let (raff, db) = raff().await;
-    let mut sam = logged_in(&raff, &db, person(&db, "sam").await).await;
-    let mut eve = logged_in(&raff, &db, person(&db, "eve").await).await;
+    let mut sam = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
+    let mut eve = Browser::logged_in(&raff, &db, person(&db, "eve").await).await;
 
     let (_, devices) = sam.get("/api/devices").await;
     let path = format!("/api/devices/{}", id_of(&devices, true));
@@ -71,9 +49,9 @@ async fn nobody_can_log_out_the_device_of_somebody_else() {
 async fn logging_out() {
     let (raff, db) = raff().await;
     let sam = person(&db, "sam").await;
-    let mut laptop = logged_in(&raff, &db, sam).await;
-    let mut phone = logged_in(&raff, &db, sam).await;
-    let mut tablet = logged_in(&raff, &db, sam).await;
+    let mut laptop = Browser::logged_in(&raff, &db, sam).await;
+    let mut phone = Browser::logged_in(&raff, &db, sam).await;
+    let mut tablet = Browser::logged_in(&raff, &db, sam).await;
 
     laptop.send("DELETE", "/api/devices", Value::Null).await;
     assert!(is_in(&mut laptop).await && !is_in(&mut phone).await && !is_in(&mut tablet).await);
@@ -89,7 +67,7 @@ async fn logging_out() {
 #[tokio::test]
 async fn another_website_can_do_nothing() {
     let (raff, db) = raff().await;
-    let mut sam = logged_in(&raff, &db, person(&db, "sam").await).await;
+    let mut sam = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
     sam.sent_from = Some("https://other.example.com");
     assert_eq!(sam.send("POST", "/api/logout", Value::Null).await.0, StatusCode::FORBIDDEN);
     assert!(is_in(&mut sam).await);
@@ -104,7 +82,7 @@ async fn another_website_can_do_nothing() {
 async fn a_login_ends_by_itself_only_without_use() {
     let (raff, db) = raff().await;
     let sam = person(&db, "sam").await;
-    let mut laptop = logged_in(&raff, &db, sam).await;
+    let mut laptop = Browser::logged_in(&raff, &db, sam).await;
 
     // Used every 59 days, for a year.
     for _ in 0..6 {
@@ -118,7 +96,7 @@ async fn a_login_ends_by_itself_only_without_use() {
 #[tokio::test]
 async fn a_person_who_is_switched_off_is_out_at_once() {
     let (raff, db) = raff().await;
-    let mut sam = logged_in(&raff, &db, person(&db, "sam").await).await;
+    let mut sam = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
     run(&db, "update people set disabled_at = now()").await;
     assert!(!is_in(&mut sam).await);
 }
@@ -126,7 +104,7 @@ async fn a_person_who_is_switched_off_is_out_at_once() {
 #[tokio::test]
 async fn the_address_behind_a_proxy_is_only_believed_in_our_own_network() {
     let (raff, db) = raff().await;
-    let mut sam = logged_in(&raff, &db, person(&db, "sam").await).await;
+    let mut sam = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
     let cases = [
         ("172.18.0.2", "198.51.100.4", "198.51.100.4"),
         ("127.0.0.1", "6.6.6.6, 198.51.100.4", "198.51.100.4"),

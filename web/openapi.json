@@ -14,6 +14,17 @@
         ],
         "type": "object"
       },
+      "Confirm": {
+        "properties": {
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
+        ],
+        "type": "object"
+      },
       "Device": {
         "description": "A line in the list of devices, as the website and the app get it.",
         "properties": {
@@ -56,6 +67,33 @@
           "lastUsedAt",
           "method",
           "name"
+        ],
+        "type": "object"
+      },
+      "Leave": {
+        "properties": {
+          "to": {
+            "description": "The page they want to see afterwards.",
+            "type": "string"
+          },
+          "why": {
+            "$ref": "#/components/schemas/Why"
+          }
+        },
+        "required": [
+          "why",
+          "to"
+        ],
+        "type": "object"
+      },
+      "Left": {
+        "properties": {
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
         ],
         "type": "object"
       },
@@ -113,6 +151,40 @@
         ],
         "type": "object"
       },
+      "SaveSso": {
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "clientSecret": {
+            "description": "Only needed for a new SSO, or to change it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isOn": {
+            "type": "boolean"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "newPeople": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "issuer",
+          "clientId",
+          "newPeople",
+          "isOn"
+        ],
+        "type": "object"
+      },
       "Setup": {
         "properties": {
           "code": {
@@ -137,6 +209,64 @@
         ],
         "type": "object"
       },
+      "SsoButton": {
+        "description": "For the login page.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "SsoDetails": {
+        "description": "For admins.",
+        "properties": {
+          "clientId": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isOn": {
+            "type": "boolean"
+          },
+          "issuer": {
+            "description": "Its address.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "newPeople": {
+            "description": "Whoever can log in there may use Raff, without an invitation.",
+            "type": "boolean"
+          },
+          "people": {
+            "description": "How many people use it.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "clientId",
+          "id",
+          "isOn",
+          "issuer",
+          "name",
+          "newPeople",
+          "people"
+        ],
+        "type": "object"
+      },
       "Start": {
         "description": "What the website needs to know first.",
         "properties": {
@@ -153,13 +283,50 @@
                 "type": "null"
               }
             ]
+          },
+          "sso": {
+            "description": "The other ways to log in.",
+            "items": {
+              "$ref": "#/components/schemas/SsoButton"
+            },
+            "type": "array"
           }
         },
         "required": [
           "isSetUp",
-          "me"
+          "me",
+          "sso"
         ],
         "type": "object"
+      },
+      "Ways": {
+        "properties": {
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "sso": {
+            "description": "The IDs of the connected SSOs.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "hasPassword",
+          "sso"
+        ],
+        "type": "object"
+      },
+      "Why": {
+        "description": "Why somebody goes to the SSO.",
+        "enum": [
+          "logIn",
+          "connect",
+          "confirm"
+        ],
+        "type": "string"
       }
     },
     "securitySchemes": {
@@ -176,6 +343,239 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/address": {
+      "put": {
+        "operationId": "move_here",
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on people reach Raff at the address where this admin has it open.",
+        "tags": [
+          "address"
+        ]
+      }
+    },
+    "/api/admin/sso": {
+      "get": {
+        "operationId": "list_sso",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SsoDetails"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "sso"
+        ]
+      },
+      "put": {
+        "operationId": "save_sso",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSso"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Adds an SSO, or changes the one with this address. Another address is another SSO: its people\nare not the same people, even if they have the same IDs there.",
+        "tags": [
+          "sso"
+        ]
+      }
+    },
+    "/api/admin/sso/{id}": {
+      "delete": {
+        "operationId": "remove_sso",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Removes an SSO. Whoever only used this one needs a new invitation.",
+        "tags": [
+          "sso"
+        ]
+      }
+    },
+    "/api/confirm": {
+      "post": {
+        "operationId": "confirm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Confirm"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Proves again who I am, before something important. Lasts ten minutes.",
+        "tags": [
+          "confirm"
+        ]
+      }
+    },
     "/api/devices": {
       "delete": {
         "operationId": "end_other_devices",
@@ -439,6 +839,102 @@
         ]
       }
     },
+    "/api/me/sso/{id}": {
+      "delete": {
+        "operationId": "disconnect",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "I no longer want to log in with this SSO.",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/ways": {
+      "get": {
+        "operationId": "ways",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ways"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "How I can log in.",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/setup": {
       "post": {
         "operationId": "setup",
@@ -480,6 +976,110 @@
         "summary": "Creates the first person, an admin, and logs them in. Works only once.",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/api/sso/callback": {
+      "get": {
+        "operationId": "come_back",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Without it, the SSO said no.",
+            "in": "query",
+            "name": "code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Who sends them. Not every SSO says it.",
+            "in": "query",
+            "name": "iss",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {},
+          "4XX": {},
+          "5XX": {}
+        },
+        "summary": "Here the SSO sends people back to.",
+        "tags": [
+          "sso"
+        ]
+      }
+    },
+    "/api/sso/{id}/start": {
+      "post": {
+        "operationId": "leave",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Leave"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Left"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Where the browser has to go now.",
+        "tags": [
+          "sso"
         ]
       }
     },

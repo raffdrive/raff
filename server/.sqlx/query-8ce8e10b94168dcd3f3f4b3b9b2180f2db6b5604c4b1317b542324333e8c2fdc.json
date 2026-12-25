@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from sso_identities where provider_id = $1 and person_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8ce8e10b94168dcd3f3f4b3b9b2180f2db6b5604c4b1317b542324333e8c2fdc"
+}

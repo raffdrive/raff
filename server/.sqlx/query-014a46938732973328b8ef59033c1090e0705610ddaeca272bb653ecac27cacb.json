@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into sso_providers\n           (issuer, name, client_id, client_secret, new_people, disabled_at)\n         select $1, $2, $3, secret, $5, case when $6 then null else now() end\n         from coalesce($4, (select client_secret from sso_providers where issuer = $1)) as secret\n         where secret is not null\n         on conflict (issuer) do update\n           set name = excluded.name,\n               client_id = excluded.client_id,\n               client_secret = excluded.client_secret,\n               new_people = excluded.new_people,\n               disabled_at = excluded.disabled_at",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bytea",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "014a46938732973328b8ef59033c1090e0705610ddaeca272bb653ecac27cacb"
+}

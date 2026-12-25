@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into login_steps (key_hash, data, expires_at)\n         values ($1, $2, now() + interval '10 minutes')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb2af00f8e69b404d0170b83fa013405adab85f45af38b9abc0db08cd9563ca7"
+}

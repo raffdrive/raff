@@ -9,6 +9,8 @@ services:
     ports: ["8480:8480"]
     environment:
       RAFF__DATABASE__URL: postgres://raff:raff@postgres/raff
+    # The key in here opens the secrets in the database, so keep a copy of both.
+    volumes: ["data:/data"]
     restart: unless-stopped
     mem_limit: 512m
     read_only: true
@@ -27,4 +29,5 @@ services:
     shm_size: 128m
 
 volumes:
+  data:
   postgres:
