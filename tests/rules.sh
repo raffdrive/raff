@@ -3,7 +3,7 @@
 set -euo pipefail
 copy=$(mktemp -d)
 trap 'rm -rf "$copy"' EXIT
-git -C "$(dirname "$0")/.." ls-files -co --exclude-standard -z | (cd "$(dirname "$0")/.." && xargs -0 cp --parents -t "$copy")
+rsync -a --filter=':- .gitignore' --exclude=.git "$(dirname "$0")/../" "$copy"
 cd "$copy"
 git init -q && git add -A && git -c commit.gpgsign=false -c user.name=t -c user.email=t@t commit -qm start
 (cd web && bun install --frozen-lockfile >/dev/null 2>&1)

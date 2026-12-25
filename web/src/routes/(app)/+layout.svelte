@@ -1,0 +1,68 @@
+<script lang="ts">
+  import Folder from "@lucide/svelte/icons/folder";
+  import PanelLeft from "@lucide/svelte/icons/panel-left";
+  import Settings from "@lucide/svelte/icons/settings";
+  import { page } from "$app/state";
+  import { choices } from "#lib/choices.svelte.ts";
+  import { m } from "#lib/paraglide/messages.js";
+  import Logo from "#lib/ui/Logo.svelte";
+
+  let { children } = $props();
+
+  const places = [
+    { href: "/", icon: Folder, name: m.my_files(), short: m.files_short() },
+    { href: "/settings", icon: Settings, name: m.settings(), short: m.settings() },
+  ];
+  const wide = $derived(choices.sideBar === "wide");
+  const isHere = (href: string) =>
+    href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href);
+</script>
+
+<a
+  href="#content"
+  class="absolute -top-20 z-10 rounded-control bg-button px-4 py-3 text-button-ink focus:start-4 focus:top-4"
+>
+  {m.skip_to_content()}
+</a>
+
+<!-- Phone: places at the bottom. Tablet: slim side bar. Desktop: slim or wide, as chosen. -->
+<div class="flex min-h-dvh flex-col-reverse tablet:flex-row">
+  <nav
+    aria-label={m.places()}
+    data-wide={wide}
+    class="group sticky bottom-0 flex justify-around bg-bar px-2 text-bar-ink transition-[width] tablet:top-0 tablet:h-dvh tablet:w-26 tablet:flex-col tablet:justify-start tablet:gap-1 tablet:py-5 desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
+  >
+    <div
+      class="hidden justify-center pb-5 tablet:flex desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:ps-2"
+    >
+      <Logo />
+    </div>
+    {#each places as { href, icon: Icon, name, short } (href)}
+      <a
+        {href}
+        aria-current={isHere(href) ? "page" : undefined}
+        class="flex h-15.5 flex-1 flex-col items-center justify-center gap-1 rounded-control text-small outline-offset-[-3px] outline-white hover:bg-white/10 aria-[current=page]:bg-bar-on aria-[current=page]:font-semibold aria-[current=page]:text-bar-on-ink max-tablet:my-1 tablet:flex-none desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body"
+      >
+        <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
+        <span class="desktop:group-data-[wide=true]:hidden">{short}</span>
+        <span class="hidden desktop:group-data-[wide=true]:inline">{name}</span>
+      </a>
+    {/each}
+  </nav>
+
+  <div class="flex min-w-0 flex-1 flex-col">
+    <div class="hidden h-19 items-center px-8 desktop:flex">
+      <button
+        class="grid size-11.5 place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected"
+        aria-label={wide ? m.side_bar_slim() : m.side_bar_wide()}
+        aria-expanded={wide}
+        onclick={() => (choices.sideBar = wide ? "slim" : "wide")}
+      >
+        <PanelLeft size={20} strokeWidth={1.75} aria-hidden="true" class="rtl:-scale-x-100" />
+      </button>
+    </div>
+    <main id="content" tabindex="-1" class="flex-1 px-4 py-6 outline-none tablet:px-8 desktop:pt-3">
+      {@render children()}
+    </main>
+  </div>
+</div>

@@ -24,6 +24,15 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `@sveltejs/vite-plugin-svelte` | Lets Vite read Svelte | Part of Svelte |
 | `vite` | Building, and showing changes at once | SvelteKit needs it |
 | `typescript` | Types | Finds mistakes before a person does |
+| `@types/node` | Types for the test settings | Belongs to TypeScript |
 | `svelte-check` | Types inside Svelte files | Part of Svelte |
 | `oxlint` | Common mistakes | Fast, knows Svelte |
 | `oxfmt` | One style of writing | Same project as oxlint |
+| `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
+| `@tailwindcss/vite` | Lets Vite read it | Part of Tailwind |
+| `@inlang/paraglide-js` | Texts in several languages | A missing text does not build |
+| `@inlang/plugin-message-format` | Reads the text files for it | Part of the same project |
+| `@lucide/svelte` | Icons | Drawing 40 icons |
+| `@fontsource-variable/readex-pro` | The letters, Latin and Arabic | Shipped with Raff, not loaded from others |
+| `@playwright/test` | Uses the website like a person, in a real browser | Nobody writes this again |
+| `@axe-core/playwright` | Finds what people with a screen reader or weak eyes cannot use | Years of rules |

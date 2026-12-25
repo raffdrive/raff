@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
 # One command, then a page opens. Also when Postgres goes away for a moment.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-export COMPOSE_PROJECT_NAME=raff-test-start
-compose() { docker compose -f compose.yaml -f tests/compose.test.yaml "$@"; }
-trap 'compose down --volumes --timeout 1 >/dev/null 2>&1' EXIT
+source "$(dirname "$0")/stack.sh"
 
 fail() {
   echo "error: $1"
@@ -20,7 +17,7 @@ until_status() { # <address> <status we wait for>
   fail "$1 never answered $2"
 }
 
-compose up --build --wait --quiet-pull
+start_stack
 address=$(compose port raff 8480)
 curl -s "http://$address/some/page" | grep -q '<!doctype html>' || fail "no page opens"
 [[ $(status /api/nothing) == 404 ]] || fail "an unknown address of the API is not a 404"

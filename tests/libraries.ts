@@ -3,7 +3,8 @@
 // 2. every web package has a licence we may use (server/deny.toml does this for Rust)
 import { $, Glob } from "bun";
 
-const licences = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MPL-2.0"];
+const licences = `0BSD, Apache-2.0, Apache-2.0 WITH LLVM-exception, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause,
+  ISC, MIT, MPL-2.0, OFL-1.1`.split(/,\s+/);
 const root = `${import.meta.dir}/..`;
 const problems: string[] = [];
 
@@ -25,7 +26,7 @@ for (const file of new Glob("**/package.json").scanSync({ cwd: `${root}/web/node
   // Only the package's own file, not examples and parts inside it.
   if (!/(^|node_modules\/)(@[^/]+\/)?[^/]+\/package\.json$/.test(file)) continue;
   const { name, version, license } = await Bun.file(`${root}/web/node_modules/${file}`).json();
-  if (version && !licences.includes(license)) problems.push(`${name}: licence ${JSON.stringify(license)}`);
+  if (version && !licences.includes(license?.replace(/^\((.*)\)$/, "$1"))) problems.push(`${name}: licence ${JSON.stringify(license)}`);
 }
 
 for (const problem of problems) console.error(`error: ${problem}`);

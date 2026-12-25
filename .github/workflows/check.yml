@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [web, server, libraries, rules, start]
+        part: [web, server, libraries, rules, start browser]
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -31,4 +31,6 @@ jobs:
         if: contains('server libraries rules', matrix.part)
         with:
           tool: cargo-nextest@0.9,cargo-deny@0.22
+      - if: contains(matrix.part, 'browser')
+        run: cd web && bun install --frozen-lockfile && bunx playwright install --with-deps --only-shell chromium
       - run: ./check ${{ matrix.part }}

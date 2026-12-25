@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
-#   ./check server    one part: web, server, libraries, rules or start
+#   ./check server    one part: web, server, libraries, rules, start or browser
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -21,8 +21,8 @@ web() (
   bun install --frozen-lockfile
   bun run format --check
   bun run lint
+  bun run build # makes the texts that the types need
   bun run types
-  bun run build
 )
 
 # Known security holes, licences, and which part may use what.
@@ -37,12 +37,17 @@ start() (
   tests/start.sh
 )
 
+# Uses every screen in a real browser.
+browser() (
+  tests/browser.sh
+)
+
 # Breaks each rule on purpose, to prove the checks above notice.
 rules() (
   tests/rules.sh
 )
 
-for part in "${@:-web server libraries rules start}"; do
+for part in "${@:-web server libraries rules start browser}"; do
   for name in $part; do
     echo "== $name"
     "$name"
