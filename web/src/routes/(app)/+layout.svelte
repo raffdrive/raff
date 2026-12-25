@@ -3,6 +3,8 @@
   import PanelLeft from "@lucide/svelte/icons/panel-left";
   import Settings from "@lucide/svelte/icons/settings";
   import Users from "@lucide/svelte/icons/users";
+  import { onMount } from "svelte";
+  import { preloadData } from "$app/navigation";
   import { page } from "$app/state";
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
@@ -21,6 +23,8 @@
   ]);
   const prove = $derived(waiting());
   const wide = $derived(choices.sideBar === "wide");
+  // Loads all places while nobody waits for them, so each opens at once.
+  onMount(() => places.forEach(({ href }) => void preloadData(href)));
   const isHere = (href: string) =>
     href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href);
 </script>
@@ -37,7 +41,7 @@
   <nav
     aria-label={m.places()}
     data-wide={wide}
-    class="group sticky bottom-0 flex justify-around bg-bar px-2 text-bar-ink transition-[width] tablet:top-0 tablet:h-dvh tablet:w-26 tablet:flex-col tablet:justify-start tablet:gap-1 tablet:py-5 desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
+    class="group sticky bottom-0 flex border-line bg-paper px-2 text-mute transition-[width] max-tablet:border-t tablet:top-0 tablet:h-dvh tablet:w-26 tablet:flex-col tablet:gap-1 tablet:bg-bar tablet:py-5 tablet:text-bar-ink desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
   >
     <div
       class="hidden justify-center pb-5 tablet:flex desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:ps-2"
@@ -48,9 +52,13 @@
       <a
         {href}
         aria-current={isHere(href) ? "page" : undefined}
-        class="flex h-15.5 flex-1 flex-col items-center justify-center gap-1 rounded-control text-small outline-offset-[-3px] outline-bar-ink hover:bg-bar-ink/10 aria-[current=page]:bg-bar-on aria-[current=page]:font-semibold aria-[current=page]:text-bar-on-ink max-tablet:my-1 tablet:flex-none desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body"
+        class="group/place flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-small outline-offset-[-3px] aria-[current=page]:font-semibold max-tablet:aria-[current=page]:text-ink tablet:h-15.5 tablet:flex-none tablet:gap-1 tablet:outline-bar-ink tablet:hover:bg-bar-ink/10 tablet:aria-[current=page]:bg-bar-on tablet:aria-[current=page]:text-bar-on-ink desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body"
       >
-        <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
+        <span
+          class="max-tablet:rounded-full max-tablet:px-4.5 max-tablet:py-1 max-tablet:transition-colors max-tablet:group-aria-[current=page]/place:bg-selected max-tablet:group-aria-[current=page]/place:text-accent"
+        >
+          <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
+        </span>
         <span class="desktop:group-data-[wide=true]:hidden">{short}</span>
         <span class="hidden desktop:group-data-[wide=true]:inline">{name}</span>
       </a>

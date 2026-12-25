@@ -14,7 +14,7 @@ export const choices = $state(load());
 /** Call once, in the outermost layout. */
 export function keepChoices() {
   $effect.pre(() => {
-    document.documentElement.dataset.colours = choices.colours;
+    Object.assign(document.documentElement.dataset, choices);
     localStorage.setItem("choices", JSON.stringify(choices));
   });
 }

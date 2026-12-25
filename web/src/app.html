@@ -3,9 +3,28 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#1c3f94" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#172c66" media="(prefers-color-scheme: dark)" />
+    <!-- Every screen needs this first, so ask before the app itself is here. -->
+    <link rel="preload" href="/api/start" as="fetch" crossorigin="anonymous" />
     %sveltekit.head%
+    <!-- Last, because everything after it has to wait for it. -->
+    <script src="%sveltekit.assets%/first.js"></script>
   </head>
-  <body>
+  <!-- A link asks for its screen when a finger or the mouse gets there, not only when it is pressed. -->
+  <body data-sveltekit-preload-data="hover">
+    <!-- The first moment, until the app is there: its frame, and the shape of what comes. -->
+    <div id="frame" class="flex min-h-dvh flex-col tablet:flex-row" aria-hidden="true">
+      <div class="h-14 bg-bar tablet:h-auto tablet:w-26 desktop:in-data-[side-bar=wide]:w-60"></div>
+      <div class="flex-1 px-4 py-6 tablet:px-8 desktop:pt-22">
+        <div class="bones grid max-w-160 gap-4">
+          <span class="bone hidden h-7 w-40 tablet:block"></span>
+          <span class="bone h-11.5 rounded-control"></span>
+          <span class="bone h-11.5 rounded-control"></span>
+          <span class="bone h-11.5 rounded-control"></span>
+        </div>
+      </div>
+    </div>
     %sveltekit.body%
   </body>
 </html>

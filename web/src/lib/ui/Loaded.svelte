@@ -1,13 +1,24 @@
 <script lang="ts" generics="T">
   import type { CreateQueryResult } from "@tanstack/svelte-query";
-  import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import type { Snippet } from "svelte";
   import { m } from "#lib/paraglide/messages.js";
+  import Bones from "./Bones.svelte";
   import Button from "./Button.svelte";
   import Trouble from "./Trouble.svelte";
 
-  let { query, children }: { query: CreateQueryResult<T, Error>; children: Snippet<[T]> } =
-    $props();
+  let {
+    query,
+    rows,
+    shape,
+    children,
+  }: {
+    query: CreateQueryResult<T, Error>;
+    /** How many lines of a list we expect. */
+    rows?: number;
+    /** Or, if it is no list, the shape of what comes. */
+    shape?: Snippet;
+    children: Snippet<[T]>;
+  } = $props();
 </script>
 
 <!-- Something from the server: there, on its way, or not possible. -->
@@ -19,5 +30,5 @@
     <Button onclick={() => query.refetch()}>{m.try_again()}</Button>
   </div>
 {:else}
-  <LoaderCircle size={20} class="my-4 animate-spin text-mute" role="img" aria-label={m.loading()} />
+  <Bones {rows} children={shape} />
 {/if}

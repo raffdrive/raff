@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Route, test } from "@playwright/test";
 import { checkScreen } from "./screens.ts";
 
 for (const path of ["/", "/settings"]) {
@@ -11,6 +11,37 @@ for (const path of ["/", "/settings"]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("with a slow server, screens open at once and show the shape of what comes", async ({
+  page,
+}) => {
+  const { promise: waiting, resolve: answer } = Promise.withResolvers<void>();
+  const hold = async (route: Route) => {
+    await waiting;
+    await route.continue();
+  };
+  await page.route(/\/api\/(me|devices)/, hold);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
+  await page.route("/api/start", hold);
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  const bones = page.getByRole("status", { name: "Loading" });
+  await expect(bones).toHaveCount(2);
+  await checkScreen(page);
+  answer();
+  await expect(page.getByText("This device ·")).toBeVisible();
+  await expect(bones).toHaveCount(0);
+});
+
+test("all places are loaded before somebody goes there", async ({ page }) => {
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.route("/api/**", (route) => route.abort());
+  await page.getByRole("link", { name: "Settings" }).click();
+  await expect(page.getByText("This device ·")).toBeVisible();
+  await page.getByRole("link", { name: "Admin" }).click();
+  await expect(page.getByText("sam@example.com")).toBeVisible();
+});
 
 test("the side bar switch is remembered, and does not move away", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones have the places at the bottom");

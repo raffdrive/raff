@@ -49,7 +49,7 @@
 </div>
 
 <div class="mt-3 max-w-160">
-  <Loaded query={people}>
+  <Loaded query={people} rows={6}>
     {#snippet children(people)}
       <ul>
         {#each people as person (person.id)}

@@ -10,6 +10,8 @@
   keepChoices();
   document.documentElement.lang = getLocale();
   document.documentElement.dir = getTextDirection();
+  // From app.html. Now there is something real to show.
+  document.getElementById("frame")?.remove();
 </script>
 
 <QueryClientProvider {client}>

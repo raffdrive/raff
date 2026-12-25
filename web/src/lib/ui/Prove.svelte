@@ -24,6 +24,11 @@
 <Dialog title={m.prove_title()} onclose={() => done(false)}>
   <p class="mb-5 text-mute">{m.prove_text()}</p>
   <Loaded query={ways}>
+    {#snippet shape()}
+      <span class="bone h-3 w-24"></span>
+      <span class="bone mt-2.5 h-11.5 rounded-control"></span>
+      <span class="bone mt-5 h-11.5 rounded-control"></span>
+    {/snippet}
     {#snippet children({ hasPassword, passkeys, sso: mine })}
       {#if hasPassword}
         <Form

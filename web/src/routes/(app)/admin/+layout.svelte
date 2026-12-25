@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { preloadData } from "$app/navigation";
   import { page } from "$app/state";
   import { m } from "#lib/paraglide/messages.js";
+  import Title from "#lib/ui/Title.svelte";
 
   let { children } = $props();
 
@@ -8,13 +11,10 @@
     { href: "/admin", name: m.people() },
     { href: "/admin/server", name: m.server() },
   ];
+  onMount(() => parts.forEach(({ href }) => void preloadData(href)));
 </script>
 
-<svelte:head>
-  <title>{m.admin()} – Raff</title>
-</svelte:head>
-
-<h1 class="text-title font-semibold">{m.admin()}</h1>
+<Title text={m.admin()} />
 <nav aria-label={m.admin()} class="mt-5 flex max-w-160 rounded-control bg-soft p-1 text-soft-ink">
   {#each parts as { href, name } (href)}
     <a

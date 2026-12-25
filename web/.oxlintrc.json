@@ -1,3 +1,16 @@
 {
-  "categories": { "correctness": "error", "suspicious": "error" }
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "rules": {
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["@lucide/svelte/icons/loader*"],
+            "message": "No loading circles. Show the shape of what comes, with Bones.svelte."
+          }
+        ]
+      }
+    ]
+  }
 }

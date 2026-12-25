@@ -23,6 +23,7 @@
 
 <Section title={m.address()} text={m.address_text()}>
   <Loaded query={address}>
+    {#snippet shape()}<span class="bone my-1 h-3.5 w-64 max-w-full"></span>{/snippet}
     {#snippet children({ address })}
       <p class="text-name font-medium wrap-anywhere">{address}</p>
       {#if address !== location.origin}

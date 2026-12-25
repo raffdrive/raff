@@ -118,6 +118,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Glaze Green** (`second`): every third tile in the upload line. Nowhere else.
 
 ### Neutral
+- **Bones** use `line`, the same grey as the lines between rows.
 - **Paper** (`paper`) is the page, **panel** the preview and quick access, **line** separates rows, **field** is the edge of inputs.
 - **Ink** (`ink`) for names, **mute** for dates and sizes.
 
@@ -128,6 +129,10 @@ Every colour has a dark partner with the same name plus `-dark`.
 **The Same Folder Rule.** Every folder has the same icon in the same blue. No folder gets its own colour or pattern.
 
 **The Red Means Trouble Rule.** `danger` is only for something that went wrong or is about to be lost. It always comes with an icon and words, never colour alone.
+
+**The No Circles Rule.** Nothing ever turns in a circle, on no screen, in no button and in no app. What is not there yet shows as bones: grey shapes with the size and place of what comes.
+
+**The At Once Rule.** Whatever we know already is on the screen at once, and the server is asked behind it. Whatever somebody will probably need next is loaded before they ask. A small change that nearly always works shows at once too: if the server says no, it goes back and says why. Only what protects an account waits for the answer.
 
 ## Typography
 
@@ -146,10 +151,11 @@ On Android all sizes are `sp`, so they grow with the phone's text setting. Rows 
 
 | Window width | Side bar | Preview |
 |---|---|---|
-| Phone, under 600px | Bottom bar with 4 places | Full screen |
+| Phone, under 600px | Bottom bar with 4 places at most | Full screen |
 | 600 to 1099px | Slim | Opens over the list |
 | 1100px and up | Slim or wide, the user chooses | Beside the list, 380px |
 
+- The phone has the blue bar at the top, 56px, with the title of the screen. It stays there while scrolling. The bottom bar is paper with a line above, 56px, and only the icon of the current place has a small pill behind it.
 - List rows are 46px on the web and 66px on the phone. Tiles are at least 170px wide, and as many fit in a row as there is room for.
 - Everything you can press is at least 44px on the web and 48dp on Android.
 - Quick access is only on the start page: one row, four things at most, and it folds away.
@@ -183,18 +189,20 @@ One row of small tiles that fills from the reading start, with a sentence above 
 Shown in the row as icon plus words: uploading with percent, checking for viruses, shared with a count, public, not uploaded, virus found. "Not uploaded" always offers trying again.
 
 ### Buttons
-One filled blue button per screen. The rest are quiet (soft blue). Hover is one step darker, disabled is 45% opacity and says why, and loading keeps its width and shows progress inside.
+One filled blue button per screen. The rest are quiet (soft blue). Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
 
 ### Focus
 A 3px ring in `accent`, 2px away from the control. On the blue side bar the ring is white.
 
 ### Empty, loading, offline
 - **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
-- **Loading:** grey rows in the real row height, only after 200 ms. Never a spinner in the middle.
+- **Loading:** first, avoid it. All places load quietly once the app is open, a link loads its screen as soon as a finger or the mouse reaches it, and what was seen in the last hour stays. What is still missing shows as bones.
+- **Bones:** the real frame, titles and buttons are there from the start, and only the unknown parts are bones, in the real row height, so nothing jumps when the content comes. They keep their place at once and become visible after 100 ms, so a quick answer does not flicker. The first moment of the app has bones too, never an empty page.
+- **Every new screen brings its bones with it.** Without them it is not finished.
 - **Offline:** what is saved on the phone stays usable, and one line at the top says so.
 
 ### Motion
-150 to 200 ms, easing out, and only when something changes: the side bar width, the view switch, a new row. A finished upload tile fades in. With "reduce motion" on, everything switches at once.
+150 to 200 ms, easing out, and only when something changes: the side bar width, the view switch, a new row. A finished upload tile fades in. Only waiting moves by itself: bones and working buttons breathe, 900 ms to and fro. With "reduce motion" on, everything switches at once.
 
 ### Android
 Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim side bar.
@@ -208,6 +216,7 @@ Built from Google's own Compose Material 3 parts with these colours and shapes, 
 - **Do** check every screen in light, dark, list, tiles, slim, wide and right-to-left.
 
 ### Don't:
+- **Don't** show a loading circle. Not even a small one, and not in Android's parts either.
 - **Don't** give single folders a colour, a pattern or a large card.
 - **Don't** use star patterns as backgrounds.
 - **Don't** use more than one row of tiles for progress.

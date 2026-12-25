@@ -64,6 +64,8 @@ echo 'const size: number = "big";' >web/src/size.ts
 stopped "A wrong type" "not assignable" "cd web && bun run types"
 echo 'debugger;' >web/src/size.ts
 stopped "A common web mistake" "debugger" "cd web && bun run lint"
+echo 'import Loader from "@lucide/svelte/icons/loader-circle"; export { Loader };' >web/src/size.ts
+stopped "A loading circle" "import is restricted" "cd web && bun run lint"
 echo 'const a = {b:1}' >web/src/size.ts
 stopped "Untidy web code" "size.ts" "cd web && bun run format --check"
 

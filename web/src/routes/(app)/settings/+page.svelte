@@ -6,6 +6,7 @@
   import { explainSso } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
   import Section from "#lib/ui/Section.svelte";
+  import Title from "#lib/ui/Title.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
   import Devices from "./Devices.svelte";
   import Ways from "./Ways.svelte";
@@ -23,11 +24,7 @@
   ] as const;
 </script>
 
-<svelte:head>
-  <title>{m.settings()} – Raff</title>
-</svelte:head>
-
-<h1 class="text-title font-semibold">{m.settings()}</h1>
+<Title text={m.settings()} />
 
 <Section title={m.account()}>
   <div class="flex items-center gap-4">

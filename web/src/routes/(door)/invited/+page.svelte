@@ -4,6 +4,7 @@
   import { page } from "$app/state";
   import { accept, createInvited } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import Bones from "#lib/ui/Bones.svelte";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";
   import SsoButtons from "#lib/ui/SsoButtons.svelte";
@@ -61,4 +62,14 @@
   <h1 class="text-title font-semibold">{m.invited_title()}</h1>
   <div class="mt-4 mb-6"><Trouble error={who.error} /></div>
   <a href="/login" class="font-medium text-accent underline">{m.log_in()}</a>
+{:else}
+  <Bones>
+    <span class="bone h-7 w-3/5"></span>
+    <span class="bone mt-4 h-3 w-full"></span>
+    {#each { length: 2 }}
+      <span class="bone mt-7 h-3 w-24"></span>
+      <span class="bone mt-2.5 h-11.5 rounded-control"></span>
+    {/each}
+    <span class="bone mt-7 h-11.5 rounded-control"></span>
+  </Bones>
 {/if}

@@ -29,7 +29,7 @@
 </script>
 
 <!-- All the ways to log in. -->
-<Loaded query={ways}>
+<Loaded query={ways} rows={2}>
   {#snippet children(ways)}
     <ul>
       <Password isSet={ways.hasPassword} email={me.email} />
