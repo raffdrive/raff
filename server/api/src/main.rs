@@ -21,9 +21,7 @@ struct Http {
 
 impl Default for Http {
     fn default() -> Self {
-        Self {
-            address: ([0, 0, 0, 0], 8480).into(),
-        }
+        Self { address: ([0, 0, 0, 0], 8480).into() }
     }
 }
 
@@ -35,9 +33,7 @@ struct Database {
 
 impl Default for Database {
     fn default() -> Self {
-        Self {
-            url: "postgres://raff:raff@localhost/raff".into(),
-        }
+        Self { url: "postgres://raff:raff@localhost/raff".into() }
     }
 }
 
@@ -51,6 +47,8 @@ async fn main() -> Result<(), String> {
     let db = raff_db::connect(&config.database.url)
         .await
         .map_err(|e| format!("cannot open the database: {e}"))?;
+    let update = raff_db::update(&db).await;
+    update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     raff_api::server(db).serve(config.http.address).await
 }
 

@@ -1,0 +1,82 @@
+//! The record of who did what. Lines are added, never changed.
+
+use std::net::IpAddr;
+
+use serde_json::Value;
+use sqlx::{PgExecutor, Result, query, query_as};
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub enum What {
+    Setup,
+    Login,
+    LoginFailed,
+    Logout,
+    DeviceCancelled,
+    PersonAdded,
+    PersonDisabled,
+    PersonEnabled,
+    PasswordChanged,
+    CodeOn,
+    CodeOff,
+    PasskeyAdded,
+    PasskeyRemoved,
+    SsoAdded,
+    SsoChanged,
+    SsoRemoved,
+}
+
+/// Who did it, and from where.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Who {
+    pub person: Option<Uuid>,
+    pub session: Option<Uuid>,
+    pub ip: Option<IpAddr>,
+}
+
+#[derive(Debug)]
+pub struct Line {
+    pub at: OffsetDateTime,
+    /// One of [`What`], or something that only a newer Raff knows.
+    pub what: String,
+    pub ip: Option<String>,
+    pub detail: Value,
+}
+
+/// Adds one line.
+pub async fn add(db: impl PgExecutor<'_>, who: Who, what: What, detail: Value) -> Result<()> {
+    query!(
+        "insert into actions (person_id, session_id, ip, action, detail)
+         values ($1, $2, $3::text::inet, $4, $5)",
+        who.person,
+        who.session,
+        who.ip.map(|ip| ip.to_string()),
+        what as _,
+        detail
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// The newest lines of one person.
+pub async fn of_person(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Line>> {
+    query_as!(
+        Line,
+        "select at, action as what, host(ip) as ip, detail
+           from actions
+           where person_id = $1
+           order by at desc
+           limit 100",
+        person
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Makes the parts for the coming months.
+pub async fn make_room(db: impl PgExecutor<'_>) -> Result<()> {
+    query!("select make_room_for_actions()").execute(db).await.map(drop)
+}

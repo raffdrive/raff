@@ -16,5 +16,6 @@ axkit = "0.2"
 raff-db = { version = "0.1.0", path = "../db" }
 rust-embed = { version = "8", features = ["mime-guess"] }
 serde = { version = "1", features = ["derive"] }
-tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
+tracing = "0.1"
 

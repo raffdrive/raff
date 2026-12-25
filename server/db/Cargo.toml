@@ -8,6 +8,17 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio"] }
+serde = "1"
+serde_json = "1"
+sqlx = { version = "0.9", default-features = false, features = ["json", "macros", "migrate", "postgres", "runtime-tokio", "time", "uuid"] }
+time = "0.3"
 tokio = { version = "1", features = ["time"] }
 tracing = "0.1"
+uuid = { version = "1", features = ["v7"] }
+
+[features]
+testing = []
+
+[dev-dependencies]
+raff-db = { path = ".", features = ["testing"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

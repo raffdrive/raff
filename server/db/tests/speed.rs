@@ -1,0 +1,72 @@
+//! No query may read a whole table that can grow. Checked for every query in the program.
+
+use std::fs;
+
+use raff_db::testing;
+use serde_json::Value;
+use sqlx::{AssertSqlSafe, Row, query_scalar};
+
+/// These stay small, so reading all of them is fine.
+const SMALL: [&str; 1] = ["settings"];
+
+#[tokio::test]
+async fn every_query_goes_straight_to_its_rows() {
+    let db = testing::ready().await;
+    let mut db = db.acquire().await.unwrap();
+    // Postgres now reads a whole table only if there is no other way.
+    sqlx::query("set enable_seqscan = off").execute(&mut *db).await.unwrap();
+
+    // sqlx keeps every query of the program in this folder.
+    let queries = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.sqlx")).unwrap();
+    for file in queries {
+        let file = fs::read_to_string(file.unwrap().path()).unwrap();
+        let file: Value = serde_json::from_str(&file).unwrap();
+        let sql = file["query"].as_str().unwrap();
+        // As plain text, because the values ($1) stay open.
+        let explain = AssertSqlSafe(format!("explain (generic_plan, format json) {sql}"));
+        let plan: Value = sqlx::raw_sql(explain).fetch_one(&mut *db).await.unwrap().get(0);
+        let whole = reads_all(&plan[0]["Plan"], false);
+        assert_eq!(whole, None, "is read completely by:\n{sql}");
+    }
+}
+
+/// The table or index that this step, or one below it, reads from start to end.
+fn reads_all(step: &Value, stops_early: bool) -> Option<&str> {
+    let kind = step["Node Type"].as_str()?;
+    let table = step["Relation Name"].as_str().or(step["Index Name"].as_str());
+    let whole = match kind {
+        "Seq Scan" => true,
+        "Index Scan" | "Index Only Scan" | "Bitmap Index Scan" => {
+            step.get("Index Cond").is_none() && !(stops_early && step.get("Filter").is_none())
+        }
+        _ => false,
+    };
+    if whole && !table.is_some_and(|table| SMALL.contains(&table)) {
+        return table;
+    }
+    // "The first 100 lines" is fine, as long as none are skipped on the way.
+    let stops_early =
+        kind == "Limit" || (stops_early && ["Append", "Merge Append"].contains(&kind));
+    let below = step["Plans"].as_array().into_iter().flatten();
+    below.into_iter().find_map(|step| reads_all(step, stops_early))
+}
+
+/// Deleting a row looks for rows that point to it. Without an index that reads the whole table.
+#[tokio::test]
+async fn every_link_between_tables_has_an_index() {
+    let missing: Vec<String> = query_scalar(
+        "select conrelid::regclass || ' ' || conname
+         from pg_constraint c
+         where contype = 'f'
+           and not exists (
+             select from pg_index i
+             where i.indrelid = c.conrelid
+               and i.indpred is null -- an index of only some rows does not help
+               and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] @> c.conkey
+           )",
+    )
+    .fetch_all(&testing::ready().await)
+    .await
+    .unwrap();
+    assert_eq!(missing, Vec::<String>::new());
+}

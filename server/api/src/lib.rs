@@ -1,7 +1,10 @@
 //! The server: web addresses and nothing else. No SQL, and it never looks inside a file.
 
+use std::time::Duration;
+
 use axkit::axum::Router;
 use raff_db::Db;
+use tokio::time::sleep;
 
 mod web;
 
@@ -14,6 +17,18 @@ pub fn server(db: Db) -> axkit::Server {
             move || {
                 let db = db.clone();
                 async move { raff_db::ping(&db).await.map_err(|e| e.to_string()) }
+            }
+        })
+        .task("housekeeping", {
+            let db = db.clone();
+            |stop| async move {
+                let hour = Duration::from_hours(1);
+                while stop.run_until_cancelled(sleep(hour)).await.is_some() {
+                    if let Err(error) = raff_db::keep_house(&db).await {
+                        tracing::error!(%error, "housekeeping failed, trying again in an hour");
+                    }
+                }
+                Ok::<_, String>(())
             }
         })
         .state(db)

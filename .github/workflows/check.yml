@@ -30,7 +30,7 @@ jobs:
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         if: contains('server libraries rules', matrix.part)
         with:
-          tool: cargo-nextest@0.9,cargo-deny@0.22
+          tool: cargo-nextest@0.9,cargo-deny@0.22,sqlx-cli@0.9
       - if: contains(matrix.part, 'browser')
         run: cd web && bun install --frozen-lockfile && bunx playwright install --with-deps --only-shell chromium
       - run: ./check ${{ matrix.part }}

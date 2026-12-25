@@ -2,18 +2,23 @@
 
 use std::time::Duration;
 
+use sqlx::migrate::Migrator;
 use sqlx::postgres::PgPoolOptions;
 pub use sqlx::{Error, PgPool as Db};
+
+pub mod actions;
+pub mod people;
+pub mod settings;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 /// Opens the database. If Postgres is still starting, it waits. A wrong password or address in the
 /// settings is an error at once.
 pub async fn connect(url: &str) -> Result<Db, Error> {
-    let options = url.parse()?;
-    let pool = PgPoolOptions::new()
-        .max_connections(20)
-        .acquire_timeout(Duration::from_secs(3));
+    let options: sqlx::postgres::PgConnectOptions = url.parse()?;
     loop {
-        match pool.clone().connect_with(Clone::clone(&options)).await {
+        let pool = PgPoolOptions::new().max_connections(20).acquire_timeout(Duration::from_secs(3));
+        match pool.connect_with(options.clone()).await {
             Err(error @ (Error::Io(_) | Error::PoolTimedOut)) => {
                 tracing::warn!(%error, "waiting for the database");
                 tokio::time::sleep(Duration::from_millis(500)).await;
@@ -26,4 +31,24 @@ pub async fn connect(url: &str) -> Result<Db, Error> {
 /// Is the database there right now?
 pub async fn ping(db: &Db) -> Result<(), Error> {
     sqlx::query("select 1").execute(db).await.map(drop)
+}
+
+/// Brings the tables up to date. Each step happens completely or not at all, and when several
+/// servers start together, one does it and the others wait.
+pub async fn update(db: &Db) -> Result<(), Error> {
+    updates().run(db).await?;
+    keep_house(db).await
+}
+
+/// Small regular work: at every start, and then every hour.
+pub async fn keep_house(db: &Db) -> Result<(), Error> {
+    actions::make_room(db).await
+}
+
+/// All steps in `migrations/`. A database that is newer than this program is fine, so the way back
+/// from a bad update is to start the old program again.
+pub fn updates() -> Migrator {
+    let mut updates = sqlx::migrate!();
+    updates.set_ignore_missing(true);
+    updates
 }

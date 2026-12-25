@@ -11,6 +11,9 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `sqlx` | Talks to Postgres, checks every query while building | The hardest part to get right |
 | `tokio` | Many things at once | axum and sqlx are built on it |
 | `serde` | Settings and JSON | Everyone uses it |
+| `serde_json` | JSON inside the database | Same project as serde |
+| `time` | Dates and times | Time zones and calendars; sqlx knows it |
+| `uuid` | The id of every row | sqlx knows it, already inside |
 | `tracing` | Logs | axkit is built on it |
 | `rust-embed` | The website inside the program | 50 fiddly lines of build script |
 

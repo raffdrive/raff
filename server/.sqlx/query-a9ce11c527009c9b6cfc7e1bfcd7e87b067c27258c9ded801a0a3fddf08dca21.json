@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select make_room_for_actions()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "make_room_for_actions",
+        "type_info": "Void",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a9ce11c527009c9b6cfc7e1bfcd7e87b067c27258c9ded801a0a3fddf08dca21"
+}

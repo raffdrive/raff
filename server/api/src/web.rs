@@ -42,10 +42,7 @@ pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
         // Which scripts may run is written in the page itself, by SvelteKit.
         (header::CONTENT_SECURITY_POLICY, "frame-ancestors 'none'"),
     ];
-    if headers
-        .get(header::IF_NONE_MATCH)
-        .is_some_and(|known| known.as_bytes() == etag.as_bytes())
-    {
+    if headers.get(header::IF_NONE_MATCH).is_some_and(|known| known.as_bytes() == etag.as_bytes()) {
         return (StatusCode::NOT_MODIFIED, shared).into_response();
     }
     let kind = [(header::CONTENT_TYPE, file.metadata.mimetype())];
@@ -71,11 +68,7 @@ mod tests {
     #[tokio::test]
     async fn an_unknown_address_is_a_page_but_never_a_script_or_an_answer() {
         for path in ["/_app/immutable/gone.js", "/api/nothing"] {
-            assert_eq!(
-                get(path, None).await.status(),
-                StatusCode::NOT_FOUND,
-                "{path}"
-            );
+            assert_eq!(get(path, None).await.status(), StatusCode::NOT_FOUND, "{path}");
         }
         // Needs the website. `./check` builds it first.
         if Files::get("200.html").is_none() {
@@ -85,22 +78,14 @@ mod tests {
         assert_eq!(page.headers()[header::CONTENT_TYPE], "text/html");
         assert_eq!(page.headers()[header::CACHE_CONTROL], "no-cache");
         let known = page.headers()[header::ETAG].to_str().unwrap();
-        assert_eq!(
-            get("/", Some(known)).await.status(),
-            StatusCode::NOT_MODIFIED
-        );
+        assert_eq!(get("/", Some(known)).await.status(), StatusCode::NOT_MODIFIED);
     }
 
     #[tokio::test]
     async fn parts_with_a_fingerprint_are_kept_for_ever() {
         for path in Files::iter().filter(|path| path.starts_with("_app/immutable/")) {
             let part = get(&format!("/{path}"), None).await;
-            assert!(
-                part.headers()[header::CACHE_CONTROL]
-                    .to_str()
-                    .unwrap()
-                    .contains("immutable")
-            );
+            assert!(part.headers()[header::CACHE_CONTROL].to_str().unwrap().contains("immutable"));
         }
     }
 }

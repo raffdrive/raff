@@ -38,6 +38,14 @@ stopped "Untidy Rust" "Diff in" "cd server && cargo fmt --all --check"
 echo '#[test] fn sum() { assert_eq!(1, 2); }' >>server/core/src/lib.rs
 stopped "A failing test" "1 failed" "cd server && cargo nextest run"
 
+sed -i 's/where name = \$1", name/where nam = $1", name/' server/db/src/settings.rs
+stopped "A query that does not fit the tables" "cargo sqlx prepare" "cd server && SQLX_OFFLINE=true cargo check -q"
+echo 'alter table people drop column name;' >server/db/migrations/9999_remove.sql
+stopped "An update without a way back" 'removes something' "cd server && cargo nextest run no_step"
+sed -i 's/where person_id = \$1$/where session_id = $1/' server/db/src/actions.rs
+stopped "A query that reads a whole table" "is read completely by" "source tests/database.sh && cd server &&
+  cargo sqlx prepare --workspace && cargo nextest run every_query"
+
 add api sqlx
 stopped "SQL outside db/" "sqlx" "cd server && cargo deny check bans"
 add core libvips
