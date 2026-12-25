@@ -1,5 +1,6 @@
 //! The rules of Raff. No SQL and no web addresses, so every rule is easy to test.
 
+pub mod code;
 pub mod device;
 pub mod key;
 pub mod password;

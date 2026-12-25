@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update passkeys set last_used_at = now(), data = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43302e76a89085f3e7fb984e55cc10bde9ebd449d4268644ae77b0c2f46802e2"
+}

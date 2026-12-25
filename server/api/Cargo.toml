@@ -26,6 +26,8 @@ time = "0.3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
 tracing = "0.1"
 uuid = "1"
+webauthn-rs = { version = "0.6", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }
+webauthn-rs-proto = "0.6"
 
 
 [dev-dependencies]
@@ -33,4 +35,6 @@ axkit = { version = "0.2", features = ["check"] }
 base64 = "0.23.1"
 raff-db = { version = "0.1.0", path = "../db", features = ["testing"] }
 sha2 = "0.11.3"
+totp-rs = { version = "6", default-features = false, features = ["std"] }
 tower = { version = "0.5", features = ["util"] }
+webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }

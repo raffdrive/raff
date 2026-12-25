@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update person_secrets\n         set totp_secret = null, totp_last_step = null, changed_at = now()\n         where person_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c102c90c9d93a8c77774630e337cb0f1456c69323a90f320ce252ccd720ceaa9"
+}

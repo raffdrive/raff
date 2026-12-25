@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select totp_secret from person_secrets where person_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "totp_secret",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "person_secrets",
+            "name": "totp_secret"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "8697cdfe07e8755c561a151828193c8ee06520950c7622b511e7de3ed75129ab"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select data from login_steps where key_hash = $1 and expires_at > now()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "data",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "login_steps",
+            "name": "data"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d598e2b61de53e4fef1c27785d7975748d63cffb78c88816ac8283fdc7f0443f"
+}

@@ -193,7 +193,7 @@ async fn the_email_never_decides_who_somebody_is() {
     let mut phone = Browser::new(&raff);
     assert_eq!(round_trip(&mut phone, &sso, &id, "logIn", "sam").await, "/photos");
     assert_eq!(me(&mut phone).await["id"], me(&mut owner).await["id"]);
-    assert_eq!(owner.get("/api/me/ways").await.1, json!({ "hasPassword": true, "sso": [id] }));
+    assert_eq!(owner.get("/api/me/ways").await.1["sso"], json!([id]));
 
     // Somebody else cannot connect the same account.
     let ida = person(&db, "ida").await;

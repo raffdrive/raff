@@ -28,6 +28,15 @@ deny = [
 [licenses]
 private = { ignore = true }
 unused-allowed-license = "allow"
+# The passkey library has the licence of Firefox. We may use it anywhere; only changes to its own
+# files would have to be shared.
+exceptions = [
+  { allow = ["MPL-2.0"], crate = "webauthn-rs" },
+  { allow = ["MPL-2.0"], crate = "webauthn-rs-core" },
+  { allow = ["MPL-2.0"], crate = "webauthn-rs-proto" },
+  { allow = ["MPL-2.0"], crate = "webauthn-attestation-ca" },
+  { allow = ["MPL-2.0"], crate = "crypto-glue" },
+]
 allow = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MIT-0", "Unicode-3.0", "Zlib"]
 
 [sources]

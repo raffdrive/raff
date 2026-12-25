@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select k.id, k.person_id as person, k.data\n         from passkeys k\n         join people p on p.id = k.person_id\n         where k.credential_id = $1 and p.disabled_at is null\n         for update of k",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "passkeys",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "person",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "passkeys",
+            "name": "person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "data",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "passkeys",
+            "name": "data"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e8aafee6c52a9da8935c9f34ee81e8c19e1cedf55913d89882afb12ac4c051e3"
+}

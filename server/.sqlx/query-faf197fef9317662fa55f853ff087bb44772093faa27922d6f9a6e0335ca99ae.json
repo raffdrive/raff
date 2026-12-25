@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select p.id as person, s.password_hash as \"password_hash?\"\n           from people p\n           left join person_secrets s on s.person_id = p.id\n           where lower(p.email) = lower($1) and p.disabled_at is null",
+  "query": "select p.id as person, s.password_hash as \"password_hash?\",\n             s.totp_secret is not null as \"has_codes!\"\n           from people p\n           left join person_secrets s on s.person_id = p.id\n           where lower(p.email) = lower($1) and p.disabled_at is null",
   "describe": {
     "columns": [
       {
@@ -24,6 +24,12 @@
             "name": "password_hash"
           }
         }
+      },
+      {
+        "ordinal": 2,
+        "name": "has_codes!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -33,8 +39,9 @@
     },
     "nullable": [
       false,
-      true
+      true,
+      null
     ]
   },
-  "hash": "08c185912a5470833b10a5b4d722de891c8b4405412e17ba60841daf7d6a47be"
+  "hash": "faf197fef9317662fa55f853ff087bb44772093faa27922d6f9a6e0335ca99ae"
 }

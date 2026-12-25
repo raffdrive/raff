@@ -167,9 +167,6 @@ pub async fn log_in(
     let key = key::new()?;
     let name = device::name(&client.user_agent);
     let mut tx = db.begin().await?;
-    if let Some(old) = jar.get(client.cookie()) {
-        sessions::end_key(&mut *tx, &key::fingerprint(old.value())).await?;
-    }
     let new = sessions::New {
         person,
         key_hash: &key::fingerprint(&key),
@@ -181,6 +178,10 @@ pub async fn log_in(
         ip: client.ip,
     };
     let session = sessions::start(&mut *tx, new).await?;
+    let session = session.ok_or_else(|| ApiError::forbidden("This account is switched off."))?;
+    if let Some(old) = jar.get(client.cookie()) {
+        sessions::end_key(&mut *tx, &key::fingerprint(old.value())).await?;
+    }
     let who = actions::Who { person: Some(person), session: Some(session), ip: Some(client.ip) };
     let detail = json!({ "device": name, "method": method });
     actions::add(&mut *tx, who, actions::What::Login, detail).await?;

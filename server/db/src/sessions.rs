@@ -70,15 +70,18 @@ pub struct Device {
     pub current: bool,
 }
 
-/// Logs a device in.
-pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
+/// Logs a device in. Nothing if the person is switched off. If that happens at this very moment,
+/// the lock makes one of the two wait for the other.
+pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Option<Uuid>> {
     query_scalar!(
         "insert into sessions
            (person_id, key_hash, kind, method, name, user_agent, first_ip, last_ip, ends_at,
             confirmed_at)
-         values
-           ($1, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet, now() + interval '60 days',
-            case when $8 then now() else '-infinity' end)
+         select id, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet,
+           now() + interval '60 days', case when $8 then now() else '-infinity' end
+         from people
+         where id = $1 and disabled_at is null
+         for share
          returning id",
         new.person,
         new.key_hash,
@@ -89,7 +92,7 @@ pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
         new.ip.to_string(),
         new.is_fresh
     )
-    .fetch_one(db)
+    .fetch_optional(db)
     .await
 }
 

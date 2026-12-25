@@ -7,7 +7,9 @@ use sqlx::postgres::PgPoolOptions;
 pub use sqlx::{Error, PgPool as Db};
 
 pub mod actions;
+pub mod codes;
 pub mod login_steps;
+pub mod passkeys;
 pub mod people;
 pub mod sessions;
 pub mod settings;

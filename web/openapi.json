@@ -70,6 +70,18 @@
         ],
         "type": "object"
       },
+      "HalfWay": {
+        "properties": {
+          "needsCode": {
+            "description": "Not logged in yet: a 6-digit code has to follow.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "needsCode"
+        ],
+        "type": "object"
+      },
       "Leave": {
         "properties": {
           "to": {
@@ -148,6 +160,67 @@
         },
         "required": [
           "new"
+        ],
+        "type": "object"
+      },
+      "NewSecret": {
+        "properties": {
+          "secret": {
+            "type": "string"
+          },
+          "url": {
+            "description": "The same as a link, for a QR code.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "url"
+        ],
+        "type": "object"
+      },
+      "Passkey": {
+        "description": "A line in the list of passkeys, as the website gets it.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "lastUsedAt",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Recovery": {
+        "properties": {
+          "recoveryCodes": {
+            "description": "Shown only this one time.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "recoveryCodes"
         ],
         "type": "object"
       },
@@ -299,10 +372,52 @@
         ],
         "type": "object"
       },
+      "TurnOn": {
+        "properties": {
+          "code": {
+            "description": "The first one from the app.",
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "code"
+        ],
+        "type": "object"
+      },
+      "Typed": {
+        "properties": {
+          "code": {
+            "description": "From the app, or a recovery code.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
       "Ways": {
         "properties": {
+          "hasCodes": {
+            "description": "They type a 6-digit code after the password.",
+            "type": "boolean"
+          },
           "hasPassword": {
             "type": "boolean"
+          },
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/Passkey"
+            },
+            "type": "array"
+          },
+          "recoveryCodesLeft": {
+            "format": "int64",
+            "type": "integer"
           },
           "sso": {
             "description": "The IDs of the connected SSOs.",
@@ -314,7 +429,10 @@
           }
         },
         "required": [
+          "hasCodes",
           "hasPassword",
+          "passkeys",
+          "recoveryCodesLeft",
           "sso"
         ],
         "type": "object"
@@ -576,6 +694,53 @@
         ]
       }
     },
+    "/api/confirm/passkey": {
+      "post": {
+        "operationId": "confirm_with_passkey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Proves again who I am, with a passkey.",
+        "tags": [
+          "confirm"
+        ]
+      }
+    },
     "/api/devices": {
       "delete": {
         "operationId": "end_other_devices",
@@ -727,7 +892,14 @@
         },
         "responses": {
           "200": {
-            "description": "Done"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HalfWay"
+                }
+              }
+            },
+            "description": "Success"
           },
           "4XX": {
             "content": {
@@ -751,6 +923,131 @@
           }
         },
         "summary": "Logs this device in with a password.",
+        "tags": [
+          "login"
+        ]
+      }
+    },
+    "/api/login/code": {
+      "post": {
+        "operationId": "login_with_code",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Typed"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "The second half of a login, after the password.",
+        "tags": [
+          "login"
+        ]
+      }
+    },
+    "/api/login/passkey": {
+      "post": {
+        "operationId": "login_with_passkey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Logs in with a passkey.",
+        "tags": [
+          "login"
+        ]
+      }
+    },
+    "/api/login/passkey/ask": {
+      "post": {
+        "operationId": "ask_for_passkey",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Asks for a passkey. The answer is for `navigator.credentials.get`.",
         "tags": [
           "login"
         ]
@@ -787,6 +1084,286 @@
         "summary": "Logs this device out. Works without a login too, so an old cookie always goes away.",
         "tags": [
           "logout"
+        ]
+      }
+    },
+    "/api/me/codes": {
+      "delete": {
+        "operationId": "turn_codes_off",
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on my password is enough.",
+        "tags": [
+          "me"
+        ]
+      },
+      "put": {
+        "operationId": "turn_codes_on",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnOn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovery"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on my password alone is not enough.",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/codes/new": {
+      "post": {
+        "operationId": "new_codes",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewSecret"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "A secret for the app on the phone. Nothing is saved until a first code proves that it works.",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/passkeys": {
+      "post": {
+        "operationId": "save_passkey",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {}
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Saves the passkey that the browser made.",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/passkeys/new": {
+      "post": {
+        "operationId": "prepare_passkey",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Prepares a new passkey. The answer is for `navigator.credentials.create`.",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/me/passkeys/{id}": {
+      "delete": {
+        "operationId": "remove_passkey",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Removes one of my passkeys.",
+        "tags": [
+          "me"
         ]
       }
     },

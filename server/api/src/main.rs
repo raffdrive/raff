@@ -70,7 +70,7 @@ async fn main() -> Result<(), String> {
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
     let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
-    let code = SetupCode(key::to_type().map_err(|e| e.to_string())?.into());
+    let code = SetupCode(key::to_type(2).map_err(|e| e.to_string())?.into());
     if !is_set_up(&db).await.map_err(|e| e.to_string())? {
         tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
     }

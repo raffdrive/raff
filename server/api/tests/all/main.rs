@@ -2,9 +2,11 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test may fail")]
 
 mod browser;
+mod codes;
 mod description;
 mod devices;
 mod doors;
 mod fake_sso;
 mod login;
+mod passkeys;
 mod sso;

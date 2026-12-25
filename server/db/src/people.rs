@@ -7,6 +7,8 @@ use uuid::Uuid;
 pub struct Login {
     pub person: Uuid,
     pub password_hash: Option<String>,
+    /// They type a 6-digit code after the password.
+    pub has_codes: bool,
 }
 
 /// Adds a person. Nothing if somebody has this email already.
@@ -32,7 +34,8 @@ pub async fn add(
 pub async fn login(db: impl PgExecutor<'_>, email: &str) -> Result<Option<Login>> {
     query_as!(
         Login,
-        r#"select p.id as person, s.password_hash as "password_hash?"
+        r#"select p.id as person, s.password_hash as "password_hash?",
+             s.totp_secret is not null as "has_codes!"
            from people p
            left join person_secrets s on s.person_id = p.id
            where lower(p.email) = lower($1) and p.disabled_at is null"#,
@@ -47,6 +50,23 @@ pub async fn password_hash(db: impl PgExecutor<'_>, person: Uuid) -> Result<Opti
         .fetch_optional(db)
         .await
         .map(Option::flatten)
+}
+
+/// Does this person have a way to log in again? Asked before one of them goes away.
+pub async fn can_log_in(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
+    query_scalar!(
+        r#"select
+             exists (select from person_secrets where person_id = $1 and password_hash is not null)
+             or exists (select from passkeys where person_id = $1)
+             or exists (
+               select from sso_identities i
+               join sso_providers p on p.id = i.provider_id
+               where i.person_id = $1 and p.disabled_at is null
+             ) as "can!""#,
+        person
+    )
+    .fetch_one(db)
+    .await
 }
 
 /// Changes the password, but only if `old` is still the one that counts. So of two changes at the

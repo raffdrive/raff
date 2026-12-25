@@ -17,6 +17,9 @@ const MANY: &str = "
       select id, uuid_send(id), 'web', 'password', 'x', '::1', '::1', now() from people;
     insert into login_steps select uuid_send(id), '{}', now() from people;
     insert into actions (person_id, action) select id, 'login' from people;
+    insert into recovery_codes (person_id, code_hash) select id, 'x' from people;
+    insert into passkeys (person_id, credential_id, data, name)
+      select id, id::text::bytea, '{}', 'x' from people;
     insert into sso_providers (name, issuer, client_id, client_secret) values ('x', 'x', 'x', '');
     insert into sso_identities (provider_id, subject, person_id)
       select p.id, n.id, n.id from sso_providers p, people n;

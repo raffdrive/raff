@@ -11,10 +11,16 @@ pub fn new() -> Result<String, getrandom::Error> {
     Ok(BASE64_URL_SAFE_NO_PAD.encode(bits))
 }
 
-/// Short enough to type, such as `3f0a9-c41d7`. Only where the number of tries is limited.
-pub fn to_type() -> Result<String, getrandom::Error> {
-    let bits = getrandom::u64()?;
-    Ok(format!("{:05x}-{:05x}", bits & 0xfffff, bits >> 20 & 0xfffff))
+/// Short enough to type, such as `3f0a9-c41d7`. Two groups only where the number of tries is
+/// limited and nobody can take the fingerprint home. Four groups are safe everywhere.
+pub fn to_type(groups: usize) -> Result<String, getrandom::Error> {
+    let group = |_| Ok(format!("{:05x}", getrandom::u32()? & 0xfffff));
+    Ok((0..groups).map(group).collect::<Result<Vec<_>, _>>()?.join("-"))
+}
+
+/// What somebody typed or pasted. Dashes, spaces and big letters make no difference.
+pub fn typed(code: &str) -> String {
+    code.replace(|letter: char| letter == '-' || letter.is_whitespace(), "").to_lowercase()
 }
 
 /// A quick fingerprint is enough here: nobody can guess 256 random bits. Passwords need a slow one.
@@ -30,5 +36,10 @@ mod tests {
         assert_eq!(one.len(), 43);
         assert_ne!(one, two);
         assert_ne!(super::fingerprint(&one), super::fingerprint(&two));
+
+        let code = super::to_type(4).unwrap();
+        assert_eq!(code.len(), 23);
+        let pasted = format!("\u{a0}{}\r\n", code.to_uppercase());
+        assert_eq!(super::typed(&pasted), code.replace('-', ""));
     }
 }

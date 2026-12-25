@@ -5,13 +5,14 @@ use std::sync::Arc;
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::{key, password};
-use raff_db::{Db, actions, people, sessions, settings, sso};
+use raff_db::{Db, actions, codes, passkeys, people, sessions, settings, sso};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::{Admin, Client, LoggedIn, log_in, renew};
 use crate::limits::Limits;
+use crate::step::{self, Step};
 
 /// Settings that Raff writes when it is set up.
 const SET_UP: &str = "set_up";
@@ -23,9 +24,8 @@ pub struct SetupCode(pub Arc<str>);
 
 impl SetupCode {
     fn is(&self, typed: &str) -> bool {
-        let clean = |code: &str| code.replace(['-', ' '], "").to_lowercase();
         // Fingerprints, so the time it takes does not tell how much of it was right.
-        key::fingerprint(&clean(&self.0)) == key::fingerprint(&clean(typed))
+        key::fingerprint(&key::typed(&self.0)) == key::fingerprint(&key::typed(typed))
     }
 }
 
@@ -141,26 +141,39 @@ struct Login {
     password: String,
 }
 
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct HalfWay {
+    /// Not logged in yet: a 6-digit code has to follow.
+    needs_code: bool,
+}
+
 /// Logs this device in with a password.
-#[post("/api/login")]
+#[post("/api/login", ok = HalfWay)]
 async fn login(
     State(db): State<Db>,
     State(limits): State<Limits>,
     client: Client,
     jar: CookieJar,
     Json(login): Json<Login>,
-) -> ApiResult<CookieJar> {
+) -> ApiResult<(CookieJar, Json<HalfWay>)> {
     let email = login.email.trim().to_lowercase();
     limits.one_more_try(client.ip, Some(&format!("login {email}")))?;
     let found = match checked_email(&email) {
         Ok(email) => people::login(&db, email).await?,
         Err(_) => None,
     };
+    let needs_code = found.as_ref().is_some_and(|f| f.has_codes);
     let (person, hash) = found.map(|f| (f.person, f.password_hash)).unzip();
     let is_right = password::is_right(login.password, hash.flatten()).await.ok_or_else(busy)?;
     match person {
         Some(person) if is_right => {
-            log_in(&db, jar, &client, person, sessions::Method::Password, true).await
+            let jar = if needs_code {
+                step::start(&db, jar, &client, key::new()?, Step::Code { person }).await?
+            } else {
+                log_in(&db, jar, &client, person, sessions::Method::Password, true).await?
+            };
+            Ok((jar, Json(HalfWay { needs_code })))
         }
         _ => {
             if person.is_some() {
@@ -219,6 +232,10 @@ async fn change_password(
 #[serde(rename_all = "camelCase")]
 struct Ways {
     has_password: bool,
+    /// They type a 6-digit code after the password.
+    has_codes: bool,
+    recovery_codes_left: i64,
+    passkeys: Vec<passkeys::Passkey>,
     /// The IDs of the connected SSOs.
     sso: Vec<Uuid>,
 }
@@ -226,9 +243,13 @@ struct Ways {
 /// How I can log in.
 #[get("/api/me/ways")]
 async fn ways(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Ways>> {
+    let person = me.session.person;
     Ok(Json(Ways {
-        has_password: people::password_hash(&db, me.session.person).await?.is_some(),
-        sso: sso::of_person(&db, me.session.person).await?,
+        has_password: people::password_hash(&db, person).await?.is_some(),
+        has_codes: codes::secret(&db, person).await?.is_some(),
+        recovery_codes_left: codes::recovery_left(&db, person).await?,
+        passkeys: passkeys::list(&db, person).await?,
+        sso: sso::of_person(&db, person).await?,
     }))
 }
 

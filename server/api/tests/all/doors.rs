@@ -4,10 +4,13 @@ use serde_json::json;
 use crate::browser::{Browser, raff, person};
 
 /// These work without a login. A new line here needs a very good reason.
-const OPEN: [&str; 6] = [
+const OPEN: [&str; 9] = [
     "GET /api/start",
     "POST /api/setup",
     "POST /api/login",
+    "POST /api/login/code",
+    "POST /api/login/passkey",
+    "POST /api/login/passkey/ask",
     "POST /api/logout",
     "POST /api/sso/{id}/start",
     "GET /api/sso/callback",

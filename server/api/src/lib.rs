@@ -13,10 +13,12 @@ use crate::login::SetupCode;
 use crate::oidc::Oidc;
 
 mod admin;
+mod codes;
 pub mod device;
 mod limits;
 pub mod login;
 mod oidc;
+mod passkeys;
 mod sso;
 mod step;
 mod web;
@@ -29,7 +31,7 @@ pub fn server(
     setup_code: SetupCode,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
-    let oidc = Oidc::new(vault).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
+    let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
     let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
         .ready("database", {
@@ -56,6 +58,7 @@ pub fn server(
         .state(proxies)
         .state(setup_code)
         .state(limits)
+        .state(vault)
         .state(oidc);
     Ok(server)
 }

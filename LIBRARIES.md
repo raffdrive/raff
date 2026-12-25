@@ -21,6 +21,10 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
 | `openidconnect` | Logging in with any SSO | Checking the answers of an SSO is easy to get wrong |
 | `reqwest` | Asks the SSO; trusts the certificates of the system | openidconnect is built on it |
+| `webauthn-rs` | Passkeys: finger, face or security key | Never write this yourself; made by Kanidm |
+| `webauthn-rs-proto` | The words of `webauthn-rs`, to change one wish of ours | Same project |
+| `webauthn-authenticator-rs` | Only in tests: plays a finger | Same project |
+| `totp-rs` | The 6-digit codes from an app | Small, but never write this yourself |
 | `chacha20poly1305` | Locks the secrets in the database | Never write this yourself |
 | `governor` | Slows down whoever tries many passwords | Exact and with little memory |
 | `base64` | Keys as text | Tiny, already inside |

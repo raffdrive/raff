@@ -17,6 +17,18 @@ pub async fn start(db: impl PgExecutor<'_>, key_hash: &[u8], data: impl Serializ
     .map(drop)
 }
 
+/// Looks at it, only in time.
+pub async fn find<T: DeserializeOwned>(
+    db: impl PgExecutor<'_>,
+    key_hash: &[u8],
+) -> Result<Option<T>> {
+    let data = query_scalar!(
+        "select data from login_steps where key_hash = $1 and expires_at > now()",
+        key_hash
+    );
+    read(data.fetch_optional(db).await?)
+}
+
 /// Gives it back, only once and only in time.
 pub async fn take<T: DeserializeOwned>(
     db: impl PgExecutor<'_>,
@@ -26,7 +38,10 @@ pub async fn take<T: DeserializeOwned>(
         "delete from login_steps where key_hash = $1 and expires_at > now() returning data",
         key_hash
     );
-    let data = data.fetch_optional(db).await?;
+    read(data.fetch_optional(db).await?)
+}
+
+fn read<T: DeserializeOwned>(data: Option<serde_json::Value>) -> Result<Option<T>> {
     data.map(serde_json::from_value).transpose().map_err(|e| sqlx::Error::Decode(e.into()))
 }
 

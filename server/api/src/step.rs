@@ -6,14 +6,21 @@ use axum_extra::extract::cookie::CookieJar;
 use raff_core::key;
 use raff_db::{Db, login_steps};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use crate::device::{Client, step_cookie};
-use crate::sso;
+use crate::{passkeys, sso};
 
 #[derive(Serialize, Deserialize)]
 pub enum Step {
     /// They are at the SSO.
     Sso(sso::Away),
+    /// The password was right, the 6-digit code is still missing.
+    Code { person: Uuid },
+    /// The browser is asking for a passkey.
+    Passkey(passkeys::Asked),
+    /// The browser is making a new passkey for somebody who is logged in.
+    NewPasskey(passkeys::Making),
 }
 
 /// `key` finds it again, and nobody else may know it.
@@ -28,6 +35,13 @@ pub async fn start(
     Ok(jar.add(step_cookie(client, key)))
 }
 
+/// The step of this browser, to look at. It stays.
+pub async fn find(db: &Db, jar: &CookieJar, client: &Client) -> ApiResult<Option<Step>> {
+    let cookie = step_cookie(client, String::new());
+    let Some(key) = jar.get(cookie.name()) else { return Ok(None) };
+    Ok(login_steps::find(db, &key::fingerprint(key.value())).await?)
+}
+
 /// The step of this browser and its key.
 pub async fn take(
     db: &Db,
@@ -40,4 +54,9 @@ pub async fn take(
     };
     let step = login_steps::take(db, &key::fingerprint(&key)).await?;
     Ok((jar.remove(cookie), step.map(|step| (key, step))))
+}
+
+/// Whoever took too long, or comes back with another browser.
+pub fn too_late() -> ApiError {
+    ApiError::conflict("This took too long. Please start again.")
 }
