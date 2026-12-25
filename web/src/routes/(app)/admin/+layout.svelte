@@ -1,0 +1,29 @@
+<script lang="ts">
+  import { page } from "$app/state";
+  import { m } from "#lib/paraglide/messages.js";
+
+  let { children } = $props();
+
+  const parts = [
+    { href: "/admin", name: m.people() },
+    { href: "/admin/server", name: m.server() },
+  ];
+</script>
+
+<svelte:head>
+  <title>{m.admin()} – Raff</title>
+</svelte:head>
+
+<h1 class="text-title font-semibold">{m.admin()}</h1>
+<nav aria-label={m.admin()} class="mt-5 flex max-w-160 rounded-control bg-soft p-1 text-soft-ink">
+  {#each parts as { href, name } (href)}
+    <a
+      {href}
+      aria-current={page.url.pathname === href ? "page" : undefined}
+      class="flex min-h-11 flex-1 items-center justify-center rounded-[7px] px-2 text-center aria-[current=page]:bg-button aria-[current=page]:font-semibold aria-[current=page]:text-button-ink"
+    >
+      {name}
+    </a>
+  {/each}
+</nav>
+{@render children()}

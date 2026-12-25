@@ -2,6 +2,7 @@
   import Folder from "@lucide/svelte/icons/folder";
   import PanelLeft from "@lucide/svelte/icons/panel-left";
   import Settings from "@lucide/svelte/icons/settings";
+  import Users from "@lucide/svelte/icons/users";
   import { page } from "$app/state";
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
@@ -11,10 +12,13 @@
 
   let { children, data } = $props();
 
-  const places = [
+  const places = $derived([
     { href: "/", icon: Folder, name: m.my_files(), short: m.files_short() },
+    ...(data.me.isAdmin
+      ? [{ href: "/admin", icon: Users, name: m.admin(), short: m.admin() }]
+      : []),
     { href: "/settings", icon: Settings, name: m.settings(), short: m.settings() },
-  ];
+  ]);
   const prove = $derived(waiting());
   const wide = $derived(choices.sideBar === "wide");
   const isHere = (href: string) =>
