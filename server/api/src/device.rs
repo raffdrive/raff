@@ -25,6 +25,12 @@ pub struct LoggedIn {
 }
 
 impl LoggedIn {
+    /// Before something that would give a thief at an open laptop the whole account.
+    pub fn must_be_confirmed(&self) -> ApiResult<()> {
+        let again = || ApiError::new(StatusCode::PRECONDITION_REQUIRED, "Please log in again.");
+        self.session.confirmed.then_some(()).ok_or_else(again)
+    }
+
     pub fn who(&self) -> actions::Who {
         actions::Who {
             person: Some(self.session.person),
@@ -66,6 +72,9 @@ pub struct Client {
     pub user_agent: String,
     /// The browser talks https, at least with the proxy in front of us.
     pub https: bool,
+    /// The address in the browser, such as `https://files.example.com`. Only known when something
+    /// is sent, not when a page is opened.
+    pub origin: Option<String>,
 }
 
 impl Client {
@@ -89,6 +98,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Client {
             // Browsers send this line only over https, and to the same computer. Every browser that
             // can show our website does, and no website can change it.
             https: parts.headers.contains_key("sec-fetch-site") && !same_computer,
+            origin: text(header::ORIGIN).map(Into::into),
         })
     }
 }
@@ -154,8 +164,12 @@ pub async fn log_in(
     Ok(jar.add(cookie(client.cookie(), key)))
 }
 
-/// Browsers keep a cookie for at most 400 days. The database ends a login much earlier, after 60
-/// days without use.
+/// Browsers forget a cookie after 400 days, so it is handed out again whenever the website opens.
+pub fn renew(jar: CookieJar, client: &Client) -> CookieJar {
+    let key = jar.get(client.cookie()).map(|old| old.value().to_owned());
+    key.map(|key| cookie(client.cookie(), key)).into_iter().fold(jar, CookieJar::add)
+}
+
 fn cookie(name: &'static str, key: String) -> Cookie<'static> {
     Cookie::build((name, key))
         .path("/")

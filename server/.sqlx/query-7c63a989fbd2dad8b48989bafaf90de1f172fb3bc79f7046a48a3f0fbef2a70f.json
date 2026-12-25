@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.id, p.id as person, p.name, p.email, p.is_admin, s.confirmed_at,\n             s.last_used_at < now() - interval '1 hour'\n               or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)\n               as \"write_use!\"\n           from sessions s\n           join people p on p.id = s.person_id\n           where s.key_hash = $1\n             and s.ends_at > now()\n             and s.kind <> 'webdav'\n             and p.disabled_at is null",
+  "query": "select s.id, p.id as person, p.name, p.email, p.is_admin,\n             s.confirmed_at > now() - interval '10 minutes' as \"confirmed!\",\n             s.last_used_at < now() - interval '1 hour'\n               or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)\n               as \"write_use!\"\n           from sessions s\n           join people p on p.id = s.person_id\n           where s.key_hash = $1\n             and s.ends_at > now()\n             and s.kind <> 'webdav'\n             and p.disabled_at is null",
   "describe": {
     "columns": [
       {
@@ -60,14 +60,9 @@
       },
       {
         "ordinal": 5,
-        "name": "confirmed_at",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "sessions",
-            "name": "confirmed_at"
-          }
-        }
+        "name": "confirmed!",
+        "type_info": "Bool",
+        "origin": "Expression"
       },
       {
         "ordinal": 6,
@@ -88,9 +83,9 @@
       false,
       false,
       false,
-      false,
+      null,
       null
     ]
   },
-  "hash": "40e26776d082eefac941917937fec5f0a1092a3fd9c321666ae7ec83ac439e40"
+  "hash": "7c63a989fbd2dad8b48989bafaf90de1f172fb3bc79f7046a48a3f0fbef2a70f"
 }

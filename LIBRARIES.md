@@ -18,6 +18,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `utoipa` | Describes the API, so the website's code for it is made by a program | axkit is built on it |
 | `getrandom` | Random keys from the system | Never write this yourself |
 | `sha2` | Fingerprints of keys | Never write this yourself |
+| `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
+| `governor` | Slows down whoever tries many passwords | Exact and with little memory |
 | `base64` | Keys as text | Tiny, already inside |
 | `tower` | Only in tests: sends requests without a network | axum is built on it |
 | `tracing` | Logs | axkit is built on it |

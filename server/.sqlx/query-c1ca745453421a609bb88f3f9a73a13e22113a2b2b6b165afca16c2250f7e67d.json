@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into person_secrets as s (person_id, password_hash) values ($1, $3)\n         on conflict (person_id)\n           do update set password_hash = excluded.password_hash, changed_at = now()\n           where s.password_hash is not distinct from $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c1ca745453421a609bb88f3f9a73a13e22113a2b2b6b165afca16c2250f7e67d"
+}

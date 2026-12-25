@@ -7,12 +7,17 @@ use raff_db::Db;
 use tokio::time::sleep;
 
 use crate::device::Proxies;
+use crate::limits::Limits;
+use crate::login::SetupCode;
 
 pub mod device;
+mod limits;
+pub mod login;
 mod web;
 
 /// Everything Raff answers to.
-pub fn server(db: Db, proxies: Proxies) -> axkit::Server {
+pub fn server(db: Db, proxies: Proxies, setup_code: SetupCode) -> axkit::Server {
+    let limits = Limits::default();
     axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
         .ready("database", {
@@ -23,10 +28,11 @@ pub fn server(db: Db, proxies: Proxies) -> axkit::Server {
             }
         })
         .task("housekeeping", {
-            let db = db.clone();
+            let (db, limits) = (db.clone(), limits.clone());
             |stop| async move {
                 let hour = Duration::from_hours(1);
                 while stop.run_until_cancelled(sleep(hour)).await.is_some() {
+                    limits.tidy();
                     if let Err(error) = raff_db::keep_house(&db).await {
                         tracing::error!(%error, "housekeeping failed, trying again in an hour");
                     }
@@ -36,4 +42,6 @@ pub fn server(db: Db, proxies: Proxies) -> axkit::Server {
         })
         .state(db)
         .state(proxies)
+        .state(setup_code)
+        .state(limits)
 }

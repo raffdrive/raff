@@ -3,7 +3,8 @@ use axkit::axum::http::StatusCode;
 use crate::browser::{Browser, raff};
 
 /// These work without a login. A new line here needs a very good reason.
-const OPEN: [&str; 1] = ["POST /api/logout"];
+const OPEN: [&str; 4] =
+    ["GET /api/start", "POST /api/setup", "POST /api/login", "POST /api/logout"];
 
 /// Goes through the description of the API, so a forgotten login on a new address is noticed.
 #[tokio::test]

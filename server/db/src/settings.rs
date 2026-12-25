@@ -24,6 +24,16 @@ pub async fn set(db: impl PgExecutor<'_>, name: &str, value: impl Serialize) -> 
     .map(drop)
 }
 
+/// Sets it only if it was never set. Of two that try at the same moment, one gets a yes.
+pub async fn set_once(db: impl PgExecutor<'_>, name: &str, value: impl Serialize) -> Result<bool> {
+    let done = query!(
+        "insert into settings (name, value) values ($1, $2) on conflict do nothing",
+        name,
+        Json(value) as _
+    );
+    Ok(done.execute(db).await?.rows_affected() == 1)
+}
+
 /// Forgets it.
 pub async fn remove(db: impl PgExecutor<'_>, name: &str) -> Result<()> {
     query!("delete from settings where name = $1", name).execute(db).await.map(drop)

@@ -10,4 +10,9 @@ workspace = true
 [dependencies]
 base64 = "0.22"
 getrandom = "0.4"
+password-auth = "2"
 sha2 = "0.11"
+tokio = { version = "1", features = ["rt", "sync", "time"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt"] }

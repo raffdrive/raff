@@ -10,13 +10,14 @@ use uuid::Uuid;
 
 use crate::browser::{Browser, raff, person};
 
-/// Logs in without a password, because this piece has none yet.
+/// Logs in without asking for a password.
 async fn logged_in(raff: &Router, db: &Db, person: Uuid) -> Browser {
     let mut browser = Browser::new(raff);
     let client = Client {
         ip: browser.peer,
         user_agent: "Mozilla/5.0 (Windows NT 10.0) Firefox/140.0".into(),
         https: true,
+        origin: None,
     };
     let jar =
         log_in(db, CookieJar::from_headers(&HeaderMap::new()), &client, person, Method::Password)

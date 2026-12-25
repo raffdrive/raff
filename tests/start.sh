@@ -23,6 +23,15 @@ curl -s "http://$address/some/page" | grep -q '<!doctype html>' || fail "no page
 [[ $(status /api/nothing) == 404 ]] || fail "an unknown address of the API is not a 404"
 echo "ok  one command, and a page opens"
 
+code=$(compose logs raff | grep -oE '[0-9a-f]{5}-[0-9a-f]{5}') || fail "no code in the log"
+cookies=$(mktemp)
+logged_in() { curl -s -b "$cookies" "http://$address/api/start" | grep -q '"name":"Sam"'; }
+curl -sf -c "$cookies" "http://$address/api/setup" --json \
+  "{\"code\":\"$code\",\"name\":\"Sam\",\"email\":\"sam@example.com\",\"password\":\"correct horse\"}" ||
+  fail "the code from the log does not work"
+logged_in || fail "not logged in after the setup"
+echo "ok  set up with the code from the log"
+
 compose kill postgres 2>/dev/null
 until_status /readyz 503
 [[ $(status /) == 200 ]] || fail "without Postgres not even the page opens"
@@ -35,4 +44,6 @@ compose kill raff 2>/dev/null
 compose start raff 2>/dev/null
 address=$(compose port raff 8480)
 until_status /readyz 200
+logged_in || fail "Sam was logged out by a restart"
+[[ $(compose logs raff | grep -c "this Raff is new") == 1 ]] || fail "asks for a setup again"
 echo "ok  killed and ready again after $((($(date +%s%N) - started) / 1000000)) ms, Docker included"

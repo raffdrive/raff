@@ -12,6 +12,7 @@ const SMALL: [&str; 1] = ["settings"];
 /// Postgres plans differently for empty tables. Every table that can grow gets a line here.
 const MANY: &str = "
     insert into people (name, email) select n, n || '@example.com' from generate_series(1, 2000) n;
+    insert into person_secrets (person_id) select id from people;
     insert into sessions (person_id, key_hash, kind, method, name, first_ip, last_ip, ends_at)
       select id, uuid_send(id), 'web', 'password', 'x', '::1', '::1', now() from people;
     insert into login_steps select uuid_send(id), '{}', now() from people;

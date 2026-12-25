@@ -44,7 +44,8 @@ pub struct Session {
     pub name: String,
     pub email: String,
     pub is_admin: bool,
-    pub confirmed_at: OffsetDateTime,
+    /// They proved who they are in the last few minutes.
+    pub confirmed: bool,
     /// Time to write down that it is used: once an hour, or when the address changed.
     pub write_use: bool,
 }
@@ -96,7 +97,8 @@ pub async fn check(
 ) -> Result<Option<Session>> {
     query_as!(
         Session,
-        r#"select s.id, p.id as person, p.name, p.email, p.is_admin, s.confirmed_at,
+        r#"select s.id, p.id as person, p.name, p.email, p.is_admin,
+             s.confirmed_at > now() - interval '10 minutes' as "confirmed!",
              s.last_used_at < now() - interval '1 hour'
                or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)
                as "write_use!"
@@ -126,6 +128,17 @@ pub async fn used(db: impl PgExecutor<'_>, session: Uuid, ip: IpAddr) -> Result<
     .execute(db)
     .await
     .map(drop)
+}
+
+/// They just proved again who they are. False if the device was logged out in the meantime.
+pub async fn confirm(db: impl PgExecutor<'_>, session: Uuid) -> Result<bool> {
+    let done = query!(
+        "update sessions
+         set confirmed_at = now()
+         where id = $1 and ends_at > clock_timestamp()",
+        session
+    );
+    Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
 /// The devices of one person, last used first.

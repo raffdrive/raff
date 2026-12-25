@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id as person, s.password_hash as \"password_hash?\"\n           from people p\n           left join person_secrets s on s.person_id = p.id\n           where lower(p.email) = lower($1) and p.disabled_at is null",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "person",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "password_hash?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "person_secrets",
+            "name": "password_hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "08c185912a5470833b10a5b4d722de891c8b4405412e17ba60841daf7d6a47be"
+}

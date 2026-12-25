@@ -1,0 +1,218 @@
+//! Setting up a new Raff, and logging in with a password.
+
+use std::sync::Arc;
+
+use axkit::prelude::*;
+use axum_extra::extract::cookie::CookieJar;
+use raff_core::{key, password};
+use raff_db::{Db, actions, people, sessions, settings};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::device::{Client, LoggedIn, log_in, renew};
+use crate::limits::Limits;
+
+/// Settings that Raff writes when it is set up.
+const SET_UP: &str = "set_up";
+pub const ADDRESS: &str = "address";
+
+/// Shown in the log of a new Raff. So only its owner can set it up, and not the first stranger.
+#[derive(Clone)]
+pub struct SetupCode(pub Arc<str>);
+
+impl SetupCode {
+    fn is(&self, typed: &str) -> bool {
+        let clean = |code: &str| code.replace(['-', ' '], "").to_lowercase();
+        // Fingerprints, so the time it takes does not tell how much of it was right.
+        key::fingerprint(&clean(&self.0)) == key::fingerprint(&clean(typed))
+    }
+}
+
+pub async fn is_set_up(db: &Db) -> Result<bool, raff_db::Error> {
+    Ok(settings::get::<bool>(db, SET_UP).await?.is_some())
+}
+
+/// What the website needs to know first.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct Start {
+    /// If not, this Raff is new and wants its first person.
+    is_set_up: bool,
+    me: Option<Me>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct Me {
+    id: Uuid,
+    name: String,
+    email: String,
+    is_admin: bool,
+}
+
+/// The first question of the website: is somebody logged in?
+#[get("/api/start", ok = Start)]
+async fn start(
+    State(db): State<Db>,
+    me: Result<LoggedIn, ApiError>,
+    client: Client,
+    jar: CookieJar,
+) -> ApiResult<(CookieJar, Json<Start>)> {
+    let me = match me {
+        Ok(me) => Some(me.session),
+        Err(error) if error.status == StatusCode::UNAUTHORIZED => None,
+        Err(error) => return Err(error),
+    };
+    let me = me.map(|s| Me { id: s.person, name: s.name, email: s.email, is_admin: s.is_admin });
+    let is_set_up = me.is_some() || is_set_up(&db).await?;
+    let jar = if me.is_some() { renew(jar, &client) } else { jar };
+    Ok((jar, Json(Start { is_set_up, me })))
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Setup {
+    /// From the log of the server.
+    code: String,
+    name: String,
+    email: String,
+    password: String,
+}
+
+/// Creates the first person, an admin, and logs them in. Works only once.
+#[post("/api/setup")]
+async fn setup(
+    State(db): State<Db>,
+    State(code): State<SetupCode>,
+    State(limits): State<Limits>,
+    client: Client,
+    jar: CookieJar,
+    Json(new): Json<Setup>,
+) -> ApiResult<CookieJar> {
+    limits.one_more_try(client.ip, None)?;
+    if !code.is(&new.code) {
+        return Err(ApiError::forbidden("This is not the code from the log."));
+    }
+    let (name, email) = (checked_name(&new.name)?, checked_email(&new.email)?);
+    let hash = new_password(new.password).await?;
+
+    let mut tx = db.begin().await?;
+    if !settings::set_once(&mut *tx, SET_UP, true).await? {
+        return Err(ApiError::conflict("This Raff is already set up."));
+    }
+    if let Some(address) = &client.origin {
+        settings::set(&mut *tx, ADDRESS, address).await?;
+    }
+    let person = people::add(&mut *tx, name, email, true).await?;
+    people::change_password(&mut *tx, person, None, &hash).await?;
+    let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
+    actions::add(&mut *tx, who, actions::What::Setup, json!({})).await?;
+    tx.commit().await?;
+    log_in(&db, jar, &client, person, sessions::Method::Password).await
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Login {
+    email: String,
+    password: String,
+}
+
+/// Logs this device in with a password.
+#[post("/api/login")]
+async fn login(
+    State(db): State<Db>,
+    State(limits): State<Limits>,
+    client: Client,
+    jar: CookieJar,
+    Json(login): Json<Login>,
+) -> ApiResult<CookieJar> {
+    let email = login.email.trim().to_lowercase();
+    limits.one_more_try(client.ip, Some(&format!("login {email}")))?;
+    let found = match checked_email(&email) {
+        Ok(email) => people::login(&db, email).await?,
+        Err(_) => None,
+    };
+    let (person, hash) = found.map(|f| (f.person, f.password_hash)).unzip();
+    let is_right = password::is_right(login.password, hash.flatten()).await.ok_or_else(busy)?;
+    match person {
+        Some(person) if is_right => {
+            log_in(&db, jar, &client, person, sessions::Method::Password).await
+        }
+        _ => {
+            if person.is_some() {
+                // Nobody waits for this, or the time would tell that this email exists.
+                tokio::spawn(async move {
+                    let who = actions::Who { person, session: None, ip: Some(client.ip) };
+                    let done = actions::add(&db, who, actions::What::LoginFailed, json!({})).await;
+                    done.inspect_err(|error| tracing::error!(%error, "a failed login is missing"))
+                });
+            }
+            Err(ApiError::forbidden("The email or the password is wrong."))
+        }
+    }
+}
+
+#[derive(Deserialize, ToSchema)]
+struct NewPassword {
+    /// Not needed if there was none, for example because they only used SSO.
+    #[serde(default)]
+    old: String,
+    new: String,
+}
+
+/// Changes my password and logs out all my other devices.
+#[put("/api/me/password")]
+async fn change_password(
+    State(db): State<Db>,
+    State(limits): State<Limits>,
+    me: LoggedIn,
+    Json(passwords): Json<NewPassword>,
+) -> ApiResult<StatusCode> {
+    let person = me.session.person;
+    limits.one_more_try(me.client.ip, Some(&format!("password {person}")))?;
+    let old = people::password_hash(&db, person).await?;
+    if old.is_none() {
+        me.must_be_confirmed()?;
+    } else if !password::is_right(passwords.old, old.clone()).await.ok_or_else(busy)? {
+        return Err(ApiError::forbidden("The old password is wrong."));
+    }
+    let new = new_password(passwords.new).await?;
+
+    // Checking took a moment. If the device or the old password is gone by now, nothing changes.
+    let mut tx = db.begin().await?;
+    if !people::change_password(&mut *tx, person, old.as_deref(), &new).await?
+        || !sessions::confirm(&mut *tx, me.session.id).await?
+    {
+        return Err(ApiError::conflict("Something else changed just now. Please try again."));
+    }
+    sessions::end_others(&mut *tx, person, me.session.id).await?;
+    actions::add(&mut *tx, me.who(), actions::What::PasswordChanged, json!({})).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+fn busy() -> ApiError {
+    ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Many people log in right now. Try again.")
+}
+
+async fn new_password(password: String) -> ApiResult<String> {
+    match password::problem(&password) {
+        Some(problem) => Err(ApiError::bad_request(problem)),
+        None => password::hash(password).await.ok_or_else(busy),
+    }
+}
+
+fn checked_name(name: &str) -> ApiResult<&str> {
+    let name = name.trim();
+    let fits = (1..=200).contains(&name.chars().count()) && !name.contains(char::is_control);
+    fits.then_some(name).ok_or_else(|| ApiError::bad_request("Please type a name."))
+}
+
+/// Only a rough look. Whether an email really works, only a sent message can tell.
+fn checked_email(email: &str) -> ApiResult<&str> {
+    let email = email.trim();
+    let looks_right = email.len() <= 254
+        && !email.contains(|c: char| c.is_whitespace() || c.is_control())
+        && email.split_once('@').is_some_and(|(name, at)| !name.is_empty() && !at.is_empty());
+    looks_right.then_some(email).ok_or_else(|| ApiError::bad_request("This email looks wrong."))
+}

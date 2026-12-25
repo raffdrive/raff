@@ -2,6 +2,8 @@ use std::net::SocketAddr;
 
 use axkit::telemetry;
 use raff_api::device::Proxies;
+use raff_api::login::{SetupCode, is_set_up};
+use raff_core::{key, password};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -52,7 +54,12 @@ async fn main() -> Result<(), String> {
         .map_err(|e| format!("cannot open the database: {e}"))?;
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
-    raff_api::server(db, Proxies(config.http.proxies)).serve(config.http.address).await
+    let code = SetupCode(key::to_type().map_err(|e| e.to_string())?.into());
+    if !is_set_up(&db).await.map_err(|e| e.to_string())? {
+        tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
+    }
+    password::is_right(String::new(), None).await; // the first one is slower, so do it now
+    raff_api::server(db, Proxies(config.http.proxies), code).serve(config.http.address).await
 }
 
 /// `raff health`, for Docker: is the Raff in this container ready?

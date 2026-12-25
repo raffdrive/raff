@@ -29,3 +29,8 @@ allow_attributes_without_reason = "deny"
 [profile.release]
 strip = "symbols"
 lto = "thin"
+
+# Checking a password is slow on purpose, and without this a hundred times slower in tests.
+[profile.dev.package]
+argon2.opt-level = 3
+blake2.opt-level = 3

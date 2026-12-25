@@ -11,6 +11,12 @@ pub fn new() -> Result<String, getrandom::Error> {
     Ok(BASE64_URL_SAFE_NO_PAD.encode(bits))
 }
 
+/// Short enough to type, such as `3f0a9-c41d7`. Only where the number of tries is limited.
+pub fn to_type() -> Result<String, getrandom::Error> {
+    let bits = getrandom::u64()?;
+    Ok(format!("{:05x}-{:05x}", bits & 0xfffff, bits >> 20 & 0xfffff))
+}
+
 /// A quick fingerprint is enough here: nobody can guess 256 random bits. Passwords need a slow one.
 pub fn fingerprint(key: &str) -> [u8; 32] {
     Sha256::digest(key).into()

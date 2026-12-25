@@ -6,15 +6,19 @@ use axkit::axum::body::{Body, to_bytes};
 use axkit::axum::extract::ConnectInfo;
 use axkit::axum::http::{Request, StatusCode, header};
 use raff_api::device::Proxies;
+use raff_api::login::SetupCode;
 use raff_db::{Db, testing};
 use serde_json::Value;
 use tower::ServiceExt;
 use uuid::Uuid;
 
+pub const CODE: &str = "12345-abcde";
+
 /// A new Raff with an empty database. Every answer is compared with the API description.
 pub async fn raff() -> (Router, Db) {
     let db = testing::ready().await;
-    (raff_api::server(db.clone(), Proxies(1)).check_responses().into_router(), db)
+    let code = SetupCode(CODE.into());
+    (raff_api::server(db.clone(), Proxies(1), code).check_responses().into_router(), db)
 }
 
 pub async fn person(db: &Db, name: &str) -> Uuid {
