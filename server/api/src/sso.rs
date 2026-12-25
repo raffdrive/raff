@@ -5,7 +5,7 @@ use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::key;
 use raff_db::sso::Provider;
-use raff_db::{Db, actions, people, sessions, sso};
+use raff_db::{Db, actions, invitations, people, sessions, sso};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -14,6 +14,7 @@ use crate::device::{Client, LoggedIn, log_in};
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name};
 use crate::oidc::{Oidc, Trip, Trouble, Visitor};
+use crate::people::use_link;
 use crate::step::{self, Step};
 
 /// Why somebody goes to the SSO.
@@ -36,6 +37,8 @@ pub struct Away {
     session: Option<Uuid>,
     /// The page they want to see afterwards.
     to: String,
+    /// The fingerprint of the link that invited them.
+    invitation: Option<[u8; 32]>,
     trip: Trip,
 }
 
@@ -63,6 +66,8 @@ struct Leave {
     why: Why,
     /// The page they want to see afterwards.
     to: String,
+    /// The key of the link that invited them.
+    invitation: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -81,7 +86,7 @@ async fn leave(
     me: Result<LoggedIn, ApiError>,
     jar: CookieJar,
     Path(id): Path<Uuid>,
-    Json(Leave { why, to }): Json<Leave>,
+    Json(Leave { why, to, invitation }): Json<Leave>,
 ) -> ApiResult<(CookieJar, Json<Left>)> {
     limits.one_more_try(client.ip, None)?;
     let session = match why {
@@ -114,7 +119,8 @@ async fn leave(
         note(&provider, &trouble);
         ApiError::new(StatusCode::BAD_GATEWAY, format!("{} does not answer.", provider.name))
     })?;
-    let away = Step::Sso(Away { provider: id, why, session, to, trip });
+    let invitation = invitation.map(|key| key::fingerprint(&key));
+    let away = Step::Sso(Away { provider: id, why, session, to, invitation, trip });
     Ok((step::start(&db, jar, &client, state, away).await?, Json(Left { url })))
 }
 
@@ -194,6 +200,9 @@ async fn arrive(
     }
     let is_fresh = visitor.just_proved_it;
     let person = match (away.why, known.map(|known| known.person), me) {
+        (Why::LogIn, known, _) if let Some(link) = &away.invitation => {
+            accept(db, client, &sso, visitor, link, known).await?
+        }
         (Why::LogIn, Some(person), _) => Ok(person),
         (Why::LogIn, None, _) if sso.new_people => new_person(db, client, &sso, visitor).await?,
         (Why::LogIn, None, _) => Err(Problem::NotInvited),
@@ -232,6 +241,31 @@ async fn new_person(
     let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
     let detail = json!({ "sso": sso.name });
     actions::add(&mut *tx, who, actions::What::PersonAdded, detail).await?;
+    tx.commit().await?;
+    Ok(Ok(person))
+}
+
+/// Somebody with a link. From now on they are the person it was made for.
+async fn accept(
+    db: &Db,
+    client: &Client,
+    sso: &Provider,
+    visitor: Visitor,
+    link: &[u8; 32],
+    known: Option<Uuid>,
+) -> ApiResult<Result<Uuid, Problem>> {
+    let invited = invitations::find(db, link).await?.map(|invited| invited.person);
+    let Some(person) = invited else { return Ok(Err(Problem::TooLate)) };
+    if known.is_some_and(|known| known != person) {
+        return Ok(Err(Problem::OtherPerson));
+    }
+    let mut tx = db.begin().await?;
+    if !use_link(&mut tx, link, person, client, &sso.name).await? {
+        return Ok(Err(Problem::TooLate));
+    }
+    if known.is_none() && !sso::connect(&mut *tx, sso.id, &visitor.subject, person).await? {
+        return Ok(Err(Problem::OtherPerson));
+    }
     tx.commit().await?;
     Ok(Ok(person))
 }

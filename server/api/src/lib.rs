@@ -19,6 +19,7 @@ mod limits;
 pub mod login;
 mod oidc;
 mod passkeys;
+mod people;
 mod sso;
 mod step;
 mod web;

@@ -225,6 +225,40 @@ async fn only_invited_people_if_the_admin_wants_that() {
 }
 
 #[tokio::test]
+async fn a_link_and_the_sso_together() {
+    let (raff, _db, sso, mut owner, id) = with_sso().await;
+    save(&mut owner, &sso, json!({ "newPeople": false })).await;
+    let ida = json!({ "name": "Ida", "email": "ida@home.example", "isAdmin": false });
+    let (_, answer) = owner.send("POST", "/api/admin/people", ida).await;
+    let key = answer["link"].as_str().unwrap().split_once('#').unwrap().1.to_owned();
+
+    let with_link = json!({ "why": "logIn", "to": "/", "invitation": key });
+    let start = format!("/api/sso/{id}/start");
+    let mut ida = Browser::new(&raff);
+    let (_, question) = ida.send("POST", &start, with_link.clone()).await;
+    assert_eq!(come_back(&mut ida, &sso.log_in(&question, "ida", json!({}))).await, "/");
+    assert_eq!(me(&mut ida).await["email"], "ida@home.example", "not the email of the SSO");
+    assert_eq!(round_trip(&mut ida, &sso, &id, "logIn", "ida").await, "/photos");
+
+    // Ida lost her phone and comes back with a new link: the phone is out.
+    let person = me(&mut ida).await["id"].as_str().unwrap().to_owned();
+    let again = format!("/api/admin/people/{person}/link");
+    let (_, answer) = owner.send("POST", &again, Value::Null).await;
+    let key = answer["link"].as_str().unwrap().split_once('#').unwrap().1;
+    let with_new = json!({ "why": "logIn", "to": "/", "invitation": key });
+    let mut laptop = Browser::new(&raff);
+    let (_, question) = laptop.send("POST", &start, with_new).await;
+    assert_eq!(come_back(&mut laptop, &sso.log_in(&question, "ida", json!({}))).await, "/");
+    assert_eq!(me(&mut laptop).await["email"], "ida@home.example");
+    assert_eq!(me(&mut ida).await, Value::Null, "the lost phone");
+
+    let mut leo = Browser::new(&raff);
+    let (_, question) = leo.send("POST", &start, with_link).await;
+    let late = come_back(&mut leo, &sso.log_in(&question, "leo", json!({}))).await;
+    assert_eq!(late, format!("{AWAY}TooLate"), "the link was used");
+}
+
+#[tokio::test]
 async fn proving_again_who_i_am() {
     let (_raff, db, sso, mut owner, id) = with_sso().await;
     round_trip(&mut owner, &sso, &id, "connect", "sam").await;

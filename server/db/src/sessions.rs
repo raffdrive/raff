@@ -206,6 +206,14 @@ pub async fn end_others(db: impl PgExecutor<'_>, person: Uuid, keep: Uuid) -> Re
     .await
 }
 
+/// Logs out every device of a person.
+pub async fn end_all(db: impl PgExecutor<'_>, person: Uuid) -> Result<()> {
+    query!("update sessions set ends_at = now() where person_id = $1 and ends_at > now()", person)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
 /// Forgets devices that ended a month ago.
 pub async fn forget_old(db: impl PgExecutor<'_>) -> Result<()> {
     query!("delete from sessions where ends_at < now() - interval '30 days'")

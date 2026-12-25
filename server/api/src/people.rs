@@ -1,0 +1,209 @@
+//! Admins look after people, and invite them with a link. Raff sends no emails yet, so the admin
+//! passes the link on.
+
+use axkit::prelude::*;
+use axum_extra::extract::cookie::CookieJar;
+use raff_core::key;
+use raff_db::people::{Change, Changed, Person};
+use raff_db::{Db, PgConnection, actions, codes, invitations, people, sessions};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::device::{Admin, Client, log_in};
+use crate::limits::Limits;
+use crate::login::{address, checked_email, checked_name, new_password};
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Search {
+    /// Any part of a name or an email.
+    #[serde(default)]
+    text: String,
+}
+
+/// The newest 100 people, or those that fit the search.
+#[get("/api/admin/people")]
+async fn list_people(
+    State(db): State<Db>,
+    _: Admin,
+    Query(search): Query<Search>,
+) -> ApiResult<Json<Vec<Person>>> {
+    if search.text.contains('\0') {
+        return Ok(Json(vec![]));
+    }
+    Ok(Json(people::search(&db, search.text.trim()).await?))
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct NewPerson {
+    name: String,
+    email: String,
+    is_admin: bool,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Link {
+    /// Works for a week, and only once.
+    link: String,
+}
+
+/// Adds somebody and makes a link for them.
+#[post("/api/admin/people")]
+async fn invite(
+    State(db): State<Db>,
+    Admin(me): Admin,
+    Json(new): Json<NewPerson>,
+) -> ApiResult<Json<Link>> {
+    me.must_be_confirmed()?;
+    let (name, email) = (checked_name(&new.name)?, checked_email(&new.email)?);
+    let mut tx = db.begin().await?;
+    let person = people::add(&mut *tx, name, email, new.is_admin).await?.ok_or_else(taken)?;
+    let detail = json!({ "person": person, "name": name, "isAdmin": new.is_admin });
+    actions::add(&mut *tx, me.who(), actions::What::PersonAdded, detail).await?;
+    let link = make_link(&mut tx, person).await?;
+    tx.commit().await?;
+    Ok(Json(Link { link }))
+}
+
+/// A new link for somebody who lost the first one, or their password.
+#[post("/api/admin/people/{id}/link")]
+async fn invite_again(
+    State(db): State<Db>,
+    Admin(me): Admin,
+    Path(person): Path<Uuid>,
+) -> ApiResult<Json<Link>> {
+    me.must_be_confirmed()?;
+    let mut tx = db.begin().await?;
+    if !people::is_on(&mut *tx, person).await? {
+        return Err(ApiError::not_found("This person does not exist, or is switched off."));
+    }
+    let detail = json!({ "person": person });
+    actions::add(&mut *tx, me.who(), actions::What::PersonInvited, detail).await?;
+    let link = make_link(&mut tx, person).await?;
+    tx.commit().await?;
+    Ok(Json(Link { link }))
+}
+
+/// The key comes after a `#`, so the browser never sends it and no proxy writes it down.
+async fn make_link(tx: &mut PgConnection, person: Uuid) -> ApiResult<String> {
+    let key = key::new()?;
+    invitations::make(&mut *tx, person, &key::fingerprint(&key)).await?;
+    Ok(format!("{}/invited#{key}", address(tx).await?))
+}
+
+fn taken() -> ApiError {
+    ApiError::conflict("Somebody has this email already.")
+}
+
+/// Changes somebody, makes them an admin, or switches them off or on.
+#[put("/api/admin/people/{id}")]
+async fn change_person(
+    State(db): State<Db>,
+    Admin(me): Admin,
+    Path(person): Path<Uuid>,
+    Json(mut new): Json<Change>,
+) -> ApiResult<StatusCode> {
+    me.must_be_confirmed()?;
+    new.name = checked_name(&new.name)?.into();
+    new.email = checked_email(&new.email)?.into();
+    if person == me.session.person && (!new.is_admin || new.is_off) {
+        return Err(ApiError::conflict("Another admin has to do this for you."));
+    }
+    let mut tx = db.begin().await?;
+    if !people::lock_admins(&mut *tx).await?.contains(&me.session.person) {
+        return Err(ApiError::forbidden("Only an admin can do this."));
+    }
+    match people::change(&mut *tx, person, &new).await? {
+        Changed::Yes => {}
+        Changed::NoSuchPerson => return Err(ApiError::not_found("This person does not exist.")),
+        Changed::EmailTaken => return Err(taken()),
+    }
+    if new.is_off {
+        invitations::remove(&mut *tx, person).await?;
+        sessions::end_all(&mut *tx, person).await?;
+    }
+    let detail = json!({ "person": person, "now": new });
+    actions::add(&mut *tx, me.who(), actions::What::PersonChanged, detail).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Key {
+    /// What comes after the `#` in the link.
+    key: String,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Invited {
+    name: String,
+    email: String,
+}
+
+fn no_link() -> ApiError {
+    ApiError::not_found("This link was used already, or it is too old. Ask for a new one.")
+}
+
+/// Who is this link for?
+#[post("/api/invited/who")]
+async fn invited(
+    State(db): State<Db>,
+    State(limits): State<Limits>,
+    client: Client,
+    Json(Key { key }): Json<Key>,
+) -> ApiResult<Json<Invited>> {
+    limits.one_more_try(client.ip, None)?;
+    let invited = invitations::find(&db, &key::fingerprint(&key)).await?.ok_or_else(no_link)?;
+    Ok(Json(Invited { name: invited.name, email: invited.email }))
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Accept {
+    /// What comes after the `#` in the link.
+    key: String,
+    password: String,
+}
+
+/// Uses a link up, for a password or for an SSO. Whoever has a link may have lost everything else,
+/// so the 6-digit codes are off afterwards and all devices are logged out. False if it is too late.
+pub async fn use_link(
+    tx: &mut PgConnection,
+    key: &[u8],
+    person: Uuid,
+    client: &Client,
+    with: &str,
+) -> ApiResult<bool> {
+    if !people::is_on(&mut *tx, person).await? || !invitations::use_up(&mut *tx, key).await? {
+        return Ok(false);
+    }
+    codes::turn_off(tx, person).await?;
+    sessions::end_all(&mut *tx, person).await?;
+    let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
+    let detail = json!({ "with": with });
+    actions::add(&mut *tx, who, actions::What::InvitationUsed, detail).await?;
+    Ok(true)
+}
+
+/// Uses a link: chooses a password and logs in.
+#[post("/api/invited")]
+async fn accept(
+    State(db): State<Db>,
+    State(limits): State<Limits>,
+    client: Client,
+    jar: CookieJar,
+    Json(Accept { key, password }): Json<Accept>,
+) -> ApiResult<CookieJar> {
+    limits.one_more_try(client.ip, None)?;
+    let key = key::fingerprint(&key);
+    let person = invitations::find(&db, &key).await?.ok_or_else(no_link)?.person;
+    let new = new_password(password).await?;
+    let mut tx = db.begin().await?;
+    if !use_link(&mut tx, &key, person, &client, "password").await? {
+        return Err(no_link());
+    }
+    people::set_password(&mut *tx, person, &new).await?;
+    tx.commit().await?;
+    log_in(&db, jar, &client, person, sessions::Method::Password, true).await
+}

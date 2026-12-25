@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from invitations where expires_at < now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c4112ccc82b4885a90d6b0086675d5c0d4ed2413f99862c88f6bed628ec04e8d"
+}

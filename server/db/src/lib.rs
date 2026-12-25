@@ -4,10 +4,11 @@ use std::time::Duration;
 
 use sqlx::migrate::Migrator;
 use sqlx::postgres::PgPoolOptions;
-pub use sqlx::{Error, PgPool as Db};
+pub use sqlx::{Error, PgConnection, PgExecutor, PgPool as Db};
 
 pub mod actions;
 pub mod codes;
+pub mod invitations;
 pub mod login_steps;
 pub mod passkeys;
 pub mod people;
@@ -49,6 +50,7 @@ pub async fn update(db: &Db) -> Result<(), Error> {
 pub async fn keep_house(db: &Db) -> Result<(), Error> {
     actions::make_room(db).await?;
     login_steps::forget_old(db).await?;
+    invitations::forget_old(db).await?;
     sessions::forget_old(db).await
 }
 

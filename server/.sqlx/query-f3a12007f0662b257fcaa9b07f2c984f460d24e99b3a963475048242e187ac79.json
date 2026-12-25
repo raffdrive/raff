@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update people\n         set name = $2, email = $3, is_admin = $4,\n           disabled_at = case when $5 then coalesce(disabled_at, now()) end\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f3a12007f0662b257fcaa9b07f2c984f460d24e99b3a963475048242e187ac79"
+}

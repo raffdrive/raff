@@ -5,7 +5,7 @@ use std::sync::Arc;
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::{key, password};
-use raff_db::{Db, actions, codes, passkeys, people, sessions, settings, sso};
+use raff_db::{Db, PgExecutor, actions, codes, passkeys, people, sessions, settings, sso};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -34,9 +34,20 @@ pub async fn is_set_up(db: &Db) -> Result<bool, raff_db::Error> {
 }
 
 /// Where people reach this Raff, such as `https://files.example.com`.
-pub async fn address(db: &Db) -> ApiResult<String> {
+pub async fn address(db: impl PgExecutor<'_>) -> ApiResult<String> {
     let address = settings::get(db, ADDRESS).await?;
     address.ok_or_else(|| ApiError::internal("the address of this Raff is missing"))
+}
+
+#[derive(Serialize, ToSchema)]
+struct Address {
+    address: String,
+}
+
+/// Where people reach this Raff. Links, SSO and passkeys need it.
+#[get("/api/admin/address")]
+async fn get_address(State(db): State<Db>, _: Admin) -> ApiResult<Json<Address>> {
+    Ok(Json(Address { address: address(&db).await? }))
 }
 
 /// From now on people reach Raff at the address where this admin has it open.
@@ -280,7 +291,7 @@ fn busy() -> ApiError {
     ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Many people log in right now. Try again.")
 }
 
-async fn new_password(password: String) -> ApiResult<String> {
+pub async fn new_password(password: String) -> ApiResult<String> {
     match password::problem(&password) {
         Some(problem) => Err(ApiError::bad_request(problem)),
         None => password::hash(password).await.ok_or_else(busy),

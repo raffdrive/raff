@@ -1,6 +1,33 @@
 {
   "components": {
     "schemas": {
+      "Accept": {
+        "properties": {
+          "key": {
+            "description": "What comes after the `#` in the link.",
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "password"
+        ],
+        "type": "object"
+      },
+      "Address": {
+        "properties": {
+          "address": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "address"
+        ],
+        "type": "object"
+      },
       "ApiError": {
         "description": "Error body returned by every route: `{ \"message\": \"...\" }` with a matching status code.",
         "properties": {
@@ -11,6 +38,30 @@
         },
         "required": [
           "message"
+        ],
+        "type": "object"
+      },
+      "Change": {
+        "description": "What an admin can change about somebody.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "isOff": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "isAdmin",
+          "isOff"
         ],
         "type": "object"
       },
@@ -82,8 +133,42 @@
         ],
         "type": "object"
       },
+      "Invited": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Key": {
+        "properties": {
+          "key": {
+            "description": "What comes after the `#` in the link.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
       "Leave": {
         "properties": {
+          "invitation": {
+            "description": "The key of the link that invited them.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "to": {
             "description": "The page they want to see afterwards.",
             "type": "string"
@@ -106,6 +191,18 @@
         },
         "required": [
           "url"
+        ],
+        "type": "object"
+      },
+      "Link": {
+        "properties": {
+          "link": {
+            "description": "Works for a week, and only once.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "link"
         ],
         "type": "object"
       },
@@ -163,6 +260,25 @@
         ],
         "type": "object"
       },
+      "NewPerson": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "isAdmin"
+        ],
+        "type": "object"
+      },
       "NewSecret": {
         "properties": {
           "secret": {
@@ -205,6 +321,53 @@
           "createdAt",
           "id",
           "lastUsedAt",
+          "name"
+        ],
+        "type": "object"
+      },
+      "Person": {
+        "description": "A line in the list of people, for admins.",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invitedUntil": {
+            "description": "Their link waits to be used until then.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isAdmin": {
+            "type": "boolean"
+          },
+          "isOff": {
+            "description": "Switched off: cannot log in, but their files and their name stay.",
+            "type": "boolean"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "id",
+          "invitedUntil",
+          "isAdmin",
+          "isOff",
+          "lastSeenAt",
           "name"
         ],
         "type": "object"
@@ -462,6 +625,50 @@
   "openapi": "3.1.0",
   "paths": {
     "/api/admin/address": {
+      "get": {
+        "operationId": "get_address",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Address"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Where people reach this Raff. Links, SSO and passkeys need it.",
+        "tags": [
+          "address"
+        ]
+      },
       "put": {
         "operationId": "move_here",
         "responses": {
@@ -497,6 +704,237 @@
         "summary": "From now on people reach Raff at the address where this admin has it open.",
         "tags": [
           "address"
+        ]
+      }
+    },
+    "/api/admin/people": {
+      "get": {
+        "operationId": "list_people",
+        "parameters": [
+          {
+            "description": "Any part of a name or an email.",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Person"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The newest 100 people, or those that fit the search.",
+        "tags": [
+          "people"
+        ]
+      },
+      "post": {
+        "operationId": "invite",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewPerson"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Adds somebody and makes a link for them.",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/admin/people/{id}": {
+      "put": {
+        "operationId": "change_person",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Changes somebody, makes them an admin, or switches them off or on.",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/admin/people/{id}/link": {
+      "post": {
+        "operationId": "invite_again",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Link"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "A new link for somebody who lost the first one, or their password.",
+        "tags": [
+          "people"
         ]
       }
     },
@@ -874,6 +1312,101 @@
         "summary": "Logs one of my devices out.",
         "tags": [
           "devices"
+        ]
+      }
+    },
+    "/api/invited": {
+      "post": {
+        "operationId": "accept",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Accept"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Uses a link: chooses a password and logs in.",
+        "tags": [
+          "invited"
+        ]
+      }
+    },
+    "/api/invited/who": {
+      "post": {
+        "operationId": "invited",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Key"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Invited"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Who is this link for?",
+        "tags": [
+          "invited"
         ]
       }
     },

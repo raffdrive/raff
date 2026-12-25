@@ -9,4 +9,5 @@ mod doors;
 mod fake_sso;
 mod login;
 mod passkeys;
+mod people;
 mod sso;

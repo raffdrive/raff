@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from people where id = $1 and disabled_at is null for share",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "02847d22fb39020c56420e6c1a9c9f43c4ecb269b27a4eada3a7078fcc7f5a76"
+}
