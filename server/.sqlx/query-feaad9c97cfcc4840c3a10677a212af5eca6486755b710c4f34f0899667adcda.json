@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from sso_identities i\n         using sso_providers p\n         where p.id = i.provider_id and i.provider_id = $1 and i.person_id = $2\n         returning p.name",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sso_providers",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "feaad9c97cfcc4840c3a10677a212af5eca6486755b710c4f34f0899667adcda"
+}

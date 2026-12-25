@@ -1,0 +1,68 @@
+import { expect, type Page, test } from "@playwright/test";
+import { checkScreen, expectTrouble, newBrowser } from "./screens.ts";
+
+// Desktop and phone run at the same time, so each has a Nora of its own.
+const email = () => `nora-${test.info().project.name}@example.com`;
+
+/** At the SSO, which is a real Dex. */
+async function atTheSso(page: Page) {
+  await page.getByPlaceholder("email address").fill(email());
+  await page.getByPlaceholder("password").fill("dex");
+  await page.getByRole("button", { name: "Login" }).click();
+}
+
+test("somebody comes in with an SSO", async ({ page, browser }) => {
+  await page.goto("/admin/server");
+  await page.getByRole("button", { name: "Add an SSO" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Dex");
+  await dialog.getByLabel("Address of the SSO").fill("http://dex:5556");
+  await dialog.getByLabel("Client ID").fill("raff");
+  await dialog.getByLabel("Client secret").fill("secret");
+  await dialog.getByLabel("Let everybody in").check();
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("listitem")).toContainText("http://dex:5556");
+  await checkScreen(page);
+
+  const nora = await newBrowser(browser);
+  await nora.goto("/settings");
+  await checkScreen(nora);
+  await nora.getByRole("button", { name: "Continue with Dex" }).click();
+  await atTheSso(nora);
+  await expect(nora).toHaveURL("/settings");
+  await expect(nora.getByText(email())).toBeVisible();
+  await expect(nora.getByText("Connected")).toBeVisible();
+  await checkScreen(nora);
+
+  // It is her only way in, so it has to stay.
+  await nora.getByRole("button", { name: "Disconnect" }).click();
+  await expectTrouble(nora, "This is your only way in");
+
+  // Proving again who she is, also with the SSO.
+  const question = { status: 428, json: { message: "Please prove again who you are." } };
+  await nora.route("/api/me/passkeys/new", (route) => route.fulfill(question), { times: 2 });
+  await nora.getByRole("button", { name: "Add a passkey" }).click();
+  await checkScreen(nora);
+  await nora.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  await expectTrouble(nora, "Nothing was changed");
+  await nora.getByRole("button", { name: "Add a passkey" }).click();
+  await nora.getByRole("dialog").getByRole("button", { name: "Continue with Dex" }).click();
+  await atTheSso(nora);
+  await expect(nora).toHaveURL("/settings");
+  await nora.getByRole("button", { name: "Add a passkey" }).click();
+  await expect(nora.getByText(/^Passkey, /)).toBeVisible();
+  await nora.getByRole("button", { name: "Disconnect" }).click();
+  await expect(nora.getByText("Connected"), "now there is another way in").toBeHidden();
+
+  await nora.getByRole("button", { name: "Connect Dex" }).click();
+  await atTheSso(nora);
+  await expect(nora.getByText("Connected")).toBeVisible();
+});
+
+test("the way back from the SSO works only in the browser that left", async ({ browser }) => {
+  const stranger = await newBrowser(browser);
+  await stranger.goto("/api/sso/callback?code=stolen&state=stolen");
+  await expect(stranger).toHaveURL("/login?problem=TooLate");
+  await expectTrouble(stranger, "That took too long");
+  await checkScreen(stranger);
+});

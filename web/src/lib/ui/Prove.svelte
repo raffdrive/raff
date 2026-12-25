@@ -31,7 +31,6 @@
           busy={withPassword.isPending}
           error={withPassword.error}
           onsend={() => withPassword.mutate({ data: { password } })}
-          oncancel={() => done(false)}
         >
           <Field
             label={m.password()}
@@ -57,4 +56,5 @@
       </div>
     {/snippet}
   </Loaded>
+  <div class="mt-3 grid"><Button onclick={() => done(false)}>{m.cancel()}</Button></div>
 </Dialog>

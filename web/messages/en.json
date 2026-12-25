@@ -117,6 +117,7 @@
   "sso_people": "used by {people}",
   "sso_off": "switched off",
   "sso_continue": "Continue with {name}",
+  "sso_connect": "Connect {name}",
   "sso_callback": "First tell the SSO this address (redirect or callback URL):",
   "sso_name_hint": "What people read on the button.",
   "sso_issuer": "Address of the SSO",

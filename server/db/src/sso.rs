@@ -158,14 +158,22 @@ pub async fn connect(
     Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
-/// This person no longer logs in with this SSO.
-pub async fn disconnect(db: impl PgExecutor<'_>, provider: Uuid, person: Uuid) -> Result<bool> {
-    let done = query!(
-        "delete from sso_identities where provider_id = $1 and person_id = $2",
+/// This person no longer logs in with this SSO. Says its name, or nothing if they never did.
+pub async fn disconnect(
+    db: impl PgExecutor<'_>,
+    provider: Uuid,
+    person: Uuid,
+) -> Result<Option<String>> {
+    // Somebody can have two accounts at the same SSO. Both go, and the name comes once.
+    let names = query_scalar!(
+        "delete from sso_identities i
+         using sso_providers p
+         where p.id = i.provider_id and i.provider_id = $1 and i.person_id = $2
+         returning p.name",
         provider,
         person
     );
-    Ok(done.execute(db).await?.rows_affected() > 0)
+    Ok(names.fetch_all(db).await?.pop())
 }
 
 /// Which SSOs this person uses.

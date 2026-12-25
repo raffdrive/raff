@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
-#   ./check server    one part: web, server, libraries, rules, start or browser
+#   ./check server    one part: web, server, libraries, secrets, rules, start or browser
 #   ./check update    not a check: run it after you changed a query or an address of the API
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -44,6 +44,12 @@ libraries() (
   bun tests/libraries.ts
 )
 
+# Passwords or keys in any commit. Once this project is public, nobody can take them back.
+secrets() (
+  docker run --rm --security-opt label=disable --volume "$PWD:/repo:ro" \
+    ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact --verbose
+)
+
 # Starts the real thing in containers.
 start() (
   tests/start.sh
@@ -59,7 +65,7 @@ rules() (
   tests/rules.sh
 )
 
-for part in "${@:-web server libraries rules start browser}"; do
+for part in "${@:-web server libraries secrets rules start browser}"; do
   for name in $part; do
     echo "== $name"
     "$name"

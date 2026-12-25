@@ -93,6 +93,19 @@ async fn make_link(tx: &mut PgConnection, person: Uuid) -> ApiResult<String> {
     Ok(format!("{}/invited#{key}", address(tx).await?))
 }
 
+/// `raff link <email>` on the server itself, without a login.
+pub async fn link_for(db: &Db, email: &str) -> ApiResult<String> {
+    let found = people::login(db, email).await?;
+    let found = found.ok_or_else(|| ApiError::not_found("Nobody can log in with this email."))?;
+    let mut tx = db.begin().await?;
+    let who = actions::Who { person: None, session: None, ip: None };
+    let detail = json!({ "person": found.person, "on": "the server" });
+    actions::add(&mut *tx, who, actions::What::PersonInvited, detail).await?;
+    let link = make_link(&mut tx, found.person).await?;
+    tx.commit().await?;
+    Ok(link)
+}
+
 fn taken() -> ApiError {
     ApiError::conflict("Somebody has this email already.")
 }

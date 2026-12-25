@@ -14,21 +14,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [web, server, libraries, rules, start browser]
+        part: [web, server, libraries secrets, rules, start browser]
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all commits, to look for secrets in them
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.0
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        if: contains('server libraries rules', matrix.part)
+        if: contains('server libraries secrets rules', matrix.part)
         with:
           workspaces: server
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
-        if: contains('server libraries rules', matrix.part)
+        if: contains('server libraries secrets rules', matrix.part)
         with:
           tool: cargo-nextest@0.9,cargo-deny@0.22,sqlx-cli@0.9
       - if: contains(matrix.part, 'browser')

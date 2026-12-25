@@ -11,6 +11,7 @@ services:
       RAFF__DATABASE__URL: postgres://raff:raff@postgres/raff
     # The key in here opens the secrets in the database, so keep a copy of both.
     volumes: ["data:/data"]
+    depends_on: [postgres]
     restart: unless-stopped
     mem_limit: 512m
     read_only: true
@@ -25,6 +26,7 @@ services:
       POSTGRES_PASSWORD: raff
     volumes: ["postgres:/var/lib/postgresql"]
     restart: unless-stopped
+    healthcheck: { test: pg_isready -h 127.0.0.1 -U raff, start_period: 60s, start_interval: 1s }
     mem_limit: 512m
     shm_size: 128m
 

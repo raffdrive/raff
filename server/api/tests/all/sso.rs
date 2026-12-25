@@ -203,6 +203,9 @@ async fn the_email_never_decides_who_somebody_is() {
 
     let (status, _) = owner.send("DELETE", &format!("/api/me/sso/{id}"), Value::Null).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
+    let sam = me(&mut owner).await["id"].as_str().unwrap().parse().unwrap();
+    let lines = raff_db::actions::of_person(&db, sam).await.unwrap();
+    assert_eq!((&*lines[0].what, &lines[0].detail["sso"]), ("sso_disconnected", &json!("Company")));
     let taken = round_trip(&mut phone, &sso, &id, "logIn", "sam").await;
     assert_eq!(taken, format!("{AWAY}EmailTaken"));
 }

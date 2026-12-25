@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use axkit::telemetry;
 use raff_api::device::Proxies;
 use raff_api::login::{SetupCode, is_set_up};
+use raff_api::people::link_for;
 use raff_core::{key, password, vault::Vault};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -59,13 +60,24 @@ impl Default for Database {
 #[tokio::main]
 async fn main() -> Result<(), String> {
     let config: Config = axkit::config::load("RAFF", &[]).map_err(|e| e.to_string())?;
-    if std::env::args().nth(1).as_deref() == Some("health") {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<_> = words.iter().map(String::as_str).collect();
+    if words == ["health"] {
         return health(config.http.address.port()).await;
     }
     let _logs = telemetry::init("raff", &config.telemetry);
     let db = raff_db::connect(&config.database.url)
         .await
         .map_err(|e| format!("cannot open the database: {e}"))?;
+    match words[..] {
+        [] => {}
+        // For the only admin who lost their password: whoever has the server gets in again.
+        ["link", email] => {
+            println!("{}", link_for(&db, email).await.map_err(|e| e.to_string())?);
+            return Ok(());
+        }
+        _ => return Err("use: raff, raff health, or raff link <email>".into()),
+    }
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));

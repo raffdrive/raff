@@ -21,7 +21,7 @@ todo = "deny"
 unimplemented = "deny"
 unreachable = "deny"
 unwrap_used = "deny"
-# Two servers' worth of requests can wait forever on one lock held across a pause.
+# A lock kept during a pause can make every other request wait for ever.
 await_holding_lock = "deny"
 # Switching a rule off in one place needs a written reason.
 allow_attributes_without_reason = "deny"

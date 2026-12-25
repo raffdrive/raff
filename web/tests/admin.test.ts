@@ -84,5 +84,5 @@ test("the address, and an SSO that does not answer", async ({ page }) => {
   await expect(dialog.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByRole("listitem")).toHaveCount(0);
+  await expect(page.getByText("http://localhost:1")).toBeHidden();
 });

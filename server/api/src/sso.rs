@@ -296,13 +296,13 @@ async fn disconnect(
     me.must_be_confirmed()?;
     let person = me.session.person;
     let mut tx = db.begin().await?;
-    if sso::disconnect(&mut *tx, id, person).await? {
+    if let Some(name) = sso::disconnect(&mut *tx, id, person).await? {
         if !people::can_log_in(&mut *tx, person).await? {
             return Err(ApiError::conflict(
                 "This is your only way in. Please choose a password first.",
             ));
         }
-        let detail = json!({ "sso": id });
+        let detail = json!({ "sso": name });
         actions::add(&mut *tx, me.who(), actions::What::SsoDisconnected, detail).await?;
     }
     tx.commit().await?;

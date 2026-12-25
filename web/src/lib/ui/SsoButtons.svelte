@@ -29,7 +29,7 @@
     busy={gone === id || (go.isPending && go.variables === id)}
     onclick={() => go.mutate(id)}
   >
-    {m.sso_continue({ name })}
+    {why === "connect" ? m.sso_connect({ name }) : m.sso_continue({ name })}
   </Button>
 {/each}
 <Trouble error={go.error} />
