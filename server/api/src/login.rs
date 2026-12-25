@@ -5,12 +5,14 @@ use std::sync::Arc;
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::{key, password};
-use raff_db::{Db, PgExecutor, actions, codes, passkeys, people, sessions, settings, sso};
+use raff_db::{
+    Db, PgConnection, PgExecutor, actions, codes, passkeys, people, sessions, settings, sso,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Admin, Client, LoggedIn, Proof, log_in, renew};
+use crate::device::{Admin, Client, LoggedIn, Proof, log_in, only_sso, renew};
 use crate::limits::Limits;
 use crate::step::{self, Step};
 
@@ -23,9 +25,13 @@ const ADDRESS: &str = "address";
 pub struct SetupCode(pub Arc<str>);
 
 impl SetupCode {
-    fn is(&self, typed: &str) -> bool {
+    pub fn check(&self, limits: &Limits, client: &Client, typed: &str) -> ApiResult<()> {
+        limits.one_more_try(client.ip, "setup")?;
         // Fingerprints, so the time it takes does not tell how much of it was right.
-        key::fingerprint(&key::typed(&self.0)) == key::fingerprint(&key::typed(typed))
+        let is_right =
+            key::fingerprint(&key::typed(&self.0)) == key::fingerprint(&key::typed(typed));
+        let wrong = || ApiError::forbidden("This is not the code from the log.");
+        is_right.then_some(()).ok_or_else(wrong)
     }
 }
 
@@ -63,7 +69,7 @@ async fn move_here(State(db): State<Db>, Admin(me): Admin) -> ApiResult<StatusCo
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn origin(client: &Client) -> ApiResult<&str> {
+pub fn origin(client: &Client) -> ApiResult<&str> {
     client.origin.as_deref().ok_or_else(|| ApiError::bad_request("Please use a browser."))
 }
 
@@ -76,6 +82,8 @@ struct Start {
     me: Option<Me>,
     /// The other ways to log in.
     sso: Vec<sso::SsoButton>,
+    /// They are the only ways: no password, code or passkey counts.
+    only_sso: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -103,7 +111,8 @@ async fn start(
     let me = me.map(|s| Me { id: s.person, name: s.name, email: s.email, is_admin: s.is_admin });
     let is_set_up = me.is_some() || is_set_up(&db).await?;
     let jar = if me.is_some() { renew(jar, &client) } else { jar };
-    Ok((jar, Json(Start { is_set_up, me, sso: sso::buttons(&db).await? })))
+    let (sso, only_sso) = (sso::buttons(&db).await?, sso::is_only(&db).await?);
+    Ok((jar, Json(Start { is_set_up, me, sso, only_sso })))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -125,25 +134,34 @@ async fn setup(
     jar: CookieJar,
     Json(new): Json<Setup>,
 ) -> ApiResult<CookieJar> {
-    limits.one_more_try(client.ip, "setup")?;
-    if !code.is(&new.code) {
-        return Err(ApiError::forbidden("This is not the code from the log."));
-    }
+    code.check(&limits, &client, &new.code)?;
     let (name, email) = (checked_name(&new.name)?, checked_email(&new.email)?);
     let hash = new_password(new.password).await?;
 
     let mut tx = db.begin().await?;
-    if !settings::set_once(&mut *tx, SET_UP, true).await? {
-        return Err(ApiError::conflict("This Raff is already set up."));
-    }
-    settings::set(&mut *tx, ADDRESS, origin(&client)?).await?;
-    let person = people::add(&mut *tx, name, email, true).await?;
-    let person = person.ok_or_else(|| ApiError::conflict("This email is taken."))?;
+    let person = first_person(&mut tx, &client, origin(&client)?, name, email).await?;
+    let person = person.ok_or_else(|| ApiError::conflict("This Raff is already set up."))?;
     people::change_password(&mut *tx, person, None, &hash).await?;
-    let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
-    actions::add(&mut *tx, who, actions::What::Setup, json!({})).await?;
     let proof = Proof::Password { hash: key::fingerprint(&hash), with_code: false };
     log_in(tx, jar, &client, person, proof).await
+}
+
+/// The first person of a new Raff, an admin. Nothing if there is one already.
+pub async fn first_person(
+    tx: &mut PgConnection,
+    client: &Client,
+    address: &str,
+    name: &str,
+    email: &str,
+) -> ApiResult<Option<Uuid>> {
+    if !settings::set_once(&mut *tx, SET_UP, true).await? {
+        return Ok(None);
+    }
+    settings::set(&mut *tx, ADDRESS, address).await?;
+    let person = people::add(&mut *tx, name, email, true).await?;
+    let who = actions::Who { person, session: None, ip: Some(client.ip) };
+    actions::add(tx, who, actions::What::Setup, json!({})).await?;
+    Ok(person)
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -168,6 +186,9 @@ async fn login(
     jar: CookieJar,
     Json(login): Json<Login>,
 ) -> ApiResult<(CookieJar, Json<HalfWay>)> {
+    if sso::is_only(&db).await? {
+        return Err(only_sso()); // before a right password could sound different from a wrong one
+    }
     let email = login.email.trim().to_lowercase();
     limits.one_more_try(client.ip, &format!("login {email}"))?;
     let found = match checked_email(&email) {

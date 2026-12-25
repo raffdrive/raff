@@ -87,18 +87,24 @@ pub async fn password_hash(db: impl PgExecutor<'_>, person: Uuid) -> Result<Opti
         .map(Option::flatten)
 }
 
-/// Does this person have a way to log in again? Asked before one of them goes away.
-pub async fn can_log_in(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
+/// Does one of these people still have a way to log in? Asked after a way went away, before that
+/// counts.
+pub async fn can_log_in(db: impl PgExecutor<'_>, people: &[Uuid]) -> Result<bool> {
     query_scalar!(
         r#"select
-             exists (select from person_secrets where person_id = $1 and password_hash is not null)
-             or exists (select from passkeys where person_id = $1)
-             or exists (
+             exists (
                select from sso_identities i
                join sso_providers p on p.id = i.provider_id
-               where i.person_id = $1 and p.disabled_at is null
+               where i.person_id = any($1) and p.disabled_at is null
+             )
+             or not exists (select from settings where name = 'only_sso' and value = 'true') and (
+               exists (select from passkeys where person_id = any($1))
+               or exists (
+                 select from person_secrets
+                 where person_id = any($1) and password_hash is not null
+               )
              ) as "can!""#,
-        person
+        people
     )
     .fetch_one(db)
     .await

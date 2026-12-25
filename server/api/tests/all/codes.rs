@@ -11,7 +11,7 @@ use uuid::Uuid;
 use crate::browser::{Browser, PASSWORD, raff, owner, person};
 
 /// What the app on the phone shows. `later` counts half minutes from now.
-fn app(secret: &str, later: u64) -> String {
+pub fn app(secret: &str, later: u64) -> String {
     let secret = Secret::try_from_base32(secret).unwrap();
     let app = Builder::new().with_secret(secret).with_account_name("sam").build().unwrap();
     let now = time::OffsetDateTime::now_utc().unix_timestamp() as u64;
@@ -19,7 +19,7 @@ fn app(secret: &str, later: u64) -> String {
 }
 
 /// Sam turns the codes on. Gives the secret, the code that is used now, and the recovery codes.
-async fn turn_on(owner: &mut Browser) -> (String, String, Vec<String>) {
+pub async fn turn_on(owner: &mut Browser) -> (String, String, Vec<String>) {
     let (_, new) = owner.send("POST", "/api/me/codes/new", Value::Null).await;
     let secret = new["secret"].as_str().unwrap().to_owned();
     let code = app(&secret, 0);

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { sam } from "../playwright.config.ts";
-import { checkScreen, person } from "./screens.ts";
+import { checkScreen, expectTrouble, person } from "./screens.ts";
 
 test("a new Raff is set up with the code from its log", async ({ page }) => {
   await page.goto("/");
@@ -12,7 +12,7 @@ test("a new Raff is set up with the code from its log", async ({ page }) => {
   await page.getByLabel("Email").fill(person.email);
   await page.getByLabel("Password", { exact: true }).fill(person.password);
   await page.getByRole("button", { name: "Set up Raff" }).click();
-  await expect(page.getByRole("alert")).toContainText("not the code");
+  await expectTrouble(page, "not the code");
   await checkScreen(page);
 
   await page.getByLabel("Code from the server").fill(process.env.RAFF_CODE!);

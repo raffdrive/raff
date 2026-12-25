@@ -5,8 +5,8 @@
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
+  import More from "#lib/ui/More.svelte";
   import Row from "#lib/ui/Row.svelte";
-  import Trouble from "#lib/ui/Trouble.svelte";
   import { ago } from "#lib/when.ts";
 
   const devices = createDevices();
@@ -27,6 +27,7 @@
         >
           {#if !current}
             <Button
+              look="plain"
               aria-label="{m.log_out()}: {name}"
               busy={end.isPending && end.variables.id === id}
               onclick={() => end.mutate({ id })}
@@ -36,14 +37,13 @@
           {/if}
         </Row>
       {/each}
+      {#if devices.length > 2}
+        <More error={endOthers.error}>
+          <Button look="plainDanger" busy={endOthers.isPending} onclick={() => endOthers.mutate()}>
+            {m.log_out_others()}
+          </Button>
+        </More>
+      {/if}
     </ul>
-    {#if devices.length > 2}
-      <div class="mt-4 grid gap-3 tablet:justify-items-start">
-        <Button look="danger" busy={endOthers.isPending} onclick={() => endOthers.mutate()}>
-          {m.log_out_others()}
-        </Button>
-        <Trouble error={endOthers.error} />
-      </div>
-    {/if}
   {/snippet}
 </Loaded>

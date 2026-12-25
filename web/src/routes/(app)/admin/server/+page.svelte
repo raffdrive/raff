@@ -1,69 +1,83 @@
 <script lang="ts">
   import Building from "@lucide/svelte/icons/building";
+  import Globe from "@lucide/svelte/icons/globe";
   import Plus from "@lucide/svelte/icons/plus";
   import {
     createGetAddress,
-    createListSso,
+    createSsoSettings,
     createMoveHere,
     type SsoDetails,
   } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
+  import More from "#lib/ui/More.svelte";
   import Row from "#lib/ui/Row.svelte";
   import Section from "#lib/ui/Section.svelte";
-  import Trouble from "#lib/ui/Trouble.svelte";
+  import OnlySso from "./OnlySso.svelte";
   import Sso from "./Sso.svelte";
 
   const address = createGetAddress();
   const move = createMoveHere();
-  const all = createListSso();
+  const sso = createSsoSettings();
   let open = $state<SsoDetails | "new">();
 </script>
 
 <Section title={m.address()} text={m.address_text()}>
-  <Loaded name="address" query={address}>
-    {#snippet shape()}
-      <div class="py-1"><span class="bone h-3.25 w-64 max-w-full"></span></div>
-    {/snippet}
+  <Loaded name="address" query={address} rows={1}>
     {#snippet children({ address })}
-      <p class="text-name font-medium wrap-anywhere">{address}</p>
-      {#if address !== location.origin}
-        <div class="mt-4 grid justify-items-start gap-3 rounded-control bg-panel p-4">
-          <p>{m.address_other({ address: location.origin })}</p>
-          <Button busy={move.isPending} onclick={() => move.mutate()}>{m.address_move()}</Button>
-          <Trouble error={move.error} />
-        </div>
-      {/if}
+      <ul>
+        <Row icon={Globe} name={address} />
+        {#if address !== location.origin}
+          <Row name={location.origin} text={m.address_other()} error={move.error}>
+            <Button look="plain" busy={move.isPending} onclick={() => move.mutate()}>
+              {m.address_move()}
+            </Button>
+          </Row>
+        {/if}
+      </ul>
     {/snippet}
   </Loaded>
 </Section>
 
 <Section title={m.sso()} text={m.sso_text()}>
-  <Loaded name="sso" query={all}>
-    {#snippet children(all)}
+  <Loaded name="sso" query={sso} rows={2}>
+    {#snippet children(now)}
       <ul>
-        {#each all as sso (sso.id)}
+        {#each now.all as sso (sso.id)}
+          {const isFixed = $derived(sso.id === now.fixed)}
           <Row
             icon={Building}
             name={sso.name}
-            text="{sso.issuer} · {sso.isOn ? m.sso_people({ people: sso.people }) : m.sso_off()}"
+            text="{sso.issuer} · {isFixed ? `${m.sso_fixed()} · ` : ''}{sso.isOn
+              ? m.sso_people({ people: sso.people })
+              : m.sso_off()}"
           >
-            <Button aria-label="{m.change()}: {sso.name}" onclick={() => (open = sso)}>
-              {m.change()}
-            </Button>
+            {#if !isFixed}
+              <Button
+                look="plain"
+                aria-label="{m.change()}: {sso.name}"
+                onclick={() => (open = sso)}
+              >
+                {m.change()}
+              </Button>
+            {/if}
           </Row>
         {/each}
+        {#if now.all.length || now.only}<OnlySso {...now} />{/if}
+        <More>
+          <Button look="plain" onclick={() => (open = "new")}>
+            <Plus size={21} strokeWidth={1.75} aria-hidden="true" />
+            {m.sso_add()}
+          </Button>
+        </More>
       </ul>
-      <div class="mt-4 grid tablet:justify-items-start">
-        <Button onclick={() => (open = "new")}>
-          <Plus size={19} strokeWidth={1.75} aria-hidden="true" />
-          {m.sso_add()}
-        </Button>
-      </div>
     {/snippet}
   </Loaded>
 </Section>
+{#if sso.data?.fixed || sso.data?.onlyIsFixed}
+  <p class="mt-3 max-w-160 px-4 text-small text-mute">{m.sso_fixed_text()}</p>
+{/if}
 
 {#if open}
   <Sso

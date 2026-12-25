@@ -23,6 +23,13 @@ export default defineConfig({
       use: { ...devices["Desktop Chrome"], storageState: sam },
     },
     { name: "phone", dependencies: ["setup"], use: { ...devices["Pixel 7"], storageState: sam } },
+    // Changes something for everybody, so it waits until the others are done.
+    {
+      name: "alone",
+      testMatch: "alone.ts",
+      dependencies: ["desktop", "phone"],
+      use: { ...devices["Pixel 7"], storageState: sam },
+    },
     {
       name: "speed",
       testMatch: "speed.ts",

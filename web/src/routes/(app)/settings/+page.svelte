@@ -1,10 +1,12 @@
 <script lang="ts">
+  import CircleUser from "@lucide/svelte/icons/circle-user";
   import { page } from "$app/state";
   import { createStart, createLogout } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { explainSso } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
+  import Row from "#lib/ui/Row.svelte";
   import Section from "#lib/ui/Section.svelte";
   import Title from "#lib/ui/Title.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
@@ -14,7 +16,8 @@
   let { data } = $props();
 
   const start = createStart();
-  const me = $derived(start.data?.me ?? data.me);
+  const now = $derived(start.data ?? data);
+  const me = $derived(now.me ?? data.me);
 
   // Loads the page anew, so nothing of this person stays in the browser.
   const logout = createLogout(() => ({
@@ -30,19 +33,18 @@
 <Title text={m.settings()} />
 
 <Section title={m.account()}>
-  <div class="flex items-center gap-4">
-    <p class="min-w-0 flex-1 wrap-anywhere">
-      <span class="block text-name font-medium"><bdi>{me.name}</bdi></span>
-      <span class="block text-mute"><bdi>{me.email}</bdi></span>
-    </p>
-    <Button busy={logout.isPending} onclick={() => logout.mutate()}>{m.log_out()}</Button>
-  </div>
-  <Trouble error={logout.error} />
+  <ul>
+    <Row icon={CircleUser} name={me.name} text={me.email} error={logout.error}>
+      <Button look="plain" busy={logout.isPending} onclick={() => logout.mutate()}>
+        {m.log_out()}
+      </Button>
+    </Row>
+  </ul>
 </Section>
 
 <Section title={m.logging_in()}>
   <Trouble text={explainSso(page.url.searchParams.get("problem"))} />
-  <Ways {me} sso={start.data?.sso ?? data.sso} />
+  <Ways {me} sso={now.sso} onlySso={now.onlySso} />
 </Section>
 
 <Section title={m.devices()} text={m.devices_text()}>
@@ -50,8 +52,8 @@
 </Section>
 
 <Section title={m.appearance()}>
-  <fieldset>
-    <legend class="mb-2 text-mute">{m.colours()}</legend>
+  <fieldset class="pb-3">
+    <legend class="pt-3 pb-2 text-mute">{m.colours()}</legend>
     <div class="flex rounded-control bg-soft p-1 text-soft-ink">
       {#each colours as { value, name } (value)}
         <label

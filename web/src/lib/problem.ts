@@ -16,14 +16,14 @@ export function explain(error: Error): string {
 }
 
 /** What happened at the SSO. The server puts one of these words into the address. */
-export function explainSso(word: string | null): string | undefined {
+export function explainSso(word: string | null, onlySso = false): string | undefined {
   const words: Record<string, () => string> = {
     TooLate: m.sso_too_late,
     Refused: m.sso_refused,
     Broken: m.sso_broken,
     NotInvited: m.sso_not_invited,
     NoEmail: m.sso_no_email,
-    EmailTaken: m.sso_email_taken,
+    EmailTaken: onlySso ? m.sso_email_taken_only : m.sso_email_taken,
     OtherPerson: m.sso_other_person,
   };
   return word ? (words[word] ?? m.sso_broken)() : undefined;

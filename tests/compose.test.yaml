@@ -24,4 +24,6 @@ configs:
       enablePasswordDB: true
       staticPasswords: # the password is "dex"
         - { email: nora-desktop@example.com, username: Nora, userID: desktop, hash: "$$2b$$10$$ycRqSQwGi2WSiUJMv0jPAeVDMtn399RnBJLZZd1QeV5VaT4yhMu16" }
+        - { email: sam@example.com, username: Sam, userID: sam, hash: "$$2b$$10$$ycRqSQwGi2WSiUJMv0jPAeVDMtn399RnBJLZZd1QeV5VaT4yhMu16" }
+        - { email: ida@example.com, username: Ida, userID: ida, hash: "$$2b$$10$$ycRqSQwGi2WSiUJMv0jPAeVDMtn399RnBJLZZd1QeV5VaT4yhMu16" }
         - { email: nora-phone@example.com, username: Nora, userID: phone, hash: "$$2b$$10$$ycRqSQwGi2WSiUJMv0jPAeVDMtn399RnBJLZZd1QeV5VaT4yhMu16" }

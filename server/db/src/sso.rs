@@ -5,6 +5,8 @@ use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
+use crate::settings;
+
 /// What talking to an SSO needs.
 pub struct Provider {
     pub id: Uuid,
@@ -115,11 +117,28 @@ pub async fn save(db: impl PgExecutor<'_>, sso: Save<'_>) -> Result<bool> {
     Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
-/// Removes an SSO and says its name. Its people stay, but can no longer log in with it.
-pub async fn remove(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<String>> {
-    query_scalar!("delete from sso_providers where id = $1 returning name", id)
+/// What it was, for whoever removed it.
+pub struct Removed {
+    pub name: String,
+    pub issuer: String,
+}
+
+/// Removes an SSO. Its people stay, but can no longer log in with it.
+pub async fn remove(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<Removed>> {
+    query_as!(Removed, "delete from sso_providers where id = $1 returning name, issuer", id)
         .fetch_optional(db)
         .await
+}
+
+/// Does nobody get in without an SSO? `people::can_log_in` asks for this too.
+const ONLY: &str = "only_sso";
+
+pub async fn is_only(db: impl PgExecutor<'_>) -> Result<bool> {
+    Ok(settings::get(db, ONLY).await?.unwrap_or_default())
+}
+
+pub async fn set_only(db: impl PgExecutor<'_>, only: bool) -> Result<()> {
+    settings::set(db, ONLY, only).await
 }
 
 pub async fn known(

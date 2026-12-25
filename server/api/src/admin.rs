@@ -1,18 +1,80 @@
 //! What only admins can do.
 
 use axkit::prelude::*;
-use raff_db::{Db, actions, sso};
-use serde::Deserialize;
+use raff_db::{Db, PgConnection, actions, people, sso};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::Admin;
+use crate::env::{self, tidy};
 use crate::login::checked_name;
 use crate::oidc::Oidc;
 
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct SsoSettings {
+    all: Vec<sso::SsoDetails>,
+    /// This one comes from environment variables. Only there can it be changed.
+    fixed: Option<Uuid>,
+    /// Nobody gets in without an SSO: no password, code or passkey counts.
+    only: bool,
+    /// An environment variable says so. Only there can it be changed.
+    only_is_fixed: bool,
+}
+
 #[get("/api/admin/sso")]
-async fn list_sso(State(db): State<Db>, _: Admin) -> ApiResult<Json<Vec<sso::SsoDetails>>> {
-    Ok(Json(sso::list(&db).await?))
+async fn sso_settings(
+    State(db): State<Db>,
+    State(env): State<env::Sso>,
+    _: Admin,
+) -> ApiResult<Json<SsoSettings>> {
+    let all = sso::list(&db).await?;
+    Ok(Json(SsoSettings {
+        fixed: all.iter().find(|sso| env.is(&sso.issuer)).map(|sso| sso.id),
+        all,
+        only: sso::is_only(&db).await?,
+        only_is_fixed: env.only.is_some(),
+    }))
+}
+
+fn fixed() -> ApiError {
+    ApiError::conflict("An environment variable of the server says so. Please change it there.")
+}
+
+/// Before an admin takes a way in away from everybody: one of them must still be able to log in.
+async fn keep_an_admin(tx: &mut PgConnection) -> ApiResult<()> {
+    let nobody = "Then no admin could log in any more. Connect your own account with an SSO first, \
+                  in the settings.";
+    let admins = people::lock_admins(&mut *tx).await?;
+    people::can_log_in(tx, &admins).await?.then_some(()).ok_or_else(|| ApiError::conflict(nobody))
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Only {
+    only: bool,
+}
+
+/// From now on nobody gets in without an SSO, or everybody can again. Whoever is logged in stays.
+#[put("/api/admin/sso/only")]
+async fn only_sso(
+    State(db): State<Db>,
+    State(env): State<env::Sso>,
+    Admin(me): Admin,
+    Json(Only { only }): Json<Only>,
+) -> ApiResult<StatusCode> {
+    me.must_be_confirmed()?;
+    env.only.is_none().then_some(()).ok_or_else(fixed)?;
+    let mut tx = db.begin().await?;
+    me.lock_as_admin(&mut tx).await?;
+    sso::set_only(&mut *tx, only).await?;
+    if only {
+        keep_an_admin(&mut tx).await?;
+    }
+    let what = if only { actions::What::OnlySsoOn } else { actions::What::OnlySsoOff };
+    actions::add(&mut *tx, me.who(), what, json!({})).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -33,10 +95,14 @@ struct SaveSso {
 async fn save_sso(
     State(db): State<Db>,
     State(oidc): State<Oidc>,
+    State(env): State<env::Sso>,
     Admin(me): Admin,
     Json(new): Json<SaveSso>,
 ) -> ApiResult<StatusCode> {
     me.must_be_confirmed()?;
+    if env.is(&new.issuer) {
+        return Err(fixed());
+    }
     let old = sso::list(&db).await?;
     let is_known = |issuer: &str| old.iter().any(|sso| sso.issuer == issuer);
     let known = is_known(&new.issuer);
@@ -64,6 +130,9 @@ async fn save_sso(
     if !sso::save(&mut *tx, save).await? {
         return Err(ApiError::bad_request("Please type the client secret."));
     }
+    if !new.is_on {
+        keep_an_admin(&mut tx).await?;
+    }
     let what = if is_known(&issuer) { actions::What::SsoChanged } else { actions::What::SsoAdded };
     let detail = json!({ "sso": new.name, "isOn": new.is_on, "newPeople": new.new_people });
     actions::add(&mut *tx, me.who(), what, detail).await?;
@@ -71,11 +140,9 @@ async fn save_sso(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// The exact address of an SSO. People often paste the longer address of its description, or they
-/// have one slash too many or too few at the end.
-async fn find(oidc: &Oidc, typed: &str) -> ApiResult<String> {
-    let typed = typed.trim().trim_end_matches('/');
-    let typed = typed.trim_end_matches("/.well-known/openid-configuration").trim_end_matches('/');
+/// The exact address of an SSO.
+pub async fn find(oidc: &Oidc, typed: &str) -> ApiResult<String> {
+    let typed = tidy(typed);
     let Err(trouble) = oidc.about(typed).await else { return Ok(typed.into()) };
     let with_slash = format!("{typed}/");
     if oidc.about(&with_slash).await.is_ok() {
@@ -88,14 +155,20 @@ async fn find(oidc: &Oidc, typed: &str) -> ApiResult<String> {
 #[delete("/api/admin/sso/{id}")]
 async fn remove_sso(
     State(db): State<Db>,
+    State(env): State<env::Sso>,
     Admin(me): Admin,
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
     me.must_be_confirmed()?;
     let mut tx = db.begin().await?;
-    let name = sso::remove(&mut *tx, id).await?;
-    let name = name.ok_or_else(|| ApiError::not_found("This SSO does not exist."))?;
-    let detail = json!({ "sso": name });
+    me.lock_as_admin(&mut tx).await?;
+    let sso = sso::remove(&mut *tx, id).await?;
+    let sso = sso.ok_or_else(|| ApiError::not_found("This SSO does not exist."))?;
+    if env.is(&sso.issuer) {
+        return Err(fixed());
+    }
+    keep_an_admin(&mut tx).await?;
+    let detail = json!({ "sso": sso.name });
     actions::add(&mut *tx, me.who(), actions::What::SsoRemoved, detail).await?;
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)

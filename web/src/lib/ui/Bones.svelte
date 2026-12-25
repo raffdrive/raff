@@ -14,14 +14,14 @@
     {@render children()}
   {:else}
     {#each { length: rows ?? 1 }}
-      <div class="border-b border-line py-2.5 last:border-0">
+      <div class="border-t border-line py-2.5 first:border-0">
         <div class="flex h-11.5 items-center gap-4">
           <span class="bone size-5.25"></span>
           <span class="grid min-w-0 flex-1 gap-2.5">
             <span class="bone h-3 w-2/5"></span>
             <span class="bone h-2.5 w-3/5"></span>
           </span>
-          <span class="bone h-11.5 w-22 rounded-control"></span>
+          <span class="bone h-3 w-14"></span>
         </div>
       </div>
     {/each}

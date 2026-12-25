@@ -6,18 +6,21 @@
     busy = false,
     children,
     ...rest
-  }: { look?: "main" | "quiet" | "danger"; busy?: boolean } & HTMLButtonAttributes = $props();
+  }: { look?: keyof typeof looks; busy?: boolean } & HTMLButtonAttributes = $props();
 
   const looks = {
-    main: "bg-button text-button-ink hover:brightness-90",
-    quiet: "bg-soft text-soft-ink hover:bg-selected",
-    danger: "bg-soft text-danger hover:bg-selected",
+    main: "px-4.25 bg-button text-button-ink hover:brightness-90",
+    quiet: "px-4.25 bg-soft text-soft-ink hover:bg-selected",
+    danger: "px-4.25 bg-soft text-danger hover:bg-selected",
+    /** Only words, for the many buttons of a list. */
+    plain: "px-3 text-accent hover:bg-soft",
+    plainDanger: "px-3 text-danger hover:bg-soft",
   };
 </script>
 
 <!-- Breathes while it works. Words and width stay, so nothing around it moves. -->
 <button
-  class="inline-flex min-h-11.5 items-center justify-center gap-2 rounded-control px-4.25 font-semibold transition disabled:opacity-45 aria-busy:breathing aria-busy:cursor-progress {looks[
+  class="inline-flex min-h-11.5 items-center justify-center gap-2 rounded-control font-semibold transition disabled:opacity-45 aria-busy:breathing aria-busy:cursor-progress {looks[
     look
   ]}"
   aria-busy={busy}

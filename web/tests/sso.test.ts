@@ -21,7 +21,7 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await dialog.getByLabel("Client secret").fill("secret");
   await dialog.getByLabel("Let everybody in").check();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(page.getByRole("listitem")).toContainText("http://dex:5556");
+  await expect(page.getByText("http://dex:5556")).toBeVisible();
   await checkScreen(page);
 
   const nora = await newBrowser(browser);
@@ -31,7 +31,7 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await atTheSso(nora);
   await expect(nora).toHaveURL("/settings");
   await expect(nora.getByText(email())).toBeVisible();
-  await expect(nora.getByText("Connected")).toBeVisible();
+  await expect(nora.getByText("Connected", { exact: true })).toBeVisible();
   await checkScreen(nora);
 
   // It is her only way in, so it has to stay.
@@ -50,13 +50,16 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await atTheSso(nora);
   await expect(nora.getByText("Now you can go on")).toBeVisible();
   await nora.getByRole("button", { name: "Add a passkey" }).click();
-  await expect(nora.getByText(/^Passkey, /)).toBeVisible();
+  await expect(nora.getByRole("button", { name: /^Remove: Passkey/ })).toBeVisible();
   await nora.getByRole("button", { name: "Disconnect" }).click();
-  await expect(nora.getByText("Connected"), "now there is another way in").toBeHidden();
+  await expect(
+    nora.getByText("Connected", { exact: true }),
+    "now there is another way in",
+  ).toBeHidden();
 
   await nora.getByRole("button", { name: "Connect Dex" }).click();
   await atTheSso(nora);
-  await expect(nora.getByText("Connected")).toBeVisible();
+  await expect(nora.getByText("Connected", { exact: true })).toBeVisible();
 });
 
 test("the way back from the SSO works only in the browser that left", async ({ browser }) => {

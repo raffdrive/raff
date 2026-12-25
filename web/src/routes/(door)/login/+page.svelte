@@ -21,6 +21,7 @@
   const to = page.url.searchParams.get("to") ?? "/";
   const inside = URL.parse(to, location.origin)?.origin === location.origin ? to : "/";
   const onSuccess = () => goto(inside);
+  const problem = $derived(explainSso(page.url.searchParams.get("problem"), data.onlySso));
 
   const login = createLogin(() => ({
     mutation: { onSuccess: ({ needsCode }) => (needsCode ? undefined : onSuccess()) },
@@ -63,6 +64,12 @@
       />
     </Form>
   </div>
+{:else if data.onlySso}
+  <h1 class="text-title font-semibold">{m.log_in()}</h1>
+  <div class="mt-7 grid gap-3">
+    <Trouble text={problem} />
+    <SsoButtons all={data.sso} only why="logIn" to={inside} />
+  </div>
 {:else}
   <h1 class="text-title font-semibold">{m.log_in()}</h1>
   <div class="mt-7">
@@ -72,7 +79,7 @@
       error={login.error}
       onsend={() => login.mutate({ data: { email, password } })}
     >
-      <Trouble text={login.isIdle ? explainSso(page.url.searchParams.get("problem")) : undefined} />
+      <Trouble text={login.isIdle ? problem : undefined} />
       <Field label={m.email()} type="email" autocomplete="username" required bind:value={email} />
       <Field
         label={m.password()}

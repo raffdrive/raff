@@ -93,4 +93,4 @@
   </div>
 </div>
 
-{#if prove}<Prove done={prove} sso={start.data?.sso ?? data.sso} />{/if}
+{#if prove}<Prove done={prove} {...start.data ?? data} />{/if}

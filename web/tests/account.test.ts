@@ -5,7 +5,7 @@ test("a finger is enough to log in", async ({ browser }) => {
   const { page } = await newPerson(browser);
   await page.goto("/settings");
   await page.getByRole("button", { name: "Add a passkey" }).click();
-  await expect(page.getByText(/^Passkey, Chrome on/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove: Passkey, Chrome on/ })).toBeVisible();
   await checkScreen(page);
   await page.getByRole("button", { name: "Add a passkey" }).click();
   await expectTrouble(page, "has a passkey for Raff already");
@@ -18,7 +18,7 @@ test("a finger is enough to log in", async ({ browser }) => {
   await page.getByRole("button", { name: "Remove" }).click();
   await checkScreen(page);
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();
-  await expect(page.getByText(/^Passkey, /)).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Remove: Passkey/ })).toBeHidden();
   await expect(page.locator("#content"), "the button is gone").toBeFocused();
 
   // The browser still offers it, but Raff does not know it any more.
@@ -27,18 +27,18 @@ test("a finger is enough to log in", async ({ browser }) => {
   await expect(page.getByText("This passkey does not work here.")).toBeVisible();
 });
 
-test("6-digit codes, and what happens without the phone", async ({ browser }) => {
+test("an authenticator app, and what happens without the phone", async ({ browser }) => {
   const { page, email } = await newPerson(browser);
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "Set up" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("img", { name: "QR code" })).toBeVisible();
   await checkScreen(page);
-  await dialog.getByLabel("6-digit code").fill("000000");
+  await dialog.getByLabel("Code from your authenticator app").fill("000000");
   await dialog.getByRole("button", { name: "Turn on" }).click();
-  await expectTrouble(page, "not the code from the app");
+  await expectTrouble(page, "not the code from your authenticator app");
   const secret = (await dialog.getByLabel("secret").textContent())!.trim();
-  await dialog.getByLabel("6-digit code").fill(codeOf(secret));
+  await dialog.getByLabel("Code from your authenticator app").fill(codeOf(secret));
   await dialog.getByRole("button", { name: "Turn on" }).click();
   await expect(dialog.getByRole("heading", { name: "Recovery codes" })).toBeVisible();
   await checkScreen(page);
@@ -51,22 +51,22 @@ test("6-digit codes, and what happens without the phone", async ({ browser }) =>
   await logIn(page, { email });
   await expect(page.getByRole("heading", { name: "One more step" })).toBeVisible();
   await checkScreen(page);
-  await page.getByLabel("6-digit code").fill("000000");
+  await page.getByLabel("Code from your authenticator app").fill("000000");
   await page.getByRole("button", { name: "Log in" }).click();
   await expectTrouble(page, "This code is wrong");
-  await page.getByLabel("6-digit code").fill(codeOf(secret, 1));
+  await page.getByLabel("Code from your authenticator app").fill(codeOf(secret, 1));
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL("/");
 
   const laptop = await newBrowser(browser);
   await laptop.goto("/login?to=/settings");
   await logIn(laptop, { email });
-  await laptop.getByLabel("6-digit code").fill(recovery.split("\n")[0]!);
+  await laptop.getByLabel("Code from your authenticator app").fill(recovery.split("\n")[0]!);
   await laptop.getByRole("button", { name: "Log in" }).click();
   await expect(laptop.getByText("On. Recovery codes left: 9.")).toBeVisible();
   await laptop.getByRole("button", { name: "Turn off" }).click();
   await laptop.getByRole("dialog").getByRole("button", { name: "Turn off" }).click();
-  await expect(laptop.getByRole("button", { name: "Turn on" })).toBeVisible();
+  await expect(laptop.getByRole("button", { name: "Set up" })).toBeVisible();
 });
 
 test("a new password logs out all other devices", async ({ browser }) => {
@@ -77,7 +77,7 @@ test("a new password logs out all other devices", async ({ browser }) => {
   await expect(laptop).toHaveURL("/");
 
   await page.goto("/settings");
-  await page.getByRole("button", { name: "Change", exact: true }).click();
+  await page.getByRole("button", { name: "Change: Password" }).click();
   const dialog = page.getByRole("dialog");
   await checkScreen(page);
   await dialog.getByLabel("Your password now").fill("not the password");
@@ -87,7 +87,7 @@ test("a new password logs out all other devices", async ({ browser }) => {
   await dialog.getByLabel("Your password now").fill("correct horse battery");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByRole("button", { name: "Change", exact: true })).toBeFocused();
+  await expect(page.getByRole("button", { name: "Change: Password" })).toBeFocused();
   await laptop.goto("/settings");
   await expect(laptop).toHaveURL(/\/login/);
 });
@@ -110,7 +110,7 @@ test("a lost device is logged out from here", async ({ browser }) => {
   await line.getByRole("button", { name: "Log out" }).click();
   await expect(line).toBeHidden();
   // Whatever it does next, it is out.
-  await lost.getByRole("button", { name: "Turn on" }).click();
+  await lost.getByRole("button", { name: "Set up" }).click();
   await expect(lost).toHaveURL(/\/login/);
 });
 
@@ -121,7 +121,7 @@ test("before something important, Raff asks again who it is", async ({ browser }
   const question = { status: 428, json: { message: "Please prove again who you are." } };
   await page.route("/api/me/codes/new", (route) => route.fulfill(question), { times: 2 });
 
-  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "Set up" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Is it still you?" })).toBeVisible();
   await expect(dialog.getByLabel("Password", { exact: true })).toBeVisible();
@@ -129,11 +129,13 @@ test("before something important, Raff asks again who it is", async ({ browser }
   await page.keyboard.press("Escape");
   await expect(page.getByText("Nothing was changed")).toBeVisible();
 
-  await page.getByRole("button", { name: "Turn on" }).click();
+  await page.getByRole("button", { name: "Set up" }).click();
   await dialog.getByLabel("Password", { exact: true }).fill("not the password");
   await dialog.getByRole("button", { name: "Go on" }).click();
   await expectTrouble(page, "is wrong");
   await dialog.getByLabel("Password", { exact: true }).fill("correct horse battery");
   await dialog.getByRole("button", { name: "Go on" }).click();
-  await expect(dialog.getByRole("heading", { name: "Turn on 6-digit codes" })).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: "Set up your authenticator app" }),
+  ).toBeVisible();
 });

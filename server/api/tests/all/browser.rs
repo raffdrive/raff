@@ -6,7 +6,9 @@ use axkit::axum::body::{Body, to_bytes};
 use axkit::axum::extract::ConnectInfo;
 use axkit::axum::http::{Request, StatusCode, header};
 use raff_api::device::Proxies;
+use raff_api::env::Sso;
 use raff_api::login::SetupCode;
+use raff_api::oidc::Oidc;
 use raff_core::{key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
@@ -18,9 +20,17 @@ pub const CODE: &str = "12345-abcde";
 /// A new Raff with an empty database. Every answer is compared with the API description.
 pub async fn raff() -> (Router, Db) {
     let db = testing::ready().await;
+    (start(&db, &Sso::default()).await, db)
+}
+
+/// Starts Raff like the program does, with an SSO from environment variables.
+pub async fn start(db: &Db, sso: &Sso) -> Router {
     let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
-    let raff = raff_api::server(db.clone(), vault, Proxies(1), SetupCode(CODE.into()));
-    (raff.unwrap().check_responses().into_router(), db)
+    sso.start(db).await.unwrap();
+    sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
+    let code = SetupCode(CODE.into());
+    let raff = raff_api::server(db.clone(), vault, Proxies(1), code, sso.clone());
+    raff.unwrap().check_responses().into_router()
 }
 
 pub const PASSWORD: &str = "correct horse battery";

@@ -15,9 +15,10 @@ use crate::oidc::Oidc;
 mod admin;
 mod codes;
 pub mod device;
+pub mod env;
 mod limits;
 pub mod login;
-mod oidc;
+pub mod oidc;
 mod passkeys;
 pub mod people;
 mod sso;
@@ -30,6 +31,7 @@ pub fn server(
     vault: Vault,
     proxies: Proxies,
     setup_code: SetupCode,
+    sso: env::Sso,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
     let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
@@ -64,7 +66,16 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("sso", {
+            let (db, oidc, sso) = (db.clone(), oidc.clone(), sso.clone());
+            |stop| async move {
+                stop.run_until_cancelled(sso.keep_trying(&db, &oidc)).await;
+                stop.cancelled().await; // a task that ends would end the server
+                Ok::<_, String>(())
+            }
+        })
         .state(db)
+        .state(sso)
         .state(proxies)
         .state(setup_code)
         .state(limits)

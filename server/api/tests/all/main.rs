@@ -8,6 +8,7 @@ mod devices;
 mod doors;
 mod fake_sso;
 mod login;
+mod only_sso;
 mod passkeys;
 mod people;
 mod sso;

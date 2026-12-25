@@ -12,7 +12,7 @@ use uuid::Uuid;
 
 use crate::device::{Client, LoggedIn, Proof, log_in};
 use crate::limits::Limits;
-use crate::login::{address, checked_email, checked_name};
+use crate::login::{SetupCode, address, checked_email, checked_name, first_person, origin};
 use crate::oidc::{Oidc, Trip, Trouble, Visitor};
 use crate::people::use_link;
 use crate::step::{self, Step};
@@ -22,6 +22,8 @@ use crate::step::{self, Step};
 #[serde(rename_all = "camelCase")]
 pub enum Why {
     LogIn,
+    /// Raff is new, and they will be its first person.
+    SetUp,
     /// They are logged in and want to use this SSO from now on.
     Connect,
     /// They are logged in and prove again who they are, before they change something important.
@@ -33,6 +35,8 @@ pub enum Why {
 pub struct Away {
     provider: Uuid,
     why: Why,
+    /// Where they have Raff open, and where the SSO sends them back to.
+    address: String,
     /// The device that is already logged in, unless they want to log in.
     session: Option<Uuid>,
     /// The page they want to see afterwards.
@@ -68,6 +72,8 @@ struct Leave {
     to: String,
     /// The key of the link that invited them.
     invitation: Option<String>,
+    /// For a new Raff: the code from the log of the server.
+    code: Option<String>,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -82,15 +88,20 @@ async fn leave(
     State(db): State<Db>,
     State(oidc): State<Oidc>,
     State(limits): State<Limits>,
+    State(from_log): State<SetupCode>,
     client: Client,
     me: Result<LoggedIn, ApiError>,
     jar: CookieJar,
     Path(id): Path<Uuid>,
-    Json(Leave { why, to, invitation }): Json<Leave>,
+    Json(Leave { why, to, invitation, code }): Json<Leave>,
 ) -> ApiResult<(CookieJar, Json<Left>)> {
     limits.one_more_visit(client.ip)?;
     let session = match why {
         Why::LogIn => None,
+        Why::SetUp => {
+            from_log.check(&limits, &client, &code.unwrap_or_default())?;
+            None
+        }
         Why::Confirm => Some(me?.session.id),
         Why::Connect => {
             let me = me?;
@@ -100,7 +111,10 @@ async fn leave(
     };
     let provider = sso::find(&db, id).await?;
     let provider = provider.ok_or_else(|| ApiError::not_found("This SSO does not exist."))?;
-    let address = address(&db).await?;
+    let address = match why {
+        Why::SetUp => origin(&client)?.into(),
+        _ => address(&db).await?,
+    };
     if client.origin.as_ref() != Some(&address) {
         // The SSO sends people back to only one address, so they have to start there.
         return Ok((jar, Json(Left { url: address + "/login" })));
@@ -120,7 +134,7 @@ async fn leave(
         ApiError::new(StatusCode::BAD_GATEWAY, format!("{} does not answer.", provider.name))
     })?;
     let invitation = invitation.map(|key| key::fingerprint(&key));
-    let away = Step::Sso(Away { provider: id, why, session, to, invitation, trip });
+    let away = Step::Sso(Away { provider: id, why, address, session, to, invitation, trip });
     Ok((step::start(&db, jar, &client, state, away).await?, Json(Left { url })))
 }
 
@@ -163,12 +177,16 @@ async fn come_back(
     };
     let (why, to) = (away.why, away.to.clone());
     match arrive(&db, &oidc, &client, me.as_ref(), away, back).await? {
-        Ok((person, proof)) if why == Why::LogIn => {
+        Ok((person, proof)) if matches!(why, Why::LogIn | Why::SetUp) => {
             Ok((log_in(db.begin().await?, jar, &client, person, proof).await?, Redirect::to(&to)))
         }
         Ok(_) => Ok((jar, Redirect::to(&to))),
         Err(problem) => {
-            let page = if why == Why::LogIn { "/login" } else { "/settings" };
+            let page = match why {
+                Why::LogIn => "/login",
+                Why::SetUp => "/setup",
+                Why::Connect | Why::Confirm => "/settings",
+            };
             Ok((jar, Redirect::to(&format!("{page}?problem={problem:?}"))))
         }
     }
@@ -186,7 +204,7 @@ async fn arrive(
     let Some(sso) = sso::find(db, away.provider).await? else { return Ok(Err(Problem::Refused)) };
     let from_another = back.iss.is_some_and(|iss| iss != sso.issuer);
     let Some(code) = back.code.filter(|_| !from_another) else { return Ok(Err(Problem::Refused)) };
-    let visitor = match oidc.come_back(&sso, &address(db).await?, away.trip, code).await {
+    let visitor = match oidc.come_back(&sso, &away.address, away.trip, code).await {
         Ok(visitor) => visitor,
         Err(trouble) => {
             note(&sso, &trouble);
@@ -207,6 +225,7 @@ async fn arrive(
         (Why::LogIn, Some(person), _) => Ok(person),
         (Why::LogIn, None, _) if sso.new_people => new_person(db, client, &sso, visitor).await?,
         (Why::LogIn, None, _) => Err(Problem::NotInvited),
+        (Why::SetUp, ..) => set_up(db, client, &sso, visitor, &away.address).await?,
         (_, _, None) => Err(Problem::TooLate),
         (_, Some(person), Some(me)) if person != me.session.person => Err(Problem::OtherPerson),
         (Why::Connect, Some(person), _) => Ok(person), // it was connected before
@@ -246,6 +265,27 @@ async fn new_person(
     let who = actions::Who { person: Some(person), session: None, ip: Some(client.ip) };
     let detail = json!({ "sso": sso.name });
     actions::add(&mut *tx, who, actions::What::PersonAdded, detail).await?;
+    tx.commit().await?;
+    Ok(Ok(person))
+}
+
+/// Whoever has the code from the log. They become the first person of a new Raff.
+async fn set_up(
+    db: &Db,
+    client: &Client,
+    sso: &Provider,
+    visitor: Visitor,
+    address: &str,
+) -> ApiResult<Result<Uuid, Problem>> {
+    let email = visitor.email.unwrap_or_default();
+    let Ok(email) = checked_email(&email) else { return Ok(Err(Problem::NoEmail)) };
+    let name = visitor.name.unwrap_or_default();
+    let name = checked_name(&name).unwrap_or(email);
+    let mut tx = db.begin().await?;
+    let Some(person) = first_person(&mut tx, client, address, name, email).await? else {
+        return Ok(Err(Problem::TooLate));
+    };
+    sso::connect(&mut *tx, sso.id, &visitor.subject, person).await?;
     tx.commit().await?;
     Ok(Ok(person))
 }
@@ -304,10 +344,12 @@ async fn disconnect(
     let mut tx = db.begin().await?;
     me.lock(&mut tx).await?;
     if let Some(name) = sso::disconnect(&mut *tx, id, person).await? {
-        if !people::can_log_in(&mut *tx, person).await? {
-            return Err(ApiError::conflict(
-                "This is your only way in. Please choose a password first.",
-            ));
+        if !people::can_log_in(&mut *tx, &[person]).await? {
+            return Err(ApiError::conflict(if sso::is_only(&mut *tx).await? {
+                "This is your only way in."
+            } else {
+                "This is your only way in. Please choose a password first."
+            }));
         }
         let detail = json!({ "sso": name });
         actions::add(&mut *tx, me.who(), actions::What::SsoDisconnected, detail).await?;

@@ -36,6 +36,10 @@ echo "ok  set up with the code from the log"
 [[ $(compose exec raff raff link leo@example.com 2>&1) == *"Nobody can log in"* ]] || fail "a link for nobody"
 echo "ok  a new link for an admin who lost their password"
 
+half=$(compose run --rm -e RAFF__SSO__ADDRESS=https://sso.example.com raff 2>&1 || true)
+[[ $half == *"needs all three"* ]] || fail "half an SSO in the settings, and nobody says so: $half"
+echo "ok  settings from environment variables, and it says what is missing"
+
 compose kill postgres 2>/dev/null
 until_status /readyz 503
 [[ $(status /) == 200 ]] || fail "without Postgres not even the page opens"

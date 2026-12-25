@@ -8,6 +8,8 @@ services:
     image: raff
     # Only for this computer, where the proxy is. See "At home without https" in the README.
     ports: ["${RAFF_PORT:-127.0.0.1:8480}:8480"]
+    # Your settings, see "Settings" in the README. Raff works without any.
+    env_file: [{ path: .env, required: false }]
     environment:
       RAFF__DATABASE__URL: postgres://raff:raff@postgres/raff
       RAFF__HTTP__PROXIES: ${RAFF_PROXIES:-1}

@@ -15,7 +15,7 @@ use crate::fake_sso::{FakeSso, SECRET};
 const AWAY: &str = "/login?problem=";
 
 /// A Raff with an SSO that brings new people, and its owner, who is logged in.
-async fn with_sso() -> (Router, Db, FakeSso, Browser, String) {
+pub async fn with_sso() -> (Router, Db, FakeSso, Browser, String) {
     let (raff, db) = raff().await;
     let sso = FakeSso::start().await;
     let mut owner = owner(&raff).await;
@@ -24,7 +24,7 @@ async fn with_sso() -> (Router, Db, FakeSso, Browser, String) {
     (raff, db, sso, owner, id)
 }
 
-async fn save(owner: &mut Browser, sso: &FakeSso, change: Value) {
+pub async fn save(owner: &mut Browser, sso: &FakeSso, change: Value) {
     let mut all = json!({
         "name": "Company", "issuer": sso.address, "clientId": "raff", "newPeople": true, "isOn": true,
     });
@@ -36,7 +36,7 @@ async fn save(owner: &mut Browser, sso: &FakeSso, change: Value) {
 }
 
 /// Goes to the SSO.
-async fn leave(browser: &mut Browser, id: &str, why: &str) -> Value {
+pub async fn leave(browser: &mut Browser, id: &str, why: &str) -> Value {
     let to = json!({ "why": why, "to": "/photos" });
     let (status, answer) = browser.send("POST", &format!("/api/sso/{id}/start"), to).await;
     assert_eq!(status, StatusCode::OK, "{answer}");
@@ -44,14 +44,14 @@ async fn leave(browser: &mut Browser, id: &str, why: &str) -> Value {
 }
 
 /// Comes back from the SSO and says where Raff sends them.
-async fn come_back(browser: &mut Browser, query: &str) -> String {
+pub async fn come_back(browser: &mut Browser, query: &str) -> String {
     browser.location.clear();
     let (status, answer) = browser.get(&format!("/api/sso/callback?{query}")).await;
     assert_eq!(status, StatusCode::SEE_OTHER, "{answer}");
     browser.location.clone()
 }
 
-async fn round_trip(
+pub async fn round_trip(
     browser: &mut Browser,
     sso: &FakeSso,
     id: &str,
@@ -62,7 +62,7 @@ async fn round_trip(
     come_back(browser, &sso.log_in(&question, who, json!({}))).await
 }
 
-async fn me(browser: &mut Browser) -> Value {
+pub async fn me(browser: &mut Browser) -> Value {
     browser.get("/api/start").await.1["me"].clone()
 }
 
@@ -81,7 +81,7 @@ async fn somebody_new_gets_in_and_is_the_same_person_next_time() {
     let query = sso.log_in(&question, "ida", json!({ "email": "sam@example.com" }));
     assert_eq!(come_back(&mut phone, &query).await, "/photos");
     assert_eq!(me(&mut phone).await["id"], ida["id"]);
-    assert_eq!(owner.get("/api/admin/sso").await.1[0]["people"], 1);
+    assert_eq!(owner.get("/api/admin/sso").await.1["all"][0]["people"], 1);
 }
 
 #[tokio::test]
@@ -337,7 +337,7 @@ async fn admins_look_after_it() {
         save(&mut owner, &sso, json!({ "issuer": format!("{}{end}", sso.address) })).await;
     }
     let (_, all) = owner.get("/api/admin/sso").await;
-    assert_eq!(all.as_array().unwrap().len(), 1);
+    assert_eq!(all["all"].as_array().unwrap().len(), 1);
     assert!(!all.to_string().to_lowercase().contains("secret"));
 
     // Switched off, nobody can log in with it. Whoever is logged in stays.

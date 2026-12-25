@@ -58,7 +58,11 @@
             name={person.name}
             text={about(person)}
           >
-            <Button aria-label="{m.change()}: {person.name}" onclick={() => (editing = person)}>
+            <Button
+              look="plain"
+              aria-label="{m.change()}: {person.name}"
+              onclick={() => (editing = person)}
+            >
               {m.change()}
             </Button>
           </Row>

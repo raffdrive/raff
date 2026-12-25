@@ -42,9 +42,22 @@
   error={prepare.error}
 >
   {#if isOn}
-    <Button onclick={() => (turningOff = true)}>{m.turn_off()}</Button>
+    <Button
+      look="plain"
+      aria-label="{m.turn_off()}: {m.codes()}"
+      onclick={() => (turningOff = true)}
+    >
+      {m.turn_off()}
+    </Button>
   {:else}
-    <Button busy={prepare.isPending} onclick={() => prepare.mutate()}>{m.turn_on()}</Button>
+    <Button
+      look="plain"
+      aria-label="{m.set_up()}: {m.codes()}"
+      busy={prepare.isPending}
+      onclick={() => prepare.mutate()}
+    >
+      {m.set_up()}
+    </Button>
   {/if}
 
   {#if turningOff}

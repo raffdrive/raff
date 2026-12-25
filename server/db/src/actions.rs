@@ -29,6 +29,8 @@ pub enum What {
     SsoRemoved,
     SsoConnected,
     SsoDisconnected,
+    OnlySsoOn,
+    OnlySsoOff,
     AddressChanged,
 }
 

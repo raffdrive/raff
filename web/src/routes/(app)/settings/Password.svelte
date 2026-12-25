@@ -23,7 +23,13 @@
 </script>
 
 <Row icon={KeyRound} name={m.password()} text={isSet ? m.is_set() : m.is_not_set()}>
-  <Button onclick={start}>{isSet ? m.change() : m.choose()}</Button>
+  <Button
+    look="plain"
+    aria-label="{isSet ? m.change() : m.choose()}: {m.password()}"
+    onclick={start}
+  >
+    {isSet ? m.change() : m.choose()}
+  </Button>
   {#if open}
     <Dialog title={m.password_new()} onclose={() => (open = false)}>
       <Form

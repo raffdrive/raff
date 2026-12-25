@@ -12,88 +12,105 @@
   } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { addPasskey, passkeysWork } from "#lib/passkey.ts";
+  import { createTrip } from "#lib/sso.svelte.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Form from "#lib/ui/Form.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Row from "#lib/ui/Row.svelte";
-  import SsoButtons from "#lib/ui/SsoButtons.svelte";
-  import Trouble from "#lib/ui/Trouble.svelte";
   import { ago, day } from "#lib/when.ts";
   import Codes from "./Codes.svelte";
   import Password from "./Password.svelte";
 
-  let { me, sso }: { me: Me; sso: SsoButton[] } = $props();
+  let { me, sso, onlySso }: { me: Me; sso: SsoButton[]; onlySso: boolean } = $props();
 
   const ways = createWays();
   const add = createMutation(() => ({ mutationFn: addPasskey }));
   const remove = createRemovePasskey();
   let removing = $state<Passkey>();
   const disconnect = createDisconnect();
+  const connect = createTrip(() => ({ why: "connect", to: "/settings" }));
 </script>
 
 <!-- All the ways to log in. -->
 <Loaded name="ways" query={ways} rows={3}>
   {#snippet children(ways)}
     <ul>
-      <Password isSet={ways.hasPassword} email={me.email} />
-      {#if ways.hasPassword}
-        <Codes isOn={ways.hasCodes} left={ways.recoveryCodesLeft} />
-      {/if}
-      {#each ways.passkeys as passkey (passkey.id)}
-        <Row
-          icon={Fingerprint}
-          name={m.passkey_of(passkey)}
-          text="{passkey.lastUsedAt
-            ? m.used({ when: ago(passkey.lastUsedAt) })
-            : m.not_used()} · {m.added({
-            day: day(passkey.createdAt),
-          })}"
-        >
-          <Button
-            aria-label="{m.remove()}: {m.passkey_of(passkey)}"
-            onclick={() => {
-              remove.reset();
-              removing = passkey;
-            }}
-          >
-            {m.remove()}
-          </Button>
-        </Row>
-      {/each}
-      {#each sso as { id, name } (id)}
-        {#if ways.sso.includes(id)}
+      {#if !onlySso}
+        <Password isSet={ways.hasPassword} email={me.email} />
+        {#if ways.hasPassword}
+          <Codes isOn={ways.hasCodes} left={ways.recoveryCodesLeft} />
+        {/if}
+        {#if passkeysWork() || ways.passkeys.length}
+          <Row icon={Fingerprint} name={m.passkeys()} text={m.passkeys_text()} error={add.error}>
+            {#if passkeysWork()}
+              <Button
+                look="plain"
+                aria-label={m.passkey_add()}
+                busy={add.isPending}
+                onclick={() => add.mutate()}
+              >
+                {m.add()}
+              </Button>
+            {/if}
+          </Row>
+        {/if}
+        {#each ways.passkeys as passkey (passkey.id)}
           <Row
-            icon={Building}
-            {name}
-            text={m.connected()}
-            error={disconnect.variables?.id === id ? disconnect.error : null}
+            name={passkey.name}
+            text="{passkey.lastUsedAt
+              ? m.used({ when: ago(passkey.lastUsedAt) })
+              : m.not_used()} · {m.added({ day: day(passkey.createdAt) })}"
           >
             <Button
+              look="plain"
+              aria-label="{m.remove()}: {m.passkey_of(passkey)}"
+              onclick={() => {
+                remove.reset();
+                removing = passkey;
+              }}
+            >
+              {m.remove()}
+            </Button>
+          </Row>
+        {/each}
+      {/if}
+      {#each sso as { id, name } (id)}
+        {const isMine = $derived(ways.sso.includes(id))}
+        <Row
+          icon={Building}
+          {name}
+          text={isMine ? m.connected() : m.not_connected()}
+          error={
+            disconnect.variables?.id === id
+              ? disconnect.error
+              : connect.last === id
+                ? connect.error
+                : null
+          }
+        >
+          {#if !isMine}
+            <Button
+              look="plain"
+              aria-label={m.sso_connect({ name })}
+              busy={connect.isOnTheWayTo(id)}
+              onclick={() => connect.to(id)}
+            >
+              {m.connect()}
+            </Button>
+          {:else if !onlySso || ways.sso.length > 1}
+            <Button
+              look="plain"
               aria-label="{m.disconnect()}: {name}"
               busy={disconnect.isPending && disconnect.variables.id === id}
               onclick={() => disconnect.mutate({ id })}
             >
               {m.disconnect()}
             </Button>
-          </Row>
-        {/if}
+          {/if}
+        </Row>
       {/each}
     </ul>
-    <div class="mt-4 grid gap-3 tablet:justify-items-start">
-      <Trouble error={add.error} />
-      {#if passkeysWork()}
-        <Button busy={add.isPending} onclick={() => add.mutate()}>
-          <Fingerprint size={19} strokeWidth={1.75} aria-hidden="true" />
-          {m.passkey_add()}
-        </Button>
-      {/if}
-      <SsoButtons
-        all={sso.filter(({ id }) => !ways.sso.includes(id))}
-        why="connect"
-        to="/settings"
-      />
-    </div>
   {/snippet}
 </Loaded>
 

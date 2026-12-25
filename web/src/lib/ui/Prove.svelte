@@ -12,7 +12,11 @@
   import SsoButtons from "./SsoButtons.svelte";
   import Trouble from "./Trouble.svelte";
 
-  let { done, sso }: { done: (proved: boolean) => void; sso: SsoButton[] } = $props();
+  let {
+    done,
+    sso,
+    onlySso,
+  }: { done: (proved: boolean) => void; sso: SsoButton[]; onlySso: boolean } = $props();
 
   let password = $state("");
   const ways = createWays();
@@ -30,7 +34,9 @@
       <span class="bone mt-5 h-11.5 rounded-control"></span>
     {/snippet}
     {#snippet children({ hasPassword, passkeys, sso: mine })}
-      {#if hasPassword}
+      <!-- Whoever has no SSO yet still has to get to the button that connects one. -->
+      {const others = $derived(!onlySso || !mine.length)}
+      {#if others && hasPassword}
         <Form
           button={m.go_on()}
           busy={withPassword.isPending}
@@ -47,7 +53,7 @@
         </Form>
       {/if}
       <div class="mt-3 grid gap-3">
-        {#if passkeys.length && passkeysWork()}
+        {#if others && passkeys.length && passkeysWork()}
           <Button type="button" busy={withPasskey.isPending} onclick={() => withPasskey.mutate()}>
             {m.passkey_use()}
           </Button>

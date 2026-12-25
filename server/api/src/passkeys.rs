@@ -122,7 +122,7 @@ async fn remove_passkey(
     me.lock(&mut tx).await?;
     let name = passkeys::remove(&mut *tx, person, id).await?;
     let name = name.ok_or_else(|| ApiError::not_found("This passkey does not exist."))?;
-    if !people::can_log_in(&mut *tx, person).await? {
+    if !people::can_log_in(&mut *tx, &[person]).await? {
         return Err(ApiError::conflict(
             "This is your only way in. Please choose a password first.",
         ));

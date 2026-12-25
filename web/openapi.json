@@ -168,6 +168,13 @@
       },
       "Leave": {
         "properties": {
+          "code": {
+            "description": "For a new Raff: the code from the log of the server.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "invitation": {
             "description": "The key of the link that invited them.",
             "type": [
@@ -298,6 +305,17 @@
         "required": [
           "secret",
           "url"
+        ],
+        "type": "object"
+      },
+      "Only": {
+        "properties": {
+          "only": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "only"
         ],
         "type": "object"
       },
@@ -509,6 +527,39 @@
         ],
         "type": "object"
       },
+      "SsoSettings": {
+        "properties": {
+          "all": {
+            "items": {
+              "$ref": "#/components/schemas/SsoDetails"
+            },
+            "type": "array"
+          },
+          "fixed": {
+            "description": "This one comes from environment variables. Only there can it be changed.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "only": {
+            "description": "Nobody gets in without an SSO: no password, code or passkey counts.",
+            "type": "boolean"
+          },
+          "onlyIsFixed": {
+            "description": "An environment variable says so. Only there can it be changed.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "all",
+          "fixed",
+          "only",
+          "onlyIsFixed"
+        ],
+        "type": "object"
+      },
       "Start": {
         "description": "What the website needs to know first.",
         "properties": {
@@ -526,6 +577,10 @@
               }
             ]
           },
+          "onlySso": {
+            "description": "They are the only ways: no password, code or passkey counts.",
+            "type": "boolean"
+          },
           "sso": {
             "description": "The other ways to log in.",
             "items": {
@@ -537,6 +592,7 @@
         "required": [
           "isSetUp",
           "me",
+          "onlySso",
           "sso"
         ],
         "type": "object"
@@ -610,6 +666,7 @@
         "description": "Why somebody goes to the SSO.",
         "enum": [
           "logIn",
+          "setUp",
           "connect",
           "confirm"
         ],
@@ -946,16 +1003,13 @@
     },
     "/api/admin/sso": {
       "get": {
-        "operationId": "list_sso",
+        "operationId": "sso_settings",
         "responses": {
           "200": {
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/SsoDetails"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/SsoSettings"
                 }
               }
             },
@@ -1034,6 +1088,55 @@
           }
         ],
         "summary": "Adds an SSO, or changes the one with this address. Another address is another SSO: its people\nare not the same people, even if they have the same IDs there.",
+        "tags": [
+          "sso"
+        ]
+      }
+    },
+    "/api/admin/sso/only": {
+      "put": {
+        "operationId": "only_sso",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Only"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on nobody gets in without an SSO, or everybody can again. Whoever is logged in stays.",
         "tags": [
           "sso"
         ]

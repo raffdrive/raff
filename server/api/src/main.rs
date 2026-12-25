@@ -3,6 +3,7 @@ use std::path::PathBuf;
 
 use axkit::telemetry;
 use raff_api::device::Proxies;
+use raff_api::env;
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::people::link_for;
 use raff_core::{key, password, vault::Vault};
@@ -17,6 +18,7 @@ struct Config {
     data: PathBuf,
     http: Http,
     database: Database,
+    sso: env::Sso,
     telemetry: telemetry::Config,
 }
 
@@ -26,6 +28,7 @@ impl Default for Config {
             data: "data".into(),
             http: Http::default(),
             database: Database::default(),
+            sso: env::Sso::default(),
             telemetry: telemetry::Config::default(),
         }
     }
@@ -80,6 +83,7 @@ async fn main() -> Result<(), String> {
     }
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
+    config.sso.start(&db).await?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
     let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
     let code = SetupCode(key::to_type(2).map_err(|e| e.to_string())?.into());
@@ -87,7 +91,7 @@ async fn main() -> Result<(), String> {
         tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
     }
     password::is_right(String::new(), None).await; // the first one is slower, so do it now
-    let server = raff_api::server(db, vault, Proxies(config.http.proxies), code)?;
+    let server = raff_api::server(db, vault, Proxies(config.http.proxies), code, config.sso)?;
     server.serve(config.http.address).await
 }
 

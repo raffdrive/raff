@@ -1,3 +1,4 @@
+.env
 target/
 /server/data/
 node_modules/

@@ -34,33 +34,35 @@
 
 {#if who.data}
   <h1 class="text-title font-semibold">{m.invited_hello({ name: who.data.name })}</h1>
-  <p class="mt-2 text-mute">{m.invited_text()}</p>
+  <p class="mt-2 text-mute">{data.onlySso ? m.invited_text_sso() : m.invited_text()}</p>
   {#if data.me}
     <p class="mt-4 rounded-control bg-panel p-3">{m.invited_other({ name: data.me.name })}</p>
   {/if}
-  <div class="mt-7">
-    <Form
-      button={m.log_in()}
-      busy={choose.isPending}
-      error={choose.error}
-      onsend={() => choose.mutate()}
-    >
-      <!-- So the browser saves the password for the right email. -->
-      <Field label={m.email()} autocomplete="username" readonly value={who.data.email} />
-      <Field
-        label={m.password_new()}
-        hint={m.password_rule()}
-        type="password"
-        autocomplete="new-password"
-        minlength={10}
-        maxlength={200}
-        required
-        bind:value={password}
-      />
-    </Form>
-  </div>
-  <div class="mt-3 grid gap-3">
-    <SsoButtons all={data.sso} why="logIn" to="/" invitation={key} />
+  {#if !data.onlySso}
+    <div class="mt-7">
+      <Form
+        button={m.log_in()}
+        busy={choose.isPending}
+        error={choose.error}
+        onsend={() => choose.mutate()}
+      >
+        <!-- So the browser saves the password for the right email. -->
+        <Field label={m.email()} autocomplete="username" readonly value={who.data.email} />
+        <Field
+          label={m.password_new()}
+          hint={m.password_rule()}
+          type="password"
+          autocomplete="new-password"
+          minlength={10}
+          maxlength={200}
+          required
+          bind:value={password}
+        />
+      </Form>
+    </div>
+  {/if}
+  <div class={["grid gap-3", data.onlySso ? "mt-7" : "mt-3"]}>
+    <SsoButtons all={data.sso} only={data.onlySso} why="logIn" to="/" invitation={key} />
   </div>
 {:else if who.error}
   <h1 class="text-title font-semibold">{m.invited_title()}</h1>

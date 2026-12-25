@@ -1,35 +1,36 @@
 <script lang="ts">
-  import { createMutation } from "@tanstack/svelte-query";
-  import { leave, type SsoButton, type Why } from "#lib/api/index.ts";
+  import type { Leave, SsoButton } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { createTrip } from "#lib/sso.svelte.ts";
   import Button from "./Button.svelte";
   import Trouble from "./Trouble.svelte";
 
   let {
     all,
-    why,
-    to,
-    invitation,
-  }: { all: SsoButton[]; why: Why; to: string; invitation?: string } = $props();
+    only = false,
+    ...how
+  }: {
+    all: SsoButton[];
+    /** There is no other way on this screen. */
+    only?: boolean;
+  } & Leave = $props();
 
-  // It stays busy after the answer, because the browser is on its way to the SSO.
-  let gone = $state<string>();
-  const go = createMutation(() => ({
-    mutationFn: (id: string) => leave(id, { why, to, invitation }),
-    onSuccess: ({ url }: { url: string }, id: string) => {
-      gone = id;
-      location.assign(url);
-    },
-  }));
+  const trip = createTrip(() => how);
 </script>
 
 {#each all as { id, name } (id)}
   <Button
     type="button"
-    busy={gone === id || (go.isPending && go.variables === id)}
-    onclick={() => go.mutate(id)}
+    look={only ? "main" : "quiet"}
+    busy={trip.isOnTheWayTo(id)}
+    onclick={() => trip.to(id)}
   >
-    {why === "connect" ? m.sso_connect({ name }) : m.sso_continue({ name })}
+    {m.sso_continue({ name })}
   </Button>
+{:else}
+  {#if only}
+    <p>{m.sso_missing()}</p>
+    <Button type="button" onclick={() => location.reload()}>{m.try_again()}</Button>
+  {/if}
 {/each}
-<Trouble error={go.error} />
+<Trouble error={trip.error} />

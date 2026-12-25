@@ -60,7 +60,9 @@ async fn turn_codes_on(
 ) -> ApiResult<Json<Recovery>> {
     me.must_be_confirmed()?;
     let step = code::check(&secret, &key::typed(&code), now());
-    let step = step.ok_or_else(|| ApiError::bad_request("This is not the code from the app."))?;
+    let step = step.ok_or_else(|| {
+        ApiError::bad_request("This is not the code from your authenticator app.")
+    })?;
     let person = me.session.person;
     let locked = vault.lock(&place(person), &secret);
     let locked = locked.ok_or_else(|| ApiError::internal("cannot lock the secret for codes"))?;

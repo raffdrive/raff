@@ -1,0 +1,84 @@
+//! Logging in as environment variables say it. At every start they are written into the database, so
+//! everything else looks only there. While one is set, admins see it on the website but cannot
+//! change it.
+
+use std::time::Duration;
+
+use raff_db::{Db, sso};
+use serde::{Deserialize, Serialize};
+use tokio::time::sleep;
+
+use crate::admin::find;
+use crate::oidc::Oidc;
+
+/// The variables that start with `RAFF__SSO__`.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Sso {
+    pub address: String,
+    pub client_id: String,
+    pub client_secret: String,
+    /// What people read on the button.
+    pub name: Option<String>,
+    pub new_people: bool,
+    /// Nobody gets in without an SSO.
+    pub only: Option<bool>,
+}
+
+impl Sso {
+    /// Before anybody can ask for something.
+    pub async fn start(&self, db: &Db) -> Result<(), String> {
+        let parts = [&self.address, &self.client_id, &self.client_secret];
+        let missing = parts.iter().filter(|part| part.trim().is_empty()).count();
+        if ![0, parts.len()].contains(&missing) {
+            return Err("an SSO needs all three: RAFF__SSO__ADDRESS, RAFF__SSO__CLIENT_ID and \
+                        RAFF__SSO__CLIENT_SECRET"
+                .into());
+        }
+        if let Some(only) = self.only {
+            sso::set_only(db, only).await.map_err(|e| e.to_string())?;
+        }
+        Ok(())
+    }
+
+    /// Adds the SSO as soon as it can be reached. One that we know already needs no answer.
+    pub async fn keep_trying(&self, db: &Db, oidc: &Oidc) {
+        while let Err(trouble) = self.save(db, oidc).await {
+            tracing::warn!(trouble, "cannot add the SSO yet, trying again in ten seconds");
+            sleep(Duration::from_secs(10)).await;
+        }
+    }
+
+    async fn save(&self, db: &Db, oidc: &Oidc) -> Result<(), String> {
+        if self.address.is_empty() {
+            return Ok(());
+        }
+        let all = sso::list(db).await.map_err(|e| e.to_string())?;
+        let issuer = match all.into_iter().find(|sso| self.is(&sso.issuer)) {
+            Some(known) => known.issuer,
+            None => find(oidc, &self.address).await.map_err(|e| e.to_string())?,
+        };
+        let secret = oidc.lock(&issuer, self.client_secret.trim());
+        let new = sso::Save {
+            issuer: &issuer,
+            name: self.name.as_deref().unwrap_or("SSO"),
+            client_id: self.client_id.trim(),
+            client_secret: Some(&secret.ok_or("cannot lock its secret")?),
+            new_people: self.new_people,
+            is_on: true,
+        };
+        sso::save(db, new).await.map(drop).map_err(|e| e.to_string())
+    }
+
+    /// Does the SSO at this address come from here?
+    pub fn is(&self, issuer: &str) -> bool {
+        !self.address.is_empty() && tidy(&self.address) == tidy(issuer)
+    }
+}
+
+/// People often paste the longer address of the description of an SSO, or they have one slash too
+/// many or too few at the end.
+pub fn tidy(address: &str) -> &str {
+    let address = address.trim().trim_end_matches('/');
+    address.trim_end_matches("/.well-known/openid-configuration").trim_end_matches('/')
+}

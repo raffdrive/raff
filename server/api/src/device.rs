@@ -66,6 +66,10 @@ fn only_admins() -> ApiError {
     ApiError::forbidden("Only an admin can do this.")
 }
 
+pub fn only_sso() -> ApiError {
+    ApiError::forbidden("Here you can only log in with the SSO.")
+}
+
 /// An admin who is logged in.
 pub struct Admin(pub LoggedIn);
 
@@ -217,6 +221,9 @@ pub async fn log_in(
 ) -> ApiResult<CookieJar> {
     let key = key::new()?;
     let name = device::name(&client.user_agent);
+    if !matches!(proof, Proof::Sso { .. }) && sso::is_only(&mut *tx).await? {
+        return Err(only_sso());
+    }
     if !people::lock(&mut *tx, person).await? || !proof.still_counts(&mut tx, person).await? {
         return Err(ApiError::forbidden("This account, or this way to log in, was switched off."));
     }
