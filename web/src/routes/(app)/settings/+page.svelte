@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { page } from "$app/state";
   import { createLogout } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { explainSso } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
+  import Section from "#lib/ui/Section.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
+  import Devices from "./Devices.svelte";
+  import Ways from "./Ways.svelte";
 
   let { data } = $props();
 
@@ -24,9 +29,28 @@
 
 <h1 class="text-title font-semibold">{m.settings()}</h1>
 
-<section class="mt-8 max-w-160">
-  <h2 class="text-subtitle font-semibold">{m.appearance()}</h2>
-  <fieldset class="mt-3">
+<Section title={m.account()}>
+  <div class="flex items-center gap-4">
+    <p class="min-w-0 flex-1 wrap-anywhere">
+      <span class="text-name font-medium" dir="auto">{data.me.name}</span>
+      <span class="block text-mute" dir="auto">{data.me.email}</span>
+    </p>
+    <Button busy={logout.isPending} onclick={() => logout.mutate()}>{m.log_out()}</Button>
+  </div>
+  <Trouble error={logout.error} />
+</Section>
+
+<Section title={m.logging_in()}>
+  <Trouble text={explainSso(page.url.searchParams.get("problem"))} />
+  <Ways me={data.me} sso={data.sso} />
+</Section>
+
+<Section title={m.devices()} text={m.devices_text()}>
+  <Devices />
+</Section>
+
+<Section title={m.appearance()}>
+  <fieldset>
     <legend class="mb-2 text-mute">{m.colours()}</legend>
     <div class="flex rounded-control bg-soft p-1 text-soft-ink">
       {#each colours as { value, name } (value)}
@@ -39,14 +63,4 @@
       {/each}
     </div>
   </fieldset>
-</section>
-
-<section class="mt-10 grid max-w-160 justify-items-start gap-3">
-  <h2 class="text-subtitle font-semibold">{m.account()}</h2>
-  <p>
-    <span class="font-medium" dir="auto">{data.me.name}</span>
-    <span class="block text-mute" dir="auto">{data.me.email}</span>
-  </p>
-  <Button busy={logout.isPending} onclick={() => logout.mutate()}>{m.log_out()}</Button>
-  <Trouble error={logout.error} />
-</section>
+</Section>

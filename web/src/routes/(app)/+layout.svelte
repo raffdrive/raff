@@ -5,14 +5,17 @@
   import { page } from "$app/state";
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { waiting } from "#lib/prove.svelte.ts";
   import Logo from "#lib/ui/Logo.svelte";
+  import Prove from "#lib/ui/Prove.svelte";
 
-  let { children } = $props();
+  let { children, data } = $props();
 
   const places = [
     { href: "/", icon: Folder, name: m.my_files(), short: m.files_short() },
     { href: "/settings", icon: Settings, name: m.settings(), short: m.settings() },
   ];
+  const prove = $derived(waiting());
   const wide = $derived(choices.sideBar === "wide");
   const isHere = (href: string) =>
     href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href);
@@ -41,7 +44,7 @@
       <a
         {href}
         aria-current={isHere(href) ? "page" : undefined}
-        class="flex h-15.5 flex-1 flex-col items-center justify-center gap-1 rounded-control text-small outline-offset-[-3px] outline-white hover:bg-white/10 aria-[current=page]:bg-bar-on aria-[current=page]:font-semibold aria-[current=page]:text-bar-on-ink max-tablet:my-1 tablet:flex-none desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body"
+        class="flex h-15.5 flex-1 flex-col items-center justify-center gap-1 rounded-control text-small outline-offset-[-3px] outline-bar-ink hover:bg-bar-ink/10 aria-[current=page]:bg-bar-on aria-[current=page]:font-semibold aria-[current=page]:text-bar-on-ink max-tablet:my-1 tablet:flex-none desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body"
       >
         <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
         <span class="desktop:group-data-[wide=true]:hidden">{short}</span>
@@ -66,3 +69,5 @@
     </main>
   </div>
 </div>
+
+{#if prove}<Prove done={prove} sso={data.sso} />{/if}

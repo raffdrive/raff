@@ -10,8 +10,10 @@ export default defineConfig({
       httpClient: "fetch",
       clean: true,
       tsconfig: {}, // ours does not exist yet in a new copy
-      // Give me the answer itself, and throw if it went wrong.
-      override: { fetch: { includeHttpResponseReturnType: false, forceSuccessResponse: true } },
+      override: {
+        mutator: { path: "./src/lib/ask.ts", name: "ask" },
+        fetch: { includeHttpResponseReturnType: false }, // give me the answer itself
+      },
     },
   },
 });

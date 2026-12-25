@@ -48,6 +48,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `oxfmt` | One style of writing | Same project as oxlint |
 | `@tanstack/svelte-query` | Asks the server, remembers answers, tries again | The hard parts of loading data |
 | `orval` | Makes the code that talks to our API from its description | No types written twice |
+| `uqr` | Draws the QR code for 6-digit codes | The rules of QR codes; without any library of its own |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
 | `@tailwindcss/vite` | Lets Vite read it | Part of Tailwind |
 | `@inlang/paraglide-js` | Texts in several languages | A missing text does not build |

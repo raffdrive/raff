@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { checkScreen, logIn } from "./screens.ts";
+import { checkScreen, expectTrouble, logIn } from "./screens.ts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -8,8 +8,8 @@ test("logging in leads to where they wanted to go, and logging out ends it", asy
   await expect(page).toHaveURL(/\/login/);
   await checkScreen(page);
 
-  await logIn(page, "not the password");
-  await expect(page.getByRole("alert")).toContainText("is wrong");
+  await logIn(page, { password: "not the password" });
+  await expectTrouble(page, "is wrong");
   await checkScreen(page);
 
   await logIn(page);
@@ -17,7 +17,7 @@ test("logging in leads to where they wanted to go, and logging out ends it", asy
   await page.reload();
   await expect(page.getByText("sam@example.com")).toBeVisible();
 
-  await page.getByRole("button", { name: "Log out" }).click();
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
   await expect(page).toHaveURL("/login");
   await page.goBack();
   await expect(page).toHaveURL(/\/login/);

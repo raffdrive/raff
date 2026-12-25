@@ -3,8 +3,8 @@ import { askStart } from "#lib/client.ts";
 
 // Everything in this folder needs a login.
 export async function load({ url }) {
-  const { isSetUp, me } = await askStart();
+  const { isSetUp, me, sso } = await askStart();
   if (!isSetUp) redirect(307, "/setup");
   if (!me) redirect(307, `/login?to=${encodeURIComponent(url.pathname + url.search)}`);
-  return { me };
+  return { me, sso };
 }
