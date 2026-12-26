@@ -59,7 +59,7 @@ async fn a_folder_comes_with_everything_in_it() {
     assert_eq!(headers["content-disposition"], name);
     let wanted = [
         ("رحلة/", ""),
-        ("رحلة/.._a", ""),
+        ("رحلة/..%5Ca", ""),
         ("رحلة/day 1/", ""),
         ("رحلة/day 1/big", &big),
         ("رحلة/day 1/boat.jpg", "boat"),
@@ -67,7 +67,7 @@ async fn a_folder_comes_with_everything_in_it() {
     ];
     assert_eq!(read(&zip), files(&wanted));
     let boat = saved[0]["id"].as_str().unwrap();
-    assert_eq!(read(&ida.zip(&[boat]).await.2), files(&[("boat.jpg", "boat")]));
+    assert_eq!(read(&ida.zip(&[boat, boat]).await.2), files(&[("boat.jpg", "boat")]));
 }
 
 #[tokio::test]

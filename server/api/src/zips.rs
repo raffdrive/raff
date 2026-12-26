@@ -3,9 +3,7 @@
 
 use std::collections::HashSet;
 use std::error::Error;
-use std::io::{self, Write};
-use std::mem;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::io;
 
 use axkit::axum::body::{Body, Bytes};
 use axkit::axum::http::header;
@@ -13,16 +11,16 @@ use axkit::axum::response::{IntoResponse, Response};
 use axkit::prelude::*;
 use raff_core::disk::Disk;
 use raff_core::name;
+use raff_core::zip::Zip;
 use raff_db::Db;
 use raff_db::files::{self, After, Item, Stored};
 use raff_db::lists::{self, Found};
 use futures_util::stream;
 use serde::Deserialize;
+use time::OffsetDateTime;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::mpsc::{self, Sender};
 use uuid::Uuid;
-use zip::write::{FullFileOptions, SimpleFileOptions, StreamWriter};
-use zip::{CompressionMethod, ZipWriter};
 
 use crate::device::LoggedIn;
 use crate::downloads::attachment;
@@ -33,8 +31,8 @@ use crate::scanning::Scanning;
 const PIECE: usize = 128 * 1024;
 /// So many lines of a folder at once.
 const SOME: i64 = 1000;
-/// From here on, a zip needs longer numbers. Some old programs do not know them.
-const LONG: i64 = u32::MAX as i64;
+/// So many missing files are named, and the others only counted.
+const MISSING: usize = 1000;
 
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
@@ -84,11 +82,10 @@ impl Packer {
             [one] => format!("{}.zip", one.item.name),
             _ => "Files.zip".to_owned(),
         };
-        let items = found.into_iter().map(|found| found.item).collect();
         let (body, pieces) = mpsc::channel(1);
         tokio::spawn(async move {
             // If something goes wrong, the download must not look as if it were complete.
-            if let Err(error) = self.pack(items, &body).await
+            if let Err(error) = self.pack(found, &body).await
                 && !body.is_closed()
             {
                 tracing::error!(error, "a zip broke off");
@@ -101,44 +98,54 @@ impl Packer {
         Ok((attachment(&name), kind, Body::from_stream(pieces)).into_response())
     }
 
-    async fn pack(&self, items: Vec<Item>, body: &Sender<io::Result<Bytes>>) -> Result<()> {
-        let mut zip = Zip::new(body);
-        let mut folders = Vec::new();
-        self.add("", items, &mut HashSet::new(), &mut folders, &mut zip).await?;
-        while let Some((id, path)) = folders.pop() {
-            let (mut names, mut after) = (HashSet::new(), After::default());
-            loop {
-                let items = files::list(&self.db, Uuid::nil(), id, &after, SOME).await?;
-                let Some(last) = items.last() else { break };
-                after = last.into();
-                self.add(&path, items, &mut names, &mut folders, &mut zip).await?;
+    async fn pack(&self, found: Vec<Found>, body: &Sender<Piece>) -> Result<()> {
+        // Two files from different folders can have the same name, but not in one zip.
+        let mut names = HashSet::new();
+        let items = found.into_iter().map(|Found { mut item, .. }| {
+            let mut number = 2;
+            let name = item.name.clone();
+            while !names.insert(item.name.clone()) {
+                item.name = name::numbered(&name, number);
+                number += 1;
             }
-        }
-        zip.finish().await
+            item
+        });
+        let zip = Zip::new(self.disk.scratch().await?);
+        let mut download = Download { zip, body, missing: Vec::new(), more_missing: 0 };
+        self.add("", items.collect(), &mut download).await?;
+        download.finish().await
     }
 
-    /// Writes the files, and remembers the folders for later.
-    async fn add(
-        &self,
-        at: &str,
-        items: Vec<Item>,
-        names: &mut HashSet<String>,
-        folders: &mut Vec<(Uuid, String)>,
-        zip: &mut Zip<'_>,
-    ) -> Result<()> {
-        let ids: Vec<_> = items.iter().filter(|it| !it.is_folder).map(|it| it.id).collect();
+    /// Everything in a folder.
+    async fn add_folder(&self, id: Uuid, path: &str, download: &mut Download<'_>) -> Result<()> {
+        let mut after = After::default();
+        loop {
+            let items = files::list(&self.db, Uuid::nil(), id, &after, SOME).await?;
+            let Some(last) = items.last() else { return Ok(()) };
+            after = last.into();
+            self.add(path, items, download).await?;
+        }
+    }
+
+    /// The folders with everything in them, and then the files.
+    async fn add(&self, at: &str, items: Vec<Item>, download: &mut Download<'_>) -> Result<()> {
+        // Windows would take a "\" for the end of a folder, and could write somewhere else.
+        let path = |item: &Item| format!("{at}{}", item.name.replace('\\', "%5C"));
+        let (folders, files): (Vec<_>, Vec<_>) = items.into_iter().partition(|it| it.is_folder);
+        for folder in folders {
+            let path = path(&folder) + "/";
+            download.add(path.clone(), folder.changed_at, 0, tokio::io::empty()).await?;
+            Box::pin(self.add_folder(folder.id, &path, download)).await?;
+        }
+        let ids: Vec<_> = files.iter().map(|it| it.id).collect();
         let mut contents = files::contents(&self.db, self.person, &ids).await?;
-        for item in items {
-            let path = format!("{at}{}", free(names, &item.name));
-            if item.is_folder {
-                let path = path + "/";
-                zip.writer.add_directory(&*path, options(&item)?)?;
-                folders.push((item.id, path));
-            } else if let Some(content) = contents.remove(&item.id) {
-                match self.open(&content).await {
-                    Ok(file) => zip.add(&path, options(&item)?, content.bytes, file).await?,
-                    Err(why) => zip.missing.push(format!("{path}: {why}")),
-                }
+        for file in files {
+            let Some(content) = contents.remove(&file.id) else { continue };
+            let bytes = content.bytes.cast_unsigned();
+            match self.open(&content).await {
+                Ok(from) => download.add(path(&file), file.changed_at, bytes, from).await?,
+                Err(_) if download.missing.len() == MISSING => download.more_missing += 1,
+                Err(why) => download.missing.push(format!("{}: {why}", path(&file))),
             }
         }
         Ok(())
@@ -154,87 +161,39 @@ impl Packer {
     }
 }
 
-/// Two files from different folders can have the same name, but not in one zip. And Windows would
-/// take a "\" for the end of a folder, and could write somewhere else.
-fn free(names: &mut HashSet<String>, wanted: &str) -> String {
-    let wanted = wanted.replace('\\', "_");
-    let mut name = wanted.clone();
-    let mut number = 2;
-    while !names.insert(name.clone()) {
-        name = name::numbered(&wanted, number);
-        number += 1;
-    }
-    name
-}
+type Piece = io::Result<Bytes>;
 
-/// Nothing is made smaller: photos and videos cannot be, and it would only slow everything down.
-fn options(item: &Item) -> Result<FullFileOptions<'static, 'static>> {
-    let at = item.changed_at.unix_timestamp();
-    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
-    let options = options.large_file(item.bytes >= LONG);
-    Ok(options.with_extended_timestamp(at.try_into().ok(), None, None)?)
-}
-
-struct Zip<'a> {
-    writer: ZipWriter<StreamWriter<Waiting>>,
-    waiting: Waiting,
-    body: &'a Sender<io::Result<Bytes>>,
+/// Sends the zip in pieces. While a slow download still has enough, everything here waits.
+struct Download<'a> {
+    zip: Zip,
+    body: &'a Sender<Piece>,
     /// What is not in it, and why.
     missing: Vec<String>,
+    more_missing: usize,
 }
 
-/// What the zip library has written, until it is sent.
-#[derive(Clone, Default)]
-struct Waiting(Arc<Mutex<Vec<u8>>>);
-
-impl Write for Waiting {
-    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).extend_from_slice(bytes);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> io::Result<()> {
-        Ok(())
-    }
-}
-
-impl<'a> Zip<'a> {
-    fn new(body: &'a Sender<io::Result<Bytes>>) -> Self {
-        let waiting = Waiting::default();
-        let writer = ZipWriter::new_stream(waiting.clone());
-        Self { writer, waiting, body, missing: Vec::new() }
-    }
-
+impl Download<'_> {
     async fn add(
         &mut self,
-        path: &str,
-        options: FullFileOptions<'_, '_>,
-        bytes: i64,
-        mut file: impl AsyncRead + Unpin,
+        path: String,
+        changed_at: OffsetDateTime,
+        bytes: u64,
+        mut from: impl AsyncRead + Unpin,
     ) -> Result<()> {
-        self.writer.start_file(path, options)?;
+        let mut entry = self.zip.begin(path, changed_at, bytes)?;
         let mut piece = Vec::with_capacity(PIECE.min(bytes.try_into().unwrap_or(PIECE)));
-        let mut read = 0;
-        while file.read_buf(&mut piece).await? > 0 {
-            self.writer.write_all(&piece)?;
-            read += piece.len();
+        while bytes > 0 && from.read_buf(&mut piece).await? > 0 {
+            self.zip.write(&mut entry, &piece);
             piece.clear();
-            self.send(PIECE).await?;
+            self.send().await?;
         }
-        if i64::try_from(read)? == bytes {
-            Ok(())
-        } else {
-            Err(format!("{path} is shorter").into())
-        }
+        self.zip.end(entry).await?;
+        // Folders and empty files are something too, if there are many of them.
+        self.send().await
     }
 
-    /// Sends what is waiting if it is so much. While a slow download still has enough, this waits.
-    async fn send(&self, from: usize) -> Result<()> {
-        let bytes = {
-            let mut waiting = self.waiting.0.lock().unwrap_or_else(PoisonError::into_inner);
-            if waiting.len() < from { Vec::new() } else { mem::take(&mut *waiting) }
-        };
-        if !bytes.is_empty() {
+    async fn send(&mut self) -> Result<()> {
+        if let Some(bytes) = self.zip.take(PIECE) {
             self.body.send(Ok(bytes.into())).await?;
         }
         Ok(())
@@ -242,12 +201,20 @@ impl<'a> Zip<'a> {
 
     async fn finish(mut self) -> Result<()> {
         if !self.missing.is_empty() {
-            self.writer.start_file("Not in this zip.txt", SimpleFileOptions::default())?;
-            self.writer.write_all((self.missing.join("\n") + "\n").as_bytes())?;
+            if self.more_missing > 0 {
+                self.missing.push(format!("And {} more.", self.more_missing));
+            }
+            let text = self.missing.join("\n") + "\n";
+            let (name, now) = ("Not in this zip.txt".to_owned(), OffsetDateTime::now_utc());
+            self.add(name, now, text.len() as u64, text.as_bytes()).await?;
         }
-        // The writer only ends when somebody takes it.
-        let writer = mem::replace(&mut self.writer, ZipWriter::new_stream(Waiting::default()));
-        writer.finish()?;
-        self.send(0).await
+        let mut rest = self.zip.finish().await?;
+        loop {
+            let mut piece = Vec::with_capacity(PIECE);
+            if rest.read_buf(&mut piece).await? == 0 {
+                return Ok(());
+            }
+            self.body.send(Ok(piece.into())).await?;
+        }
     }
 }

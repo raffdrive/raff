@@ -10,14 +10,18 @@ workspace = true
 [dependencies]
 base64 = "0.22"
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "getrandom"] }
+crc32fast = "1"
 getrandom = "0.4"
 icu_normalizer = "2"
 password-auth = "2"
 rustix = { version = "1", features = ["fs"] }
 sha2 = "0.11"
 tar = { version = "0.4", default-features = false }
+time = "0.3"
 tokio = { version = "1", features = ["fs", "io-util", "net", "rt", "sync", "time"] }
 totp-rs = { version = "6", default-features = false, features = ["std", "gen_secret", "otpauth"] }
 
 [dev-dependencies]
+time = { version = "0.3", features = ["macros"] }
 tokio = { version = "1", features = ["macros", "rt"] }
+zip = { version = "9.10", default-features = false }

@@ -16,6 +16,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::sync::Mutex;
 use tokio::task::spawn_blocking;
 
+use crate::key;
+
 /// Bytes wait in memory until there are this many. An upload never needs more than twice as much.
 const PIECE: usize = 128 * 1024;
 /// A tar file consists of blocks of this size.
@@ -105,6 +107,16 @@ impl Disk {
             file.seek(SeekFrom::Start(from)).map(|_| file)
         };
         Ok(tokio::fs::File::from_std(blocking(open).await?).take(bytes))
+    }
+
+    /// An empty file without a name, for a moment. It goes away by itself, also after a crash.
+    pub async fn scratch(&self) -> io::Result<tokio::fs::File> {
+        let path = self.root.with_file_name(format!("scratch-{}", key::new()?));
+        let open = move || {
+            let file = OpenOptions::new().read(true).write(true).create_new(true).open(&path)?;
+            fs::remove_file(path).map(|()| file)
+        };
+        Ok(blocking(open).await?.into())
     }
 
     /// Reads a content from the disk again. Is it still what was saved?
