@@ -4,7 +4,7 @@ use serde_json::json;
 use crate::browser::{Browser, raff, person};
 
 /// These work without a login. A new line here needs a very good reason.
-const OPEN: [&str; 11] = [
+const OPEN: [&str; 15] = [
     "GET /api/start",
     "POST /api/setup",
     "POST /api/invited",
@@ -16,7 +16,14 @@ const OPEN: [&str; 11] = [
     "POST /api/logout",
     "POST /api/sso/{id}/start",
     "GET /api/sso/callback",
+    // For a public link. All but the first want the cookie that the first one gives.
+    "POST /api/links/open",
+    "GET /api/links/{link}/folders/{id}",
+    "GET /api/links/{link}/folders/{id}/zip",
+    "GET /api/links/{link}/files/{id}/content",
 ];
+
+const NOBODY: &str = "00000000-0000-0000-0000-000000000000";
 
 /// Goes through the description of the API, so a forgotten login on a new address is noticed.
 #[tokio::test]
@@ -30,10 +37,13 @@ async fn every_address_is_closed_without_a_login() {
     for (path, methods) in addresses {
         for method in methods.as_object().unwrap().keys() {
             let address = format!("{} {path}", method.to_uppercase());
+            let path = path.replace("{id}", NOBODY).replace("{link}", NOBODY);
+            if path.starts_with(&format!("/api/links/{NOBODY}")) {
+                assert_eq!(stranger.get(&path).await.0, StatusCode::NOT_FOUND, "{address}");
+            }
             if OPEN.contains(&address.as_str()) {
                 continue;
             }
-            let path = path.replace("{id}", "00000000-0000-0000-0000-000000000000");
             let method = method.to_uppercase();
             let (status, _) = stranger.send(&method, &path, json!({})).await;
             assert_eq!(status, StatusCode::UNAUTHORIZED, "{address}");

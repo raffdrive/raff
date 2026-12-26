@@ -33,6 +33,7 @@ mod files;
 mod groups;
 mod keeps;
 mod limits;
+mod links;
 mod lists;
 pub mod login;
 pub mod oidc;
@@ -44,6 +45,7 @@ mod sso;
 mod step;
 pub mod trash;
 mod uploads;
+mod visitors;
 mod web;
 
 /// Where the files are, and what happens to them there.

@@ -14,6 +14,7 @@ mod downloads;
 mod export;
 mod fake_sso;
 mod folders;
+mod links;
 mod lists;
 mod login;
 mod moving;
