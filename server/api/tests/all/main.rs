@@ -6,6 +6,7 @@ mod bundles;
 mod changes;
 mod cleaning;
 mod codes;
+mod compare;
 mod description;
 mod devices;
 mod doors;

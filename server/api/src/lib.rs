@@ -23,6 +23,7 @@ mod bundles;
 mod changes;
 pub mod cleaning;
 mod codes;
+mod compare;
 pub mod device;
 mod downloads;
 pub mod drives;
