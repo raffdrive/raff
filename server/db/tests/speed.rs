@@ -25,6 +25,34 @@ const MANY: &str = "
     insert into sso_providers (name, issuer, client_id, client_secret) values ('x', 'x', 'x', '');
     insert into sso_identities (provider_id, subject, person_id)
       select p.id, n.id, n.id from sso_providers p, people n;
+    insert into groups (name) select n from generate_series(1, 2000) n;
+    insert into group_members select g.id, p.id from groups g join people p on p.name = g.name;
+    insert into drives (person_id) select id from people;
+    insert into drive_usage (drive_id, slot) select id, 0 from drives;
+    insert into nodes (drive_id, kind, name) select id, 'folder', '' from drives;
+    insert into stored_files (path, removed_at) select n, now() from generate_series(1, 2000) n;
+    insert into stored_files (path) select n from generate_series(2001, 4000) n;
+    insert into contents (drive_id, hash, bytes, stored_file_id)
+      select n.drive_id, sha256(uuid_send(n.id)), 1, s.id
+      from (select *, row_number() over () from nodes) n join stored_files s on s.id = n.row_number;
+    insert into nodes (drive_id, parent_id, kind, name, trashed_at)
+      select n.drive_id, n.id, 'file', m, case when m = 1 then now() end
+      from nodes n, generate_series(1, 5) m;
+    insert into versions (node_id, content_id, changed_at, replaced_at)
+      select n.id, c.id, now(), now() from nodes n join contents c using (drive_id)
+      where n.kind = 'file';
+    update nodes n set version_id = v.id from versions v where v.node_id = n.id;
+    insert into uploads (person_id, drive_id, folder_id, path, if_exists, stored_file_id, bytes_total)
+      select d.person_id, d.id, n.id, 'x', 'x', c.stored_file_id, 1
+      from drives d join nodes n on n.drive_id = d.id and n.parent_id is null
+      join contents c on c.drive_id = d.id;
+    insert into access (node_id, person_id, level)
+      select n.id, d.person_id, 40 from drives d join nodes n on n.drive_id = d.id;
+    insert into access (node_id, group_id, level)
+      select n.id, g.id, 10 from groups g join people p on p.name = g.name
+      join drives d on d.person_id = p.id join nodes n on n.drive_id = d.id;
+    insert into keeps (node_id, reason, created_by) select id, 'x', id from nodes where kind = 'file';
+    insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;
     analyze;
 ";
 

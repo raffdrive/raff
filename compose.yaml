@@ -29,6 +29,8 @@ services:
       POSTGRES_USER: raff
       # Only Raff can reach this database: it has no port to the outside.
       POSTGRES_PASSWORD: raff
+      # Sorts letters by its own rules and not by those of the system, which may change in an update.
+      POSTGRES_INITDB_ARGS: --locale-provider=builtin --locale=C.UTF-8
     volumes: ["postgres:/var/lib/postgresql"]
     restart: unless-stopped
     healthcheck: { test: pg_isready -h 127.0.0.1 -U raff, start_period: 60s, start_interval: 1s }
