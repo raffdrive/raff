@@ -1,5 +1,5 @@
 import { expect, type Route, test } from "@playwright/test";
-import { checkScreen } from "./screens.ts";
+import { checkScreen, goTo } from "./screens.ts";
 
 for (const path of ["/", "/settings"]) {
   test(`${path} works for everyone`, async ({ page }) => {
@@ -24,7 +24,7 @@ test("with a slow server, screens open at once and show the shape of what comes"
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
   await page.route("/api/start", hold);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await goTo(page, "Settings");
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   const skeleton = page.getByRole("status", { name: "Loading" });
   await expect(skeleton).toHaveCount(2);
@@ -37,10 +37,10 @@ test("with a slow server, screens open at once and show the shape of what comes"
 test("all places are loaded before somebody goes there", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.route("/api/**", (route) => route.abort());
-  await page.getByRole("link", { name: "Settings" }).click();
+  await goTo(page, "Settings");
   await expect(page.getByText("This device ·")).toBeVisible();
-  await page.getByRole("link", { name: "Admin" }).click();
-  await expect(page.getByText("sam@example.com")).toBeVisible();
+  await goTo(page, "Admin");
+  await expect(page.getByRole("listitem").first()).toBeVisible();
 });
 
 test("the places can be pressed wherever a long list stands", async ({ page, isMobile }) => {
@@ -51,7 +51,7 @@ test("the places can be pressed wherever a long list stands", async ({ page, isM
   await page.goto("/admin");
   await expect(page.getByRole("listitem")).toHaveCount(40);
   const covered = await page.evaluate(() => {
-    const link = document.querySelector('nav a[href="/settings"]')!;
+    const link = document.querySelector('nav a[href="/shared"]')!;
     const { x, y, width, height } = link.getBoundingClientRect();
     return Array.from({ length: 100 }, (_, step) => {
       window.scrollTo(0, step);
@@ -68,7 +68,7 @@ test("the gesture line and the camera of a phone cover nothing", async ({ page, 
   const keepsForItself = (insets: { top?: number; bottom?: number; bottomMax: number }) =>
     chrome.send("Emulation.setSafeAreaInsetsOverride", { insets });
   await page.goto("/settings");
-  const place = page.getByRole("link", { name: "Settings" });
+  const place = page.getByRole("link", { name: "Shared" });
   const height = page.viewportSize()!.height;
   // Chrome's own bar is there, then it goes away while scrolling, and the line is over the page.
   for (const bottom of [0, 24]) {
@@ -81,7 +81,8 @@ test("the gesture line and the camera of a phone cover nothing", async ({ page, 
   expect(last.y + last.height).toBeLessThan((await place.boundingBox())!.y);
 
   await keepsForItself({ top: 40, bottomMax: 0 });
-  await expect(page.getByRole("heading", { name: "Settings" })).toHaveCSS("padding-top", "40px");
+  const title = (await page.getByRole("heading", { name: "Settings" }).boundingBox())!;
+  expect(title.y).toBeGreaterThan(40);
 });
 
 test("the side bar switch is remembered, and does not move away", async ({ page, isMobile }) => {

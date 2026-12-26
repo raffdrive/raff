@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { goTo } from "./screens.ts";
 
 declare global {
   interface Window {
@@ -17,6 +18,9 @@ async function watch(page: Page) {
     Object.assign(window, { moved: [], blinked: 0, skeleton: 0 });
     new PerformanceObserver((list) => {
       for (const { value, sources } of list.getEntries() as unknown as Shift[]) {
+        // The button at the bottom of the screen stays there. Chrome counts it anyway when the page
+        // behind it gets shorter.
+        if (sources.every(({ node }) => node?.parentElement?.closest(".sticky"))) continue;
         const what = sources.map(({ node }) => node?.textContent?.trim().slice(0, 40));
         if (value > 0.001) window.moved.push(`${value.toFixed(3)}: ${what.join(", ")}`);
       }
@@ -27,7 +31,7 @@ async function watch(page: Page) {
     requestAnimationFrame(function look() {
       requestAnimationFrame(look);
       if (!document.body?.firstElementChild) return;
-      const waiting = [...document.querySelectorAll("[role=status], #frame .skeleton")];
+      const waiting = [...document.querySelectorAll(".skeleton, .skeleton-now")];
       const seen = waiting.some((skeleton) => Number(getComputedStyle(skeleton).opacity) > 0.05);
       const isEmpty = !document.querySelector("#frame, h1");
       if (isEmpty || (hadBones && waiting.length > 0 && !seen)) window.blinked++;
@@ -37,7 +41,8 @@ async function watch(page: Page) {
   });
 }
 
-const places = ["/", "/settings", "/admin", "/admin/server"];
+const places = ["/", "/recent", "/starred", "/shared", "/links", "/trash", "/settings"];
+places.push("/admin", "/admin/groups", "/admin/drives", "/admin/server");
 
 for (const path of places) {
   test(`${path} comes without a jump, also from a slow server`, async ({ page }) => {
@@ -60,9 +65,16 @@ test("going around shows no skeleton at all", async ({ page }) => {
   await watch(page);
   await page.goto("/", { waitUntil: "networkidle" });
   await page.evaluate(() => Object.assign(window, { moved: [], skeleton: 0 }));
-  for (const place of ["Settings", "Admin", "Server", "People", "Files", "Settings"]) {
-    await page.getByRole("link", { name: place }).click();
-    await expect(page.getByRole("link", { name: place })).toHaveAttribute("aria-current", "page");
+  const all = ["Shared", "Recent", "Starred", "Links", "Bin", "Settings", "Admin", "Files"];
+  for (const place of all) {
+    await goTo(page, place);
+    await expect(page.locator(`nav [aria-current="page"]:visible`).first()).toBeVisible();
+  }
+  await goTo(page, "Admin");
+  for (const part of ["Groups", "Drives", "Server", "People"]) {
+    const link = page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: part });
+    await link.click();
+    await expect(link).toHaveAttribute("aria-current", "page");
   }
   expect(await page.evaluate(() => [window.skeleton, window.blinked])).toEqual([0, 0]);
 });
@@ -74,7 +86,8 @@ test("the first screen is small", async ({ page }) => {
     bytes += (await request.sizes()).responseBodySize;
   });
   await page.goto("/", { waitUntil: "networkidle" });
-  // More than this is slow on a phone outside. Think twice before raising it.
-  expect(files).toBeLessThan(30);
-  expect(bytes / 1000).toBeLessThan(150);
+  // The whole app with every place, but not the viewer for PDFs. More than this is slow on a phone
+  // outside. Think twice before raising it.
+  expect(files).toBeLessThan(45);
+  expect(bytes / 1000).toBeLessThan(200);
 });

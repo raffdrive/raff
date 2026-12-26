@@ -11,6 +11,7 @@ export function explain(error: Error): string {
   if (!(error instanceof Refused)) return m.problem_no_answer();
   if (error.status === 428) return m.problem_not_proved();
   if (error.status === 429) return m.problem_too_many_tries();
+  if (error.status === 507) return m.upload_no_room();
   if (error.status >= 500 && error.status !== 502) return m.problem_server();
   return error.message || m.problem_server();
 }

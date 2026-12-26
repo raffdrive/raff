@@ -1,0 +1,27 @@
+import type { Component } from "svelte";
+
+export interface Entry {
+  icon: Component;
+  text: string;
+  /** Where it leads, or what it does. */
+  href?: string;
+  run?: () => void;
+  isDanger?: boolean;
+  /** One of several, and this is the one right now. */
+  isOn?: boolean;
+}
+
+export interface Menu {
+  /** Below this button, or where the mouse is. */
+  at: Element | { x: number; y: number };
+  /** What it is about, for a screen reader and as a title on the phone. */
+  title: string;
+  /** Groups with a line in between. */
+  entries: Entry[][];
+}
+
+/** One menu for the whole app: there is never more than one open. */
+class Open {
+  now = $state.raw<Menu>();
+}
+export const menu = new Open();

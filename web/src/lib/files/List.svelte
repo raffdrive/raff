@@ -1,0 +1,47 @@
+<script lang="ts">
+  import type { CreateQueryResult } from "@tanstack/svelte-query";
+  import type { Snippet } from "svelte";
+  import type { Found } from "#lib/api/index.ts";
+  import Title from "#lib/ui/Title.svelte";
+  import Empty from "./Empty.svelte";
+  import Files from "./Files.svelte";
+  import SearchLink from "./SearchLink.svelte";
+  import ViewSwitch from "./ViewSwitch.svelte";
+
+  let {
+    title,
+    query,
+    isReady = true,
+    keepsOrder = false,
+    noneTitle,
+    noneText,
+    children,
+  }: {
+    title: string;
+    query: CreateQueryResult<Found[], Error>;
+    /** What stands above the list is there too. */
+    isReady?: boolean;
+    keepsOrder?: boolean;
+    /** What it says if there is nothing. */
+    noneTitle: string;
+    noneText: string;
+    /** Between the title and the list. */
+    children?: Snippet;
+  } = $props();
+
+  const items = $derived(isReady ? (query.data ?? (query.error ? [] : undefined)) : undefined);
+</script>
+
+<!-- Files that belong together for another reason than their folder. -->
+<Files name={title} {items} {keepsOrder}>
+  {#snippet head()}
+    <Title text={title}>
+      <SearchLink />
+      <span class="max-tablet:hidden"><ViewSwitch /></span>
+    </Title>
+    {@render children?.()}
+  {/snippet}
+  {#snippet empty()}
+    <Empty title={noneTitle} text={noneText} error={query.error} again={query.refetch} />
+  {/snippet}
+</Files>

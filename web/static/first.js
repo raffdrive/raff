@@ -6,3 +6,19 @@ try {
 }
 // The letters too, so the first words do not change their look a moment later.
 void document.fonts.load('1em "Readex Pro Variable"');
+// And what will be on the screen, while the app itself is still on its way. The address has to be
+// exactly the one that the app asks for, see folder.ts.
+try {
+  const [, folder = location.pathname === "/" && localStorage.home] =
+    /^\/folder\/([\w-]+)$/.exec(location.pathname) ?? [];
+  const ahead = [folder && `/api/folders/${folder}?most=200`, folder && "/api/drives"];
+  if (location.pathname === "/") ahead.push(folder && "/api/recent");
+  for (const href of ahead.filter(Boolean)) {
+    const link = document.createElement("link");
+    document.head.append(
+      Object.assign(link, { rel: "preload", as: "fetch", crossOrigin: "anonymous", href }),
+    );
+  }
+} catch {
+  // This browser keeps nothing. Then it comes a moment later.
+}

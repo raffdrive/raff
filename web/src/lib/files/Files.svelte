@@ -1,0 +1,438 @@
+<script lang="ts">
+  import type { Snippet } from "svelte";
+  import { goto } from "$app/navigation";
+  import { page } from "$app/state";
+  import { createMyDrives, type Level } from "#lib/api/index.ts";
+  import { choices } from "#lib/choices.svelte.ts";
+  import { menu } from "#lib/menu.svelte.ts";
+  import { m } from "#lib/paraglide/messages.js";
+  import { type At, type Line, mine, move, remove, type Source } from "./actions.ts";
+  import Details from "./Details.svelte";
+  import { entriesFor, may, type Place, type Question } from "./entries.ts";
+  import { nameOfTop, sorted } from "./folder.ts";
+  import Head from "./Head.svelte";
+  import { Picked } from "./picked.svelte.ts";
+  import PickedBar from "./PickedBar.svelte";
+  import Row from "./Row.svelte";
+  import Shapes from "./Shapes.svelte";
+  import Tile from "./Tile.svelte";
+  import Virtual from "./Virtual.svelte";
+
+  let {
+    name,
+    items,
+    at,
+    level,
+    source = mine,
+    isVisitor = false,
+    keepsOrder = false,
+    isWhole = true,
+    head,
+    empty,
+    beside,
+  }: {
+    /** What this list is, for a screen reader. */
+    name: string;
+    /** Nothing if it is still on its way. */
+    items?: Line[];
+    /** The open folder. A search or a list of stars has none, and shows where each file is. */
+    at?: At;
+    level?: Level;
+    source?: Source;
+    isVisitor?: boolean;
+    /** The order means something, such as the last ones first. */
+    keepsOrder?: boolean;
+    /** Nothing more of it is on its way. */
+    isWhole?: boolean;
+    /** The title, and whatever else stands above the list. */
+    head: Snippet;
+    /** Instead of a list without lines. */
+    empty: Snippet;
+    /** What stands beside the list as long as nothing is selected. */
+    beside?: Snippet<[Place]>;
+  } = $props();
+
+  const all = $derived(
+    keepsOrder || !items ? (items ?? []) : sorted(items, choices.sort, choices.down),
+  );
+  const folders = $derived(all.filter((item) => item.isFolder));
+  const files = $derived(all.filter((item) => !item.isFolder));
+  const isList = $derived(choices.view === "list");
+
+  let width = $state(0);
+  // At least 170 wide, and on the phone always two beside each other.
+  const columns = $derived(isList ? 1 : Math.max(2, Math.floor((width + 10) / 180)));
+
+  // svelte-ignore state_referenced_locally (it asks again each time)
+  const picked = new Picked(() => all);
+  // Another folder begins without a selection.
+  $effect(() => {
+    void [at, page.url.pathname];
+    picked.clear();
+    picked.active = undefined;
+  });
+  const active = $derived(all.findIndex(({ id }) => id === picked.active));
+
+  let question = $state.raw<{ what: Question; items: Line[] }>();
+  const place: Place = $derived({
+    at,
+    level,
+    source,
+    isVisitor,
+    hrefOf,
+    homeOf,
+    open,
+    ask: (what, about) => (question = { what, items: about }),
+  });
+
+  const drives = createMyDrives(() => ({ query: { enabled: at === undefined && !isVisitor } }));
+  function homeOf({ folder }: Line) {
+    if (!folder || at !== undefined) return undefined;
+    return folder.name || nameOfTop(folder.id, drives.data);
+  }
+
+  /** A file opens on top of this list, which stays as it is. */
+  function hrefOf({ id, isFolder }: Line) {
+    if (isFolder && !isVisitor) return `/folder/${id}`;
+    const url = new URL(page.url.href);
+    url.search = "";
+    if (!isFolder) url.search = page.url.search;
+    // What comes after the "#" of a public link is its key, and stays.
+    url.searchParams.set(isFolder ? "folder" : "open", id);
+    return url.pathname + url.search + url.hash;
+  }
+  function open(item: Line) {
+    void goto(hrefOf(item), item.isFolder ? {} : { reset: false, state: { isOnTop: true } });
+  }
+  const opened = $derived(page.url.searchParams.get("open"));
+
+  /** What an action is about: everything selected, if this line is a part of it. */
+  const withOthers = (item: Line) => (picked.ids.has(item.id) ? picked.items : [item]);
+
+  function showMenu(item: Line, where: Element | { x: number; y: number }) {
+    const about = withOthers(item);
+    const title = about.length > 1 ? m.selected({ count: about.length }) : item.name;
+    menu.now = { at: where, title, entries: entriesFor(about, place) };
+  }
+
+  const lineOf = (event: Event) => {
+    const line = (event.target as Element).closest<HTMLElement>("[data-id]");
+    return all.find(({ id }) => id === line?.dataset.id);
+  };
+  const isOn = (event: Event, what: string) => (event.target as Element).closest(`[data-${what}]`);
+
+  // A finger opens with a tap and selects by staying. After that every tap selects.
+  let isFinger = false;
+  let staying: ReturnType<typeof setTimeout> | undefined;
+  let hasStayed = false;
+
+  function onpointerdown(event: PointerEvent) {
+    isFinger = event.pointerType === "touch";
+    hasStayed = false;
+    const item = lineOf(event);
+    if (!isFinger || !item || isOn(event, "menu")) return;
+    staying = setTimeout(() => {
+      hasStayed = true;
+      navigator.vibrate?.(10);
+      picked.toggle(item.id);
+    }, 450);
+  }
+  const leave = () => clearTimeout(staying);
+
+  function onclick(event: MouseEvent) {
+    const item = lineOf(event);
+    const button = isOn(event, "menu");
+    if (!item) return;
+    if (hasStayed) return event.preventDefault();
+    if (button) return showMenu(item, button);
+    if (isOn(event, "pick") || (isFinger && picked.ids.size)) {
+      event.preventDefault();
+      return event.shiftKey ? picked.until(item.id) : picked.toggle(item.id);
+    }
+    if (event.shiftKey || event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      getSelection()?.removeAllRanges();
+      return event.shiftKey ? picked.until(item.id) : picked.toggle(item.id);
+    }
+    if (isOn(event, "open")) {
+      // To a folder the link goes by itself.
+      if (item.isFolder) return;
+      event.preventDefault();
+      return open(item);
+    }
+    if (isFinger) return open(item);
+    picked.only(item.id);
+  }
+
+  function oncontextmenu(event: MouseEvent) {
+    // From the keyboard it is about the line that the keyboard is at.
+    const item = lineOf(event) ?? all[active];
+    if (!item) return;
+    event.preventDefault();
+    if (isFinger) return;
+    if (!picked.ids.has(item.id)) picked.only(item.id);
+    const line = document.getElementById(`line-${item.id}`);
+    const isMouse = !!lineOf(event);
+    showMenu(item, isMouse || !line ? { x: event.clientX, y: event.clientY } : line);
+  }
+
+  let lists: Record<"folders" | "files", ReturnType<typeof Virtual> | undefined> = $state({
+    folders: undefined,
+    files: undefined,
+  });
+
+  /** One line up or down. In tiles, folders and files are two blocks below each other. */
+  function step(from: number, down: number): number {
+    const isFolder = from < folders.length;
+    const start = isList || isFolder ? 0 : folders.length;
+    const end = isList || !isFolder ? all.length : folders.length;
+    const next = from + down * columns;
+    if (next >= start && next < end) return next;
+    const column = (from - start) % columns;
+    if (down < 0) {
+      if (isFolder || !folders.length) return from;
+      const last = Math.floor((folders.length - 1) / columns) * columns;
+      return Math.min(last + column, folders.length - 1);
+    }
+    if (isFolder && files.length) return Math.min(folders.length + column, all.length - 1);
+    // The last line can be shorter than the one above.
+    return Math.floor((from - start) / columns) < Math.floor((end - 1 - start) / columns)
+      ? end - 1
+      : from;
+  }
+
+  function goTo(index: number, isMore: boolean) {
+    const item = all[Math.max(0, Math.min(index, all.length - 1))];
+    if (!item) return;
+    if (isMore) picked.until(item.id);
+    else picked.only(item.id);
+    const isWide = innerWidth >= 600;
+    const margin = { top: isWide ? 130 : 70, bottom: isWide ? 60 : 130 };
+    if (isList || item.isFolder) lists.folders?.show(all.indexOf(item), margin);
+    else lists.files?.show(files.indexOf(item), margin);
+  }
+
+  // Typing the first letters goes to the file that begins with them.
+  let typed = "";
+  let typedAt = 0;
+  function find(letter: string, now: number) {
+    typed = now - typedAt < 800 ? typed + letter : letter;
+    typedAt = now;
+    const wanted = typed.toLocaleLowerCase();
+    const index = all.findIndex((item) => item.name.toLocaleLowerCase().startsWith(wanted));
+    if (index >= 0) goTo(index, false);
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    // Links and buttons inside of a line are for the mouse. The list itself has the keyboard.
+    const { key, shiftKey, altKey } = event;
+    const isCommand = event.ctrlKey || event.metaKey;
+    if (altKey) return;
+    const now = Math.max(active, 0);
+    const item = all[active];
+    const side = document.documentElement.dir === "rtl" ? -1 : 1;
+    const screen = Math.max(1, Math.floor(innerHeight / (isList ? 60 : 260)));
+    const pages = (down: number) =>
+      Array.from({ length: screen }).reduce<number>((from) => step(from, down), now);
+    const targets: Record<string, () => number> = {
+      ArrowDown: () => (active < 0 ? 0 : step(now, 1)),
+      ArrowUp: () => step(now, -1),
+      Home: () => 0,
+      End: () => all.length - 1,
+      PageDown: () => pages(1),
+      PageUp: () => pages(-1),
+      ...(!isList && { ArrowRight: () => now + side, ArrowLeft: () => now - side }),
+    };
+    const editable = picked.items.length > 0 && !isVisitor;
+    const mayEdit = editable && picked.items.every((it) => may(it.level ?? level, "edit"));
+    if (targets[key]) goTo(targets[key](), shiftKey);
+    else if (isCommand && key.toLowerCase() === "a") picked.all();
+    else if (isCommand) return;
+    else if (key === "Escape" && picked.ids.size) picked.clear();
+    else if (key === " " && item) picked.toggle(item.id);
+    else if (key === "Enter" && item) open(item);
+    else if (key === "F2" && mayEdit && picked.items.length === 1)
+      question = { what: "rename", items: picked.items };
+    else if (key === "Delete" && mayEdit) void remove(picked.items, at);
+    else if (key.length === 1) find(key, event.timeStamp);
+    else return;
+    event.preventDefault();
+  }
+
+  // Lines can be pulled into a folder of this list, or into one of those above it.
+  const OURS = "application/x-raff";
+  function ondragstart(event: DragEvent) {
+    const item = lineOf(event);
+    if (!item || !event.dataTransfer || !may(item.level ?? level, "edit") || isVisitor)
+      return event.preventDefault();
+    if (!picked.ids.has(item.id)) picked.only(item.id);
+    event.dataTransfer.setData(OURS, "");
+    event.dataTransfer.effectAllowed = "move";
+    isPulling = true;
+  }
+  let isPulling = $state(false);
+  let over: HTMLElement | undefined;
+  const target = (event: DragEvent) => {
+    if (!isPulling) return;
+    const box = (event.target as Element).closest?.<HTMLElement>("[data-folder]");
+    return box && !picked.ids.has(box.dataset.folder!) ? box : undefined;
+  };
+  function ondragover(event: DragEvent) {
+    const box = target(event);
+    if (box !== over) {
+      over?.removeAttribute("data-over");
+      box?.setAttribute("data-over", "");
+      over = box;
+    }
+    if (box) event.preventDefault();
+  }
+  function ondrop(event: DragEvent) {
+    const box = target(event);
+    if (!box) return;
+    event.preventDefault();
+    const to = { id: box.dataset.folder!, name: box.dataset.name! };
+    void move(picked.items, to, at);
+    picked.clear();
+  }
+  function ondragend() {
+    isPulling = false;
+    over?.removeAttribute("data-over");
+    over = undefined;
+  }
+
+  const loadQuestion = {
+    rename: () => import("./Rename.svelte"),
+    move: () => import("./Move.svelte"),
+    share: () => import("./Share.svelte"),
+    versions: () => import("./Versions.svelte"),
+    details: () => import("./DetailsDialog.svelte"),
+  };
+</script>
+
+<svelte:document {ondragover} {ondrop} {ondragend} />
+
+{#snippet line(item: Line, index: number)}
+  {const isPicked = $derived(picked.ids.has(item.id))}
+  <div
+    role="row"
+    tabindex="-1"
+    id="line-{item.id}"
+    aria-rowindex={index + 1}
+    aria-selected={isPicked}
+    data-id={item.id}
+    data-folder={item.isFolder ? item.id : undefined}
+    data-name={item.name}
+    data-active={picked.active === item.id || undefined}
+    draggable={!isVisitor}
+    class={[
+      "group/line flex min-w-0 items-center outline-offset-[-3px] outline-accent select-none hover:bg-panel aria-selected:bg-selected data-over:bg-selected data-over:outline-3 group-focus-visible/list:data-active:outline-3",
+      isList
+        ? "relative -mx-3 gap-3.5 rounded-control ps-3 after:absolute after:start-14.5 after:end-3 after:bottom-0 after:h-px after:bg-line aria-selected:after:hidden max-tablet:after:start-17"
+        : item.isFolder
+          ? "mb-2.5 rounded-card border border-line"
+          : "mb-2 rounded-panel",
+    ]}
+  >
+    {#if isList}
+      <Row {item} {isPicked} {place} />
+    {:else}
+      <Tile {item} {isPicked} {place} />
+    {/if}
+  </div>
+{/snippet}
+
+<div class="flex items-start gap-7">
+  <div bind:clientWidth={width} class="@container min-w-0 flex-1">
+    {@render head()}
+    {#if !items}
+      <Shapes />
+    {:else if all.length}
+      <Head {keepsOrder} hasPlaces={at === undefined}>
+        {#if picked.ids.size}<PickedBar {picked} {place} />{/if}
+      </Head>
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex (the whole list is one stop for the keyboard) -->
+      <div
+        role="grid"
+        tabindex="0"
+        aria-label={name}
+        aria-multiselectable="true"
+        aria-rowcount={all.length}
+        aria-activedescendant={picked.active ? `line-${picked.active}` : undefined}
+        class="group/list outline-none"
+        onfocus={() => active < 0 && (picked.active = all[0]?.id)}
+        {onclick}
+        ondblclick={(event) => {
+          const item = lineOf(event);
+          if (item && !isOn(event, "menu") && !isOn(event, "pick")) open(item);
+        }}
+        {onkeydown}
+        {oncontextmenu}
+        {onpointerdown}
+        onpointerup={leave}
+        onpointercancel={leave}
+        onpointermove={(event) =>
+          Math.abs(event.movementX) + Math.abs(event.movementY) > 6 && leave()
+        }
+        {ondragstart}
+      >
+        {#if isList}
+          <Virtual bind:this={lists.folders} items={all} height="var(--row)" children={line} />
+        {:else}
+          {#if folders.length}
+            <div class="mb-2 font-medium text-mute" aria-hidden="true">{m.folders()}</div>
+            <div role="rowgroup" aria-label={m.folders()} class="-me-2.5 [&_[role=row]]:me-2.5">
+              <Virtual
+                bind:this={lists.folders}
+                items={folders}
+                {columns}
+                height="3.625rem"
+                children={line}
+              />
+            </div>
+          {/if}
+          {#if files.length}
+            <div class="mt-4 mb-1 font-medium text-mute" aria-hidden="true">{m.files()}</div>
+            <div role="rowgroup" aria-label={m.files()} class="-mx-2">
+              <Virtual bind:this={lists.files} items={files} {columns} height="13rem">
+                {#snippet children(item, index)}
+                  {@render line(item, folders.length + index)}
+                {/snippet}
+              </Virtual>
+            </div>
+          {/if}
+        {/if}
+      </div>
+    {:else}
+      {@render empty()}
+    {/if}
+  </div>
+
+  <aside
+    aria-label={m.details()}
+    class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] w-95 shrink-0 overflow-y-auto rounded-panel bg-panel desktop:block"
+  >
+    {#if picked.items.length === 1}
+      <Details item={picked.items[0]!} {place} />
+    {:else if picked.items.length}
+      <PickedBar {picked} {place} isPanel />
+    {:else}
+      {#if beside}
+        {@render beside(place)}
+      {:else if all.length}
+        <p class="p-6 text-mute">{isVisitor ? m.visit_select_hint() : m.select_hint()}</p>
+      {/if}
+    {/if}
+  </aside>
+</div>
+
+{#if opened}
+  {#await import("./Viewer.svelte") then { default: Viewer }}
+    <Viewer id={opened} {files} {isWhole} {place} />
+  {/await}
+{/if}
+{#if question}
+  {const { what, items } = $derived(question)}
+  {#await loadQuestion[what]() then { default: Question }}
+    <Question {items} {place} onclose={() => (question = undefined)} />
+  {/await}
+{/if}

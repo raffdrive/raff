@@ -5,6 +5,8 @@ import { $, Glob } from "bun";
 
 const licences = `0BSD, Apache-2.0, Apache-2.0 WITH LLVM-exception, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause,
   ISC, MIT, MPL-2.0, OFL-1.1, Python-2.0`.split(/,\s+/);
+/** They say it only in a text file, which somebody has read. */
+const readByHand: Record<string, string> = { "combine-errors": "MIT" };
 const root = `${import.meta.dir}/..`;
 const problems: string[] = [];
 
@@ -25,7 +27,9 @@ for (const name of listed.difference(used)) problems.push(`${name}: in LIBRARIES
 for (const file of new Glob("**/package.json").scanSync({ cwd: `${root}/web/node_modules`, dot: true })) {
   // Only the package's own file, not examples and parts inside it.
   if (!/(^|node_modules\/)(@[^/]+\/)?[^/]+\/package\.json$/.test(file)) continue;
-  const { name, version, license } = await Bun.file(`${root}/web/node_modules/${file}`).json();
+  const about = await Bun.file(`${root}/web/node_modules/${file}`).json();
+  const { name, version } = about;
+  const license: string | undefined = about.license ?? readByHand[name];
   // With "MIT OR CC0-1.0" we may choose.
   const choices: string[] = license?.replace(/^\((.*)\)$/, "$1").split(" OR ") ?? [];
   if (version && !choices.some((choice) => licences.includes(choice))) problems.push(`${name}: licence ${JSON.stringify(license)}`);

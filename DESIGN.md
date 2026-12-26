@@ -192,7 +192,7 @@ The button is first in the top bar, always in the same spot next to the sidebar.
 One row of small tiles that fills from the reading start, with a sentence above it: how many of how many, and how long is left. Never more than one row. Screen readers get a normal progress bar with the same numbers.
 
 ### File states
-Shown in the row as icon plus words: uploading with percent, checking for viruses, shared with a count, public, not uploaded, virus found. "Not uploaded" always offers trying again.
+Shown in the row as icon plus words: checking for viruses, shared with a count, public, virus found, not checked. What is on its way stands together in one line at the bottom: how much of it is done, how long it still takes, and what did not work with "Try again".
 
 ### Buttons
 Filled blue for the main one, soft blue for others, only words in the lines of a list. Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
@@ -206,7 +206,7 @@ A 3px ring in `accent`, 2px away from the control. On the blue sidebar the ring 
 ### Empty, loading, offline
 - **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
 - **Loading:** the real frame, titles and buttons are there from the start, only the unknown parts are skeletons, as tall as they were the last time. They become visible after 100 ms, so a quick answer does not flicker. Every new screen brings its skeleton with it, and `web/tests/feel.test.ts` looks for blinks and jumps.
-- **Offline:** what is saved on the phone stays usable, and one line at the top says so.
+- **Offline:** what is known already stays usable, and one line at the bottom says so.
 
 ### Motion
 150 to 200 ms, easing out, and only when something changes: the sidebar width, the view switch, a new row. A finished upload tile fades in. Only waiting moves by itself: skeletons and working buttons breathe, 900 ms to and fro. With "reduce motion" on, everything switches at once.

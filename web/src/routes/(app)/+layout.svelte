@@ -1,16 +1,41 @@
 <script lang="ts">
+  import { createQuery } from "@tanstack/svelte-query";
+  import Clock from "@lucide/svelte/icons/clock";
+  import CloudOff from "@lucide/svelte/icons/cloud-off";
+  import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Folder from "@lucide/svelte/icons/folder";
+  import FolderPlus from "@lucide/svelte/icons/folder-plus";
+  import Link from "@lucide/svelte/icons/link";
   import PanelLeft from "@lucide/svelte/icons/panel-left";
+  import Plus from "@lucide/svelte/icons/plus";
   import Settings from "@lucide/svelte/icons/settings";
+  import ShieldUser from "@lucide/svelte/icons/shield-user";
+  import Star from "@lucide/svelte/icons/star";
+  import Trash from "@lucide/svelte/icons/trash-2";
+  import Upload from "@lucide/svelte/icons/upload";
   import Users from "@lucide/svelte/icons/users";
   import { onMount } from "svelte";
   import { beforeNavigate, preloadData } from "$app/navigation";
   import { page } from "$app/state";
-  import { createStart } from "#lib/api/index.ts";
+  import { createMyDrives, createStart } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
+  import { adding, newFolder, uploadEntries } from "#lib/files/adding.svelte.ts";
+  import DropZone from "#lib/files/DropZone.svelte";
+  import { may } from "#lib/files/entries.ts";
+  import { folderOf, nameOfTop } from "#lib/files/folder.ts";
+  import { followChanges, live } from "#lib/files/live.svelte.ts";
+  import NewFolder from "#lib/files/NewFolder.svelte";
+  import SearchField from "#lib/files/SearchField.svelte";
+  import UploadLine from "#lib/files/UploadLine.svelte";
+  import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { waiting } from "#lib/prove.svelte.ts";
+  import { size } from "#lib/size.ts";
+  import Badge from "#lib/ui/Badge.svelte";
+  import Button from "#lib/ui/Button.svelte";
   import Logo from "#lib/ui/Logo.svelte";
+  import Menu from "#lib/ui/Menu.svelte";
+  import Notice from "#lib/ui/Notice.svelte";
   import Prove from "#lib/ui/Prove.svelte";
 
   let { children, data } = $props();
@@ -23,20 +48,84 @@
     if (start.data && !me) location.assign("/login");
     else if (start.data && me?.id !== data.me.id) location.reload();
   });
+  // The start page asks for this folder before the app is there, see first.js.
+  $effect(() => localStorage.setItem("home", data.me.folder));
+  followChanges();
+
+  const drives = createMyDrives();
+  const mine = $derived(drives.data?.find(({ isMine }) => isMine));
+  const used = $derived.by(() => {
+    if (!mine) return "";
+    const { usedBytes, limitBytes } = mine;
+    if (!limitBytes) return m.used_only({ used: size(usedBytes) });
+    return m.used_of({ used: size(usedBytes), limit: size(limitBytes) });
+  });
 
   const places = $derived([
     { href: "/", icon: Folder, name: m.my_files(), short: m.files_short() },
-    ...(me?.isAdmin ? [{ href: "/admin", icon: Users, name: m.admin(), short: m.admin() }] : []),
-    { href: "/settings", icon: Settings, name: m.settings(), short: m.settings() },
+    { href: "/shared", icon: Users, name: m.shared(), short: m.shared_short() },
+    { href: "/recent", icon: Clock, name: m.recent(), short: m.recent() },
+    { href: "/starred", icon: Star, name: m.starred(), short: m.starred() },
+    { href: "/links", icon: Link, name: m.links(), short: m.links_short() },
+    { href: "/trash", icon: Trash, name: m.trash(), short: m.trash_short() },
+    ...((me ?? data.me).isAdmin
+      ? [{ href: "/admin", icon: ShieldUser, name: m.admin(), short: m.admin() }]
+      : []),
   ]);
+  /** The phone has room for three. The others are behind "More". */
+  const ON_PHONE = 3;
+
+  // Which folder is open, and who may put something into it. Elsewhere it goes to the own files.
+  const folder = createQuery(() => ({
+    ...folderOf(page.data.folder ?? data.me.folder),
+    enabled: !!page.data.folder,
+  }));
+  const target = $derived(page.data.folder ?? data.me.folder);
+  const mayAdd = $derived(!page.data.folder || !folder.data || may(folder.data.level, "edit"));
+  const isAboutFiles = $derived(!/^\/(admin|settings)/.test(page.url.pathname));
+  const nameOfTarget = $derived.by(() => {
+    const [top, ...way] = page.data.folder ? (folder.data?.way ?? []) : [];
+    return way.at(-1)?.name || top?.name || nameOfTop(target, drives.data);
+  });
+
+  const path = $derived(page.url.pathname);
+  const here = $derived.by(() => {
+    if (!path.startsWith("/folder/")) return places.find(({ href }) => isHere(href))?.href;
+    const top = folder.data?.way[0]?.id;
+    return !top || top === data.me.folder ? "/" : "/shared";
+  });
+  const isHere = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+
   const prove = $derived(waiting());
   // The question belongs to the screen that asked it, unless they leave for the SSO to answer it.
   beforeNavigate(({ willUnload }) => willUnload || prove?.(false));
   const wide = $derived(choices.sideBar === "wide");
-  // Loads all places while nobody waits for them, so each opens at once.
-  onMount(() => places.forEach(({ href }) => void preloadData(href)));
-  const isHere = (href: string) =>
-    href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href);
+  // Loads all places while nobody waits for them, so each opens at once. The viewer too.
+  onMount(() => {
+    for (const { href } of places) void preloadData(href);
+    void preloadData("/settings");
+    void import("#lib/files/Viewer.svelte");
+  });
+
+  function showMore({ currentTarget: at }: { currentTarget: Element }) {
+    const settings = { icon: Settings, text: m.settings(), href: "/settings" };
+    const others = places.slice(ON_PHONE);
+    const entries = [
+      ...others.map(({ icon, name: text, href }) => ({ icon, text, href })),
+      settings,
+    ];
+    menu.now = { at, title: m.more_places(), entries: [entries] };
+  }
+  function showAdd({ currentTarget: at }: { currentTarget: Element }) {
+    menu.now = {
+      at,
+      title: m.add_menu(),
+      entries: [[newFolder(target), ...uploadEntries(target)]],
+    };
+  }
+  function showUpload({ currentTarget: at }: { currentTarget: Element }) {
+    menu.now = { at, title: m.upload(), entries: [uploadEntries(target)] };
+  }
 </script>
 
 <a
@@ -46,53 +135,158 @@
   {m.skip_to_content()}
 </a>
 
+{#snippet mark(Icon: typeof Folder)}
+  <span
+    class="max-tablet:rounded-full max-tablet:px-4.5 max-tablet:py-1 max-tablet:transition-colors max-tablet:group-aria-[current=page]/place:bg-selected max-tablet:group-aria-[current=page]/place:text-accent"
+  >
+    <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
+  </span>
+{/snippet}
+
 <!-- Phone: places at the bottom, and below the gesture line only their paper. Tablet: slim side bar.
      Desktop: slim or wide, as chosen. -->
-<div
-  class="flex min-h-dvh flex-col max-tablet:pb-[calc(3.5rem+1px+var(--safe-bottom))] tablet:flex-row"
->
+<div class="flex min-h-dvh flex-col max-tablet:pb-(--places) tablet:flex-row">
   <nav
     aria-label={m.places()}
     data-wide={wide}
-    class="group z-5 flex border-line bg-paper px-2 text-mute transition-[width] max-tablet:fixed max-tablet:inset-x-0 max-tablet:bottom-[calc(env(safe-area-inset-bottom,0px)-var(--safe-bottom))] max-tablet:border-t max-tablet:pb-(--safe-bottom) tablet:sticky tablet:top-0 tablet:h-dvh tablet:w-26 tablet:flex-col tablet:gap-1 tablet:bg-bar tablet:py-5 tablet:text-bar-ink desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
+    class="group z-6 flex border-line bg-paper px-2 text-mute transition-[width] max-tablet:fixed max-tablet:inset-x-0 max-tablet:bottom-[calc(env(safe-area-inset-bottom,0px)-var(--safe-bottom))] max-tablet:border-t max-tablet:pb-(--safe-bottom) tablet:sticky tablet:top-0 tablet:h-dvh tablet:w-26 tablet:shrink-0 tablet:flex-col tablet:gap-1 tablet:overflow-y-auto tablet:bg-bar tablet:py-5 tablet:text-bar-ink tablet:[scrollbar-width:none] desktop:data-[wide=true]:w-60 desktop:data-[wide=true]:px-4"
   >
     <div
       class="hidden justify-center pb-5 tablet:flex desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:ps-2"
     >
       <Logo />
     </div>
-    {#each places as { href, icon: Icon, name, short } (href)}
+    {#each places as { href, icon, name, short }, index (href)}
       <a
         {href}
-        aria-current={isHere(href) ? "page" : undefined}
-        class="group/place flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-small outline-offset-[-3px] aria-[current=page]:font-semibold max-tablet:aria-[current=page]:text-ink tablet:h-15.5 tablet:flex-none tablet:gap-1 tablet:outline-bar-ink tablet:hover:bg-bar-ink/10 tablet:aria-[current=page]:bg-bar-on tablet:aria-[current=page]:text-bar-on-ink tablet:aria-[current=page]:outline-bar-on-ink desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body"
+        aria-current={here === href ? "page" : undefined}
+        class={["place group/place", index >= ON_PHONE && "max-tablet:hidden"]}
       >
-        <span
-          class="max-tablet:rounded-full max-tablet:px-4.5 max-tablet:py-1 max-tablet:transition-colors max-tablet:group-aria-[current=page]/place:bg-selected max-tablet:group-aria-[current=page]/place:text-accent"
-        >
-          <Icon size={21} strokeWidth={1.75} aria-hidden="true" />
-        </span>
+        {@render mark(icon)}
         <span class="desktop:group-data-[wide=true]:hidden">{short}</span>
-        <span class="hidden desktop:group-data-[wide=true]:inline">{name}</span>
+        <span class="hidden truncate desktop:group-data-[wide=true]:inline">{name}</span>
       </a>
     {/each}
+    <button
+      type="button"
+      aria-haspopup="menu"
+      aria-current={
+        places.findIndex(({ href }) => href === here) >= ON_PHONE || isHere("/settings")
+          ? "page"
+          : undefined
+      }
+      onclick={showMore}
+      class="place group/place tablet:hidden"
+    >
+      {@render mark(Ellipsis)}
+      {m.more_places()}
+    </button>
+
+    <div class="mt-auto hidden pt-4 tablet:block">
+      {#if mine}
+        <div class="hidden px-3 pb-3 text-small desktop:group-data-[wide=true]:block">
+          {#if mine.limitBytes}
+            <div class="mb-2 h-1.5 overflow-hidden rounded-full bg-bar-ink/25">
+              <div
+                class="h-full bg-gold"
+                style:width="{Math.min((mine.usedBytes / mine.limitBytes) * 100, 100)}%"
+              ></div>
+            </div>
+          {/if}
+          {used}
+        </div>
+      {/if}
+      <a
+        href="/settings"
+        aria-label={m.settings()}
+        title={m.settings()}
+        aria-current={isHere("/settings") ? "page" : undefined}
+        class="flex min-h-14 items-center justify-center gap-3 rounded-control outline-offset-[-3px] outline-bar-ink hover:bg-bar-ink/10 aria-[current=page]:bg-bar-on aria-[current=page]:text-bar-on-ink aria-[current=page]:outline-bar-on-ink desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:px-3"
+      >
+        <Badge name={(me ?? data.me).name} />
+        <span class="hidden min-w-0 truncate font-medium desktop:group-data-[wide=true]:block">
+          <bdi>{(me ?? data.me).name}</bdi>
+        </span>
+      </a>
+    </div>
   </nav>
 
   <div class="flex min-w-0 flex-1 flex-col">
-    <div class="hidden h-19 items-center px-8 desktop:flex">
+    <div class="sticky top-0 z-5 hidden h-(--bar) items-center gap-2 bg-paper px-8 tablet:flex">
       <button
-        class="grid size-11.5 place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected"
+        class="hidden size-11.5 shrink-0 place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected desktop:grid"
         aria-label={wide ? m.side_bar_slim() : m.side_bar_wide()}
         aria-expanded={wide}
         onclick={() => (choices.sideBar = wide ? "slim" : "wide")}
       >
         <PanelLeft size={20} strokeWidth={1.75} aria-hidden="true" class="rtl:-scale-x-100" />
       </button>
+      <div class="flex max-w-125 flex-1"><SearchField /></div>
+      {#if isAboutFiles}
+        <div class="ms-auto flex shrink-0 gap-2" title={mayAdd ? undefined : m.view_only()}>
+          <Button
+            disabled={!mayAdd}
+            aria-label={m.new_folder()}
+            onclick={() => (adding.folderIn = target)}
+          >
+            <FolderPlus size={19} strokeWidth={1.75} aria-hidden="true" />
+            <span class="max-desktop:hidden">{m.new_folder()}</span>
+          </Button>
+          <Button look="main" disabled={!mayAdd} aria-haspopup="menu" onclick={showUpload}>
+            <Upload size={19} strokeWidth={1.75} aria-hidden="true" />
+            {m.upload()}
+          </Button>
+        </div>
+      {/if}
     </div>
-    <main id="content" tabindex="-1" class="flex-1 px-4 py-6 outline-none tablet:px-8 desktop:pt-3">
+    <main
+      id="content"
+      tabindex="-1"
+      class={[
+        "flex-1 px-4 py-6 outline-none tablet:px-8 tablet:pt-3",
+        isAboutFiles && "max-tablet:pb-24", // so the last line is not below the add button
+      ]}
+    >
       {@render children()}
+      {#if menu.now}
+        {#key menu.now}<Menu {...menu.now} />{/key}
+      {/if}
     </main>
+
+    <!-- What stays at the bottom while the page scrolls. -->
+    <div class="sticky bottom-(--places) z-5">
+      <div class="absolute inset-x-0 bottom-full">
+        <div class="relative">
+          <Notice />
+          {#if live.isOffline}
+            <p
+              role="status"
+              class="absolute inset-x-4 bottom-4 mx-auto flex w-fit max-tablet:bottom-22 items-center gap-2.5 rounded-control bg-ink px-4 py-3 text-paper shadow-float transition-opacity starting:opacity-0"
+            >
+              <CloudOff size={19} strokeWidth={1.75} class="shrink-0" aria-hidden="true" />
+              {m.offline()}
+            </p>
+          {/if}
+          {#if isAboutFiles && mayAdd}
+            <button
+              type="button"
+              aria-label={m.add_menu()}
+              aria-haspopup="menu"
+              onclick={showAdd}
+              class="absolute end-4 bottom-4 grid size-[60px] place-items-center rounded-add bg-gold text-gold-ink shadow-float outline-ink tablet:hidden"
+            >
+              <Plus size={26} strokeWidth={2} aria-hidden="true" />
+            </button>
+          {/if}
+        </div>
+      </div>
+      <UploadLine />
+    </div>
   </div>
 </div>
 
+<DropZone folder={isAboutFiles && mayAdd ? target : undefined} name={nameOfTarget} />
+{#if adding.folderIn}
+  <NewFolder at={adding.folderIn} onclose={() => (adding.folderIn = undefined)} />
+{/if}
 {#if prove}<Prove done={prove} {...start.data ?? data} />{/if}

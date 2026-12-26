@@ -1,0 +1,152 @@
+import {
+  experimental_streamedQuery as streamedQuery,
+  type FetchQueryOptions,
+  type QueryState,
+} from "@tanstack/svelte-query";
+import {
+  type Drive,
+  type Found,
+  type Item,
+  type Listing,
+  openFolder,
+  show,
+  type Trash,
+  visitFolder,
+} from "#lib/api/index.ts";
+import { page } from "$app/state";
+import { client } from "#lib/client.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { beginAt } from "./live.svelte.ts";
+
+/** The first screen comes alone, so it is there quickly. first.js asks for exactly the same. */
+const FIRST = 200;
+const MORE = 1000;
+
+type Part = { items: { id: string }[]; next?: string | null };
+type Which = { after?: string; most: number };
+
+/** Something in this part can be here already, because it was changed a moment ago. */
+export function join<T extends Part>(known: T, part: T): T {
+  if (!known.items.length) return part;
+  const ids = new Set(part.items.map(({ id }) => id));
+  return { ...part, items: [...known.items.filter(({ id }) => !ids.has(id)), ...part.items] };
+}
+
+/** A long list, part for part. While `next` is there, more is on its way. */
+const inParts = <T extends Part>(
+  ask: (which: Which, options: { signal: AbortSignal }) => Promise<T>,
+) => ({
+  queryFn: streamedQuery({
+    async *streamFn({ signal }) {
+      let after: string | undefined;
+      do {
+        const part = await ask({ after, most: after ? MORE : FIRST }, { signal });
+        yield part;
+        after = part.next ?? undefined;
+      } while (after);
+    },
+    reducer: join<T>,
+    initialValue: { items: [] as T["items"] } as T,
+    refetchMode: "replace",
+  }),
+  // Comparing 10,000 files with the last answer costs more than drawing the few on the screen.
+  structuralSharing: false as const,
+});
+
+async function openAndFollow(id: string, ...rest: [Which, RequestInit]): Promise<Listing> {
+  const folder = await openFolder(id, ...rest);
+  beginAt(folder.changes);
+  return folder;
+}
+
+/**
+ * Changes come by themselves, see live.svelte.ts. So a folder that we know stays good for a while.
+ * With the ID of a public link it is what a visitor sees.
+ */
+export const folderOf = (id: string, link?: string) =>
+  ({
+    queryKey: ["folder", id, link] as readonly unknown[],
+    ...inParts<Listing>((...which) =>
+      link ? visitFolder(link, id, ...which) : openAndFollow(id, ...which),
+    ),
+    staleTime: 60_000,
+  }) satisfies FetchQueryOptions<Listing>;
+
+/** The recycle bin of a drive. */
+export const trashOf = (drive: string) =>
+  ({
+    queryKey: ["trash", drive] as readonly unknown[],
+    ...inParts<Trash>((...which) => show(drive, ...which)),
+  }) satisfies FetchQueryOptions<Trash>;
+
+/** What the virus scanner says comes a moment after the file. Nobody tells us, so we look again. */
+export const again = (query: { state: { data?: unknown } }) => {
+  const known = query.state.data as Listing | undefined;
+  const waits = known?.items.some(({ isFolder, scan }) => !isFolder && !scan);
+  return page.data.scansFiles && waits ? 5000 : false;
+};
+
+const folders = () => client.getQueryCache().findAll({ queryKey: ["folder"] });
+const listing = ({ state }: { state: QueryState }) => state.data as Listing | undefined;
+
+/** Lists of files that are no folder. Which lines belong to them, only the server knows. */
+export const isList = ([key]: readonly unknown[]) =>
+  typeof key === "string" && /^\/api\/(shared|starred|recent|links|search)$/.test(key);
+
+/** Something changed. Every folder that we know gets these lines as they are now, and no others. */
+export function patch(changed: Iterable<string>, items: Found[]) {
+  const ids = new Set(changed);
+  client.setQueriesData<Found[]>({ predicate: ({ queryKey }) => isList(queryKey) }, (known) =>
+    known?.flatMap((line) =>
+      ids.has(line.id) ? (items.find(({ id }) => id === line.id) ?? []) : line,
+    ),
+  );
+  for (const query of folders()) {
+    const known = listing(query);
+    if (!known) continue;
+    const here = items.filter(({ folder }) => folder?.id === query.queryKey[1]);
+    const others = known.items.filter(({ id }) => !ids.has(id));
+    const isAbove = known.way.some(({ id }) => ids.has(id));
+    if (here.length || others.length < known.items.length)
+      client.setQueryData(query.queryKey, { ...known, items: [...others, ...here] });
+    // An answer that is on its way can be older than this change.
+    if (isAbove || query.state.fetchStatus === "fetching")
+      void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
+  }
+}
+
+/** What we know about a folder before the server answers: somebody just saw it in a list. */
+export function guess(id: string): Pick<Listing, "way"> | undefined {
+  for (const query of folders()) {
+    const known = listing(query);
+    const item = known?.items.find((one) => one.id === id);
+    if (known && item) return { way: [...known.way, { id, name: item.name }] };
+  }
+}
+
+/** One of the folders above, as a link. */
+export interface Crumb {
+  href: string;
+  name: string;
+  /** Its ID, if something can be put into it. */
+  folder?: string;
+}
+
+/** The top folder of a drive has no name of its own. */
+export const nameOfTop = (id: string, drives: Drive[] = []) =>
+  drives.find(({ folder, isMine }) => folder === id && !isMine)?.name ?? m.my_files();
+
+export type Sort = "name" | "changedAt" | "bytes";
+const names = new Intl.Collator(undefined, { numeric: true });
+
+/** Folders first, always. They come sorted by name from the server. */
+export function sorted<T extends Item>(items: T[], by: Sort, down: boolean): T[] {
+  const byName = (a: T, b: T) => names.compare(a.name, b.name);
+  const order = {
+    name: byName,
+    changedAt: (a: T, b: T) => Date.parse(a.changedAt) - Date.parse(b.changedAt) || byName(a, b),
+    bytes: (a: T, b: T) => a.bytes - b.bytes || byName(a, b),
+  }[by];
+  const all = items.toSorted(down ? (a, b) => order(b, a) : order);
+  return [...all.filter((item) => item.isFolder), ...all.filter((item) => !item.isFolder)];
+}

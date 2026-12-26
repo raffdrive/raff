@@ -28,6 +28,16 @@ export const person = {
   password: "correct horse battery",
 };
 
+/** Presses one of the places. On a phone some of them are behind "More". */
+export async function goTo(page: Page, name: string) {
+  const places = page.getByRole("navigation", { name: "Places" });
+  await places.waitFor();
+  const link = places.getByRole("link", { name, exact: true });
+  if (await link.isVisible()) return link.click();
+  await places.getByRole("button", { name: "More" }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
 /** Something went wrong, and the screen says so. */
 export async function expectTrouble(page: Page, text: string) {
   await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
@@ -80,6 +90,64 @@ export async function newPerson(browser: Browser, { isAdmin = false } = {}) {
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
   return { page, email };
+}
+
+/** Puts files into a folder, or into "My files", without the website. */
+export async function putFiles(
+  page: Page,
+  files: Record<string, string | Buffer<ArrayBuffer>>,
+  at?: string,
+) {
+  const form = new FormData();
+  const about = Object.keys(files).map((path) => ({ path, ifExists: "newVersion" }));
+  form.append("files", JSON.stringify(about));
+  for (const content of Object.values(files)) form.append("file", new Blob([content]), "file");
+  const start = await (await page.request.get("/api/start")).json();
+  const answer = await page.request.post(`/api/folders/${at ?? start.me.folder}/files`, {
+    multipart: form,
+  });
+  expect(answer.ok(), await answer.text()).toBe(true);
+}
+
+/** Picks files or one whole folder, like somebody with a mouse or a finger. */
+export async function upload(
+  page: Page,
+  what: "Upload files" | "Upload folder",
+  files: string | string[],
+) {
+  // The phone has one gold button for everything that can be added.
+  await page.getByRole("button", { name: /^(Upload|Add)$/ }).click();
+  const asked = page.waitForEvent("filechooser");
+  await page.getByRole("menuitem", { name: what }).click();
+  await (await asked).setFiles(files);
+}
+
+/** How much of it is done, from 0 to 100. */
+export const progress = (page: Page) => async () => {
+  const bar = page.getByRole("progressbar", { name: "Upload" });
+  return Number(await bar.getAttribute("aria-valuenow"));
+};
+
+/** The line of a file or folder, in a list or as a tile. */
+export const line = (page: Page, name: string) =>
+  page.getByRole("row").filter({ has: page.getByRole("link", { name, exact: true }) });
+
+/** Everything somebody can do with a file is behind the three dots. */
+export async function choose(page: Page, name: string, what: string) {
+  await line(page, name)
+    .getByRole("button", { name: `More options for ${name}` })
+    .click();
+  await page.getByRole("menuitem", { name: what, exact: true }).click();
+}
+
+/** Shares this file or folder with somebody, or with a group. */
+export async function share(page: Page, name: string, who: string, level?: string) {
+  await choose(page, name, "Share");
+  const dialog = page.getByRole("dialog");
+  if (level) await dialog.getByLabel("What they can do", { exact: true }).selectOption(level);
+  await dialog.getByLabel("Add people or groups").fill(who);
+  await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
+  await expect(dialog.getByLabel("Add people or groups")).toHaveValue("");
 }
 
 /** What an authenticator app shows. Written after RFC 6238. `later` counts half minutes. */

@@ -1,10 +1,33 @@
 <script lang="ts">
+  import Search from "@lucide/svelte/icons/search";
+  import Folder from "#lib/files/Folder.svelte";
+  import QuickAccess from "#lib/files/QuickAccess.svelte";
   import { m } from "#lib/paraglide/messages.js";
-  import Title from "#lib/ui/Title.svelte";
+  import Badge from "#lib/ui/Badge.svelte";
+
+  let { data } = $props();
 </script>
 
-<Title text={m.my_files()} />
-<div class="grid min-h-[50dvh] place-content-center text-center">
-  <h2 class="text-subtitle font-semibold">{m.no_files_title()}</h2>
-  <p class="mt-2 max-w-[44ch] text-balance text-mute">{m.no_files_text()}</p>
-</div>
+<Folder id={data.me.folder}>
+  {#snippet button()}
+    <a
+      href="/settings"
+      aria-label={m.settings()}
+      class="grid size-11.5 shrink-0 place-items-center rounded-control outline-bar-ink tablet:hidden"
+    >
+      <Badge name={data.me.name} />
+    </a>
+  {/snippet}
+  {#snippet below()}
+    <a
+      href="/search"
+      class="-mx-4 -mt-6 mb-4 block bg-bar px-4 pt-0.5 pb-4 outline-offset-[-3px] outline-bar-ink tablet:hidden"
+    >
+      <span class="flex h-12 items-center gap-3 rounded-control bg-paper px-3.5 text-mute">
+        <Search size={20} strokeWidth={1.75} aria-hidden="true" />
+        {m.search()}
+      </span>
+    </a>
+    <QuickAccess />
+  {/snippet}
+</Folder>

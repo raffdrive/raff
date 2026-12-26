@@ -1,0 +1,91 @@
+import Download from "@lucide/svelte/icons/download";
+import Eye from "@lucide/svelte/icons/eye";
+import FolderInput from "@lucide/svelte/icons/folder-input";
+import FolderOpen from "@lucide/svelte/icons/folder-open";
+import History from "@lucide/svelte/icons/history";
+import Info from "@lucide/svelte/icons/info";
+import Pencil from "@lucide/svelte/icons/pencil";
+import Star from "@lucide/svelte/icons/star";
+import StarOff from "@lucide/svelte/icons/star-off";
+import Trash from "@lucide/svelte/icons/trash-2";
+import Users from "@lucide/svelte/icons/users";
+import { Level } from "#lib/api/index.ts";
+import type { Entry } from "#lib/menu.svelte.ts";
+import { m } from "#lib/paraglide/messages.js";
+import { type At, download, type Line, remove, setStar, type Source } from "./actions.ts";
+
+export type Question = "rename" | "move" | "share" | "versions" | "details";
+
+const levels = Object.values(Level);
+export const may = (is: Level | undefined, wanted: Level) =>
+  !!is && levels.indexOf(is) >= levels.indexOf(wanted);
+
+/** Where files are shown, and what somebody may do there. */
+export interface Place {
+  at: At;
+  /** For lines that do not say it themselves. */
+  level?: Level;
+  source: Source;
+  /** Somebody with a public link only looks and downloads. */
+  isVisitor: boolean;
+  /** Where its name leads. */
+  hrefOf: (item: Line) => string;
+  /** The name of the folder it is in, in a list where that is not the open one. */
+  homeOf: (item: Line) => string | undefined;
+  open: (item: Line) => void;
+  ask: (question: Question, items: Line[]) => void;
+}
+
+const when = (condition: boolean, ...entries: Entry[]) => (condition ? entries : []);
+
+/** Everything that can be done with one file or with several. */
+export function entriesFor(items: Line[], place: Place): Entry[][] {
+  const [item] = items;
+  if (!item) return [];
+  const { at, source, ask, open } = place;
+  const isOne = items.length === 1;
+  const all = (level: Level) => items.every((one) => may(one.level ?? place.level, level));
+  const isStarred = items.every((one) => one.isStarred);
+  const own = !place.isVisitor;
+  const question = (what: Question) => () => ask(what, items);
+  return [
+    [
+      ...when(isOne, {
+        icon: item.isFolder ? FolderOpen : Eye,
+        text: m.open(),
+        run: () => open(item),
+      }),
+      ...when(own && isOne && all("manage"), {
+        icon: Users,
+        text: m.share(),
+        run: question("share"),
+      }),
+      { icon: Download, text: m.download(), run: () => download(items, source) },
+    ],
+    [
+      ...when(own && isOne && all("edit"), {
+        icon: Pencil,
+        text: m.rename(),
+        run: question("rename"),
+      }),
+      ...when(own && all("edit"), { icon: FolderInput, text: m.move(), run: question("move") }),
+      ...when(own, {
+        icon: isStarred ? StarOff : Star,
+        text: isStarred ? m.unstar() : m.star(),
+        run: () => void setStar(items, !isStarred, at),
+      }),
+      ...when(own && isOne && !item.isFolder, {
+        icon: History,
+        text: m.versions(),
+        run: question("versions"),
+      }),
+      ...when(isOne, { icon: Info, text: m.details(), run: question("details") }),
+    ],
+    when(own && all("edit"), {
+      icon: Trash,
+      text: m.remove_file(),
+      isDanger: true,
+      run: () => void remove(items, at),
+    }),
+  ];
+}

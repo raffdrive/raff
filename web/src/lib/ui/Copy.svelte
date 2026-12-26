@@ -2,6 +2,7 @@
   import Check from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
   import { m } from "#lib/paraglide/messages.js";
+  import IconButton from "./IconButton.svelte";
 
   let { text, label }: { text: string; label: string } = $props();
 
@@ -29,16 +30,9 @@
   >
     {text}
   </code>
-  <button
-    type="button"
-    class="grid size-11.5 shrink-0 place-items-center rounded-control text-mute hover:text-ink"
-    aria-label={copied ? m.copied() : m.copy()}
+  <IconButton
+    icon={copied ? Check : CopyIcon}
+    label={copied ? m.copied() : m.copy()}
     onclick={copy}
-  >
-    {#if copied}
-      <Check size={19} strokeWidth={1.75} />
-    {:else}
-      <CopyIcon size={19} strokeWidth={1.75} />
-    {/if}
-  </button>
+  />
 </div>

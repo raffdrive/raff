@@ -1,0 +1,81 @@
+import { whatChanged } from "#lib/api/index.ts";
+import { Refused } from "#lib/ask.ts";
+import { client } from "#lib/client.ts";
+import { isList, patch } from "./folder.ts";
+
+// What others change shows by itself. The page that somebody looks at asks every few seconds: that
+// is one small question, works behind every proxy, and tells at the same time whether we are online.
+const PAUSE = 3000;
+
+/** The last thing we know. Everything after it is new for us. */
+let place: string | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let asking: Promise<void> | undefined;
+let misses = 0;
+
+export const live = $state({ isOffline: false });
+
+/** The first folder says where to begin. */
+export function beginAt(token: string) {
+  place ??= token;
+}
+
+/** Asks right now, for example after we changed something ourselves. */
+export function askNow(): Promise<void> {
+  clearTimeout(timer);
+  // One that is on its way may have left before our change.
+  asking = (asking ?? Promise.resolve()).then(ask);
+  return asking;
+}
+
+async function ask() {
+  try {
+    let hasMore = true;
+    while (hasMore) {
+      const news = await whatChanged({ after: place });
+      place = news.next;
+      hasMore = news.hasMore;
+      if (news.startAgain) await client.invalidateQueries();
+      else if (news.changes.length) {
+        const changed = news.changes.map(({ item }) => item);
+        patch(changed, news.items);
+        askListsAgain();
+      }
+    }
+    if (live.isOffline) void client.refetchQueries({ type: "active", stale: true });
+    misses = 0;
+    live.isOffline = false;
+  } catch (error) {
+    if (error instanceof Refused && error.status === 401) location.assign("/login");
+    // One lost question happens to everybody, and nobody needs to read about it.
+    misses = error instanceof Refused ? 0 : misses + 1;
+    live.isOffline = misses > 1 || !navigator.onLine;
+  }
+  asking = undefined;
+  clearTimeout(timer);
+  if (!document.hidden) timer = setTimeout(askNow, PAUSE);
+}
+
+/** What is starred, shared, found or deleted, how full a drive is, and who may open what. */
+export function askListsAgain() {
+  const details = /^(trash|\/api\/(drives|items|files))/;
+  void client.invalidateQueries({
+    predicate: ({ queryKey }) => isList(queryKey) || details.test(String(queryKey[0])),
+  });
+}
+
+const look = () => (document.hidden ? clearTimeout(timer) : void askNow());
+
+/** Call once, in the layout of the app. */
+export function followChanges() {
+  $effect(() => {
+    look();
+    document.addEventListener("visibilitychange", look);
+    addEventListener("online", look);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", look);
+      removeEventListener("online", look);
+    };
+  });
+}

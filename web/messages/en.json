@@ -5,8 +5,6 @@
   "side_bar_wide": "Expand sidebar",
   "my_files": "My files",
   "files_short": "Files",
-  "no_files_title": "No files yet",
-  "no_files_text": "Storing files comes with the next version. Until then you can set up your account and your devices.",
   "settings": "Settings",
   "appearance": "Appearance",
   "colours": "Theme",
@@ -32,6 +30,8 @@
   "problem_server": "Something went wrong on the server. Try again in a moment.",
   "no_answer_title": "Can't reach Raff",
   "no_answer_text": "Your files are safe. The server may be restarting, or you are offline.",
+  "broken_title": "Something went wrong",
+  "broken_text": "Your files are safe. Load the page again. If it happens again, tell whoever runs Raff.",
   "try_again": "Try again",
   "not_found_title": "Page not found",
   "not_found_text": "The link may be old, or something was moved.",
@@ -164,5 +164,372 @@
   "sso_other_person": "This SSO account is connected to someone else here.",
   "problem_passkey": "No passkey was used. Try again, or log in another way.",
   "problem_passkey_known": "This device already has a passkey for Raff.",
-  "problem_not_proved": "Nothing was changed, because you did not confirm it's you."
+  "problem_not_proved": "Nothing was changed, because you did not confirm it's you.",
+  "shared": "Shared with me",
+  "shared_short": "Shared",
+  "recent": "Recent",
+  "starred": "Starred",
+  "links": "Public links",
+  "links_short": "Links",
+  "trash": "Recycle bin",
+  "trash_short": "Bin",
+  "more_places": "More",
+  "search": "Search by name",
+  "search_short": "Search",
+  "search_none": "Nothing found for “{text}”",
+  "search_hint": "Type any part of a name",
+  "used_of": "{used} of {limit} used",
+  "used_only": "{used} used",
+  "offline": "Offline. Raff goes on by itself when the connection is back.",
+  "yesterday": "Yesterday",
+  "folders": "Folders",
+  "files": "Files",
+  "place": "Location",
+  "changed": "Modified",
+  "size": "Size",
+  "sort_by": "Sort by",
+  "sort_name": "Name",
+  "sort_newest": "Newest first",
+  "sort_oldest": "Oldest first",
+  "sort_largest": "Largest first",
+  "sorted_down": "sorted downwards",
+  "sorted_up": "sorted upwards",
+  "view_tiles": "Show as tiles",
+  "view_list": "Show as list",
+  "state_virus": "Virus found",
+  "state_checking": "Checking for viruses",
+  "state_not_checked": "Not checked",
+  "state_starred": "Starred",
+  "state_public": "Public",
+  "state_shared": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Shared with one person or group",
+        "many=other": "Shared with {number} people or groups"
+      }
+    }
+  ],
+  "select": "Select {name}",
+  "selected": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} selected",
+        "many=other": "{number} selected"
+      }
+    }
+  ],
+  "unselect": "Clear selection",
+  "select_hint": "Select a file to see what it is and who can open it.",
+  "visit_select_hint": "Select a file to see more about it.",
+  "by": "by {name}",
+  "when_by": "{when} by {name}",
+  "more": "More options for {name}",
+  "open": "Open",
+  "download": "Download",
+  "rename": "Rename",
+  "move": "Move",
+  "star": "Add to starred",
+  "unstar": "Remove from starred",
+  "versions": "Versions",
+  "details": "Details",
+  "remove_file": "Move to bin",
+  "new_folder": "New folder",
+  "create": "Create",
+  "undo": "Undo",
+  "moved": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} moved to {folder}",
+        "many=other": "{number} moved to {folder}"
+      }
+    }
+  ],
+  "removed": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} moved to the bin",
+        "many=other": "{number} moved to the bin"
+      }
+    }
+  ],
+  "back_to": "Back to {name}",
+  "folders_above": "Folders above",
+  "only_you": "Only you",
+  "you": "You",
+  "you_and_others": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "You and one other",
+        "many=other": "You and {number} others"
+      }
+    }
+  ],
+  "check_clean": "Nothing found",
+  "check_virus": "Virus found",
+  "check_impossible": "Not possible, for example because it is locked or very big",
+  "check_waiting": "Not checked yet",
+  "seen_by": "Who has access",
+  "virus_check": "Virus check",
+  "versions_count": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} version",
+        "many=other": "{number} versions"
+      }
+    }
+  ],
+  "version_now": "Current version",
+  "restore": "Restore",
+  "people_of": "People of {name}",
+  "share_title": "Share {name}",
+  "share_with": "Add people or groups",
+  "share_search": "Name or email",
+  "share_level": "What they can do",
+  "share_found": "People and groups found",
+  "share_nobody": "Nobody found with this name.",
+  "share_above": "From a folder above",
+  "group": "Group",
+  "name_you": "{name} (you)",
+  "level_view": "Can view",
+  "level_edit": "Can edit",
+  "level_manage": "Can manage",
+  "level_owner": "Owner",
+  "level_of": "What {name} can do",
+  "take_access": "Remove {name}",
+  "done": "Done",
+  "public_link": "Public link",
+  "public_link_text": "Anyone with the link can view and download, without an account.",
+  "public_link_make": "Create a link",
+  "public_link_remove": "Remove link",
+  "link_over": "This link has expired.",
+  "link_password_hint": "At least 6 characters. Send it separately from the link.",
+  "link_end": "Expires",
+  "never": "Never",
+  "all_drives": "All drives",
+  "no_folders_here": "No folders in here",
+  "folder_up": "Up one folder",
+  "move_here": "Move here",
+  "move_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Move {name}",
+        "many=other": "Move {number} files"
+      }
+    }
+  ],
+  "empty_title": "This folder is empty",
+  "empty_text": "Drop files here, or use Upload.",
+  "empty_text_view": "There is nothing in it yet.",
+  "empty_shared": "Nothing shared with you yet",
+  "empty_shared_text": "What others share with you shows up here.",
+  "empty_recent": "Nothing opened yet",
+  "empty_recent_text": "The files you open show up here.",
+  "empty_starred": "Nothing starred yet",
+  "empty_starred_text": "Add a star to what you need often, and find it here.",
+  "empty_links": "No public links",
+  "empty_links_text": "Files and folders that you share with a public link show up here.",
+  "empty_trash": "The bin is empty",
+  "empty_trash_text": "What you delete stays here for {days} days.",
+  "folder_gone": "This folder is not here",
+  "folder_gone_text": "It was moved or deleted, or it is not shared with you.",
+  "file_gone": "This file is not here any more.",
+  "shared_drives": "Shared drives",
+  "quick_access": "Quick access",
+  "previous": "Previous file",
+  "next": "Next file",
+  "no_preview": "There is no preview for this kind of file.",
+  "not_checked_warning": "This file could not be checked for viruses. Only open it if you trust who sent it.",
+  "virus_text": "A virus was found in this file, so it stays closed. You can delete it.",
+  "pdf_page": "Page {number} of {count}",
+  "text_more": "This is only the beginning. Download the file to see all of it.",
+  "trash_text": "Things here are deleted forever after {days} days.",
+  "trash_of": "Bin of",
+  "trash_empty": "Empty bin",
+  "trash_empty_title": "Empty the bin?",
+  "trash_empty_text": "Everything in it is deleted forever. Nobody can bring it back.",
+  "delete": "Delete forever",
+  "delete_title": "Delete {name} forever?",
+  "delete_text": "Nobody can bring it back.",
+  "deleted_at": "Deleted",
+  "deleted_when": "Deleted {when}",
+  "deleted_when_by": "Deleted {when} by {name}",
+  "restored": "{name} is back in its folder",
+  "upload": "Upload",
+  "upload_files": "Upload files",
+  "upload_folder": "Upload folder",
+  "add_menu": "Add",
+  "view_only": "You can only view this folder",
+  "drop_here": "Drop to upload to {folder}",
+  "upload_reading": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Looking through {number} file",
+        "many=other": "Looking through {number} files"
+      }
+    }
+  ],
+  "upload_now": [
+    {
+      "declarations": [
+        "input done",
+        "input all",
+        "local a = done: number",
+        "local b = all: number"
+      ],
+      "match": {
+        "done=*": "{a} of {b} uploaded"
+      }
+    }
+  ],
+  "upload_done": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} file uploaded",
+        "many=other": "{number} files uploaded"
+      }
+    }
+  ],
+  "upload_nothing": "Everything was there already",
+  "upload_same": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} was there already",
+        "many=other": "{number} were there already"
+      }
+    }
+  ],
+  "upload_failed": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} file could not be uploaded",
+        "many=other": "{number} files could not be uploaded"
+      }
+    }
+  ],
+  "upload_offline": "Offline",
+  "upload_paused": "Paused",
+  "upload_left": "{time} left",
+  "upload_pause": "Pause upload",
+  "upload_go_on": "Continue upload",
+  "upload_stop": "Cancel upload",
+  "upload_stop_title": "Cancel the upload?",
+  "upload_stop_text": "What is uploaded already stays.",
+  "upload_keep": "Keep uploading",
+  "taken_title": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} file has the same name",
+        "many=other": "{number} files have the same name"
+      }
+    }
+  ],
+  "taken_text": "What should happen with them?",
+  "taken_new_version": "Save as a new version",
+  "taken_new_version_hint": "The old version can be restored.",
+  "taken_both": "Keep both",
+  "taken_both_hint": "The new file gets a number after its name.",
+  "taken_skip": "Skip them",
+  "taken_skip_hint": "What is there stays as it is.",
+  "upload_no_room": "There is no room left.",
+  "visit_title": "Shared files",
+  "visit_from": "Shared by {name}",
+  "visit_password": "This link has a password",
+  "visit_open": "Open",
+  "visit_all": "Download all",
+  "visit_from_size": "{size}, shared by {name}",
+  "visit_missing": "This link is not complete. Copy all of it, also what comes after the “#”.",
+  "visit_gone": "This link does not work",
+  "visit_gone_text": "It has expired or was removed. Ask whoever sent it for a new one.",
+  "drives_text": "For files that belong to a team instead of one person.",
+  "drives_short": "Drives",
+  "drive_add": "New shared drive",
+  "drive_none": "No shared drives yet",
+  "drive_more": "These are the first 100. Search to find others.",
+  "drive_people": "People",
+  "drive_limit": "Storage limit in GB",
+  "drive_limit_hint": "Leave empty to use the limit for everyone.",
+  "drive_remove": "Delete drive",
+  "drive_remove_title": "Delete {name}?",
+  "drive_remove_text": "Only an empty drive can be deleted. What is in its bin is deleted forever.",
+  "drive_search": "Search drives and people",
+  "storage": "Storage",
+  "storage_limit": "Limit per drive",
+  "storage_limit_none": "No limit",
+  "storage_limit_text": "Counts for every personal and shared drive without a limit of its own.",
+  "storage_limit_gb": "Limit in GB",
+  "storage_limit_hint": "Leave empty for no limit.",
+  "groups": "Groups",
+  "groups_text": "Share with many people at once.",
+  "group_add": "New group",
+  "group_none": "No groups yet",
+  "group_people": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} person",
+        "many=other": "{number} people"
+      }
+    }
+  ],
+  "group_rename": "Rename group",
+  "group_remove": "Delete group",
+  "group_remove_title": "Delete {name}?",
+  "group_remove_text": "What was shared with this group closes for its people.",
+  "group_empty": "Nobody is in this group yet.",
+  "group_more": "These are the first 100. Type a name to find others.",
+  "group_members": "Add people",
+  "holds": "Legal hold",
+  "holds_text": "What is on hold is never deleted for good, with everything in it and all its versions.",
+  "hold_none": "Nothing is on hold.",
+  "hold_add": "Put on hold",
+  "hold_add_text": "People use the bin as always, but nothing in {name} is deleted for good.",
+  "hold_reason": "Reason",
+  "hold_of": "{name} of {drive}",
+  "hold_by": "{reason} · {day} by {name}",
+  "hold_since": "{reason} · {day}",
+  "hold_remove": "Release",
+  "hold_remove_title": "Release {name}?",
+  "hold_remove_text": "It can be deleted for good again. What is in the bin for too long already goes soon.",
+  "upload_unreadable": "This file was moved, changed or deleted on this device. Choose it again."
 }

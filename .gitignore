@@ -6,6 +6,7 @@ node_modules/
 web/build/
 web/src/lib/paraglide/
 web/src/lib/api/
+web/static/pdf/
 web/project.inlang/cache/
 web/test-results/
 /AGENTS.local.md

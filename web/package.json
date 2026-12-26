@@ -6,11 +6,16 @@
     "#lib/*": "./src/lib/*"
   },
   "scripts": {
-    "dev": "orval && vite dev",
-    "build": "orval && vite build",
+    "dev": "bun run made && vite dev",
+    "build": "bun run made && vite build",
+    "made": "orval && mkdir -p static/pdf && cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/iccs node_modules/pdfjs-dist/standard_fonts node_modules/pdfjs-dist/wasm static/pdf",
     "format": "oxfmt",
     "lint": "oxlint --deny-warnings",
     "types": "svelte-kit sync && svelte-check --fail-on-warnings"
+  },
+  "dependencies": {
+    "pdfjs-dist": "6.5.438",
+    "tus-js-client": "4.3.1"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

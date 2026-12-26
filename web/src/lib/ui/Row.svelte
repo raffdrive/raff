@@ -31,7 +31,7 @@
       {#if text}<p class="text-mute wrap-anywhere">{text}</p>{/if}
     </div>
     <!-- The words of its button end where the lines end. -->
-    {#if children}<div class="-me-3 flex">{@render children()}</div>{/if}
+    {#if children}<div class="-me-3 flex max-w-full flex-wrap">{@render children()}</div>{/if}
   </div>
   <Trouble {error} />
 </li>

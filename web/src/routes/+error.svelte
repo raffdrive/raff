@@ -4,16 +4,21 @@
   import Button from "#lib/ui/Button.svelte";
 
   const missing = $derived(page.status === 404);
+  const [title, text] = $derived.by(() => {
+    if (missing) return [m.not_found_title(), m.not_found_text()];
+    if (page.error?.message === "broken") return [m.broken_title(), m.broken_text()];
+    return [m.no_answer_title(), m.no_answer_text()];
+  });
 </script>
 
 <svelte:head>
-  <title>{missing ? m.not_found_title() : m.no_answer_title()} – Raff</title>
+  <title>{title} – Raff</title>
 </svelte:head>
 
 <main class="grid min-h-dvh place-content-center justify-items-center px-4 text-center">
-  <h1 class="text-title font-semibold">{missing ? m.not_found_title() : m.no_answer_title()}</h1>
+  <h1 class="text-title font-semibold">{title}</h1>
   <p class="mt-2 mb-6 max-w-[44ch] text-balance text-mute">
-    {missing ? m.not_found_text() : m.no_answer_text()}
+    {text}
   </p>
   {#if missing}
     <a

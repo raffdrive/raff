@@ -1,0 +1,166 @@
+<script lang="ts">
+  import CircleAlert from "@lucide/svelte/icons/circle-alert";
+  import Pause from "@lucide/svelte/icons/pause";
+  import Play from "@lucide/svelte/icons/play";
+  import X from "@lucide/svelte/icons/x";
+  import { m } from "#lib/paraglide/messages.js";
+  import Button from "#lib/ui/Button.svelte";
+  import Confirm from "#lib/ui/Confirm.svelte";
+  import Dialog from "#lib/ui/Dialog.svelte";
+  import IconButton from "#lib/ui/IconButton.svelte";
+  import { roughly } from "#lib/when.ts";
+  import { uploads } from "./uploads.svelte.ts";
+
+  let isStopping = $state(false);
+  let showsFailed = $state(false);
+
+  const failed = $derived(uploads.failed.length);
+  const text = $derived.by(() => {
+    const { all, done, same, isOver, isReading } = uploads;
+    if (isReading) return m.upload_reading({ count: all });
+    if (!isOver) return m.upload_now({ done, all });
+    if (same && same === done && !failed) return m.upload_nothing();
+    return m.upload_done({ count: done - same });
+  });
+  const more = $derived.by(() => {
+    const { isPaused, isWaiting, secondsLeft, isOver, same } = uploads;
+    if (isOver) return same && same < uploads.done ? m.upload_same({ count: same }) : "";
+    if (isPaused) return m.upload_paused();
+    if (isWaiting) return m.upload_offline();
+    return secondsLeft === undefined ? "" : m.upload_left({ time: roughly(secondsLeft) });
+  });
+
+  // Nothing to do and nothing to read any more: it goes away by itself.
+  $effect(() => {
+    if (!uploads.isOver || failed) return;
+    const time = setTimeout(() => uploads.clear(), 6000);
+    return () => clearTimeout(time);
+  });
+
+  // One row of tiles, as many as there is room for.
+  let width = $state(0);
+  const count = $derived(Math.max(1, Math.floor((width + 3) / 13)));
+  const filled = $derived(uploads.isOver ? count : Math.floor(uploads.part * count));
+
+  function close() {
+    if (uploads.isOver) uploads.clear();
+    else isStopping = true;
+  }
+</script>
+
+<!-- Closing the page would stop it. The browser asks with its own words. -->
+<svelte:window onbeforeunload={(event) => uploads.isBusy && event.preventDefault()} />
+
+{#if uploads.all}
+  <section
+    aria-label={m.upload()}
+    class="border-t border-line bg-paper px-4 pt-1 pb-3.5 transition-opacity tablet:px-8 starting:opacity-0"
+  >
+    <div class="flex min-h-11 items-center gap-x-1">
+      <p class="min-w-0 flex-1 truncate font-semibold" role={uploads.isOver ? "status" : undefined}>
+        {text}
+      </p>
+      {#if failed}
+        <Button look="plainDanger" onclick={() => (showsFailed = true)}>
+          <CircleAlert size={18} strokeWidth={1.75} aria-hidden="true" />
+          <span class="max-tablet:sr-only">{m.upload_failed({ count: failed })}</span>
+          <span class="tablet:hidden" aria-hidden="true">{failed}</span>
+        </Button>
+      {/if}
+      <p class="min-w-0 truncate px-1 text-mute">{more}</p>
+      <span class="-me-3 flex shrink-0">
+        {#if !uploads.isOver}
+          <IconButton
+            icon={uploads.isPaused ? Play : Pause}
+            label={uploads.isPaused ? m.upload_go_on() : m.upload_pause()}
+            onclick={() => (uploads.isPaused ? uploads.goOn() : uploads.pause())}
+          />
+        {/if}
+        <IconButton icon={X} label={uploads.isOver ? m.close() : m.upload_stop()} onclick={close} />
+      </span>
+    </div>
+    <div
+      bind:clientWidth={width}
+      role="progressbar"
+      aria-label={m.upload()}
+      aria-valuenow={Math.floor(uploads.part * 100)}
+      aria-valuetext={text}
+      class="flex h-2.5 gap-0.75 overflow-hidden"
+    >
+      {#each { length: count }, index}
+        <span
+          class={[
+            "size-2.5 shrink-0 rounded-progress transition-colors",
+            index >= filled ? "bg-track" : index % 3 === 2 ? "bg-second" : "bg-accent",
+          ]}
+        ></span>
+      {/each}
+    </div>
+  </section>
+{/if}
+
+{#if isStopping && !uploads.isOver}
+  <Confirm
+    title={m.upload_stop_title()}
+    text={m.upload_stop_text()}
+    yes={m.upload_stop()}
+    no={m.upload_keep()}
+    onyes={() => {
+      isStopping = false;
+      uploads.cancel();
+    }}
+    onclose={() => (isStopping = false)}
+  />
+{/if}
+
+{#if uploads.question}
+  {const { count, answer } = $derived(uploads.question)}
+  <Dialog title={m.taken_title({ count })} onclose={() => answer("skip")}>
+    <p class="-mt-2 mb-3 text-mute">{m.taken_text()}</p>
+    <div class="-mx-3 grid">
+      {#each
+        [
+          { how: "newVersion", name: m.taken_new_version(), text: m.taken_new_version_hint() },
+          { how: "keepBoth", name: m.taken_both(), text: m.taken_both_hint() },
+          { how: "skip", name: m.taken_skip(), text: m.taken_skip_hint() },
+        ] as const as { how, name, text } (how)
+      }
+        <button
+          type="button"
+          onclick={() => answer(how)}
+          class="rounded-control px-3 py-2.5 text-start hover:bg-soft"
+        >
+          <span class="block font-semibold text-accent">{name}</span>
+          <span class="block text-mute">{text}</span>
+        </button>
+      {/each}
+    </div>
+  </Dialog>
+{/if}
+
+{#if showsFailed && failed}
+  <Dialog title={m.upload_failed({ count: failed })} onclose={() => (showsFailed = false)}>
+    <ul class="mb-5 grid max-h-72 gap-3 overflow-y-auto overscroll-contain">
+      {#each uploads.failed.slice(0, 200) as { path, why } (path)}
+        <li>
+          <bdi class="font-medium wrap-anywhere">{path}</bdi>
+          <p class="text-mute">{why}</p>
+        </li>
+      {/each}
+    </ul>
+    <div class="flex flex-wrap gap-3 *:flex-1">
+      <Button onclick={() => (showsFailed = false)}>{m.close()}</Button>
+      {#if uploads.failed.some(({ upload }) => upload)}
+        <Button
+          look="main"
+          onclick={() => {
+            showsFailed = false;
+            uploads.tryAgain();
+          }}
+        >
+          {m.try_again()}
+        </Button>
+      {/if}
+    </div>
+  </Dialog>
+{/if}

@@ -24,8 +24,11 @@ export const client: QueryClient = new QueryClient({
   queryCache: new QueryCache({ onError: goToLogin }),
   mutationCache: new MutationCache({
     onError: goToLogin,
-    // After every change, whatever is on the screen is asked again.
-    onSuccess: () => Promise.all([client.invalidateQueries(), askAhead({ ...who, staleTime: 0 })]),
+    // After every change, whatever is on the screen is asked again. Files do that by themselves.
+    onSuccess: (_answer, _sent, _before, { meta }) =>
+      meta?.isAboutFiles
+        ? undefined
+        : Promise.all([client.invalidateQueries(), askAhead({ ...who, staleTime: 0 })]),
   }),
   defaultOptions: {
     queries: {

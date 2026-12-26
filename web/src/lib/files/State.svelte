@@ -1,0 +1,47 @@
+<script lang="ts">
+  import Bug from "@lucide/svelte/icons/bug";
+  import Link from "@lucide/svelte/icons/link";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
+  import Star from "@lucide/svelte/icons/star";
+  import Users from "@lucide/svelte/icons/users";
+  import { page } from "$app/state";
+  import type { Item } from "#lib/api/index.ts";
+  import { m } from "#lib/paraglide/messages.js";
+
+  let {
+    item,
+    isShort = false,
+  }: {
+    item: Item;
+    /** There is only room for the icons. */
+    isShort?: boolean;
+  } = $props();
+
+  const checks = $derived(page.data.scansFiles && !item.isFolder && !item.scan);
+</script>
+
+{#snippet state(Icon: typeof Link, text: string, isHidden = isShort)}
+  <span class="flex items-center gap-1.5" title={isHidden ? text : undefined}>
+    <Icon size={16} strokeWidth={1.75} aria-hidden="true" class="shrink-0" />
+    <span class={isHidden ? "sr-only" : undefined}>{text}</span>
+  </span>
+{/snippet}
+
+<!-- What is special about a file, if anything. -->
+{#if item.scan === "infected"}
+  <span class="font-medium text-danger">{@render state(Bug, m.state_virus())}</span>
+{:else if checks}
+  {@render state(ShieldCheck, m.state_checking())}
+{:else if item.scan === "not_scannable"}
+  {@render state(ShieldQuestion, m.state_not_checked())}
+{/if}
+{#if item.isStarred}{@render state(Star, m.state_starred(), true)}{/if}
+{#if item.hasLink}{@render state(Link, m.state_public())}{/if}
+{#if item.sharedWith}
+  <span class="flex items-center gap-1.5">
+    <Users size={16} strokeWidth={1.75} aria-hidden="true" class="shrink-0" />
+    <span aria-hidden="true">{item.sharedWith}</span>
+    <span class="sr-only">{m.state_shared({ count: item.sharedWith })}</span>
+  </span>
+{/if}

@@ -1,0 +1,244 @@
+import { type Browser, expect, test } from "@playwright/test";
+import { checkScreen, choose, goTo, line, newPerson, putFiles } from "./screens.ts";
+
+/** Somebody new, with a few files and a folder. */
+async function withFiles(browser: Browser) {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    "Photos/Sea.txt": "blue",
+    "Budget.txt": "twelve",
+    "Notes.md": "# Notes",
+    "Plan.txt": "one, two",
+  });
+  await page.goto("/");
+  await expect(page.getByRole("row")).toHaveCount(4);
+  return page;
+}
+
+test("rename, star, delete and bring back", async ({ browser }) => {
+  const page = await withFiles(browser);
+  const dialog = page.getByRole("dialog");
+  await checkScreen(page);
+
+  await choose(page, "Budget.txt", "Rename");
+  await checkScreen(page);
+  await dialog.getByLabel("Name").fill("Money.txt");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(line(page, "Money.txt")).toBeVisible();
+  await expect(line(page, "Budget.txt")).toHaveCount(0);
+
+  await choose(page, "Money.txt", "Rename");
+  await dialog.getByLabel("Name").fill("Plan.txt");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /./ }), "taken").toBeVisible();
+  await expect(line(page, "Money.txt"), "it has its old name again").toBeVisible();
+
+  await choose(page, "Money.txt", "Add to starred");
+  await goTo(page, "Starred");
+  await expect(page.getByRole("row")).toHaveCount(1);
+  await checkScreen(page);
+  await choose(page, "Money.txt", "Remove from starred");
+  await expect(page.getByText("Nothing starred yet")).toBeVisible();
+
+  await goTo(page, "Files");
+  await choose(page, "Money.txt", "Move to bin");
+  await expect(line(page, "Money.txt")).toHaveCount(0);
+  await checkScreen(page);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(line(page, "Money.txt")).toBeVisible();
+
+  await choose(page, "Photos", "Move to bin");
+  await expect(line(page, "Photos")).toHaveCount(0);
+  await goTo(page, "Bin");
+  await expect(page.getByText("Photos", { exact: true })).toBeVisible();
+  await checkScreen(page);
+  await page.getByRole("button", { name: "Restore: Photos" }).click();
+  await expect(page.getByText("The bin is empty")).toBeVisible();
+  await goTo(page, "Files");
+  await line(page, "Photos").getByRole("link").click();
+  await expect(line(page, "Sea.txt")).toBeVisible();
+  await page.reload();
+  await expect(line(page, "Sea.txt")).toBeVisible();
+});
+
+test("the bin is emptied for good", async ({ browser }) => {
+  const page = await withFiles(browser);
+  for (const name of ["Budget.txt", "Notes.md", "Plan.txt"]) {
+    await choose(page, name, "Move to bin");
+    await expect(line(page, name)).toHaveCount(0);
+  }
+  await goTo(page, "Bin");
+  await page.getByRole("button", { name: "Delete forever: Notes.md" }).click();
+  const dialog = page.getByRole("dialog");
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByText("Notes.md", { exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Empty bin" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByText("Plan.txt", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Empty bin" }).click();
+  await dialog.getByRole("button", { name: "Empty bin" }).click();
+  await expect(page.getByText("The bin is empty")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("The bin is empty")).toBeVisible();
+});
+
+test("move into a new folder, and back", async ({ browser }) => {
+  const page = await withFiles(browser);
+  const dialog = page.getByRole("dialog");
+  await choose(page, "Plan.txt", "Move");
+  await expect(dialog.getByRole("button", { name: "Photos" })).toBeVisible();
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "New folder" }).click();
+  await dialog.getByLabel("Name").fill("Work");
+  await dialog.getByRole("button", { name: "Create" }).click();
+  await dialog.getByRole("button", { name: "Move here" }).click();
+  await expect(line(page, "Plan.txt")).toHaveCount(0);
+  await line(page, "Work").getByRole("link").click();
+  await expect(line(page, "Plan.txt")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("This folder is empty")).toBeVisible();
+  await checkScreen(page);
+  await page.goBack();
+  await expect(line(page, "Plan.txt")).toBeVisible();
+});
+
+test("search finds a part of a name everywhere", async ({ browser, isMobile }) => {
+  const page = await withFiles(browser);
+  if (isMobile) await page.getByRole("link", { name: "Search" }).click();
+  const field = page.getByRole("searchbox", { name: "Search by name" });
+  await field.fill("EA.t");
+  await expect(line(page, "Sea.txt")).toBeVisible();
+  await expect(line(page, "Sea.txt")).toContainText("Photos");
+  await checkScreen(page);
+  await field.fill("nothing like this");
+  await expect(page.getByText("Nothing found for “nothing like this”")).toBeVisible();
+  await checkScreen(page);
+  await field.fill("sea");
+  await expect(line(page, "Sea.txt")).toBeVisible();
+  await page.reload();
+  await expect(field).toHaveValue("sea");
+  await expect(line(page, "Sea.txt")).toBeVisible();
+});
+
+test("as tiles or as a list, in any order", async ({ browser, isMobile }) => {
+  const page = await withFiles(browser);
+  const links = page.getByRole("row").getByRole("link");
+  const names = () => links.evaluateAll((all) => all.map((link) => link.ariaLabel));
+  await page.getByRole("button", { name: "Show as tiles" }).click();
+  await expect(page.getByRole("rowgroup", { name: "Folders" })).toBeVisible();
+  await checkScreen(page);
+  await page.reload();
+  await expect(page.getByRole("rowgroup", { name: "Folders" }), "remembered").toBeVisible();
+  await page.getByRole("button", { name: "Sort by: Name" }).click();
+  await page.getByRole("menuitemradio", { name: "Largest first" }).click();
+  await expect.poll(names).toEqual(["Photos", "Plan.txt", "Notes.md", "Budget.txt"]);
+  await page.getByRole("button", { name: "Show as list" }).click();
+  if (isMobile) return;
+  await page.getByRole("button", { name: "Name", exact: true }).click();
+  await expect.poll(names).toEqual(["Photos", "Budget.txt", "Notes.md", "Plan.txt"]);
+  await page.getByRole("button", { name: "Name, sorted upwards" }).click();
+  await expect.poll(names).toEqual(["Photos", "Plan.txt", "Notes.md", "Budget.txt"]);
+});
+
+test("everything from the keyboard", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "phones have none");
+  const page = await withFiles(browser);
+  await page.getByRole("grid").focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(line(page, "Budget.txt")).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("complementary").getByText("Who has access")).toBeVisible();
+  await checkScreen(page);
+  await page.keyboard.press("Shift+ArrowDown");
+  await expect(page.getByRole("status").filter({ hasText: "2 selected" })).toBeVisible();
+  await checkScreen(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("row", { selected: true })).toHaveCount(0);
+
+  await page.keyboard.press("p");
+  await page.keyboard.press("l");
+  await expect(line(page, "Plan.txt")).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("F2");
+  await page.keyboard.type("Idea");
+  await page.keyboard.press("Enter");
+  await expect(line(page, "Idea.txt"), "the ending stays").toBeVisible();
+  await expect(page.getByRole("grid"), "where the keyboard was").toBeFocused();
+
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await expect(line(page, "Sea.txt")).toBeVisible();
+  await page.goBack();
+  await page.getByRole("grid").focus();
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Delete");
+  await expect(page.getByText("4 moved to the bin")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("row")).toHaveCount(4);
+});
+
+test("with the mouse: select, pull into a folder, right click", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "phones have none");
+  const page = await withFiles(browser);
+  const nextTo = { position: { x: 400, y: 20 } };
+  await line(page, "Budget.txt").click(nextTo);
+  await line(page, "Notes.md").click({ ...nextTo, modifiers: ["ControlOrMeta"] });
+  await expect(page.getByRole("row", { selected: true })).toHaveCount(2);
+  await line(page, "Notes.md").dragTo(line(page, "Photos"), { sourcePosition: nextTo.position });
+  await expect(page.getByText("2 moved to Photos")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(2);
+
+  await line(page, "Photos").dblclick(nextTo);
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await line(page, "Notes.md").dragTo(page.getByRole("link", { name: "My files" }).last(), {
+    sourcePosition: nextTo.position,
+  });
+  await expect(page.getByRole("row"), "into the folder above").toHaveCount(2);
+  await line(page, "Sea.txt").click({ ...nextTo, button: "right" });
+  await expect(page.getByRole("menuitem", { name: "Versions" })).toBeVisible();
+  await checkScreen(page);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("with a finger: a tap opens, staying selects", async ({ browser, isMobile }) => {
+  test.skip(!isMobile, "only phones have one");
+  const page = await withFiles(browser);
+  const chrome = await page.context().newCDPSession(page);
+  const box = (await line(page, "Budget.txt").boundingBox())!;
+  const touchPoints = [{ x: box.x + 200, y: box.y + 20 }];
+  await chrome.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+  await expect(page.getByRole("row", { selected: true })).toHaveCount(1);
+  await chrome.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await line(page, "Notes.md").tap();
+  await expect(page.getByRole("status").filter({ hasText: "2 selected" })).toBeVisible();
+  await checkScreen(page);
+  await page.getByRole("button", { name: "Clear selection" }).tap();
+  await line(page, "Notes.md").tap();
+  await expect(page.getByRole("dialog", { name: "Notes.md" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await line(page, "Photos").tap();
+  await expect(line(page, "Sea.txt")).toBeVisible();
+});
+
+test("old versions of a file", async ({ browser }) => {
+  const page = await withFiles(browser);
+  await putFiles(page, { "Budget.txt": "thirteen" });
+  await choose(page, "Budget.txt", "Versions");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("listitem")).toHaveCount(2);
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: /^Restore/ }).click();
+  await expect(dialog.getByRole("listitem")).toHaveCount(3);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await line(page, "Budget.txt").getByRole("link").click();
+  await expect(dialog.getByText("twelve")).toBeVisible();
+});
+
+test("a folder that is gone says so", async ({ browser }) => {
+  const page = await withFiles(browser);
+  await page.goto(`/folder/${crypto.randomUUID()}`);
+  await expect(page.getByText("This folder is not here")).toBeVisible();
+  await checkScreen(page);
+});

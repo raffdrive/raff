@@ -20,9 +20,21 @@
   --color-soft-ink: light-dark(#17357e, #b9ccff);
   --color-selected: light-dark(#e0e8fa, #263a72);
   --color-accent: light-dark(#1c3f94, #8fb0ff);
+  --color-second: light-dark(#0f7478, #45b8b4);
+  --color-track: light-dark(#d5ddef, #2c3650);
   --color-gold: #f0b429;
   --color-gold-ink: #221802;
   --color-danger: light-dark(#b3261e, #ff9d92);
+  --color-pdf: light-dark(#b3412a, #c9563d);
+  --color-doc: light-dark(#1c4e9c, #3a74d0);
+  --color-sheet: light-dark(#0f7478, #1b8689);
+  --color-picture: light-dark(#b06a0c, #b8741a);
+  --color-video: light-dark(#5a3b86, #7d57b4);
+  --color-zip: light-dark(#4f5b73, #65738f);
+  /* Behind a dialog, and the shadow of what floats. */
+  --color-shade: rgb(6 14 34 / 0.5);
+  --shadow-*: initial;
+  --shadow-float: 0 8px 18px rgb(6 14 34 / 0.3);
 
   --font-sans: "Readex Pro Variable", system-ui, sans-serif;
   --text-*: initial;
@@ -39,8 +51,12 @@
   --text-small--line-height: 1.4;
 
   --radius-*: initial;
+  --radius-progress: 2px;
+  --radius-icon: 6px;
   --radius-control: 10px;
+  --radius-card: 11px;
   --radius-panel: 16px;
+  --radius-add: 18px;
 
   --breakpoint-*: initial;
   --breakpoint-tablet: 600px;
@@ -50,10 +66,48 @@
   --default-transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+/* One place of the app: its icon with a short word below. In the wide side bar its whole name. */
+@utility place {
+  @apply flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-small outline-offset-[-3px] aria-[current=page]:font-semibold max-tablet:aria-[current=page]:text-ink tablet:h-15.5 tablet:flex-none tablet:gap-1 tablet:outline-bar-ink tablet:hover:bg-bar-ink/10 tablet:aria-[current=page]:bg-bar-on tablet:aria-[current=page]:text-bar-on-ink tablet:aria-[current=page]:outline-bar-on-ink desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body;
+}
+/* The words over the picture of a page of a PDF, see Pdf.svelte. The library places each of them. */
+@utility pdf-text {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  forced-color-adjust: none;
+  --min-font-size: 1;
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  & :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+  }
+  & > :not(.markedContent),
+  & .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+  & .markedContent {
+    display: contents;
+  }
+  & ::selection {
+    background: rgb(28 63 148 / 0.25);
+    color: transparent;
+  }
+}
+
 /* The grey shape of something that is still on its way. */
 @utility bone {
   display: block;
-  border-radius: 6px;
+  border-radius: var(--radius-icon);
   background: var(--color-line);
 }
 /* Around the grey shapes. They come only if it takes a moment, but their place is kept from the start. */
@@ -89,6 +143,11 @@
        line in and out while scrolling, so this is the most it can get, and nothing jumps. */
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
+    /* One line of a list, and the places at the bottom of the phone. */
+    --row: 2.875rem;
+    /* What stays at the top while the page scrolls, on a desktop. */
+    --bar: 4.75rem;
+    --places: 0px;
   }
   :root[data-colours="light"] {
     color-scheme: light;
@@ -100,6 +159,8 @@
     :root {
       --text-title: calc(21rem / 16);
       --text-title--letter-spacing: -0.01em;
+      --row: 4.125rem;
+      --places: calc(3.5rem + 1px + var(--safe-bottom));
     }
   }
   body {

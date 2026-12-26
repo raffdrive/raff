@@ -31,7 +31,7 @@
   {onclose}
   closedby={stays ? "none" : undefined}
   oncancel={(event) => stays && event.preventDefault()}
-  class="m-auto max-h-[calc(100dvh-2rem-2*var(--safe-bottom))] w-[min(100%-2rem,28rem)] overflow-y-auto overscroll-contain rounded-panel border border-line bg-paper p-6 text-ink shadow-[0_8px_18px_rgb(6_14_34/0.3)] transition backdrop:bg-[rgb(6_14_34/0.5)] starting:translate-y-2 starting:opacity-0"
+  class="m-auto max-h-[calc(100dvh-2rem-2*var(--safe-bottom))] w-[min(100%-2rem,28rem)] overflow-y-auto overscroll-contain rounded-panel border border-line bg-paper p-6 text-ink shadow-float transition backdrop:bg-shade starting:translate-y-2 starting:opacity-0"
 >
   <h2 {id} class="mb-4 text-subtitle font-semibold wrap-anywhere">{title}</h2>
   {@render children()}
