@@ -206,6 +206,6 @@ async fn only_whoever_may_can_open_or_change_it() {
     assert_eq!(leo.change(&day, json!({ "folder": night })).await, StatusCode::NO_CONTENT);
     // Not into his own drive, and not out of the folder it was given to him in.
     let mine = leo.top().await;
-    assert_eq!(leo.change(&day, json!({ "folder": mine })).await, StatusCode::CONFLICT);
+    assert_eq!(leo.change(&day, json!({ "folder": mine })).await, StatusCode::FORBIDDEN);
     assert_eq!(leo.change(&trip, json!({ "folder": mine })).await, StatusCode::FORBIDDEN);
 }

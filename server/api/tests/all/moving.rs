@@ -1,0 +1,159 @@
+//! From one drive to another, with everything in it.
+
+use std::time::Duration;
+
+use axkit::axum::http::StatusCode;
+use raff_db::testing;
+use serde_json::{Value, json};
+use tokio::time::sleep;
+
+use crate::browser::{Browser, raff, owner, person};
+use crate::bundles::all_good;
+use crate::cleaning::cleaner;
+
+fn into(folder: &str) -> Value {
+    json!({ "folder": folder })
+}
+
+impl Browser {
+    /// The ID of something in this folder.
+    async fn inside(&mut self, folder: &str, name: &str) -> String {
+        let (_, folder) = self.get(&format!("/api/folders/{folder}")).await;
+        let items = folder["items"].as_array().unwrap();
+        let item = items.iter().find(|item| item["name"] == name).unwrap();
+        item["id"].as_str().unwrap().into()
+    }
+
+    /// How full my drives are.
+    async fn used(&mut self) -> Vec<i64> {
+        let (_, drives) = self.get("/api/drives").await;
+        drives
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|drive| drive["usedBytes"].as_i64().unwrap())
+            .collect()
+    }
+}
+
+#[tokio::test]
+async fn everything_goes_along() {
+    let (raff, db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let mine = sam.top().await;
+    let (_, family) = sam.add_drive("Family", None).await;
+    let files = [("Trip/Day 1/a", "first"), ("Trip/b", "in both"), ("Trip/c", "twice")];
+    sam.upload(&mine, &files).await;
+    sam.upload(&mine, &[("Trip/Day 1/a", "newer"), ("d", "twice"), ("Trip/secret", "x")]).await;
+    sam.upload(&family, &[("e", "in both")]).await;
+    let trip = sam.inside(&mine, "Trip").await;
+    let secret = sam.inside(&trip, "secret").await;
+    sam.delete(&secret).await;
+    let film = sam.begin(&trip, &[("path", "film")], 10).await;
+    assert_eq!(sam.go_on(&film, 0, "12345").await, Ok((5, None)));
+    assert_eq!(sam.used().await, [23, 7]);
+
+    assert_eq!(sam.change(&trip, into(&family)).await, StatusCode::NO_CONTENT);
+    all_good(&db).await;
+    assert_eq!(
+        (sam.names(&mine).await, sam.names(&family).await),
+        (vec!["d".into()], vec!["Trip".into(), "e".into()])
+    );
+    // "twice" is in both now, and "in both" only in the shared one.
+    assert_eq!(sam.used().await, [6, 22]);
+    let day = sam.inside(&trip, "Day 1").await;
+    let a = sam.inside(&day, "a").await;
+    assert_eq!(sam.download(&a).await, "newer");
+    let (_, versions) = sam.get(&format!("/api/files/{a}/versions")).await;
+    assert_eq!(versions.as_array().unwrap().len(), 2);
+    // The upload goes on, into the other drive.
+    assert_eq!(sam.go_on(&film, 5, "67890").await.unwrap().0, 10);
+    let film = sam.inside(&trip, "film").await;
+    assert_eq!(sam.download(&film).await, "1234567890");
+    // What was deleted before is not for the others.
+    sam.must("POST", &format!("/api/items/{secret}/restore"), Value::Null).await;
+    assert_eq!(sam.names(&mine).await, ["d", "secret"]);
+
+    // And back, only one file.
+    let c = sam.inside(&trip, "c").await;
+    assert_eq!(sam.change(&c, into(&mine)).await, StatusCode::NO_CONTENT);
+    assert_eq!(sam.used().await, [6, 27]);
+    all_good(&db).await;
+}
+
+#[tokio::test]
+async fn not_everybody_can_take_something_out_of_a_drive() {
+    let (raff, db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let id_leo = person(&db, "leo").await;
+    let mut leo = Browser::logged_in(&raff, &db, id_leo).await;
+    let id_leo = id_leo.to_string();
+    let mine = leo.top().await;
+    let (drive, family) = sam.add_drive("Family", Some(5)).await;
+    let trip = sam.add_folder(&family, "Trip").await;
+    sam.give(&family, "person", &id_leo, "edit").await;
+    assert_eq!(leo.change(&trip, into(&mine)).await, StatusCode::FORBIDDEN);
+    sam.give(&family, "person", &id_leo, "manage").await;
+    assert_eq!(leo.change(&trip, into(&mine)).await, StatusCode::NO_CONTENT);
+    assert_eq!(sam.names(&trip).await, ["404"], "now it is Leo's");
+
+    // Back, but it does not fit any more.
+    leo.upload(&trip, &[("a", "123456")]).await;
+    assert_eq!(leo.change(&trip, into(&family)).await, StatusCode::INSUFFICIENT_STORAGE);
+    assert_eq!((leo.names(&trip).await, leo.used().await), (vec!["a".into()], vec![6, 0]));
+    let more = json!({ "limitBytes": 6 });
+    sam.must("PUT", &format!("/api/admin/drives/{drive}"), more).await;
+
+    // What must be kept stays where it is, also in a drive that is kept as a whole.
+    for (item, why) in [(&trip, "case 7"), (&mine, "case 8")] {
+        let keep = json!({ "item": item, "reason": why });
+        let keep = sam.must("POST", "/api/admin/keeps", keep).await;
+        assert_eq!(leo.change(&trip, into(&family)).await, StatusCode::CONFLICT, "{why}");
+        let other = leo.add_folder(&mine, why).await;
+        let moved = leo.change(&trip, into(&other)).await;
+        assert_eq!(moved, StatusCode::NO_CONTENT, "but it can move inside");
+        let keep = format!("/api/admin/keeps/{}", keep["id"].as_str().unwrap());
+        sam.must("DELETE", &keep, Value::Null).await;
+    }
+    assert_eq!(leo.change(&trip, into(&family)).await, StatusCode::NO_CONTENT);
+    assert_eq!(leo.used().await, [0, 6]);
+    all_good(&db).await;
+}
+
+/// Uploads, moves and cleaning at the same time, all with the same bytes.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_moves_while_it_is_used() {
+    let (raff, db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let mine = sam.top().await;
+    let (_, family) = sam.add_drive("Family", None).await;
+    let trip = sam.add_folder(&mine, "Trip").await;
+    let mut again = [sam.again(), sam.again(), sam.again()];
+    let [mover, one, two] = &mut again;
+    let moves = async {
+        for to in [&family, &mine].repeat(6) {
+            assert_eq!(mover.change(&trip, into(to)).await, StatusCode::NO_CONTENT);
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let uploads = async |browser: &mut Browser, who: &str| {
+        for round in 0..30 {
+            let (own, same) = (format!("{who}{round}"), (round % 3).to_string());
+            let files = [(own.as_str(), same.as_str()), ("same", own.as_str()), ("Sub/x", &same)];
+            browser.upload(&trip, &files).await;
+        }
+    };
+    let cleaning = async {
+        for _ in 0..12 {
+            let long_ago =
+                "update versions set replaced_at = '2000-01-01' where replaced_at is not null";
+            testing::run(&db, long_ago).await;
+            assert!(cleaner(&db).all().await);
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::join!(moves, uploads(one, "a"), uploads(two, "b"), cleaning);
+    all_good(&db).await;
+    assert_eq!(sam.names(&trip).await.len(), 62);
+    assert_eq!(sam.names(&mine).await, ["Trip"]);
+}

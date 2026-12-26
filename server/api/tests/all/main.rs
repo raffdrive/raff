@@ -12,6 +12,7 @@ mod downloads;
 mod fake_sso;
 mod folders;
 mod login;
+mod moving;
 mod only_sso;
 mod passkeys;
 mod people;

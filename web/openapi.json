@@ -3945,7 +3945,7 @@
             "device": []
           }
         ],
-        "summary": "Gives a file or folder another name, or puts it into another folder.",
+        "summary": "Gives a file or folder another name, or puts it into another folder, also in another drive. That\ntakes about five seconds for a folder with 100,000 files.",
         "tags": [
           "items"
         ]

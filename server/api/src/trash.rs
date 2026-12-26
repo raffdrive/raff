@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use crate::cleaning::Wake;
 use crate::device::LoggedIn;
-use crate::files::{Part, gone, must_take_from, need, need_drive, top_stays};
+use crate::files::{Part, gone, hold_item, must_take_from, need, need_drive, top_stays};
 use crate::saving::free_name;
 
 /// So many days things stay in the trash, and versions after a newer one replaced them.
@@ -30,12 +30,9 @@ async fn to_trash(
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
     let mut tx = db.begin().await?;
-    let node = need(&mut *tx, &me, id, Level::Edit).await?;
+    let (node, _) = hold_item(&mut tx, &me, id, None, true).await?;
     let from = node.parent.ok_or_else(top_stays)?;
-    must_take_from(&mut *tx, &me, from).await?;
-    if node.is_folder {
-        drives::lock(&mut *tx, node.drive).await?;
-    }
+    must_take_from(&mut *tx, &me, from, Level::Edit).await?;
     if trash::add(&mut *tx, id, me.session.person).await? {
         changes::add(&mut *tx, node.drive, &[id], Kind::Trashed).await?;
         let detail = json!({ "name": node.name });
@@ -89,11 +86,12 @@ async fn take_back(
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Back>> {
     let person = me.session.person;
-    let there = trash::find(&db, person, id, days).await?.ok_or_else(gone)?;
+    let drive = trash::find(&db, person, id, days).await?.ok_or_else(gone)?.drive;
     let mut tx = db.begin().await?;
     // Nobody is deleting it right now, and nobody moves the folder it goes to.
-    drives::lock(&mut *tx, there.drive).await?;
-    let there = trash::find(&mut *tx, person, id, days).await?.ok_or_else(gone)?;
+    drives::lock(&mut *tx, drive).await?;
+    let there = trash::find(&mut *tx, person, id, days).await?;
+    let there = there.filter(|there| there.drive == drive).ok_or_else(gone)?;
     let can_edit = |level: Option<Level>| level >= Some(Level::Edit);
     let folder = match there.folder {
         Some(folder) if can_edit(there.level) => folder,
@@ -179,7 +177,7 @@ async fn restore_version(
 ) -> ApiResult<StatusCode> {
     let person = me.session.person;
     let mut tx = db.begin().await?;
-    let file = need(&mut *tx, &me, id, Level::Edit).await?;
+    let (file, _) = hold_item(&mut tx, &me, id, None, false).await?;
     versions::lock(&mut *tx, id).await?;
     let old = versions::find_old(&mut *tx, id, version, days).await?;
     let old = old.ok_or_else(|| ApiError::not_found("This version is gone."))?;

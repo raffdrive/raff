@@ -20,6 +20,7 @@ pub mod groups;
 pub mod invitations;
 pub mod keeps;
 pub mod login_steps;
+pub mod moving;
 pub mod passkeys;
 pub mod people;
 pub mod saving;

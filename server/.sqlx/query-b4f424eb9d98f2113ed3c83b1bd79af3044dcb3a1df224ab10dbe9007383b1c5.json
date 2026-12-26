@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into contents\n           (drive_id, hash, bytes, stored_file_id, position, scan, scanned_at)\n         select $2, hash, bytes, stored_file_id, position, scan, scanned_at\n         from contents where id = any($1)\n         on conflict (drive_id, hash) do nothing\n         returning bytes",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "bytes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b4f424eb9d98f2113ed3c83b1bd79af3044dcb3a1df224ab10dbe9007383b1c5"
+}

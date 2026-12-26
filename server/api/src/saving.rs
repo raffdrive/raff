@@ -17,7 +17,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
-use crate::files::{hold_folder, too_deep};
+use crate::files::{drive_full, hold_folder, too_deep};
 
 /// A file whose bytes are on the disk.
 #[derive(Debug)]
@@ -94,7 +94,7 @@ pub async fn must_fit(
     bytes: u64,
 ) -> ApiResult<()> {
     if drives::room(db, drive).await?.is_some_and(|room| room < bytes.cast_signed()) {
-        return Err(ApiError::new(StatusCode::INSUFFICIENT_STORAGE, "This drive is full."));
+        return Err(drive_full());
     }
     must_fit_on(disk, bytes)
 }

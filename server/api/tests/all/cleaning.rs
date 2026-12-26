@@ -13,7 +13,7 @@ use crate::browser::{Browser, disk};
 use crate::bundles::all_good;
 use crate::folders::ida;
 
-fn cleaner(db: &Db) -> Cleaner {
+pub fn cleaner(db: &Db) -> Cleaner {
     Cleaner { db: db.clone(), disk: disk(), days: 30 }
 }
 

@@ -86,6 +86,7 @@ pub async fn old_versions(db: &mut PgConnection, days: i32) -> Result<bool> {
            select id from versions
            where replaced_at <= now() - make_interval(days => $1) and not is_kept(node_id)
            limit $2
+           for update skip locked -- somebody is using it right now, so another time
          ))
          returning content_id",
         days,
@@ -98,7 +99,7 @@ pub async fn old_versions(db: &mut PgConnection, days: i32) -> Result<bool> {
 }
 
 /// Some versions are gone. Which bytes does nobody need any more?
-async fn forget_contents(db: &mut PgConnection, contents: Vec<i64>) -> Result<()> {
+pub(crate) async fn forget_contents(db: &mut PgConnection, contents: Vec<i64>) -> Result<()> {
     // Somebody may be saving the same bytes right now. This waits for them, and the next statement
     // sees what they did. Whoever comes after this waits too, and then saves the bytes again.
     query!("select from contents where id = any($1) order by drive_id, hash for update", &contents)

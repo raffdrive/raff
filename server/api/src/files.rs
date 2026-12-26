@@ -6,7 +6,8 @@ use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, Above, DEEPEST, Item, Node};
-use raff_db::{Db, PgConnection, PgExecutor, drives};
+use raff_db::moving::{self, Moved};
+use raff_db::{Db, PgConnection, PgExecutor, drives, keeps};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -48,6 +49,48 @@ pub async fn hold_folder(tx: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiR
     }
 }
 
+/// Something that I may change, and the folder it should go to, if that is another one. Both stay in
+/// their drives until this transaction ends. If a folder `leaves` its place, or something goes to
+/// another drive, nobody else moves anything there.
+pub async fn hold_item(
+    tx: &mut PgConnection,
+    me: &LoggedIn,
+    id: Uuid,
+    to: Option<Uuid>,
+    leaves: bool,
+) -> ApiResult<(Node, Option<Node>)> {
+    let mut before = None;
+    loop {
+        let item = need(&mut *tx, me, id, Level::Edit).await?;
+        let from = item.parent.ok_or_else(top_stays)?;
+        let target = match to {
+            Some(to) if to != from => Some(need_folder(&mut *tx, me, to, Level::Edit).await?),
+            _ => None,
+        };
+        let mut all = vec![item.drive];
+        all.extend(target.as_ref().map(|target| target.drive));
+        all.sort_unstable(); // two that need the same drives never wait for each other
+        all.dedup();
+        let alone = leaves && (item.is_folder || all.len() > 1);
+        let now = (all, alone);
+        match &before {
+            None => {}
+            Some(before) if *before == now => return Ok((item, target)),
+            Some(_) => {
+                return Err(ApiError::conflict("Somebody else just moved this. Try again."));
+            }
+        }
+        for drive in &now.0 {
+            if alone {
+                drives::lock(&mut *tx, *drive).await?;
+            } else {
+                drives::hold(&mut *tx, *drive).await?;
+            }
+        }
+        before = Some(now);
+    }
+}
+
 /// The top folder of the drive with this ID.
 pub async fn need_drive(
     db: &mut PgConnection,
@@ -60,11 +103,15 @@ pub async fn need_drive(
 }
 
 /// To take something away from a folder I have to be allowed to change that folder too. It is not
-/// enough that somebody shared one file in it with me.
-pub async fn must_take_from(db: impl PgExecutor<'_>, me: &LoggedIn, folder: Uuid) -> ApiResult<()> {
+/// enough that somebody shared one file in it with me. Out of the whole drive, it takes even more.
+pub async fn must_take_from(
+    db: impl PgExecutor<'_>,
+    me: &LoggedIn,
+    folder: Uuid,
+    level: Level,
+) -> ApiResult<()> {
     let folder = files::find(db, me.session.person, folder).await?;
-    let can_edit = folder.is_some_and(|folder| folder.level >= Level::Edit);
-    can_edit.then_some(()).ok_or_else(too_little)
+    folder.is_some_and(|folder| folder.level >= level).then_some(()).ok_or_else(too_little)
 }
 
 fn too_little() -> ApiError {
@@ -175,8 +222,9 @@ struct NewPlace {
     folder: Option<Uuid>,
 }
 
-/// Gives a file or folder another name, or puts it into another folder.
-#[patch("/api/items/{id}")]
+/// Gives a file or folder another name, or puts it into another folder, also in another drive. That
+/// takes about five seconds for a folder with 100,000 files.
+#[patch("/api/items/{id}", timeout = 600)]
 async fn move_item(
     State(db): State<Db>,
     me: LoggedIn,
@@ -184,45 +232,71 @@ async fn move_item(
     Json(new): Json<NewPlace>,
 ) -> ApiResult<StatusCode> {
     let mut tx = db.begin().await?;
-    let node = need(&mut *tx, &me, id, Level::Edit).await?;
-    let from = node.parent.ok_or_else(top_stays)?;
-    let to = new.folder.unwrap_or(from);
+    let leaves = new.folder.is_some();
+    let (item, target) = hold_item(&mut tx, &me, id, new.folder, leaves).await?;
+    let from = item.parent.ok_or_else(top_stays)?;
+    let to = target.as_ref().map_or(from, |target| target.id);
+    let drive = target.as_ref().map_or(item.drive, |target| target.drive);
     let name = match &new.name {
         Some(name) => name::checked(name).ok_or_else(bad_name)?,
-        None => node.name.clone(),
+        None => item.name.clone(),
     };
     if to != from {
-        must_take_from(&mut *tx, &me, from).await?;
-        if node.is_folder {
-            drives::lock(&mut *tx, node.drive).await?;
-        }
-        let target = need_folder(&mut *tx, &me, to, Level::Edit).await?;
-        if target.drive != node.drive {
-            return Err(ApiError::conflict("This folder is in another drive."));
-        }
-        if node.is_folder {
-            if files::is_inside(&mut *tx, to, id).await? {
-                return Err(ApiError::conflict("A folder cannot be inside itself."));
-            }
-            let (above, below) =
-                (files::depth(&mut *tx, to).await?, files::height(&mut *tx, id).await?);
-            if above + 1 + below > DEEPEST {
-                return Err(ApiError::conflict(too_deep()));
-            }
-        }
+        let level = if drive == item.drive { Level::Edit } else { Level::Manage };
+        must_take_from(&mut *tx, &me, from, level).await?;
+        must_have_place(&mut tx, &item, from, to).await?;
     }
     if !files::put(&mut *tx, id, to, &name).await? {
         return Err(taken());
     }
-    changes::add(&mut *tx, node.drive, &[id], Kind::Moved).await?;
-    if to != from {
-        let detail = json!({ "name": name, "from": from, "to": to });
-        actions::add_about(&mut *tx, me.who(), What::Moved, &node, detail).await?;
+    changes::add(&mut *tx, item.drive, &[id], Kind::Moved).await?;
+    if drive != item.drive {
+        if moving::to_drive(&mut tx, id, item.drive, drive).await? == Moved::IsKept {
+            return Err(is_kept());
+        }
+        if drives::room(&mut *tx, drive).await?.is_some_and(|room| room < 0) {
+            return Err(drive_full());
+        }
+        changes::add(&mut *tx, drive, &[id], Kind::Moved).await?;
     }
-    if name != node.name {
-        let detail = json!({ "from": node.name, "to": name });
-        actions::add_about(&mut *tx, me.who(), What::Renamed, &node, detail).await?;
+    if to != from {
+        let detail = json!({ "name": name, "from": from, "to": to, "toDrive": drive });
+        actions::add_about(&mut *tx, me.who(), What::Moved, &item, detail).await?;
+    }
+    if name != item.name {
+        let detail = json!({ "from": item.name, "to": name });
+        actions::add_about(&mut *tx, me.who(), What::Renamed, &item, detail).await?;
     }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// A folder can be nearly everywhere, but not inside itself, not too deep, and not away from where
+/// it is kept.
+async fn must_have_place(
+    tx: &mut PgConnection,
+    item: &Node,
+    from: Uuid,
+    to: Uuid,
+) -> ApiResult<()> {
+    if keeps::is_lost(&mut *tx, from, to).await? {
+        return Err(is_kept());
+    }
+    if !item.is_folder {
+        return Ok(());
+    }
+    if files::is_inside(&mut *tx, to, item.id).await? {
+        return Err(ApiError::conflict("A folder cannot be inside itself."));
+    }
+    let (above, below) = (files::depth(&mut *tx, to).await?, files::height(tx, item.id).await?);
+    let fits = above + 1 + below <= DEEPEST;
+    fits.then_some(()).ok_or_else(|| ApiError::conflict(too_deep()))
+}
+
+fn is_kept() -> ApiError {
+    ApiError::conflict("An admin decided that this must be kept, so it stays where it is.")
+}
+
+pub fn drive_full() -> ApiError {
+    ApiError::new(StatusCode::INSUFFICIENT_STORAGE, "This drive is full.")
 }

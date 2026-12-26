@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from contents where drive_id in ($1, $2) and hash = any($3)\n         order by drive_id, hash for update",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "ByteaArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "988d858286d8b180e6c1e8c403c85da24cee4043e0a11fa65386a43dc338292f"
+}

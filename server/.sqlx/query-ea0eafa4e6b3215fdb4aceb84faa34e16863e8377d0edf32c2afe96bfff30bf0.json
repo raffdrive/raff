@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update nodes set drive_id = $2 where id = any($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea0eafa4e6b3215fdb4aceb84faa34e16863e8377d0edf32c2afe96bfff30bf0"
+}

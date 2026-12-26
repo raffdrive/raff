@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update versions v set content_id = new.id\n         from contents old join contents new on new.drive_id = $3 and new.hash = old.hash\n         where v.content_id = old.id and old.id = any($1) and v.node_id = any($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ba591c90e0b97e2120b62a81d2781aeacaa0239b1f4825117d679a88d0afc869"
+}

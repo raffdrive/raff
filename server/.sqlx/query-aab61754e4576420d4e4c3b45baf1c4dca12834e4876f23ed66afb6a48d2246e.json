@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update nodes n set parent_id = top.id from nodes top\n         where n.parent_id = any($1) and n.trashed_at is not null\n           and top.drive_id = $2 and top.parent_id is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aab61754e4576420d4e4c3b45baf1c4dca12834e4876f23ed66afb6a48d2246e"
+}

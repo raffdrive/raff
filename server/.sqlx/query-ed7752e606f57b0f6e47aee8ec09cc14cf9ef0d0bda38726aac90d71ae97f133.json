@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive down as (\n             select $1::uuid as id, 0 as level\n             union all\n             select n.id, level + 1 from down join nodes n on n.parent_id = down.id\n             where n.trashed_at is null and level < 101\n           )\n           select id as \"id!\" from down",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ed7752e606f57b0f6e47aee8ec09cc14cf9ef0d0bda38726aac90d71ae97f133"
+}

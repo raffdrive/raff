@@ -1,9 +1,12 @@
 //! Deleting, and taking it back.
 
+use std::time::Duration;
+
 use axkit::axum::body::Body;
 use axkit::axum::http::StatusCode;
-use raff_db::testing;
+use raff_db::{drives, testing};
 use serde_json::{Value, json};
+use tokio::time::timeout;
 
 use crate::browser::{Browser, person};
 use crate::bundles::all_good;
@@ -189,4 +192,21 @@ async fn back_to_an_older_version() {
     let mut leo = Browser::logged_in(&ida.raff(), &db, leo).await;
     allow(&db, "leo", &file, 10).await;
     assert_eq!(leo.send("POST", &second, Value::Null).await.0, StatusCode::FORBIDDEN);
+}
+
+/// Somebody moves it to another drive right now. What changed has to be said there.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_version_waits_for_its_drive() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    let file = id(&ida.upload(&top, &[("a", "old")]).await[0]);
+    ida.upload(&top, &[("a", "new")]).await;
+    let old = format!("/api/files/{file}/versions/{}/restore", id(&ida.versions(&file).await[1]));
+    let drive = ida.my_drive().await.parse().unwrap();
+    let mut moving = db.begin().await.unwrap();
+    drives::lock(&mut *moving, drive).await.unwrap();
+    let mut back = tokio::spawn(async move { ida.send("POST", &old, Value::Null).await.0 });
+    assert!(timeout(Duration::from_millis(300), &mut back).await.is_err());
+    moving.rollback().await.unwrap();
+    assert_eq!(back.await.unwrap(), StatusCode::NO_CONTENT);
 }
