@@ -215,7 +215,15 @@
             "type": "string"
           },
           "folder": {
-            "description": "The folder it is in now. Nothing for the top folder of a drive, or if it is gone.",
+            "description": "The folder it is in now. Nothing if this person may not open that folder, if it is the top\nfolder of a drive, or if it is gone.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "The folder it left, if this person may open that one.",
             "format": "uuid",
             "type": [
               "string",
@@ -234,6 +242,7 @@
         "required": [
           "drive",
           "folder",
+          "from",
           "item",
           "kind"
         ],
@@ -257,7 +266,7 @@
             "type": "string"
           },
           "startAgain": {
-            "description": "This device was away for too long, or the server was restored from a backup. Nothing it knows\ncounts any more, so it has to load everything again.",
+            "description": "This device has to load everything again, and forget what it knows. It was away for too long,\nsomething closed for this person, or the server was restored from a backup.",
             "type": "boolean"
           }
         },
@@ -418,10 +427,6 @@
             "format": "uuid",
             "type": "string"
           },
-          "hasMore": {
-            "description": "There is more after these.",
-            "type": "boolean"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Item"
@@ -430,6 +435,13 @@
           },
           "level": {
             "$ref": "#/components/schemas/Level"
+          },
+          "next": {
+            "description": "If there is more after these: ask for it with this as `after`.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "way": {
             "description": "The way here from the highest folder that I may open. The last one is this folder.",
@@ -441,9 +453,9 @@
         },
         "required": [
           "drive",
-          "hasMore",
           "items",
           "level",
+          "next",
           "way"
         ],
         "type": "object"
@@ -1332,21 +1344,24 @@
             "format": "int32",
             "type": "integer"
           },
-          "hasMore": {
-            "description": "There is more after these.",
-            "type": "boolean"
-          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/TrashItem"
             },
             "type": "array"
+          },
+          "next": {
+            "description": "If there is more after these: ask for it with this as `after`.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "days",
-          "hasMore",
-          "items"
+          "items",
+          "next"
         ],
         "type": "object"
       },
@@ -3281,12 +3296,11 @@
             }
           },
           {
-            "description": "The last one of the part before.",
+            "description": "What came as `next` with the part before.",
             "in": "query",
             "name": "after",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
             }
           },
@@ -3563,12 +3577,11 @@
             }
           },
           {
-            "description": "The last one of the part before.",
+            "description": "What came as `next` with the part before.",
             "in": "query",
             "name": "after",
             "required": false,
             "schema": {
-              "format": "uuid",
               "type": "string"
             }
           },

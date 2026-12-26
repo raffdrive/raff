@@ -1,7 +1,7 @@
 //! Older versions of a file. They stay for some days after a newer one replaced them.
 
 use serde::Serialize;
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query_as};
 use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -66,9 +66,4 @@ pub async fn find_old(
     )
     .fetch_optional(db)
     .await
-}
-
-/// Until this transaction ends, nobody else gives this file a newer version.
-pub async fn lock(db: impl PgExecutor<'_>, file: Uuid) -> Result<()> {
-    query!("select from nodes where id = $1 for no key update", file).execute(db).await.map(drop)
 }

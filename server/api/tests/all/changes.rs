@@ -4,12 +4,14 @@ use std::collections::HashSet;
 
 use axkit::axum::http::StatusCode;
 use raff_db::changes::{self, Kind};
-use raff_db::testing;
+use raff_db::{Db, testing};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::browser::{Browser, raff, owner, person};
+use crate::cleaning::clean;
 use crate::folders::ida;
+use crate::sharing::three;
 
 impl Browser {
     /// Everything that is new after this place, and the next place.
@@ -31,6 +33,14 @@ impl Browser {
 
     async fn place(&mut self) -> String {
         self.get("/api/changes").await.1["next"].as_str().unwrap().into()
+    }
+
+    /// Waits for what the others did, and then nothing that this device knows may count any more.
+    async fn has_to_start_again(&mut self, db: &Db, after: &str) -> String {
+        testing::settle(db).await;
+        let (_, news) = self.get(&format!("/api/changes?after={after}")).await;
+        assert_eq!((&news["startAgain"], &news["changes"]), (&json!(true), &json!([])));
+        news["next"].as_str().unwrap().into()
     }
 }
 
@@ -62,10 +72,99 @@ async fn everybody_hears_about_what_they_can_open() {
     sam.delete(&day).await;
     testing::settle(&db).await;
     let (news, next) = leo.news(&next).await;
-    assert_eq!(news, [one("trashed", &day)], "it is gone before he asks");
+    assert_eq!(news, [one("moved", &day), one("trashed", &day)], "it is gone before he asks");
     sam.must("POST", &format!("/api/items/{day}/restore"), Value::Null).await;
     testing::settle(&db).await;
     assert_eq!(leo.news(&next).await.0, [one("restored", &day)]);
+}
+
+/// Leo hears when something goes to where he may not look, but not where that is.
+#[tokio::test]
+async fn what_leaves_a_shared_folder() {
+    let (mut ida, db) = ida().await;
+    let id_leo = person(&db, "leo").await;
+    let mut leo = Browser::logged_in(&ida.raff(), &db, id_leo).await;
+    let top = ida.top().await;
+    let trip = ida.add_folder(&top, "Trip").await;
+    let secret = ida.add_folder(&top, "Secret").await;
+    let files = [("Trip/a", "a"), ("Trip/b", "b"), ("Secret/c", "c"), ("Secret/d", "d")];
+    let saved = ida.upload(&top, &files).await;
+    let [a, b, c, d] = [0, 1, 2, 3].map(|n| saved[n]["id"].as_str().unwrap().to_owned());
+    ida.give(&trip, "person", &id_leo.to_string(), "view").await;
+    testing::settle(&db).await;
+    let start = leo.place().await;
+
+    ida.change(&a, json!({ "folder": secret })).await;
+    ida.delete(&b).await;
+    ida.must("DELETE", &format!("/api/trash/{b}"), Value::Null).await;
+    clean(&db).await; // it is not even in the database any more
+    ida.delete(&c).await; // this was never for him
+    ida.change(&d, json!({ "folder": trip })).await;
+    ida.change(&a, json!({ "name": "not for him any more" })).await;
+    testing::settle(&db).await;
+    let (_, news) = leo.get(&format!("/api/changes?after={start}")).await;
+    let news = news["changes"].as_array().unwrap().iter();
+    let news: Vec<_> = news.map(|c| [&c["kind"], &c["item"], &c["from"], &c["folder"]]).collect();
+    let null = &Value::Null;
+    let expected = [
+        [&json!("moved"), &json!(a), &json!(trip), null],
+        [&json!("trashed"), &json!(b), &json!(trip), null],
+        [&json!("moved"), &json!(d), null, &json!(trip)],
+    ];
+    assert_eq!(news, expected);
+}
+
+/// Whatever closes something, a phone that was away must not keep showing it.
+#[tokio::test]
+async fn whoever_lost_something_starts_again() {
+    let (mut sam, mut ida, mut leo, db, _) = three().await;
+    let id_leo = testing::id_of(&db, "leo").await.to_string();
+    let top = ida.top().await;
+    leo.top().await;
+    let above = ida.add_folder(&top, "Trips").await;
+    let trip = ida.add_folder(&above, "Trip").await;
+    testing::settle(&db).await;
+    let next = leo.place().await;
+
+    // Somebody took it from him.
+    ida.give(&trip, "person", &id_leo, "view").await;
+    let access = ida.get(&format!("/api/items/{trip}/access")).await.1;
+    let line = access.as_array().unwrap().iter().find(|line| line["name"] == "leo").unwrap();
+    let line = format!("/api/items/{trip}/access/{}", line["id"].as_str().unwrap());
+    ida.must("DELETE", &line, Value::Null).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+    assert_eq!(leo.news(&next).await.0, [], "only once");
+
+    // Into a group, out of it, and the whole group is gone.
+    let group = sam.must("POST", "/api/admin/groups", json!({ "name": "Sales" })).await;
+    let group = format!("/api/admin/groups/{}", group["id"].as_str().unwrap());
+    let member = format!("{group}/people/{id_leo}");
+    sam.must("PUT", &member, Value::Null).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+    sam.must("DELETE", &member, Value::Null).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+    sam.must("PUT", &member, Value::Null).await;
+    sam.must("DELETE", &group, Value::Null).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+
+    // The folder above goes, and he does not even know that there is one.
+    ida.give(&trip, "person", &id_leo, "view").await;
+    testing::settle(&db).await;
+    let (news, next) = leo.news(&next).await;
+    assert_eq!(news.len(), 1);
+    ida.delete(&above).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+    ida.must("POST", &format!("/api/items/{above}/restore"), Value::Null).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+
+    // It is deleted for ever before he comes back.
+    ida.delete(&above).await;
+    ida.must("DELETE", &format!("/api/trash/{above}"), Value::Null).await;
+    clean(&db).await;
+    let next = leo.has_to_start_again(&db, &next).await;
+    assert_eq!(leo.news(&next).await.0, []);
+    let place = ida.place().await;
+    assert_eq!(ida.news(&place).await.0, [], "nothing closed for her");
 }
 
 /// A save that began first can finish last. Whoever asks in between must not jump over it.

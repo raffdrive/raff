@@ -5,7 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 
 use serde::Serialize;
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -31,6 +31,27 @@ pub async fn add(db: impl PgExecutor<'_>, drive: Uuid, nodes: &[Uuid], kind: Kin
         "insert into changes (drive_id, node_id, kind) select $1, id, $3 from unnest($2::uuid[]) id",
         drive,
         nodes,
+        kind as _
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// The same for something that is not in this folder any more. Whoever could open that folder hears
+/// it too, even if they may not open where it is now.
+pub async fn left(
+    db: impl PgExecutor<'_>,
+    drive: Uuid,
+    node: Uuid,
+    from: Uuid,
+    kind: Kind,
+) -> Result<()> {
+    query!(
+        "insert into changes (drive_id, node_id, from_id, kind) values ($1, $2, $3, $4)",
+        drive,
+        node,
+        from,
         kind as _
     )
     .execute(db)
@@ -102,13 +123,19 @@ pub struct ChangedItem {
     pub id: i64,
     pub drive: Uuid,
     pub item: Uuid,
-    /// The folder it is in now. Nothing for the top folder of a drive, or if it is gone.
+    /// The folder it is in now. Nothing if this person may not open that folder, if it is the top
+    /// folder of a drive, or if it is gone.
     pub folder: Option<Uuid>,
+    /// The folder it left, if this person may open that one.
+    pub from: Option<Uuid>,
     /// Saved, moved, trashed, restored or shared. A newer Raff may know more.
     pub kind: String,
     /// This person may know about it.
     #[serde(skip)]
     pub is_visible: bool,
+    /// Something that this person can open is somewhere in it, but they cannot open this one.
+    #[serde(skip)]
+    pub is_above: bool,
 }
 
 /// The changes between two places, in all drives in which this person can open something. The
@@ -123,24 +150,34 @@ pub async fn list(
     query_as!(
         ChangedItem,
         r#"with mine as (
-             select node_id from access where person_id = $1
-             union all
+             select node_id as id from access where person_id = $1
+             union
              select a.node_id from group_members m join access a using (group_id)
              where m.person_id = $1
            ), drives as (
              select n.drive_id, bool_or(n.parent_id is null) as is_whole
-             from mine join nodes n on n.id = mine.node_id group by n.drive_id
+             from mine join nodes n on n.id = mine.id group by n.drive_id
+           ), above as (
+             select up.id from mine join nodes n on n.id = mine.id
+             cross join lateral way_up(n.parent_id) up
            )
-           select c.tx::text as "tx!", c.id, c.drive_id as drive, c.node_id as item,
-             (select parent_id from nodes n where n.id = c.node_id) as folder, c.kind,
-             d.is_whole or c.kind = 'trashed' or access_of($1, c.node_id) is not null
-               as "is_visible!"
+           select c.tx::text as "tx!", c.id, c.drive_id as drive, c.node_id as item, c.kind,
+             case when d.is_whole and n.drive_id = d.drive_id
+               or access_of($1, n.parent_id) is not null then n.parent_id end as folder,
+             case when d.is_whole or access_of($1, c.from_id) is not null then c.from_id end
+               as "from",
+             d.is_whole or exists (select from way_up(c.node_id) up join mine on mine.id = up.id)
+               or exists (select from way_up(c.from_id) up join mine on mine.id = up.id)
+               as "is_visible!",
+             not d.is_whole and c.node_id in (select id from above)
+               and c.kind in ('moved', 'trashed', 'restored') as "is_above!"
            from drives d cross join lateral (
              select * from changes c
              where c.drive_id = d.drive_id and (c.tx, c.id) > ($2::text::xid8, $3)
                and c.tx < $4::text::xid8
              order by c.tx, c.id limit $5
            ) c
+           left join nodes n on n.id = c.node_id
            order by c.tx, c.id limit $5"#,
         person,
         after.tx.to_string(),
@@ -149,6 +186,26 @@ pub async fn list(
         most
     )
     .fetch_all(db)
+    .await
+}
+
+/// Did something close for this person between two places, or did they come into a group?
+pub async fn is_other_access(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    after: &Place,
+    end: &Place,
+) -> Result<bool> {
+    query_scalar!(
+        r#"select exists (
+             select from access_changes
+             where person_id = $1 and tx >= $2::text::xid8 and tx < $3::text::xid8
+           ) as "is!""#,
+        person,
+        after.tx.to_string(),
+        end.tx.to_string()
+    )
+    .fetch_one(db)
     .await
 }
 

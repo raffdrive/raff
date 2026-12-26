@@ -1,7 +1,7 @@
 //! The trash: things stay there for some days, and then they are gone. Only the thing itself is
 //! marked, not everything inside.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgExecutor, Result, query, query_as};
 use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
@@ -52,12 +52,22 @@ pub async fn add(db: impl PgExecutor<'_>, id: Uuid, person: Uuid) -> Result<bool
     Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
-/// What is in the trash of a drive, the newest first. `after` is the last one of the part before.
+/// The last item of a part of the list: the next part comes after it.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct After(#[serde(with = "rfc3339")] OffsetDateTime, Uuid);
+
+impl From<&TrashItem> for After {
+    fn from(last: &TrashItem) -> Self {
+        Self(last.trashed_at, last.id)
+    }
+}
+
+/// What is in the trash of a drive, the newest first.
 pub async fn list(
     db: impl PgExecutor<'_>,
     drive: Uuid,
     days: i32,
-    after: Option<Uuid>,
+    after: Option<&After>,
     most: i64,
 ) -> Result<Vec<TrashItem>> {
     query_as!(
@@ -68,15 +78,14 @@ pub async fn list(
            left join people p on p.id = n.trashed_by
            left join nodes up on up.id = n.parent_id
            where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)
-             and (n.trashed_at, n.id) < (
-               select l.trashed_at, l.id from nodes l where l.id = $3
-               union all select 'infinity', 'ffffffff-ffff-ffff-ffff-ffffffffffff' limit 1
-             )
+             and (n.trashed_at, n.id) < (coalesce($3, timestamptz 'infinity'),
+               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))
            order by n.trashed_at desc, n.id desc
-           limit $4"#,
+           limit $5"#,
         drive,
         days,
-        after,
+        after.map(|after| after.0),
+        after.map(|after| after.1),
         most
     )
     .fetch_all(db)

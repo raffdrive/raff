@@ -148,9 +148,12 @@ async fn deleted_for_ever() {
     assert_eq!(ida.cannot_restore(&ids[1]).await, StatusCode::NOT_FOUND);
 
     let all = format!("/api/drives/{}/trash", ida.my_drive().await);
-    assert_eq!(ida.get(&format!("{all}?most=1")).await.1["hasMore"], true);
-    let part = format!("{all}?most=1&after={}", ids[3]);
-    assert_eq!(names(&ida.get(&part).await.1["items"]), ["c"]);
+    let (_, part) = ida.get(&format!("{all}?most=1")).await;
+    assert_eq!(names(&part["items"]), ["d"]);
+    ida.restore(&ids[3]).await; // and the next part still begins in the same place
+    let part = format!("{all}?most=1&after={}", part["next"].as_str().unwrap());
+    let (_, part) = ida.get(&part).await;
+    assert_eq!((names(&part["items"]), &part["next"]), (vec!["c".into()], &Value::Null));
     assert_eq!(ida.send("DELETE", &all, Value::Null).await.0, StatusCode::NO_CONTENT);
     assert_eq!(ida.trash().await, [""; 0]);
 }

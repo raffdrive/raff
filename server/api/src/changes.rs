@@ -25,8 +25,8 @@ struct Changes {
     next: String,
     /// There are more right now.
     has_more: bool,
-    /// This device was away for too long, or the server was restored from a backup. Nothing it knows
-    /// counts any more, so it has to load everything again.
+    /// This device has to load everything again, and forget what it knows. It was away for too long,
+    /// something closed for this person, or the server was restored from a backup.
     start_again: bool,
 }
 
@@ -46,7 +46,15 @@ async fn what_changed(
     let after: Option<Place> = after.parse().ok();
     let Some(after) = after.filter(|after| after.is_known(&end)) else { return nothing(true) };
 
-    let mut changes = changes::list(&db, me.session.person, &after, &end, MOST).await?;
+    let person = me.session.person;
+    if changes::is_other_access(&db, person, &after, &end).await? {
+        return nothing(true);
+    }
+
+    let mut changes = changes::list(&db, person, &after, &end, MOST).await?;
+    if changes.iter().any(|change| change.is_above) {
+        return nothing(true); // everything in a folder that they cannot see came or went with it
+    }
     let last = changes.last().filter(|_| changes.len() as i64 == MOST);
     let last = last.and_then(|last| Some(Place { tx: last.tx.parse().ok()?, id: last.id, ..end }));
     let has_more = last.is_some();

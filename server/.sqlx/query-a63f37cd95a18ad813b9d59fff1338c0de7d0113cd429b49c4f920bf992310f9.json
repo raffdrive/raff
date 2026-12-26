@@ -1,0 +1,103 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with mine as (\n             select node_id as id from access where person_id = $1\n             union\n             select a.node_id from group_members m join access a using (group_id)\n             where m.person_id = $1\n           ), drives as (\n             select n.drive_id, bool_or(n.parent_id is null) as is_whole\n             from mine join nodes n on n.id = mine.id group by n.drive_id\n           ), above as (\n             select up.id from mine join nodes n on n.id = mine.id\n             cross join lateral way_up(n.parent_id) up\n           )\n           select c.tx::text as \"tx!\", c.id, c.drive_id as drive, c.node_id as item, c.kind,\n             case when d.is_whole and n.drive_id = d.drive_id\n               or access_of($1, n.parent_id) is not null then n.parent_id end as folder,\n             case when d.is_whole or access_of($1, c.from_id) is not null then c.from_id end\n               as \"from\",\n             d.is_whole or exists (select from way_up(c.node_id) up join mine on mine.id = up.id)\n               or exists (select from way_up(c.from_id) up join mine on mine.id = up.id)\n               as \"is_visible!\",\n             not d.is_whole and c.node_id in (select id from above)\n               and c.kind in ('moved', 'trashed', 'restored') as \"is_above!\"\n           from drives d cross join lateral (\n             select * from changes c\n             where c.drive_id = d.drive_id and (c.tx, c.id) > ($2::text::xid8, $3)\n               and c.tx < $4::text::xid8\n             order by c.tx, c.id limit $5\n           ) c\n           left join nodes n on n.id = c.node_id\n           order by c.tx, c.id limit $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tx!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "drive",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "drive_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "item",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "changes",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "folder",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "from",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_visible!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "is_above!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a63f37cd95a18ad813b9d59fff1338c0de7d0113cd429b49c4f920bf992310f9"
+}

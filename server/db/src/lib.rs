@@ -51,9 +51,10 @@ pub async fn connect(url: &str) -> Result<Db, Error> {
 }
 
 /// Postgres keeps a plan that it made for a small table, also when the table grows fast. Reading all
-/// of it was right then, and is terribly slow later. None of our queries ever needs that.
+/// of it was right then, and is terribly slow later. None of our queries ever needs that. And it
+/// compiles (jit) what looks like a lot of work, which takes longer than any of our queries.
 fn with_our_settings(options: PgConnectOptions) -> PgConnectOptions {
-    options.options([("enable_seqscan", "off")])
+    options.options([("enable_seqscan", "off"), ("jit", "off")])
 }
 
 /// Two transactions waited for each other, and Postgres ended this one. It works the next time.

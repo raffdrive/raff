@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use raff_core::disk::{Content, Disk};
 use raff_core::name;
-use raff_db::files::{self, Item, Stored};
+use raff_db::files::{self, After, Item, Stored};
 use raff_db::scanning::Scan;
 use raff_db::{Db, Error, drives};
 use uuid::Uuid;
@@ -62,11 +62,11 @@ impl Export {
     async fn drive(&self, top: Uuid, folder: PathBuf, done: &mut Done) -> Result<(), Error> {
         let mut folders = vec![(top, folder)];
         while let Some((id, folder)) = folders.pop() {
-            let mut after = None;
+            let mut after = After::default();
             loop {
-                let items = files::list(&self.db, id, after, SOME).await?;
+                let items = files::list(&self.db, id, &after, SOME).await?;
                 let Some(last) = items.last() else { break };
-                after = Some(last.id);
+                after = last.into();
                 for item in items {
                     let path = free(&folder, &item.name);
                     if !item.is_folder {

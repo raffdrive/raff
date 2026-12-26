@@ -1,6 +1,6 @@
 //! Files and folders. Whoever asks for one gets it only if they may open it.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
@@ -90,12 +90,22 @@ pub async fn way_to(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<V
     .await
 }
 
-/// What is in a folder: folders first, then files, both by name. `after` is the last one of the
-/// part before.
+/// The last item of a part of the list: the next part comes after it, even if somebody renamed or
+/// deleted it in between.
+#[derive(Debug, Default, Serialize, Deserialize)]
+pub struct After(bool, String, Uuid);
+
+impl From<&Item> for After {
+    fn from(last: &Item) -> Self {
+        Self(!last.is_folder, last.name.clone(), last.id)
+    }
+}
+
+/// What is in a folder: folders first, then files, both by name.
 pub async fn list(
     db: impl PgExecutor<'_>,
     folder: Uuid,
-    after: Option<Uuid>,
+    after: &After,
     most: i64,
 ) -> Result<Vec<Item>> {
     query_as!(
@@ -106,14 +116,13 @@ pub async fn list(
            left join versions v on v.id = n.version_id
            left join contents c on c.id = v.content_id
            where n.parent_id = $1 and n.trashed_at is null
-             and (n.kind = 'file', n.name collate by_name, n.id) > (
-               select l.kind = 'file', l.name, l.id from nodes l where l.id = $2
-               union all select false, '', '00000000-0000-0000-0000-000000000000' limit 1
-             )
+             and (n.kind = 'file', n.name collate by_name, n.id) > ($2, $3, $4)
            order by n.kind = 'file', n.name collate by_name, n.id
-           limit $3"#,
+           limit $5"#,
         folder,
-        after,
+        after.0,
+        after.1,
+        after.2,
         most
     )
     .fetch_all(db)
@@ -167,6 +176,11 @@ pub async fn is_inside(db: impl PgExecutor<'_>, inner: Uuid, outer: Uuid) -> Res
     query_scalar!(r#"select exists (select from path_up($1) where id = $2) as "is!""#, inner, outer)
         .fetch_one(db)
         .await
+}
+
+/// Until this transaction ends, nobody else changes this file or folder itself.
+pub async fn lock(db: impl PgExecutor<'_>, id: Uuid) -> Result<()> {
+    query!("select from nodes where id = $1 for no key update", id).execute(db).await.map(drop)
 }
 
 /// Puts something into a folder of the same drive, with this name. False if the name is taken there.

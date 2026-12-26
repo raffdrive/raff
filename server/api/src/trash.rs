@@ -7,7 +7,7 @@ use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::Node;
 use raff_db::saving::{self, Files};
-use raff_db::trash::{self, TrashItem};
+use raff_db::trash::{self, After, TrashItem};
 use raff_db::versions::{self, Version};
 use serde::Serialize;
 use serde_json::json;
@@ -33,7 +33,7 @@ async fn to_trash(
     let from = node.parent.ok_or_else(top_stays)?;
     must_take_from(&mut *tx, &me, from, Level::Edit).await?;
     if trash::add(&mut *tx, id, me.session.person).await? {
-        changes::add(&mut *tx, node.drive, &[id], Kind::Trashed).await?;
+        changes::left(&mut *tx, node.drive, id, from, Kind::Trashed).await?;
         let detail = json!({ "name": node.name });
         actions::add_about(&mut *tx, me.who(), What::Trashed, &node, detail).await?;
         tx.commit().await?;
@@ -47,8 +47,8 @@ struct Trash {
     /// After so many days things in the trash are gone for ever.
     days: i32,
     items: Vec<TrashItem>,
-    /// There is more after these.
-    has_more: bool,
+    /// If there is more after these: ask for it with this as `after`.
+    next: Option<String>,
 }
 
 /// What is in the trash of a drive, the newest first.
@@ -61,11 +61,10 @@ async fn show(
     Query(part): Query<Part>,
 ) -> ApiResult<Json<Trash>> {
     need_drive(&mut *db.acquire().await?, &me, id, Level::Edit).await?;
-    let most = part.most.clamp(1, 1000);
-    let mut items = trash::list(&db, id, days, part.after, most + 1).await?;
-    let has_more = items.len() as i64 > most;
-    items.truncate(most as usize);
-    Ok(Json(Trash { days, items, has_more }))
+    let after: Option<After> = part.after()?;
+    let mut items = trash::list(&db, id, days, after.as_ref(), part.most() + 1).await?;
+    let next = part.cut::<_, After>(&mut items)?;
+    Ok(Json(Trash { days, items, next }))
 }
 
 #[derive(Serialize, ToSchema)]
@@ -175,7 +174,6 @@ async fn restore_version(
 ) -> ApiResult<StatusCode> {
     let person = me.session.person;
     let (mut tx, file, _) = hold_item(&db, &me, id, None, false).await?;
-    versions::lock(&mut *tx, id).await?;
     let old = versions::find_old(&mut *tx, id, version, days).await?;
     let old = old.ok_or_else(|| ApiError::not_found("This version is gone."))?;
     let files = Files {

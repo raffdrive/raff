@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes, n.changed_at,\n             c.scan as \"scan?\"\n           from nodes n\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           where n.parent_id = $1 and n.trashed_at is null\n             and (n.kind = 'file', n.name collate by_name, n.id) > (\n               select l.kind = 'file', l.name, l.id from nodes l where l.id = $2\n               union all select false, '', '00000000-0000-0000-0000-000000000000' limit 1\n             )\n           order by n.kind = 'file', n.name collate by_name, n.id\n           limit $3",
+  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes, n.changed_at,\n             c.scan as \"scan?\"\n           from nodes n\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           where n.parent_id = $1 and n.trashed_at is null\n             and (n.kind = 'file', n.name collate by_name, n.id) > ($2, $3, $4)\n           order by n.kind = 'file', n.name collate by_name, n.id\n           limit $5",
   "describe": {
     "columns": [
       {
@@ -68,6 +68,8 @@
     "parameters": {
       "Left": [
         "Uuid",
+        "Bool",
+        "Text",
         "Uuid",
         "Int8"
       ]
@@ -81,5 +83,5 @@
       true
     ]
   },
-  "hash": "ef165ee23e051569f108dc1b6faac05c210671443dcb87d7ca81e02a8e8ca4ec"
+  "hash": "c49342897f3eb8a89047b48b9ea6751054ba449efae9284c2c5d804875de07db"
 }

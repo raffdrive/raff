@@ -3,13 +3,16 @@
 use std::time::Duration;
 
 use axkit::prelude::*;
+use base64::Engine;
+use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use raff_core::name;
 use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
-use raff_db::files::{self, Above, DEEPEST, Item, Node};
+use raff_db::files::{self, Above, After, DEEPEST, Item, Node};
 use raff_db::moving::{self, Moved};
 use raff_db::{Db, PgConnection, PgExecutor, Tx, drives, keeps};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::time::{sleep, timeout};
@@ -79,8 +82,8 @@ pub async fn hold_folder(db: &Db, me: &LoggedIn, id: Uuid) -> ApiResult<(Tx, Nod
 }
 
 /// Something that I may change, and the folder it should go to, if that is another one. Both stay in
-/// their drives until this transaction ends. If a folder `leaves` its place, or something goes to
-/// another drive, nobody else moves anything there.
+/// their drives until this transaction ends, and nobody else changes the item itself. If a folder
+/// `leaves` its place, or something goes to another drive, nobody else moves anything there.
 pub async fn hold_item(
     db: &Db,
     me: &LoggedIn,
@@ -105,6 +108,7 @@ pub async fn hold_item(
     let mut before = look(&mut *db.acquire().await?).await?.2;
     loop {
         let mut tx = hold(db, &before.0, before.1).await?;
+        files::lock(&mut *tx, id).await?;
         let (item, target, now) = look(&mut tx).await?;
         if now == before {
             return Ok((tx, item, target));
@@ -163,11 +167,41 @@ pub fn too_deep() -> String {
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Part {
-    /// The last one of the part before.
-    pub after: Option<Uuid>,
+    /// What came as `next` with the part before.
+    after: Option<String>,
     /// How many at once, up to 1000.
     #[serde(default = "a_screen_full")]
-    pub most: i64,
+    most: i64,
+}
+
+impl Part {
+    pub fn most(&self) -> i64 {
+        self.most.clamp(1, 1000)
+    }
+
+    /// The last item of the part before.
+    pub fn after<After: DeserializeOwned>(&self) -> ApiResult<Option<After>> {
+        let Some(text) = &self.after else { return Ok(None) };
+        let json = BASE64_URL_SAFE_NO_PAD.decode(text).ok();
+        let after = json.and_then(|json| serde_json::from_slice(&json).ok());
+        let wrong = || ApiError::bad_request("This list does not go on there.");
+        after.map(Some).ok_or_else(wrong)
+    }
+
+    /// Cuts a list that has one more than it should, and says where the next part begins.
+    pub fn cut<'a, Item, After: Serialize + From<&'a Item>>(
+        &self,
+        items: &'a mut Vec<Item>,
+    ) -> ApiResult<Option<String>> {
+        let most = self.most() as usize;
+        if items.len() <= most {
+            return Ok(None);
+        }
+        items.truncate(most);
+        let Some(last) = items.last() else { return Ok(None) };
+        let json = serde_json::to_vec(&After::from(last)).map_err(ApiError::internal)?;
+        Ok(Some(BASE64_URL_SAFE_NO_PAD.encode(json)))
+    }
 }
 
 fn a_screen_full() -> i64 {
@@ -182,8 +216,8 @@ struct Folder {
     /// The way here from the highest folder that I may open. The last one is this folder.
     way: Vec<Above>,
     items: Vec<Item>,
-    /// There is more after these.
-    has_more: bool,
+    /// If there is more after these: ask for it with this as `after`.
+    next: Option<String>,
 }
 
 /// What is in a folder: folders first, both by name.
@@ -195,12 +229,11 @@ async fn open_folder(
     Query(part): Query<Part>,
 ) -> ApiResult<Json<Folder>> {
     let folder = need_folder(&db, &me, id, Level::View).await?;
-    let most = part.most.clamp(1, 1000);
     let way = files::way_to(&db, me.session.person, id).await?;
-    let mut items = files::list(&db, id, part.after, most + 1).await?;
-    let has_more = items.len() as i64 > most;
-    items.truncate(most as usize);
-    Ok(Json(Folder { drive: folder.drive, level: folder.level, way, items, has_more }))
+    let after = part.after()?.unwrap_or_default();
+    let mut items = files::list(&db, id, &after, part.most() + 1).await?;
+    let next = part.cut::<_, After>(&mut items)?;
+    Ok(Json(Folder { drive: folder.drive, level: folder.level, way, items, next }))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -269,7 +302,7 @@ async fn move_item(
     if !files::put(&mut *tx, id, to, &name).await? {
         return Err(taken());
     }
-    changes::add(&mut *tx, item.drive, &[id], Kind::Moved).await?;
+    changes::left(&mut *tx, item.drive, id, from, Kind::Moved).await?;
     if drive != item.drive {
         if moving::to_drive(&mut tx, id, item.drive, drive).await? == Moved::IsKept {
             return Err(is_kept());
@@ -313,7 +346,7 @@ async fn must_have_place(
     fits.then_some(()).ok_or_else(|| ApiError::conflict(too_deep()))
 }
 
-fn is_kept() -> ApiError {
+pub fn is_kept() -> ApiError {
     ApiError::conflict("An admin decided that this must be kept, so it stays where it is.")
 }
 

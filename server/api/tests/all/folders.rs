@@ -92,12 +92,15 @@ async fn folders_first_and_numbers_like_people_count() {
     loop {
         let (_, part) = ida.get(&format!("/api/folders/{top}?most=3{after}")).await;
         all.extend(names(&part["items"]));
-        if part["hasMore"] == false {
-            break;
-        }
-        after = format!("&after={}", part["items"][2]["id"].as_str().unwrap());
+        let Some(next) = part["next"].as_str() else { break };
+        after = format!("&after={next}");
+        // Somebody changes the last one of this part right now.
+        let last = part["items"][2]["id"].as_str().unwrap();
+        assert_eq!(ida.change(last, json!({ "name": "Zoo" })).await, StatusCode::NO_CONTENT);
     }
-    assert_eq!(all, ["A", "b", "Photo 2", "Photo 10"]);
+    assert_eq!(all, ["A", "b", "Photo 2", "Photo 10", "Zoo"]);
+    let wrong = ida.get(&format!("/api/folders/{top}?after=x")).await.0;
+    assert_eq!(wrong, StatusCode::BAD_REQUEST);
 }
 
 #[tokio::test]

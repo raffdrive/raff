@@ -84,16 +84,15 @@ const lookOnce = async (root: string) => {
   const files: Files = new Map();
   const folders = new Map([["", root]]);
   for (const [above, id] of folders) {
-    let after = "";
-    for (let hasMore = true; hasMore; ) {
-      const { json } = await must("GET", `/api/folders/${id}?most=1000${after}`);
+    let next: string | null = "";
+    while (next !== null) {
+      const { json } = await must("GET", `/api/folders/${id}?most=1000${next}`);
       for (const item of json.items) {
         const path = above + item.name;
         if (item.isFolder) folders.set(`${path}/`, item.id);
         else files.set(item.id, { path, hash: "" });
       }
-      hasMore = json.hasMore;
-      after = `&after=${json.items.at(-1)?.id}`;
+      next = json.next && `&after=${json.next}`;
     }
   }
   const all = [...files];

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes,\n             n.trashed_at as \"trashed_at!\", p.name as \"trashed_by?\", up.name as \"folder?\"\n           from nodes n\n           left join people p on p.id = n.trashed_by\n           left join nodes up on up.id = n.parent_id\n           where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)\n             and (n.trashed_at, n.id) < (\n               select l.trashed_at, l.id from nodes l where l.id = $3\n               union all select 'infinity', 'ffffffff-ffff-ffff-ffff-ffffffffffff' limit 1\n             )\n           order by n.trashed_at desc, n.id desc\n           limit $4",
+  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes,\n             n.trashed_at as \"trashed_at!\", p.name as \"trashed_by?\", up.name as \"folder?\"\n           from nodes n\n           left join people p on p.id = n.trashed_by\n           left join nodes up on up.id = n.parent_id\n           where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)\n             and (n.trashed_at, n.id) < (coalesce($3, timestamptz 'infinity'),\n               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))\n           order by n.trashed_at desc, n.id desc\n           limit $5",
   "describe": {
     "columns": [
       {
@@ -80,6 +80,7 @@
       "Left": [
         "Uuid",
         "Int4",
+        "Timestamptz",
         "Uuid",
         "Int8"
       ]
@@ -94,5 +95,5 @@
       false
     ]
   },
-  "hash": "8ac7ac105cc47299c901ed0df7f77601bc433fd4ad37dac0d2ebdd8bb947bb26"
+  "hash": "cf26204eefd949fc3c993a627b1b01ec31397fe928a3c788370d7259a3864baa"
 }

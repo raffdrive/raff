@@ -190,8 +190,8 @@ language sql stable parallel safe as $$
   ) here
 $$;
 
--- RULE 3: may this never be deleted, and which lines say so? Also asks for what is in the trash.
-create function kept_by(start uuid) returns setof uuid
+-- The same as RULE 1, but the trash does not matter.
+create function way_up(start uuid) returns table (id uuid)
 language sql stable parallel safe as $$
   with recursive up as (
     select n.id, n.parent_id, 0 as depth from nodes n where n.id = start
@@ -199,7 +199,13 @@ language sql stable parallel safe as $$
     select n.id, n.parent_id, up.depth + 1 from up join nodes n on n.id = up.parent_id
     where up.depth < 101
   )
-  select k.id from up join keeps k on k.node_id = up.id
+  select up.id from up
+$$;
+
+-- RULE 3: may this never be deleted, and which lines say so? Also asks for what is in the trash.
+create function kept_by(start uuid) returns setof uuid
+language sql stable parallel safe as $$
+  select k.id from way_up(start) up join keeps k on k.node_id = up.id
 $$;
 
 create function is_kept(start uuid) returns boolean
@@ -213,11 +219,39 @@ create table changes (
   drive_id uuid   not null,
   node_id  uuid   not null,
   kind     text   not null,                         -- see changes.rs
+  from_id  uuid,                                    -- the folder it left. Whoever saw it there has to hear about it
   at       timestamptz not null default now(),
   primary key (tx, id)
 );
 create index changes_drive on changes (drive_id, tx, id);
 create index changes_at on changes using brin (at);
+
+-- Something closed for this person, or they came into a group. Then their devices load everything
+-- again. The database writes it down by itself, whatever it was that closed something.
+create table access_changes (
+  person_id uuid primary key references people,
+  tx        xid8 not null                           -- the last save that did this
+);
+create function access_changed() returns trigger
+language plpgsql as $$
+begin
+  insert into access_changes (person_id, tx)
+    select person_id, pg_current_xact_id() from (
+      select person_id from changed where person_id is not null
+      union
+      select m.person_id from changed join group_members m using (group_id)
+      where changed.person_id is null
+    ) who
+    order by person_id
+    on conflict (person_id) do update set tx = greatest(access_changes.tx, excluded.tx);
+  return null;
+end $$;
+create trigger access_taken after delete on access
+  referencing old table as changed for each statement execute function access_changed();
+create trigger group_joined after insert on group_members
+  referencing new table as changed for each statement execute function access_changed();
+create trigger group_left after delete on group_members
+  referencing old table as changed for each statement execute function access_changed();
 
 alter table actions add column drive_id uuid;
 alter table actions add column node_id uuid;
