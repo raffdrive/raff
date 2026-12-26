@@ -1,5 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { checkScreen, expectTrouble, codeOf, logIn, newBrowser, newPerson } from "./screens.ts";
+import {
+  checkScreen,
+  codeOf,
+  expectTrouble,
+  logIn,
+  newBrowser,
+  newPerson,
+  setHidden,
+} from "./screens.ts";
 
 test("a finger is enough to log in", async ({ browser }) => {
   const { page } = await newPerson(browser);
@@ -88,8 +96,7 @@ test("a new password logs out all other devices", async ({ browser }) => {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole("button", { name: "Change: Password" })).toBeFocused();
-  await laptop.goto("/settings");
-  await expect(laptop).toHaveURL(/\/login/);
+  await expect(laptop, "it notices by itself").toHaveURL("/login");
 });
 
 test("a lost device is logged out from here", async ({ browser }) => {
@@ -101,6 +108,7 @@ test("a lost device is logged out from here", async ({ browser }) => {
 
   await page.goto("/settings");
   const line = page.getByRole("listitem").filter({ hasText: /used .* · 198\.18\./ });
+  await setHidden(lost, true);
   // It is only gone from the list when it is really logged out.
   await expect(line).toBeVisible();
   await page.context().setOffline(true);

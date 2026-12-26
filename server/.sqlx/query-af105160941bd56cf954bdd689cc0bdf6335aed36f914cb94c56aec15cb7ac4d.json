@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive mine as (\n             select node_id from access where person_id = $1\n             union all\n             select a.node_id from group_members m join access a using (group_id)\n             where m.person_id = $1\n           ), below as (\n             select n.id, n.name, n.changed_at from mine join nodes n on n.id = mine.node_id\n             where n.parent_id is not null and n.trashed_at is null\n             union\n             select n.* from below cross join lateral (\n               select id, name, changed_at from nodes\n               where parent_id = below.id and trashed_at is null offset 0\n             ) n\n           ), near as materialized (select * from below limit $5), found as (\n             select id, name ilike $4 as begins, changed_at from near\n             where name ilike $2 and name ilike all ($3)\n             union\n             select n.id, n.name ilike $4 as begins, n.changed_at\n             from (select distinct drive_id from mine join nodes n on n.id = mine.node_id) d\n             cross join lateral (\n               select id, name, changed_at from nodes n\n               where n.drive_id = d.drive_id and n.name ilike $2 and n.name ilike all ($3)\n                 and n.trashed_at is null and n.parent_id is not null\n               limit $5\n             ) n\n           )\n           -- \"offset 0\": first sorted, then checked, and only until there are 100.\n           select id as \"id!\" from (\n             select * from found order by begins desc, changed_at desc, id offset 0\n           ) best\n           where access_of($1, id) is not null\n           limit 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "af105160941bd56cf954bdd689cc0bdf6335aed36f914cb94c56aec15cb7ac4d"
+}

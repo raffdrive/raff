@@ -23,6 +23,9 @@
 
   // A moment passes until `busy` is there. A key that bounces is faster and would send it twice.
   let justSent = false;
+  $effect(() => {
+    if (busy) justSent = false;
+  });
 </script>
 
 <form

@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 use sqlx::{PgExecutor, Result, query, query_scalar};
+use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -13,6 +14,7 @@ use crate::scanning::Scan;
 
 /// A file or folder outside of its folder.
 #[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct Found {
     #[serde(flatten)]
     pub item: Item,
@@ -20,20 +22,43 @@ pub struct Found {
     pub level: Level,
     /// The folder it is in. Nothing if this person may not open that one.
     pub folder: Option<Above>,
+    /// The name of who shared exactly this with me.
+    pub shared_by: Option<String>,
+    /// When I opened it last.
+    #[serde(with = "rfc3339::option")]
+    pub opened_at: Option<OffsetDateTime>,
+    /// The public link that I made for it.
+    pub link: Option<MyLink>,
 }
 
-/// These files and folders, in the same order. What this person may not open is left out, so
-/// whoever collects the IDs cannot give away too much.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MyLink {
+    pub has_password: bool,
+    #[serde(with = "rfc3339::option")]
+    pub expires_at: Option<OffsetDateTime>,
+}
+
+/// These files and folders, each once and in the same order. What this person may not open is left
+/// out, so whoever collects the IDs cannot give away too much.
 pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result<Vec<Found>> {
     let found = query!(
         r#"select i.id as "id!", i.kind = 'folder' as "is_folder!", i.name as "name!",
              i.bytes as "bytes!", i.changed_at as "changed_at!", i.changed_by, i.scan as "scan: Scan",
              i.shared_with as "shared_with!", i.has_link as "has_link!",
-             exists (select from person_nodes p where p.person_id = $1 and p.node_id = i.id
-               and p.starred_at is not null) as "is_starred!",
-             i.drive_id as "drive!", access.level as "level!", up.id as "folder?", up.name as "folder_name?"
-           from unnest($2::uuid[]) with ordinality asked (id, at)
+             mine.starred_at is not null as "is_starred!", mine.opened_at as "opened_at?",
+             i.drive_id as "drive!", access.level as "level!", up.id as "folder?", up.name as "folder_name?",
+             (select p.name from access a join people p on p.id = a.created_by
+              where a.node_id = i.id and a.level < 40 and p.id <> $1 and (a.person_id = $1 or
+                exists (select from group_members m where m.person_id = $1 and m.group_id = a.group_id))
+              order by a.created_at desc limit 1) as shared_by,
+             l.password_hash is not null as "has_password!", l.expires_at as "expires_at?",
+             l.id is not null as "is_mine!"
+           from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)
+                 group by id) asked
            join items i on i.id = asked.id
+           left join person_nodes mine on mine.person_id = $1 and mine.node_id = i.id
+           left join links l on l.node_id = i.id and l.created_by = $1
            cross join lateral (select access_of($1, i.id) as level offset 0) access
            left join nodes up on up.id = i.parent_id and access_of($1, up.id) is not null
            where access.level is not null
@@ -57,6 +82,11 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
         drive: it.drive,
         level: it.level.into(),
         folder: it.folder.zip(it.folder_name).map(|(id, name)| Above { id, name }),
+        shared_by: it.shared_by,
+        opened_at: it.opened_at,
+        link: it
+            .is_mine
+            .then_some(MyLink { has_password: it.has_password, expires_at: it.expires_at }),
     });
     Ok(found.collect())
 }
@@ -103,25 +133,36 @@ pub async fn opened(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Uuid>> 
     .await
 }
 
-/// Everything this person made a public link for, the newest first.
+/// Everything this person made a public link for, the newest first. Also those that are over, so
+/// they can be made longer.
 pub async fn linked(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Uuid>> {
     query_scalar!(
-        "select node_id from links where created_by = $1 order by created_at desc limit 1000",
+        "select node_id from links l where created_by = $1 and is_alive(l)
+         order by created_at desc limit 1000",
         person
     )
     .fetch_all(db)
     .await
 }
 
-pub async fn star(db: impl PgExecutor<'_>, person: Uuid, id: Uuid, is_on: bool) -> Result<()> {
+pub async fn star(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<()> {
     query!(
-        "insert into person_nodes as p (person_id, node_id, starred_at)
-         values ($1, $2, case when $3 then now() end)
+        "insert into person_nodes as p (person_id, node_id, starred_at) values ($1, $2, now())
          on conflict (person_id, node_id)
-           do update set starred_at = case when $3 then coalesce(p.starred_at, now()) end",
+           do update set starred_at = coalesce(p.starred_at, now())",
         person,
-        id,
-        is_on
+        id
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+pub async fn unstar(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<()> {
+    query!(
+        "update person_nodes set starred_at = null where person_id = $1 and node_id = $2",
+        person,
+        id
     )
     .execute(db)
     .await
@@ -152,7 +193,8 @@ pub async fn forget_old(db: impl PgExecutor<'_>) -> Result<()> {
     .map(drop)
 }
 
-/// So many of the names that fit are looked at in every drive.
+/// So many of the names that fit are looked at in every drive, and so many files below what was
+/// shared with this person. In a huge drive the few they may open could be missing in the first.
 const MOST_LOOKED_AT: i64 = 10_000;
 /// Postgres finds a part of a name only by three letters or more.
 const SHORT: usize = 3;
@@ -173,12 +215,23 @@ pub async fn search(db: impl PgExecutor<'_>, person: Uuid, text: &str) -> Result
     let first = if is_short { begins.clone() } else { anywhere(longest) };
     let all: Vec<_> = words.iter().map(|word| anywhere(word)).collect();
     query_scalar!(
-        r#"with mine as (
+        r#"with recursive mine as (
              select node_id from access where person_id = $1
              union all
              select a.node_id from group_members m join access a using (group_id)
              where m.person_id = $1
-           ), found as materialized (
+           ), below as (
+             select n.id, n.name, n.changed_at from mine join nodes n on n.id = mine.node_id
+             where n.parent_id is not null and n.trashed_at is null
+             union
+             select n.* from below cross join lateral (
+               select id, name, changed_at from nodes
+               where parent_id = below.id and trashed_at is null offset 0
+             ) n
+           ), near as materialized (select * from below limit $5), found as (
+             select id, name ilike $4 as begins, changed_at from near
+             where name ilike $2 and name ilike all ($3)
+             union
              select n.id, n.name ilike $4 as begins, n.changed_at
              from (select distinct drive_id from mine join nodes n on n.id = mine.node_id) d
              cross join lateral (
@@ -188,7 +241,10 @@ pub async fn search(db: impl PgExecutor<'_>, person: Uuid, text: &str) -> Result
                limit $5
              ) n
            )
-           select id from (select * from found order by begins desc, changed_at desc, id) best
+           -- "offset 0": first sorted, then checked, and only until there are 100.
+           select id as "id!" from (
+             select * from found order by begins desc, changed_at desc, id offset 0
+           ) best
            where access_of($1, id) is not null
            limit 100"#,
         person,

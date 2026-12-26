@@ -59,17 +59,15 @@ async fn search(
 
 #[put("/api/items/{id}/star")]
 async fn star(State(db): State<Db>, me: LoggedIn, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    set_star(&db, &me, id, true).await
+    need(&db, &me, id, Level::View).await?;
+    lists::star(&db, me.session.person, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[delete("/api/items/{id}/star")]
 async fn unstar(State(db): State<Db>, me: LoggedIn, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
-    set_star(&db, &me, id, false).await
-}
-
-async fn set_star(db: &Db, me: &LoggedIn, id: Uuid, is_on: bool) -> ApiResult<StatusCode> {
-    need(db, me, id, Level::View).await?;
-    lists::star(db, me.session.person, id, is_on).await?;
+    need(&db, &me, id, Level::View).await?;
+    lists::unstar(&db, me.session.person, id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

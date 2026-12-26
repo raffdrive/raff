@@ -6,4 +6,10 @@
   const files = createLinked();
 </script>
 
-<List title={m.links()} query={files} noneTitle={m.empty_links()} noneText={m.empty_links_text()} />
+<List
+  title={m.links()}
+  query={files}
+  about="links"
+  noneTitle={m.empty_links()}
+  noneText={m.empty_links_text()}
+/>

@@ -43,6 +43,20 @@ export async function expectTrouble(page: Page, text: string) {
   await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();
 }
 
+/**
+ * Another tab is in front of this one, or not any more. The browser of the tests shows all tabs at
+ * once, and what is seen asks for news every few seconds.
+ */
+export const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((isHidden) => {
+    Object.defineProperties(document, {
+      hidden: { value: isHidden, configurable: true },
+      visibilityState: { value: isHidden ? "hidden" : "visible", configurable: true },
+    });
+    // Later, because the page may be gone right after it.
+    setTimeout(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  }, hidden);
+
 /** Every test comes from its own address, so they do not slow each other down. */
 const ownAddress = () => ({
   "x-forwarded-for": `198.18.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`,

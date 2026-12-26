@@ -30,7 +30,10 @@ test("rename, star, delete and bring back", async ({ browser }) => {
   await choose(page, "Money.txt", "Rename");
   await dialog.getByLabel("Name").fill("Plan.txt");
   await dialog.getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: /./ }), "taken").toBeVisible();
+  await expect(dialog.getByRole("alert").filter({ hasText: /./ }), "taken").toBeVisible();
+  await expect(dialog.getByLabel("Name"), "nobody types it twice").toHaveValue("Plan.txt");
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(line(page, "Money.txt"), "it has its old name again").toBeVisible();
 
   await choose(page, "Money.txt", "Add to starred");
@@ -52,7 +55,8 @@ test("rename, star, delete and bring back", async ({ browser }) => {
   await goTo(page, "Bin");
   await expect(page.getByText("Photos", { exact: true })).toBeVisible();
   await checkScreen(page);
-  await page.getByRole("button", { name: "Restore: Photos" }).click();
+  await page.getByRole("button", { name: "More options for Photos" }).click();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
   await expect(page.getByText("The bin is empty")).toBeVisible();
   await goTo(page, "Files");
   await line(page, "Photos").getByRole("link").click();
@@ -68,7 +72,8 @@ test("the bin is emptied for good", async ({ browser }) => {
     await expect(line(page, name)).toHaveCount(0);
   }
   await goTo(page, "Bin");
-  await page.getByRole("button", { name: "Delete forever: Notes.md" }).click();
+  await page.getByRole("button", { name: "More options for Notes.md" }).click();
+  await page.getByRole("menuitem", { name: "Delete forever" }).click();
   const dialog = page.getByRole("dialog");
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Delete forever" }).click();
@@ -114,6 +119,9 @@ test("search finds a part of a name everywhere", async ({ browser, isMobile }) =
   await field.fill("nothing like this");
   await expect(page.getByText("Nothing found for “nothing like this”")).toBeVisible();
   await checkScreen(page);
+  await field.fill("ea");
+  await expect(page.getByText("No name begins with “ea”")).toBeVisible();
+  await expect(page.getByText(/With three letters/)).toBeVisible();
   await field.fill("sea");
   await expect(line(page, "Sea.txt")).toBeVisible();
   await page.reload();
@@ -144,7 +152,10 @@ test("as tiles or as a list, in any order", async ({ browser, isMobile }) => {
 test("everything from the keyboard", async ({ browser, isMobile }) => {
   test.skip(isMobile, "phones have none");
   const page = await withFiles(browser);
-  await page.getByRole("grid").focus();
+  await page.getByRole("button", { name: "Size", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("grid")).toBeFocused();
+  expect(await page.evaluate(() => scrollY), "the page does not jump").toBe(0);
   await page.keyboard.press("ArrowDown");
   await expect(line(page, "Budget.txt")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("complementary").getByText("Who has access")).toBeVisible();
@@ -159,6 +170,7 @@ test("everything from the keyboard", async ({ browser, isMobile }) => {
   await page.keyboard.press("l");
   await expect(line(page, "Plan.txt")).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("F2");
+  await expect(page.getByRole("dialog").getByLabel("Name")).toBeFocused();
   await page.keyboard.type("Idea");
   await page.keyboard.press("Enter");
   await expect(line(page, "Idea.txt"), "the ending stays").toBeVisible();
@@ -184,6 +196,18 @@ test("with the mouse: select, pull into a folder, right click", async ({ browser
   await line(page, "Budget.txt").click(nextTo);
   await line(page, "Notes.md").click({ ...nextTo, modifiers: ["ControlOrMeta"] });
   await expect(page.getByRole("row", { selected: true })).toHaveCount(2);
+  const panel = page.getByRole("complementary");
+  await expect(panel.getByText("1 kB"), "of both together").toBeVisible();
+  await line(page, "Photos").click({ ...nextTo, modifiers: ["ControlOrMeta"] });
+  await expect(panel.getByText("3 selected")).toBeVisible();
+  await expect(panel.getByText("1 kB"), "nobody knows how big a folder is").toHaveCount(0);
+  await panel.getByRole("button", { name: "Clear selection" }).click();
+  await expect(page.getByRole("row", { selected: true })).toHaveCount(0);
+  await line(page, "Budget.txt").click(nextTo);
+  await page.mouse.click(500, 700);
+  await expect(page.getByRole("row", { selected: true }), "a click on nothing").toHaveCount(0);
+  await line(page, "Budget.txt").click(nextTo);
+  await line(page, "Notes.md").click({ ...nextTo, modifiers: ["ControlOrMeta"] });
   await line(page, "Notes.md").dragTo(line(page, "Photos"), { sourcePosition: nextTo.position });
   await expect(page.getByText("2 moved to Photos")).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(2);
@@ -241,4 +265,40 @@ test("a folder that is gone says so", async ({ browser }) => {
   await page.goto(`/folder/${crypto.randomUUID()}`);
   await expect(page.getByText("This folder is not here")).toBeVisible();
   await checkScreen(page);
+});
+
+test("what the server refuses is not shown as done", async ({ browser }) => {
+  const page = await withFiles(browser);
+  await choose(page, "Plan.txt", "Move to bin");
+  await expect(line(page, "Plan.txt")).toHaveCount(0);
+  await page.route("**/restore", (route) =>
+    route.fulfill({ status: 503, json: { message: "Not now." } }),
+  );
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
+  await expect(line(page, "Plan.txt"), "it is still in the bin").toHaveCount(0);
+});
+
+test("a folder that somebody else changes while it is still loading", async ({ browser }) => {
+  const page = await withFiles(browser);
+  const many = Array.from({ length: 1500 }, (_, n) => [`Many/${1000 + n}.txt`, ""]);
+  await putFiles(page, Object.fromEntries(many.slice(0, 900)));
+  await putFiles(page, Object.fromEntries(many.slice(900)));
+  let begun = 0;
+  const { promise: wait, resolve: release } = Promise.withResolvers<void>();
+  await page.route(/folders\/[^/]+\?/, async (route) => {
+    if (route.request().url().includes("after=")) await wait;
+    else begun += 1;
+    await route.continue();
+  });
+  await page.reload();
+  await line(page, "Many").getByRole("link").click();
+  await expect(line(page, "1000.txt")).toBeVisible();
+  begun = 0;
+  await putFiles(page, { "Many/0 new.txt": "new" });
+  await expect(line(page, "0 new.txt"), "at once").toBeVisible();
+  release();
+  await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "1501");
+  await expect(line(page, "0 new.txt"), "and it stays").toBeVisible();
+  expect(begun, "it did not begin again").toBe(0);
 });

@@ -135,6 +135,32 @@ async fn a_new_connection_takes_over() {
     assert_eq!(ida.download(&file.unwrap()).await, film);
 }
 
+/// The page closed before it heard that the upload was finished. Later somebody sends it again.
+#[tokio::test]
+async fn a_finished_one_is_only_there_as_long_as_its_file() {
+    let (mut ida, _) = ida().await;
+    let top = ida.top().await;
+    let about = [("path", "Trip/film.mp4"), ("changedAt", "2024-02-29T12:00:00Z")];
+    for what in ["deleted", "renamed", "replaced"] {
+        let upload = ida.begin(&top, &about, 3).await;
+        let file = ida.go_on(&upload, 0, some(3)).await.unwrap().1.unwrap();
+        assert_eq!(ida.is_here(&upload).await, Ok(3));
+        let item = format!("/api/items/{file}");
+        match what {
+            "deleted" => drop(ida.delete(&file).await),
+            "renamed" => drop(ida.must("PATCH", &item, json!({ "name": "old.mp4" })).await),
+            _ => drop(ida.upload(&top, &[("Trip/film.mp4", "another one")]).await),
+        }
+        assert_eq!(ida.is_here(&upload).await, Err(StatusCode::NOT_FOUND), "{what}");
+    }
+
+    // The number after its name does not make it another file.
+    let both = [("path", "Trip/film.mp4"), ("ifExists", "keepBoth")];
+    let upload = ida.begin(&top, &both, 4).await;
+    ida.go_on(&upload, 0, some(4)).await.unwrap();
+    assert_eq!(ida.is_here(&upload).await, Ok(4));
+}
+
 /// Many clients at once, all sure that they are the right one.
 #[tokio::test(flavor = "multi_thread")]
 async fn everybody_sends_the_same_upload() {

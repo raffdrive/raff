@@ -1,19 +1,26 @@
 <script lang="ts">
   import Bug from "@lucide/svelte/icons/bug";
+  import CalendarClock from "@lucide/svelte/icons/calendar-clock";
+  import CalendarX from "@lucide/svelte/icons/calendar-x";
   import Link from "@lucide/svelte/icons/link";
+  import Lock from "@lucide/svelte/icons/lock";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
   import Star from "@lucide/svelte/icons/star";
   import Users from "@lucide/svelte/icons/users";
   import { page } from "$app/state";
-  import type { Item } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { short } from "#lib/when.ts";
+  import type { Line } from "./actions.ts";
+  import type { Place } from "./entries.ts";
 
   let {
     item,
+    place,
     isShort = false,
   }: {
-    item: Item;
+    item: Line;
+    place: Place;
     /** There is only room for the icons. */
     isShort?: boolean;
   } = $props();
@@ -37,7 +44,18 @@
   {@render state(ShieldQuestion, m.state_not_checked())}
 {/if}
 {#if item.isStarred}{@render state(Star, m.state_starred(), true)}{/if}
-{#if item.hasLink}{@render state(Link, m.state_public())}{/if}
+{#if place.about === "links" && item.link}
+  <!-- All of them are public here. What differs is how open they are. -->
+  {const { hasPassword, expiresAt } = $derived(item.link)}
+  {#if hasPassword}{@render state(Lock, m.password())}{/if}
+  {#if expiresAt && Date.parse(expiresAt) < Date.now()}
+    <span class="font-medium text-danger">{@render state(CalendarX, m.link_expired())}</span>
+  {:else if expiresAt}
+    {@render state(CalendarClock, m.link_until({ day: short(expiresAt) }))}
+  {/if}
+{:else if item.hasLink}
+  {@render state(Link, m.state_public())}
+{/if}
 {#if item.sharedWith}
   <span class="flex items-center gap-1.5">
     <Users size={16} strokeWidth={1.75} aria-hidden="true" class="shrink-0" />

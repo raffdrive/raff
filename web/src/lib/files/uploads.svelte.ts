@@ -1,9 +1,10 @@
 import { compare, IfExists, type Outcome } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
+import { tell } from "#lib/notices.svelte.ts";
 import { explain } from "#lib/problem.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { askNow } from "./live.svelte.ts";
-import { sendBig, sendBundle } from "./sending.ts";
+import { forgetBig, sendBig, sendBundle } from "./sending.ts";
 
 /** A file on this device, and where it goes. */
 export interface Upload {
@@ -13,6 +14,8 @@ export interface Upload {
   /** The ID of the folder that they go to. */
   folder: string;
   ifExists: IfExists;
+  /** Its own mark, if another file was picked with the same name. */
+  twin?: string;
 }
 
 /** A file that was picked, with the folders it is in. Nothing if it cannot be read. */
@@ -43,8 +46,10 @@ class Uploads {
   /** How many there are, and how many of them need nothing more. */
   all = $state(0);
   done = $state(0);
-  /** Of those done: the server had them already. */
-  same = $state(0);
+  /** Of those done: the server had them already, going by their size and date. */
+  same = $state.raw<Upload[]>([]);
+  /** Of those done: their name was taken, and somebody chose to leave them out. */
+  skipped = $state(0);
   failed = $state.raw<Failed[]>([]);
   /** From 0 to 1. */
   part = $derived.by(() => (this.#cost ? Math.min(this.#arrived / this.#cost, 1) : 0));
@@ -52,8 +57,8 @@ class Uploads {
   isPaused = $state(false);
   isWaiting = $state(false);
   isReading = $state(false);
-  /** So many names are taken. What should happen with them? */
-  question = $state.raw<{ count: number; answer: (ifExists: IfExists) => void }>();
+  /** These are there already. What should happen with them? */
+  question = $state.raw<{ paths: string[]; answer: (ifExists: IfExists) => void }>();
   /** Everything is done, and only the last sentence is still there. */
   isOver = $derived.by(
     () => this.all > 0 && !this.#adding && this.done + this.failed.length >= this.all,
@@ -66,6 +71,7 @@ class Uploads {
   #small: Upload[] = [];
   #big: Upload[] = [];
   #lines = 0;
+  #questions: Promise<unknown> = Promise.resolve();
   /** How full a bundle is, at most. Finds the right size for this connection by itself. */
   #fill = 0.1;
   #cancelled = new AbortController();
@@ -80,8 +86,10 @@ class Uploads {
     this.#adding += 1;
     this.isReading = true;
     const uploads: Upload[] = [];
+    let count = 0;
     for await (const [path, file] of found) {
       if (signal.aborted) return;
+      count += 1;
       this.all += 1;
       if (file) uploads.push({ file, path, folder, ifExists: "newVersion" });
       else this.failed = [...this.failed, { path, why: m.upload_unreadable() }];
@@ -89,6 +97,11 @@ class Uploads {
       if (uploads.length % 500 === 0) await new Promise((next) => setTimeout(next));
     }
     this.isReading = false;
+    if (!count) {
+      this.#adding -= 1;
+      return tell({ text: m.upload_empty() });
+    }
+    keepTwins(uploads);
     this.#cost += sum(uploads);
     this.#follow();
 
@@ -104,7 +117,7 @@ class Uploads {
         const there = await this.#untilItWorks(signal, () => compare(folder, list, { signal }));
         const same = there.same.map((at) => part[at]!);
         this.#finish(same);
-        this.same += same.length;
+        this.same = [...this.same, ...same];
         taken.push(...there.taken.map((at) => part[at]!));
         const others = new Set([...there.same, ...there.taken]);
         this.#go(part.filter((_, at) => !others.has(at)));
@@ -115,16 +128,29 @@ class Uploads {
       this.#fail(uploads.slice(known), error as Error);
     }
     if (taken.length) {
-      const ifExists = await new Promise<IfExists>((answer) => {
-        this.question = { count: taken.length, answer };
-      });
-      this.question = undefined;
+      const ifExists = await this.#ask(taken, signal);
       if (signal.aborted) return;
-      if (ifExists === "skip") this.#finish(taken);
-      else this.#go(taken.map((upload) => ({ ...upload, ifExists })));
+      if (ifExists === "skip") {
+        this.skipped += taken.length;
+        this.#finish(taken);
+      } else {
+        this.#go(taken.map((upload) => (upload.twin ? upload : { ...upload, ifExists })));
+      }
     }
     this.#adding -= 1;
     this.#endIfOver();
+  }
+
+  /** One question after the other: somebody can add more files before they answered. */
+  #ask(taken: Upload[], signal: AbortSignal): Promise<IfExists> {
+    const answer = this.#questions.then(() => {
+      if (signal.aborted) return "skip";
+      return new Promise<IfExists>((resolve) => {
+        this.question = { paths: taken.map(({ path }) => path), answer: resolve };
+      });
+    });
+    this.#questions = answer.then(() => (this.question = undefined));
+    return answer;
   }
 
   pause() {
@@ -138,13 +164,24 @@ class Uploads {
     this.#go([]);
   }
 
-  /** What is on the server already stays there. */
+  /** What arrived completely stays there. */
   cancel() {
     this.#cancelled.abort();
+    for (const upload of this.#big) void forgetBig(upload);
     this.#paused.abort();
     this.question?.answer("skip");
     this.clear();
     void askNow();
+  }
+
+  /** Some programs change a file and keep its size and date. Whoever knows that can still send it. */
+  sendSame() {
+    const again = this.same;
+    this.same = [];
+    this.done -= again.length;
+    this.#arrived -= sum(again);
+    this.#follow();
+    this.#go(again);
   }
 
   tryAgain() {
@@ -156,8 +193,9 @@ class Uploads {
   }
 
   clear() {
-    this.all = this.done = this.same = this.#cost = this.#arrived = this.#adding = 0;
+    this.all = this.done = this.skipped = this.#cost = this.#arrived = this.#adding = 0;
     this.failed = [];
+    this.same = [];
     this.#small = [];
     this.#big = [];
     this.isPaused = this.isWaiting = this.isReading = false;
@@ -202,7 +240,7 @@ class Uploads {
       if (isSmall) this.#learn(bundle, performance.now() - began);
       this.#sort(bundle, outcomes);
     } catch (error) {
-      if (cancelled.aborted) return;
+      if (cancelled.aborted) return isSmall ? undefined : void forgetBig(bundle[0]!);
       onprogress(0);
       if (signal.aborted) (isSmall ? this.#small : this.#big).unshift(...bundle);
       else this.#fail(bundle, error as Error);
@@ -244,10 +282,10 @@ class Uploads {
   }
 
   #fail(uploads: Upload[], error: Error) {
-    const all = [...uploads];
     // There is no room for the others either.
-    if (error instanceof Refused && error.status === 507)
-      all.push(...this.#small.splice(0), ...this.#big.splice(0));
+    const isFull = error instanceof Refused && error.status === 507;
+    const all = isFull ? uploads.concat(this.#small, this.#big) : uploads;
+    if (isFull) [this.#small, this.#big] = [[], []];
     const why = error instanceof Unreadable ? m.upload_unreadable() : explain(error);
     this.#cost -= sum(all);
     this.failed = [...this.failed, ...all.map((upload) => ({ path: upload.path, upload, why }))];
@@ -317,6 +355,24 @@ class Uploads {
 }
 
 export const uploads = new Uploads();
+
+/** Two files from different places can have the same name. Whoever picked both wants both. */
+function keepTwins(all: Upload[]) {
+  const first = new Map<string, Upload>();
+  for (const upload of all) {
+    const path = upload.path.normalize();
+    const twin = first.get(path);
+    if (!twin) {
+      first.set(path, upload);
+      continue;
+    }
+    for (const one of [twin, upload]) {
+      one.ifExists = "keepBoth";
+      // They can have the same size and date too. One must never go on where the other one stopped.
+      one.twin ??= crypto.randomUUID();
+    }
+  }
+}
 
 /** It was moved, changed or deleted on this device since it was picked. */
 class Unreadable extends Error {}

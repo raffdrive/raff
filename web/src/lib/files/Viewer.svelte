@@ -22,16 +22,29 @@
   import { isDrawn, isShown, kindOf } from "./kinds.ts";
   import TextFile from "./TextFile.svelte";
 
-  let { id, files, isWhole, place }: { id: string; files: Line[]; isWhole: boolean; place: Place } =
-    $props();
+  let {
+    id,
+    files: list,
+    isWhole,
+    place,
+  }: { id: string; files: Line[]; isWhole: boolean; place: Place } = $props();
 
+  // Opening a file moves it to the front of "Recent". The way through them stays as it was.
+  const order = new Set<string>();
+  const files = $derived.by(() => {
+    const now = new Map(list.map((file) => [file.id, file]));
+    for (const each of now.keys()) order.add(each);
+    return [...order].flatMap((each) => now.get(each) ?? []);
+  });
   const index = $derived(files.findIndex((file) => file.id === id));
   const item = $derived(files[index]);
   const src = $derived(place.source.file(id));
   const kind = $derived(item && kindOf(item.name));
   /** Why it cannot be shown, in the words of the server if it has some. */
-  let problem = $state.raw<{ id: string; text: string }>();
-  const isBlocked = $derived(problem?.id === id || item?.scan === "infected");
+  let problem = $state.raw<{ id: string; text: string; isFile?: boolean }>();
+  const now = $derived(problem?.id === id ? problem : undefined);
+  const isBlocked = $derived(!!now || item?.scan === "infected");
+  const mayDownload = $derived(item?.scan !== "infected" && (!now || now.isFile));
 
   function hrefOf(file?: Line) {
     const url = new URL(page.url.href);
@@ -79,8 +92,9 @@
   async function fail() {
     const failed = id;
     const answer = await fetch(src, { headers: { range: "bytes=0-0" } }).catch(() => undefined);
-    const reason = answer?.ok ? undefined : await answer?.json().catch(() => undefined);
-    const text = answer ? (reason?.message ?? m.no_preview()) : m.problem_no_answer();
+    if (answer?.ok) return void (problem = { id: failed, text: m.preview_broken(), isFile: true });
+    const reason = await answer?.json().catch(() => undefined);
+    const text = answer ? (reason?.message ?? m.problem_server()) : m.problem_no_answer();
     problem = { id: failed, text };
   }
 
@@ -197,9 +211,9 @@
         <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
           <span class="w-20"><FileIcon {...item} /></span>
           <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
-            {item.scan === "infected" ? m.virus_text() : isBlocked ? problem?.text : m.no_preview()}
+            {item.scan === "infected" ? m.virus_text() : (now?.text ?? m.no_preview())}
           </p>
-          {#if !isBlocked}
+          {#if mayDownload}
             <Button look="main" onclick={() => download([item], place.source)}>
               <Download size={18} strokeWidth={1.75} aria-hidden="true" />
               {m.download()}
@@ -219,7 +233,7 @@
           {src}
           controls
           playsinline
-          class="absolute inset-0 size-full bg-black"
+          class="absolute inset-0 size-full bg-night"
           onerror={fail}
         ></video>
       {:else if kind === "sound"}

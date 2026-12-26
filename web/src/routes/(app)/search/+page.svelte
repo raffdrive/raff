@@ -14,6 +14,8 @@
     () => ({ text }),
     () => ({ query: { enabled: !!text, placeholderData: keepPreviousData } }),
   );
+  // With less, the server only looks at how a name begins.
+  const isShort = $derived(!text.split(/\s+/).some((word) => [...word].length > 2));
 </script>
 
 <!-- What was found keeps its order: the best ones come first. -->
@@ -34,7 +36,10 @@
   {/snippet}
   {#snippet empty()}
     <Empty
-      title={text ? m.search_none({ text }) : m.search_hint()}
+      title={
+        !text ? m.search_hint() : isShort ? m.search_none_short({ text }) : m.search_none({ text })
+      }
+      text={text && isShort ? m.search_short_text() : undefined}
       error={text ? found.error : undefined}
       again={found.refetch}
     />

@@ -32,22 +32,24 @@ async fn what_others_share_with_me() {
     let file = ida.upload(&secret, &[("plan", "plan")]).await[0]["id"].clone();
     let file = file.as_str().unwrap();
     allow(&db, "leo", &trip, 10).await;
-    allow(&db, "leo", file, 20).await;
+    let leo_id = testing::id_of(&db, "leo").await;
+    ida.give(file, "person", &leo_id.to_string(), "edit").await;
 
     let (_, shared) = leo.get("/api/shared").await;
     assert_eq!(names(&shared), ["plan", "Trip"], "the newest first");
     let plan = &shared[0];
     let seen = [&plan["level"], &plan["folder"], &plan["changedBy"], &plan["sharedWith"]];
     assert_eq!(seen, [&json!("edit"), &json!(null), &json!("ida"), &json!(1)], "not where it is");
+    assert_eq!((&plan["sharedBy"], &plan["link"]), (&json!("ida"), &json!(null)));
     assert_eq!(leo.list("shared").await.len(), 2);
 
     // What came with a group too, but only once.
     let group = sam.must("POST", "/api/admin/groups", json!({ "name": "Friends" })).await;
     let group = group["id"].as_str().unwrap();
-    let leo_id = testing::id_of(&db, "leo").await;
     sam.must("PUT", &format!("/api/admin/groups/{group}/people/{leo_id}"), Value::Null).await;
     ida.give(&trip, "group", group, "edit").await;
     ida.give(&photos, "group", group, "edit").await;
+    assert_eq!(leo.get("/api/shared").await.1[0]["sharedBy"], "ida", "through the group");
     assert_eq!(leo.list("shared").await, ["Photos", "Trip", "plan"]);
 
     // A shared drive is a drive, and what is in my own drive is mine, whoever may open it.
@@ -79,6 +81,7 @@ async fn stars_and_what_was_opened_last() {
     }
     assert_eq!(ida.list("starred").await, ["b", "a"], "a second star changes nothing");
     assert_eq!(ida.list("recent").await, ["a", "b"]);
+    assert!(ida.get("/api/recent").await.1[0]["openedAt"].is_string());
     let (_, folder) = ida.get(&format!("/api/folders/{top}")).await;
     assert_eq!(folder["items"][0]["isStarred"], true);
 
@@ -136,4 +139,22 @@ async fn the_search_finds_only_what_i_may_open() {
     ida.delete(boats).await;
     assert_eq!(leo.list(&find("boat")).await, [""; 0]);
     assert_eq!(ida.list(&find("jpg")).await, [""; 0], "its folder is in the trash");
+}
+
+/// Leo may open one small folder in a drive with very many files that fit.
+#[tokio::test]
+async fn the_search_finds_the_few_among_very_many() {
+    let (mut ida, db) = ida().await;
+    let leo = person(&db, "leo").await;
+    let mut leo = Browser::logged_in(&ida.raff(), &db, leo).await;
+    let top = ida.top().await;
+    ida.add_folder(&top, "Many").await;
+    let many = "insert into nodes (drive_id, parent_id, kind, name)
+        select drive_id, id, 'folder', 'Photo ' || n from nodes, generate_series(1, 10001) n
+        where name = 'Many'";
+    testing::run(&db, many).await;
+    let few = ida.add_folder(&top, "Few").await;
+    ida.upload(&few, &[("Day 1/photo.jpg", "sea")]).await;
+    allow(&db, "leo", &few, 10).await;
+    assert_eq!(leo.list("search?text=photo").await, ["photo.jpg"]);
 }

@@ -94,8 +94,7 @@ test("a new link for somebody who lost everything", async ({ page, browser }) =>
   await fresh.getByLabel("New password").fill("another horse battery");
   await fresh.getByRole("button", { name: "Log in" }).click();
   await expect(fresh.getByRole("heading", { name: "My files" })).toBeVisible();
-  await old.goto("/settings");
-  await expect(old, "the lost device").toHaveURL(/\/login/);
+  await expect(old, "the lost device").toHaveURL("/login");
 });
 
 test("the address, and an SSO that does not answer", async ({ page }) => {
@@ -190,7 +189,8 @@ test("a limit for one drive, and a legal hold", async ({ page, browser }) => {
   await ida.reload();
   await choose(ida, "Proof.txt", "Move to bin");
   await goTo(ida, "Bin");
-  await ida.getByRole("button", { name: "Delete forever: Proof.txt" }).click();
+  await ida.getByRole("button", { name: "More options for Proof.txt" }).click();
+  await ida.getByRole("menuitem", { name: "Delete forever" }).click();
   await ida.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
   // For Ida it is gone, as always. Only the server still keeps it.
   await expect(ida.getByText("The bin is empty")).toBeVisible();

@@ -26,19 +26,23 @@ test("files, and what happens if a name is taken", async ({ browser }, info) => 
   await checkScreen(page);
 
   await upload(page, "Upload files", files);
-  await expect(page.getByText("Everything was there already")).toBeVisible();
+  await expect(page.getByText("Already there")).toBeVisible();
+  await page.getByRole("button", { name: "Upload anyway" }).click();
+  await expect(page.getByText("2 files uploaded")).toBeVisible();
 
   await onDevice(info, { "Notes.md": "something longer" });
   await upload(page, "Upload files", [...files, join(device, "New.txt")]);
-  const dialog = page.getByRole("dialog", { name: "1 file has the same name" });
+  const dialog = page.getByRole("dialog", { name: "Notes.md already exists" });
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Keep both" }).click();
   await expect(line(page, "Notes (2).md")).toBeVisible();
   await expect(line(page, "New.txt"), "an empty file").toBeVisible();
 
   await upload(page, "Upload files", files);
-  await dialog.getByRole("button", { name: "Skip them" }).click();
+  await dialog.getByRole("button", { name: "Skip" }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByText("Nothing was uploaded")).toBeVisible();
+  await expect(page.getByText("1 skipped, 1 was there already")).toBeVisible();
   await upload(page, "Upload files", files);
   await dialog.getByRole("button", { name: "Save as a new version" }).click();
   await expect(page.getByText("1 file uploaded")).toBeVisible();
@@ -82,7 +86,8 @@ test("without a connection it waits, and goes on by itself", async ({ browser },
   await expect(page.getByText("Offline", { exact: true })).toBeVisible();
   await expect(page.getByText("Raff goes on by itself")).toBeVisible();
   await checkScreen(page);
-  const next = page.waitForRequest((request) => request.method() === "PATCH");
+  // By now it tries again only every few seconds.
+  const next = page.waitForRequest((request) => request.method() === "PATCH", { timeout: 15_000 });
   network.comesBack();
   const { "upload-offset": offset } = (await next).headers();
   expect(Number(offset), "not from the beginning").toBeGreaterThan(1e6);
@@ -139,6 +144,8 @@ test("a file that is gone, and no room left", async ({ browser }, info) => {
     route.fulfill({ status: 507, json: { message: "There is no room left." } }),
   );
   await upload(page, "Upload files", files);
+  await expect(page.getByText("Nothing was uploaded")).toBeVisible();
+  await expect.poll(progress(page)).toBe(0);
   const failed = page.getByRole("button", { name: "2 files could not be uploaded" });
   await failed.click();
   const dialog = page.getByRole("dialog");
@@ -147,4 +154,80 @@ test("a file that is gone, and no room left", async ({ browser }, info) => {
   await page.unroute("/api/folders/*/files");
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("2 files uploaded")).toBeVisible();
+});
+
+test("more files while the first question is still on its way", async ({ browser }, info) => {
+  const { page } = await newPerson(browser);
+  const device = await onDevice(info, { "One.txt": "one", "Two.txt": "two" });
+  await putFiles(page, { "One.txt": "before", "Two.txt": "before" });
+  await page.reload();
+  const { promise: wait, resolve: release } = Promise.withResolvers<void>();
+  await page.route("**/compare", async (route) => {
+    await wait;
+    await route.continue();
+  });
+  await upload(page, "Upload files", join(device, "One.txt"));
+  await upload(page, "Upload files", join(device, "Two.txt"));
+  release();
+  const title = page.getByRole("dialog").getByRole("heading");
+  await expect(title).toHaveText(/already exists/);
+  const [first] = await title.allTextContents();
+  await page.getByRole("button", { name: "Save as a new version" }).click();
+  await expect(title).toHaveText(first!.startsWith("One") ? /^Two/ : /^One/);
+  await page.getByRole("button", { name: "Save as a new version" }).click();
+  await expect(page.getByText("2 files uploaded")).toBeVisible();
+  await line(page, "One.txt").getByRole("link").click();
+  await expect(page.getByRole("dialog").getByText("one", { exact: true })).toBeVisible();
+});
+
+test("big files: twins, and one that was deleted", async ({ browser }, info) => {
+  const { page } = await newPerson(browser);
+  const [one, other] = [randomBytes(9_000_000), randomBytes(9_000_000)];
+  const device = await onDevice(info, { "a/Big.bin": one, "b/Big.bin": other });
+  // For example from the results of a search on this device.
+  const both = ["a/Big.bin", "b/Big.bin"].map((name) => join(device, name));
+  await upload(page, "Upload files", both);
+  await expect(page.getByText("2 files uploaded")).toBeVisible();
+  const saved: Buffer[] = [];
+  for (const name of ["Big.bin", "Big (2).bin"]) {
+    const id = await line(page, name).getAttribute("data-id");
+    saved.push(await (await page.request.get(`/api/files/${id}/content`)).body());
+  }
+  for (const content of [one, other]) {
+    expect(
+      saved.some((it) => it.equals(content)),
+      "both, and every byte",
+    ).toBe(true);
+  }
+
+  // The page never hears that it is finished. Later the file is deleted, and comes again.
+  await page.route("**/api/uploads/*", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await onDevice(info, { "Film.bin": one });
+  await upload(page, "Upload files", join(device, "Film.bin"));
+  await expect(line(page, "Film.bin")).toBeVisible({ timeout: 15_000 });
+  await page.unroute("**/api/uploads/*");
+  await page.reload();
+  await choose(page, "Film.bin", "Move to bin");
+  await expect(line(page, "Film.bin")).toHaveCount(0);
+  await upload(page, "Upload files", join(device, "Film.bin"));
+  await expect(page.getByText("1 file uploaded")).toBeVisible();
+  await expect(line(page, "Film.bin")).toBeVisible();
+});
+
+test("a cancelled upload leaves nothing on the server", async ({ browser }, info) => {
+  const { page } = await newPerson(browser);
+  using network = await slowNetwork(4e6);
+  await page.goto(network.url);
+  const device = await onDevice(info, { "Film.bin": randomBytes(24_000_000) });
+  const begun = page.waitForResponse((answer) => answer.url().endsWith("/uploads"));
+  await upload(page, "Upload files", join(device, "Film.bin"));
+  const address = (await begun).headers()["location"]!;
+  await expect.poll(progress(page)).toBeGreaterThan(20);
+  await page.getByRole("button", { name: "Cancel upload" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Cancel upload" }).click();
+  await expect(page.getByRole("region", { name: "Upload" })).toHaveCount(0);
+  await expect.poll(async () => (await page.request.get(address)).status()).toBe(404);
 });

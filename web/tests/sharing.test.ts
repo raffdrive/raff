@@ -18,6 +18,7 @@ test("two people and one folder, both looking at it", async ({ browser }) => {
 
   // Nothing is loaded again by hand from here on.
   await goTo(leo, "Shared");
+  await expect(line(leo, "Trip"), "who it is from").toContainText("Ida");
   await line(leo, "Trip").getByRole("link").click();
   await expect(line(leo, "Plan.txt")).toBeVisible();
   await checkScreen(leo);
@@ -52,11 +53,13 @@ test("two people and one folder, both looking at it", async ({ browser }) => {
 
   await ida.goto("/");
   await choose(ida, "Trip", "Share");
+  await leo.goto("/shared");
+  await line(leo, "Trip").getByRole("link").click();
+  await expect(line(leo, "Route.txt")).toBeVisible();
   await dialogOf(ida).getByRole("button", { name: "Remove Ida" }).click();
   await expect(dialogOf(ida).getByRole("button", { name: "Remove Ida" })).toHaveCount(0);
   await done(ida);
-  await leo.reload();
-  await expect(leo.getByText("This folder is not here")).toBeVisible();
+  await expect(leo.getByText("This folder is not here"), "while Leo looks at it").toBeVisible();
   await goTo(leo, "Shared");
   await expect(leo.getByText("Nothing shared with you yet")).toBeVisible();
 });

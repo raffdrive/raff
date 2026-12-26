@@ -14,6 +14,7 @@
 <List
   title={m.shared()}
   query={files}
+  about="shared"
   {isReady}
   noneTitle={m.empty_shared()}
   noneText={m.empty_shared_text()}

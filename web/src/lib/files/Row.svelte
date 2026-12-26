@@ -5,17 +5,23 @@
   import IconButton from "#lib/ui/IconButton.svelte";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
-  import type { Place } from "./entries.ts";
+  import { dateOf, type Place } from "./entries.ts";
   import Mark from "./Mark.svelte";
   import Name from "./Name.svelte";
   import State from "./State.svelte";
 
   let { item, isPicked, place }: { item: Line; isPicked: boolean; place: Place } = $props();
 
-  /** Where it is, if that is not the open folder. */
-  const folder = $derived(place.homeOf(item));
+  const isShared = $derived(place.about === "shared");
+  /** Where it is, if that is not the open folder, or who it is from. */
+  const from = $derived(isShared ? item.sharedBy : place.homeOf(item));
+  const date = $derived(short(dateOf(item, place)));
   const about = $derived(
-    [item.isFolder ? undefined : size(item.bytes), folder, short(item.changedAt)]
+    [
+      item.isFolder ? undefined : size(item.bytes),
+      isShared && from ? m.from_name({ name: from }) : from,
+      date,
+    ]
       .filter(Boolean)
       .join(", "),
   );
@@ -29,26 +35,26 @@
   <Name {item} {place} />
   <span class="flex items-center gap-2 truncate text-small text-mute tablet:hidden">
     <bdi class="truncate">{about}</bdi>
-    <State {item} />
+    <State {item} {place} />
   </span>
 </span>
 <span
   role="gridcell"
   class="flex shrink-0 items-center gap-3 text-mute group-aria-selected/line:text-ink max-tablet:hidden"
 >
-  <State {item} />
+  <State {item} {place} />
 </span>
 {#if !place.at}
   <span role="gridcell" class="w-32 shrink-0 truncate text-mute max-tablet:hidden @max-2xl:hidden">
-    <bdi>{folder}</bdi>
+    <bdi>{from}</bdi>
   </span>
 {/if}
 <span
   role="gridcell"
-  title={item.changedBy ? m.by({ name: item.changedBy }) : undefined}
+  title={item.changedBy && place.about !== "recent" ? m.by({ name: item.changedBy }) : undefined}
   class="w-26 shrink-0 truncate text-mute group-aria-selected/line:text-ink max-tablet:hidden @max-md:hidden"
 >
-  {short(item.changedAt)}
+  {date}
 </span>
 <span
   role="gridcell"

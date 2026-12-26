@@ -1,6 +1,7 @@
 import {
   addFolder,
   type Found,
+  getLink,
   type Item,
   moveItem,
   star,
@@ -46,50 +47,64 @@ async function each<T>(all: T[], run: (one: T) => Promise<unknown>) {
   return failed;
 }
 
-/**
- * Shows a change at once and then tells the server. What the server refuses goes back to how it was.
- * `now` are the lines as they will be. What is missing there goes away.
- */
-async function change(
-  items: Line[],
-  at: At,
-  now: Found[],
-  send: (item: Line) => Promise<unknown>,
-): Promise<Line[]> {
+interface Change {
+  items: Line[];
+  at: At;
+  /** The lines as they will be. What is missing here goes away. */
+  now: Found[];
+  /** The lines as they are, for those that the server refuses. */
+  before?: Found[];
+  send: (item: Line) => Promise<unknown>;
+}
+
+/** Shows a change at once and then tells the server. What it refuses goes back to how it was. */
+async function show({ items, at, now, before, send }: Change) {
   patch(
     items.map(({ id }) => id),
     now,
   );
   const failed = await each(items, send);
   if (failed.length) {
-    const back = failed.map(({ one }) => inFolder(one, homeOf(one, at)));
+    const ids = failed.map(({ one }) => one.id);
+    const back = before ?? items.map((item) => inFolder(item, homeOf(item, at)));
     patch(
-      back.map(({ id }) => id),
-      back,
+      ids,
+      back.filter(({ id }) => ids.includes(id)),
     );
-    tell({ error: failed[0]!.error });
   }
   askListsAgain();
   await askNow();
-  return items.filter((item) => !failed.some(({ one }) => one === item));
+  const done = items.filter((item) => !failed.some(({ one }) => one === item));
+  return { done, error: failed[0]?.error };
 }
 
-export function rename(item: Line, name: string, at: At) {
+/** The same, and tells if something went wrong. These worked. */
+async function change(it: Change): Promise<Line[]> {
+  const { done, error } = await show(it);
+  if (error) tell({ error });
+  return done;
+}
+
+/** Nothing, or why it did not work. */
+export async function rename(item: Line, name: string, at: At) {
   const now = [inFolder({ ...item, name }, homeOf(item, at))];
-  return change([item], at, now, ({ id }) => moveItem(id, { name }));
+  const send = ({ id }: Line) => moveItem(id, { name });
+  return (await show({ items: [item], at, now, send })).error;
 }
 
 export async function move(items: Line[], to: { id: string; name: string }, at: At) {
   const moving = items.filter((item) => item.id !== to.id && homeOf(item, at) !== to.id);
   const now = moving.map((item) => inFolder(item, to.id, to.name));
-  const done = await change(moving, at, now, ({ id }) => moveItem(id, { folder: to.id }));
+  const send = ({ id }: Line) => moveItem(id, { folder: to.id });
+  const done = await change({ items: moving, at, now, send });
   if (!done.length) return;
   const back = () => {
     const home = done.map((item) => inFolder(item, homeOf(item, at)));
-    void change(now, to.id, home, ({ id }) => {
+    const sendBack = ({ id }: Line) => {
       const folder = home.find((item) => item.id === id)?.folder;
       return moveItem(id, { folder: folder?.id });
-    });
+    };
+    void change({ items: now, at: to.id, now: home, send: sendBack });
   };
   tell({
     text: m.moved({ count: done.length, name: done[0]!.name, folder: to.name }),
@@ -98,11 +113,11 @@ export async function move(items: Line[], to: { id: string; name: string }, at: 
 }
 
 export async function remove(items: Line[], at: At) {
-  const done = await change(items, at, [], ({ id }) => toTrash(id));
+  const done = await change({ items, at, now: [], send: ({ id }) => toTrash(id) });
   if (!done.length) return;
   const back = () => {
-    const home = done.map((item) => inFolder(item, homeOf(item, at)));
-    void change(done, at, home, ({ id }) => takeBack(id));
+    const now = done.map((item) => inFolder(item, homeOf(item, at)));
+    void change({ items: done, at, now, before: [], send: ({ id }) => takeBack(id) });
   };
   tell({
     text: m.removed({ count: done.length, name: done[0]!.name }),
@@ -112,7 +127,19 @@ export async function remove(items: Line[], at: At) {
 
 export function setStar(items: Line[], isStarred: boolean, at: At) {
   const now = items.map((item) => inFolder({ ...item, isStarred }, homeOf(item, at)));
-  return change(items, at, now, ({ id }) => (isStarred ? star(id) : unstar(id)));
+  return change({ items, at, now, send: ({ id }) => (isStarred ? star(id) : unstar(id)) });
+}
+
+/** Without https the browser has no clipboard. Then `show` shows the link instead. */
+export async function copyLink({ id }: Line, showIt: () => void) {
+  try {
+    // Safari only copies what begins while the finger is still there, so it gets a promise.
+    const text = getLink(id).then((link) => new Blob([link!.address], { type: "text/plain" }));
+    await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+    tell({ text: m.link_copied() });
+  } catch {
+    showIt();
+  }
 }
 
 /** Its ID, or an error with the reason. */

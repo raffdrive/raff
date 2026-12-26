@@ -44,7 +44,8 @@ impl From<Level> for i16 {
     }
 }
 
-/// One person or one group that may open something.
+/// One person or one group that may open something. If it is neither, it is a public link: then
+/// everybody who has it can, and the name is that of what it opens.
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct Access {
@@ -61,12 +62,18 @@ pub struct Access {
 pub async fn list(db: impl PgExecutor<'_>, item: Uuid) -> Result<Vec<Access>> {
     query_as!(
         Access,
-        r#"select a.id, a.person_id as person, a.group_id as "group",
-             coalesce(p.name, g.name) as "name!", a.level, up.depth = 0 as "is_here!"
-           from path_up($1) up join access a on a.node_id = up.id
-           left join people p on p.id = a.person_id left join groups g on g.id = a.group_id
-           order by a.level desc, coalesce(p.name, g.name) collate by_name, a.id
-           limit 1000"#,
+        r#"with up as materialized (select * from path_up($1)), found as (
+             select a.id, a.person_id, a.group_id, coalesce(p.name, g.name) as name, a.level, up.depth
+             from up join access a on a.node_id = up.id
+             left join people p on p.id = a.person_id left join groups g on g.id = a.group_id
+             union all
+             select l.id, null, null, n.name, 10::smallint, up.depth
+             from up join links l on l.node_id = up.id join nodes n on n.id = up.id
+             where (l.expires_at is null or l.expires_at > now()) and is_alive(l)
+           )
+           select id as "id!", person_id as person, group_id as "group", name as "name!",
+             level as "level!", depth = 0 as "is_here!"
+           from found order by level desc, name collate by_name, id limit 1000"#,
         item
     )
     .fetch_all(db)

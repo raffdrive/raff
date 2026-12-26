@@ -163,7 +163,7 @@ test("50,000 files, a broken connection and a closed page", async ({ browser }, 
   await page.goto(network.url);
   const again = Date.now();
   await upload(page, "Upload folder", folder);
-  await expect(page.getByText("Everything was there already")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("Already there")).toBeVisible({ timeout: 60_000 });
   console.log(`The same 50,000 once more: ${Math.round((Date.now() - again) / 1000)} s.`);
 });
 

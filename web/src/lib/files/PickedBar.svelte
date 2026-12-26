@@ -16,6 +16,8 @@
 
   const entries = $derived(entriesFor(picked.items, place));
   const text = $derived(m.selected({ count: picked.items.length }));
+  // Nobody knows here how much is in a folder.
+  const hasFolder = $derived(picked.items.some(({ isFolder }) => isFolder));
   const bytes = $derived(picked.items.reduce((sum, item) => sum + item.bytes, 0));
   /** On the phone only what is needed most. Everything else is in the menu. */
   const [first, second, last] = $derived(entries);
@@ -29,8 +31,13 @@
 
 {#if isPanel}
   <div class="p-5">
-    <div role="status"><h2 class="text-subtitle font-semibold">{text}</h2></div>
-    {#if bytes}<p class="text-mute">{size(bytes)}</p>{/if}
+    <div class="flex items-center justify-between">
+      <div role="status"><h2 class="text-subtitle font-semibold">{text}</h2></div>
+      <span class="-my-3 -me-3">
+        <IconButton icon={X} label={m.unselect()} onclick={() => picked.clear()} />
+      </span>
+    </div>
+    {#if bytes && !hasFolder}<p class="text-mute">{size(bytes)}</p>{/if}
     <div class="-mx-3 mt-3 grid">
       {#each entries.flat() as { icon: Icon, text, run, isDanger } (text)}
         <button
@@ -50,7 +57,7 @@
 {:else}
   <!-- Over the head of the list, so nothing moves. On the phone over the blue bar. -->
   <div
-    class="flex items-center gap-1 bg-soft text-soft-ink max-tablet:fixed max-tablet:inset-x-0 max-tablet:top-0 max-tablet:z-6 max-tablet:h-[calc(3.5rem+var(--safe-top))] max-tablet:bg-bar max-tablet:px-2 max-tablet:pt-(--safe-top) max-tablet:text-bar-ink tablet:absolute tablet:inset-0 tablet:rounded-control desktop:hidden"
+    class="flex items-center gap-1 bg-soft text-soft-ink max-tablet:fixed max-tablet:inset-x-0 max-tablet:top-0 max-tablet:z-6 max-tablet:h-[calc(3.5rem+var(--safe-top))] max-tablet:bg-bar max-tablet:px-2 max-tablet:pt-(--safe-top) max-tablet:text-bar-ink tablet:absolute tablet:inset-0 tablet:rounded-control @min-[60rem]/files:hidden"
   >
     <IconButton icon={X} label={m.unselect()} class={onBar} onclick={() => picked.clear()} />
     <p role="status" class="min-w-0 flex-1 truncate font-semibold">{text}</p>

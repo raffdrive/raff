@@ -15,16 +15,25 @@
   let showsFailed = $state(false);
 
   const failed = $derived(uploads.failed.length);
+  const same = $derived(uploads.same.length);
+  const arrived = $derived(uploads.done - same - uploads.skipped);
+  const part = $derived(uploads.isOver ? uploads.done / uploads.all : uploads.part);
   const text = $derived.by(() => {
-    const { all, done, same, isOver, isReading } = uploads;
+    const { all, done, isOver, isReading } = uploads;
     if (isReading) return m.upload_reading({ count: all });
     if (!isOver) return m.upload_now({ done, all });
-    if (same && same === done && !failed) return m.upload_nothing();
-    return m.upload_done({ count: done - same });
+    if (arrived) return m.upload_done({ count: arrived });
+    return same === all ? m.upload_nothing() : m.upload_none();
   });
   const more = $derived.by(() => {
-    const { isPaused, isWaiting, secondsLeft, isOver, same } = uploads;
-    if (isOver) return same && same < uploads.done ? m.upload_same({ count: same }) : "";
+    const { isPaused, isWaiting, secondsLeft, isOver, skipped, all } = uploads;
+    if (isOver) {
+      const others = [
+        skipped && m.upload_skipped({ count: skipped }),
+        same && same < all && m.upload_same({ count: same }),
+      ];
+      return others.filter(Boolean).join(", ");
+    }
     if (isPaused) return m.upload_paused();
     if (isWaiting) return m.upload_offline();
     return secondsLeft === undefined ? "" : m.upload_left({ time: roughly(secondsLeft) });
@@ -33,14 +42,14 @@
   // Nothing to do and nothing to read any more: it goes away by itself.
   $effect(() => {
     if (!uploads.isOver || failed) return;
-    const time = setTimeout(() => uploads.clear(), 6000);
+    const time = setTimeout(() => uploads.clear(), same ? 12_000 : 6000);
     return () => clearTimeout(time);
   });
 
   // One row of tiles, as many as there is room for.
   let width = $state(0);
   const count = $derived(Math.max(1, Math.floor((width + 3) / 13)));
-  const filled = $derived(uploads.isOver ? count : Math.floor(uploads.part * count));
+  const filled = $derived(Math.floor(part * count));
 
   function close() {
     if (uploads.isOver) uploads.clear();
@@ -64,10 +73,15 @@
         <Button look="plainDanger" onclick={() => (showsFailed = true)}>
           <CircleAlert size={18} strokeWidth={1.75} aria-hidden="true" />
           <span class="max-tablet:sr-only">{m.upload_failed({ count: failed })}</span>
-          <span class="tablet:hidden" aria-hidden="true">{failed}</span>
+          <span class="tablet:hidden" aria-hidden="true">
+            {m.upload_failed_short({ count: failed })}
+          </span>
         </Button>
       {/if}
       <p class="min-w-0 truncate px-1 text-mute">{more}</p>
+      {#if uploads.isOver && same === uploads.all}
+        <Button look="plain" onclick={() => uploads.sendSame()}>{m.upload_same_anyway()}</Button>
+      {/if}
       <span class="-me-3 flex shrink-0">
         {#if !uploads.isOver}
           <IconButton
@@ -83,7 +97,7 @@
       bind:clientWidth={width}
       role="progressbar"
       aria-label={m.upload()}
-      aria-valuenow={Math.floor(uploads.part * 100)}
+      aria-valuenow={Math.floor(part * 100)}
       aria-valuetext={text}
       class="flex h-2.5 gap-0.75 overflow-hidden"
     >
@@ -114,34 +128,44 @@
 {/if}
 
 {#if uploads.question}
-  {const { count, answer } = $derived(uploads.question)}
-  <Dialog title={m.taken_title({ count })} onclose={() => answer("skip")}>
-    <p class="-mt-2 mb-3 text-mute">{m.taken_text()}</p>
-    <div class="-mx-3 grid">
-      {#each
-        [
-          { how: "newVersion", name: m.taken_new_version(), text: m.taken_new_version_hint() },
-          { how: "keepBoth", name: m.taken_both(), text: m.taken_both_hint() },
-          { how: "skip", name: m.taken_skip(), text: m.taken_skip_hint() },
-        ] as const as { how, name, text } (how)
-      }
-        <button
-          type="button"
-          onclick={() => answer(how)}
-          class="rounded-control px-3 py-2.5 text-start hover:bg-soft"
-        >
-          <span class="block font-semibold text-accent">{name}</span>
-          <span class="block text-mute">{text}</span>
-        </button>
-      {/each}
-    </div>
-  </Dialog>
+  {#key uploads.question}
+    {const { paths, answer } = $derived(uploads.question)}
+    {const names = $derived(paths.map((path) => path.slice(path.lastIndexOf("/") + 1)))}
+    <Dialog
+      title={m.taken_title({ count: names.length, name: names[0] ?? "" })}
+      onclose={() => answer("skip")}
+    >
+      {#if names.length > 1}
+        <p class="-mt-2 mb-3 text-mute wrap-anywhere">
+          <bdi>{names.slice(0, 3).join(", ")}{names.length > 3 ? " …" : ""}</bdi>
+        </p>
+      {/if}
+      <div class="-mx-3 grid">
+        {#each
+          [
+            { how: "newVersion", name: m.taken_new_version(), text: m.taken_new_version_hint() },
+            { how: "keepBoth", name: m.taken_both(), text: m.taken_both_hint() },
+            { how: "skip", name: m.taken_skip(), text: m.taken_skip_hint() },
+          ] as const as { how, name, text } (how)
+        }
+          <button
+            type="button"
+            onclick={() => answer(how)}
+            class="rounded-control px-3 py-2.5 text-start hover:bg-soft"
+          >
+            <span class="block font-semibold text-accent">{name}</span>
+            <span class="block text-mute">{text}</span>
+          </button>
+        {/each}
+      </div>
+    </Dialog>
+  {/key}
 {/if}
 
 {#if showsFailed && failed}
   <Dialog title={m.upload_failed({ count: failed })} onclose={() => (showsFailed = false)}>
     <ul class="mb-5 grid max-h-72 gap-3 overflow-y-auto overscroll-contain">
-      {#each uploads.failed.slice(0, 200) as { path, why } (path)}
+      {#each uploads.failed.slice(0, 200) as { path, why }, index (index)}
         <li>
           <bdi class="font-medium wrap-anywhere">{path}</bdi>
           <p class="text-mute">{why}</p>

@@ -9,6 +9,7 @@
 <List
   title={m.recent()}
   query={files}
+  about="recent"
   keepsOrder
   noneTitle={m.empty_recent()}
   noneText={m.empty_recent_text()}

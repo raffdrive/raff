@@ -1,16 +1,19 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
+  import Upload from "@lucide/svelte/icons/upload";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import { createMyDrives } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import Button from "#lib/ui/Button.svelte";
   import Title from "#lib/ui/Title.svelte";
   import type { Line } from "./actions.ts";
   import Details from "./Details.svelte";
-  import Empty from "./Empty.svelte";
+  import { uploadEntries } from "./adding.svelte.ts";
+  import Empty, { isNo } from "./Empty.svelte";
   import { may, type Place } from "./entries.ts";
   import Files from "./Files.svelte";
-  import { again, type Crumb, folderOf, guess, nameOfTop } from "./folder.ts";
+  import { type Crumb, folderOf, guess, nameOfTop } from "./folder.ts";
   import SearchLink from "./SearchLink.svelte";
   import ViewSwitch from "./ViewSwitch.svelte";
 
@@ -26,12 +29,15 @@
     below?: Snippet;
   } = $props();
 
-  const folder = createQuery(() => ({ ...folderOf(id), refetchInterval: again }));
+  const folder = createQuery(() => folderOf(id));
+  // It was deleted, or it is not shared with them any more. Then what they saw before goes too.
+  const isGone = $derived(isNo(folder.error));
+  const known = $derived(isGone ? undefined : folder.data);
   const drives = createMyDrives();
 
   const mine = $derived(page.data.me?.folder);
   // Whoever comes from a list knows the name already.
-  const way = $derived((folder.data ?? guess(id))?.way ?? []);
+  const way = $derived((isGone ? undefined : (known ?? guess(id)))?.way ?? []);
   const nameOf = (one: { id: string; name: string }) => one.name || nameOfTop(one.id, drives.data);
   const name = $derived(id === mine ? m.my_files() : way.length ? nameOf(way.at(-1)!) : undefined);
   const crumbs = $derived.by(() => {
@@ -45,17 +51,17 @@
 
   /** The open folder itself, for the panel beside the list. */
   const itself = $derived.by(() => {
-    if (way.length < 2 || !folder.data) return undefined;
-    return { id, name: way.at(-1)!.name, isFolder: true, level: folder.data.level } as Line;
+    if (way.length < 2 || !known) return undefined;
+    return { id, name: way.at(-1)!.name, isFolder: true, level: known.level } as Line;
   });
 </script>
 
 <Files
   name={name ?? ""}
-  items={folder.data?.items ?? (folder.error ? [] : undefined)}
+  items={known?.items ?? (folder.error ? [] : undefined)}
   at={id}
-  level={folder.data?.level}
-  isWhole={!folder.data?.next}
+  level={known?.level}
+  isWhole={!known?.next}
 >
   {#snippet head()}
     <Title text={name ?? (folder.error ? m.files() : undefined)} way={crumbs}>
@@ -65,9 +71,20 @@
     {@render below?.()}
   {/snippet}
   {#snippet empty()}
-    {#if folder.data}
-      {const mayAdd = $derived(may(folder.data.level, "edit"))}
-      <Empty title={m.empty_title()} text={mayAdd ? m.empty_text() : m.empty_text_view()} />
+    {#if known && may(known.level, "edit")}
+      {const [files] = $derived(uploadEntries(id))}
+      <Empty title={m.empty_title()}>
+        <!-- Nobody drops files on a phone. -->
+        <span class="max-tablet:hidden">{m.empty_text()}</span>
+        {#snippet action()}
+          <Button onclick={files!.run}>
+            <Upload size={18} strokeWidth={1.75} aria-hidden="true" />
+            {m.upload_files()}
+          </Button>
+        {/snippet}
+      </Empty>
+    {:else if known}
+      <Empty title={m.empty_title()} text={m.empty_text_view()} />
     {:else}
       <Empty title={m.folder_gone()} error={folder.error} again={folder.refetch}>
         {m.folder_gone_text()}
@@ -77,7 +94,7 @@
   {#snippet beside(place: Place)}
     {#if itself}
       <Details item={itself} {place} isOpen />
-    {:else if folder.data?.items.length}
+    {:else if known?.items.length}
       <p class="p-6 text-mute">{m.select_hint()}</p>
     {/if}
   {/snippet}

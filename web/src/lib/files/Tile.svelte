@@ -5,7 +5,7 @@
   import IconButton from "#lib/ui/IconButton.svelte";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
-  import type { Place } from "./entries.ts";
+  import { dateOf, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import { isDrawn } from "./kinds.ts";
   import Mark from "./Mark.svelte";
@@ -34,7 +34,12 @@
 {#if item.isFolder}
   <span role="gridcell" class="flex w-full min-w-0 items-center gap-2.5 ps-2.5">
     <span class="w-7 shrink-0"><Mark {item} {isPicked} /></span>
-    <span class="min-w-0 flex-1"><Name {item} {place} /></span>
+    <span class="min-w-0 flex-1">
+      <Name {item} {place} />
+      <span class="flex items-center gap-2 text-small text-mute empty:hidden">
+        <State {item} {place} isShort />
+      </span>
+    </span>
     {@render more()}
   </span>
 {:else}
@@ -63,8 +68,8 @@
         <span
           class="flex items-center gap-2 truncate text-small text-mute group-aria-selected/line:text-ink"
         >
-          <bdi class="truncate">{short(item.changedAt)}</bdi>
-          <State {item} isShort />
+          <bdi class="truncate">{short(dateOf(item, place))}</bdi>
+          <State {item} {place} isShort />
         </span>
       </span>
       <span class="-me-3">{@render more()}</span>

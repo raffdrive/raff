@@ -9,7 +9,7 @@
   import { size } from "#lib/size.ts";
   import { exactly } from "#lib/when.ts";
   import { download, type Line } from "./actions.ts";
-  import { may, type Place } from "./entries.ts";
+  import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import { isDrawn } from "./kinds.ts";
 
@@ -45,11 +45,12 @@
     () => ({ query: { enabled: isSettled && mayShare } }),
   );
 
+  const isPublic = $derived(!!access.data?.some(isLink));
   const seenBy = $derived.by(() => {
     if (!access.data) return "";
-    const others = access.data.filter(({ person }) => person !== page.data.me?.id);
+    const others = access.data.filter((it) => it.person !== page.data.me?.id && !isLink(it));
     const names = [...new Set(others.map(({ name }) => name))];
-    if (!names.length) return m.only_you();
+    if (!names.length) return isPublic ? "" : m.only_you();
     if (names.length > 3) return m.you_and_others({ count: names.length });
     return new Intl.ListFormat(locale).format([m.you(), ...names]);
   });
@@ -141,7 +142,14 @@
         {/if}
       </dd>
     {/if}
-    {#if mayShare}{@render fact(m.seen_by(), seenBy)}{/if}
+    {#if item.sharedBy}{@render fact(m.shared_by(), item.sharedBy)}{/if}
+    {#if mayShare}
+      <dt class="text-mute">{m.seen_by()}</dt>
+      <dd class="min-h-[1.4em] wrap-anywhere">
+        {#if isPublic}<p class="font-medium">{m.anyone_with_link()}</p>{/if}
+        {seenBy}
+      </dd>
+    {/if}
     {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
   </dl>
 </div>

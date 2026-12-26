@@ -177,6 +177,8 @@
   "search": "Search by name",
   "search_short": "Search",
   "search_none": "Nothing found for “{text}”",
+  "search_none_short": "No name begins with “{text}”",
+  "search_short_text": "With three letters or more, the search also looks inside names.",
   "search_hint": "Type any part of a name",
   "used_of": "{used} of {limit} used",
   "used_only": "{used} used",
@@ -186,6 +188,7 @@
   "files": "Files",
   "place": "Location",
   "changed": "Modified",
+  "opened_at": "Opened",
   "size": "Size",
   "sort_by": "Sort by",
   "sort_name": "Name",
@@ -231,11 +234,13 @@
   "open": "Open",
   "download": "Download",
   "rename": "Rename",
+  "rename_title": "Rename {name}",
   "move": "Move",
   "star": "Add to starred",
   "unstar": "Remove from starred",
   "versions": "Versions",
   "details": "Details",
+  "details_of": "Details of {name}",
   "remove_file": "Move to bin",
   "new_folder": "New folder",
   "create": "Create",
@@ -290,6 +295,9 @@
   "check_impossible": "Not possible, for example because it is locked or very big",
   "check_waiting": "Not checked yet",
   "seen_by": "Who has access",
+  "shared_by": "Shared by",
+  "from_name": "from {name}",
+  "anyone_with_link": "Anyone with the link",
   "virus_check": "Virus check",
   "versions_count": [
     {
@@ -302,6 +310,7 @@
     }
   ],
   "version_now": "Current version",
+  "versions_of": "Versions of {name}",
   "restore": "Restore",
   "people_of": "People of {name}",
   "share_title": "Share {name}",
@@ -325,6 +334,10 @@
   "public_link_make": "Create a link",
   "public_link_remove": "Remove link",
   "link_over": "This link has expired.",
+  "link_expired": "Expired",
+  "link_until": "Until {day}",
+  "copy_link": "Copy link",
+  "link_copied": "Link copied",
   "link_password_hint": "At least 6 characters. Send it separately from the link.",
   "link_end": "Expires",
   "never": "Never",
@@ -348,7 +361,7 @@
     }
   ],
   "empty_title": "This folder is empty",
-  "empty_text": "Drop files here, or use Upload.",
+  "empty_text": "Drop files here, or choose them on this device.",
   "empty_text_view": "There is nothing in it yet.",
   "empty_shared": "Nothing shared with you yet",
   "empty_shared_text": "What others share with you shows up here.",
@@ -368,6 +381,7 @@
   "previous": "Previous file",
   "next": "Next file",
   "no_preview": "There is no preview for this kind of file.",
+  "preview_broken": "This file can’t be shown here. It may be damaged, or this browser does not know its format.",
   "not_checked_warning": "This file could not be checked for viruses. Only open it if you trust who sent it.",
   "virus_text": "A virus was found in this file, so it stays closed. You can delete it.",
   "pdf_page": "Page {number} of {count}",
@@ -423,7 +437,7 @@
       }
     }
   ],
-  "upload_nothing": "Everything was there already",
+  "upload_nothing": "Already there",
   "upload_same": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
@@ -434,6 +448,19 @@
       }
     }
   ],
+  "upload_same_anyway": "Upload anyway",
+  "upload_none": "Nothing was uploaded",
+  "upload_skipped": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} skipped",
+        "many=other": "{number} skipped"
+      }
+    }
+  ],
+  "upload_empty": "There are no files in it",
   "upload_failed": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
@@ -444,6 +471,7 @@
       }
     }
   ],
+  "upload_failed_short": "{count} failed",
   "upload_offline": "Offline",
   "upload_paused": "Paused",
   "upload_left": "{time} left",
@@ -455,20 +483,24 @@
   "upload_keep": "Keep uploading",
   "taken_title": [
     {
-      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
       "selectors": ["many"],
       "match": {
-        "many=one": "{number} file has the same name",
-        "many=other": "{number} files have the same name"
+        "many=one": "{name} already exists",
+        "many=other": "{number} files already exist"
       }
     }
   ],
-  "taken_text": "What should happen with them?",
   "taken_new_version": "Save as a new version",
   "taken_new_version_hint": "The old version can be restored.",
   "taken_both": "Keep both",
   "taken_both_hint": "The new file gets a number after its name.",
-  "taken_skip": "Skip them",
+  "taken_skip": "Skip",
   "taken_skip_hint": "What is there stays as it is.",
   "upload_no_room": "There is no room left.",
   "visit_title": "Shared files",
@@ -490,7 +522,7 @@
   "drive_limit_hint": "Leave empty to use the limit for everyone.",
   "drive_remove": "Delete drive",
   "drive_remove_title": "Delete {name}?",
-  "drive_remove_text": "Only an empty drive can be deleted. What is in its bin is deleted forever.",
+  "drive_remove_text": "Only an empty drive with an empty bin can be deleted.",
   "drive_search": "Search drives and people",
   "storage": "Storage",
   "storage_limit": "Limit per drive",

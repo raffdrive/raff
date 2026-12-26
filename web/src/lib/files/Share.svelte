@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Link from "@lucide/svelte/icons/link";
   import User from "@lucide/svelte/icons/user";
   import Users from "@lucide/svelte/icons/users";
   import X from "@lucide/svelte/icons/x";
@@ -21,6 +22,7 @@
   import Select from "#lib/ui/Select.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
   import type { Line } from "./actions.ts";
+  import { isLink } from "./entries.ts";
   import PublicLink from "./PublicLink.svelte";
 
   let {
@@ -76,12 +78,17 @@
       <ul>
         {#each access as line (line.id)}
           {const isMe = $derived(line.person === page.data.me?.id)}
+          {const isPublic = $derived(isLink(line))}
           <Row
-            icon={line.group ? Users : User}
-            name={isMe ? m.name_you({ name: line.name }) : line.name}
+            icon={isPublic ? Link : line.group ? Users : User}
+            name={
+              isPublic ? m.anyone_with_link() : isMe ? m.name_you({ name: line.name }) : line.name
+            }
             text={line.isHere || line.level === "owner" ? undefined : m.share_above()}
           >
-            {#if line.level === "owner" || !line.isHere}
+            {#if isPublic}
+              <span class="px-3 text-mute">{words[line.level]}</span>
+            {:else if line.level === "owner" || !line.isHere}
               <span class="px-3 text-mute">{words[line.level] ?? m.level_owner()}</span>
             {:else}
               <Select

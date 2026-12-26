@@ -56,6 +56,7 @@ colors:
   video-dark: "#7d57b4"
   zip: "#4f5b73"
   zip-dark: "#65738f"
+  night: "#0a0d14"
 typography:
   title: { fontFamily: "Readex Pro Variable, Readex Pro, system-ui, sans-serif", fontSize: "27px", fontWeight: 600, lineHeight: 1.25, letterSpacing: "-0.015em" }
   title-phone: { fontFamily: "Readex Pro", fontSize: "21px", fontWeight: 600, lineHeight: 1.25, letterSpacing: "-0.01em" }
@@ -130,6 +131,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Skeletons** use `line`, the same grey as the lines between rows.
 - **Paper** (`paper`) is the page, **panel** the preview and quick access, **line** separates rows, **field** is the edge of inputs.
 - **Ink** (`ink`) for names, **mute** for dates and sizes.
+- **Night** (`night`) is what stands around a video, in both modes.
 
 ### File kinds
 `pdf` red, `doc` blue, `sheet` green, `picture` ochre, `video` purple, `zip` grey. Used only inside file icons.

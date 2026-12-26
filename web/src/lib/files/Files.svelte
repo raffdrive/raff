@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onMount, type Snippet } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createMyDrives, type Level } from "#lib/api/index.ts";
@@ -8,7 +8,7 @@
   import { m } from "#lib/paraglide/messages.js";
   import { type At, type Line, mine, move, remove, type Source } from "./actions.ts";
   import Details from "./Details.svelte";
-  import { entriesFor, may, type Place, type Question } from "./entries.ts";
+  import { type About, entriesFor, may, type Place, type Question } from "./entries.ts";
   import { nameOfTop, sorted } from "./folder.ts";
   import Head from "./Head.svelte";
   import { Picked } from "./picked.svelte.ts";
@@ -25,6 +25,7 @@
     level,
     source = mine,
     isVisitor = false,
+    about,
     keepsOrder = false,
     isWhole = true,
     head,
@@ -40,6 +41,7 @@
     level?: Level;
     source?: Source;
     isVisitor?: boolean;
+    about?: About;
     /** The order means something, such as the last ones first. */
     keepsOrder?: boolean;
     /** Nothing more of it is on its way. */
@@ -75,6 +77,7 @@
 
   let question = $state.raw<{ what: Question; items: Line[] }>();
   const place: Place = $derived({
+    about,
     at,
     level,
     source,
@@ -82,7 +85,7 @@
     hrefOf,
     homeOf,
     open,
-    ask: (what, about) => (question = { what, items: about }),
+    ask: (what, these) => (question = { what, items: these }),
   });
 
   const drives = createMyDrives(() => ({ query: { enabled: at === undefined && !isVisitor } }));
@@ -110,9 +113,9 @@
   const withOthers = (item: Line) => (picked.ids.has(item.id) ? picked.items : [item]);
 
   function showMenu(item: Line, where: Element | { x: number; y: number }) {
-    const about = withOthers(item);
-    const title = about.length > 1 ? m.selected({ count: about.length }) : item.name;
-    menu.now = { at: where, title, entries: entriesFor(about, place) };
+    const these = withOthers(item);
+    const title = these.length > 1 ? m.selected({ count: these.length }) : item.name;
+    menu.now = { at: where, title, entries: entriesFor(these, place) };
   }
 
   const lineOf = (event: Event) => {
@@ -162,6 +165,11 @@
     }
     if (isFinger) return open(item);
     picked.only(item.id);
+  }
+
+  /** A click on nothing. */
+  function unselect({ target }: MouseEvent) {
+    if (!(target as Element).closest("[data-id], a, button, aside, dialog")) picked.clear();
   }
 
   function oncontextmenu(event: MouseEvent) {
@@ -300,6 +308,10 @@
     over = undefined;
   }
 
+  // Loaded while nobody waits for them, so each is there at once. Without a connection too.
+  onMount(() => {
+    if (!isVisitor) for (const load of Object.values(loadQuestion)) void load();
+  });
   const loadQuestion = {
     rename: () => import("./Rename.svelte"),
     move: () => import("./Move.svelte"),
@@ -341,88 +353,94 @@
   </div>
 {/snippet}
 
-<div class="flex items-start gap-7">
-  <div bind:clientWidth={width} class="@container min-w-0 flex-1">
-    {@render head()}
-    {#if !items}
-      <Shapes />
-    {:else if all.length}
-      <Head {keepsOrder} hasPlaces={at === undefined}>
-        {#if picked.ids.size}<PickedBar {picked} {place} />{/if}
-      </Head>
-      <!-- svelte-ignore a11y_no_noninteractive_tabindex (the whole list is one stop for the keyboard) -->
-      <div
-        role="grid"
-        tabindex="0"
-        aria-label={name}
-        aria-multiselectable="true"
-        aria-rowcount={all.length}
-        aria-activedescendant={picked.active ? `line-${picked.active}` : undefined}
-        class="group/list outline-none"
-        onfocus={() => active < 0 && (picked.active = all[0]?.id)}
-        {onclick}
-        ondblclick={(event) => {
-          const item = lineOf(event);
-          if (item && !isOn(event, "menu") && !isOn(event, "pick")) open(item);
-        }}
-        {onkeydown}
-        {oncontextmenu}
-        {onpointerdown}
-        onpointerup={leave}
-        onpointercancel={leave}
-        onpointermove={(event) =>
-          Math.abs(event.movementX) + Math.abs(event.movementY) > 6 && leave()
-        }
-        {ondragstart}
-      >
-        {#if isList}
-          <Virtual bind:this={lists.folders} items={all} height="var(--row)" children={line} />
-        {:else}
-          {#if folders.length}
-            <div class="mb-2 font-medium text-mute" aria-hidden="true">{m.folders()}</div>
-            <div role="rowgroup" aria-label={m.folders()} class="-me-2.5 [&_[role=row]]:me-2.5">
-              <Virtual
-                bind:this={lists.folders}
-                items={folders}
-                {columns}
-                height="3.625rem"
-                children={line}
-              />
-            </div>
-          {/if}
-          {#if files.length}
-            <div class="mt-4 mb-1 font-medium text-mute" aria-hidden="true">{m.files()}</div>
-            <div role="rowgroup" aria-label={m.files()} class="-mx-2">
-              <Virtual bind:this={lists.files} items={files} {columns} height="13rem">
-                {#snippet children(item, index)}
-                  {@render line(item, folders.length + index)}
-                {/snippet}
-              </Virtual>
-            </div>
-          {/if}
-        {/if}
-      </div>
-    {:else}
-      {@render empty()}
-    {/if}
-  </div>
-
-  <aside
-    aria-label={m.details()}
-    class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] w-95 shrink-0 overflow-y-auto rounded-panel bg-panel desktop:block"
-  >
-    {#if picked.items.length === 1}
-      <Details item={picked.items[0]!} {place} />
-    {:else if picked.items.length}
-      <PickedBar {picked} {place} isPanel />
-    {:else}
-      {#if beside}
-        {@render beside(place)}
+<!-- The panel beside the list only comes if the list keeps enough room. On a phone it never does, and
+     there the bar for what is selected belongs to the whole screen. -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (from the
+     keyboard it is Escape) -->
+<div class="tablet:@container/files" onclick={unselect}>
+  <div class="flex items-start gap-7">
+    <div bind:clientWidth={width} class="min-w-0 flex-1 tablet:@container">
+      {@render head()}
+      {#if !items}
+        <Shapes />
       {:else if all.length}
-        <p class="p-6 text-mute">{isVisitor ? m.visit_select_hint() : m.select_hint()}</p>
+        <Head {keepsOrder} {place}>
+          {#if picked.ids.size}<PickedBar {picked} {place} />{/if}
+        </Head>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (the whole list is one stop for the keyboard) -->
+        <div
+          role="grid"
+          tabindex="0"
+          aria-label={name}
+          aria-multiselectable="true"
+          aria-rowcount={all.length}
+          aria-activedescendant={picked.active ? `line-${picked.active}` : undefined}
+          class="group/list scroll-my-[100dvh] outline-none"
+          onfocus={() => active < 0 && (picked.active = all[0]?.id)}
+          {onclick}
+          ondblclick={(event) => {
+            const item = lineOf(event);
+            if (item && !isOn(event, "menu") && !isOn(event, "pick")) open(item);
+          }}
+          {onkeydown}
+          {oncontextmenu}
+          {onpointerdown}
+          onpointerup={leave}
+          onpointercancel={leave}
+          onpointermove={(event) =>
+            Math.abs(event.movementX) + Math.abs(event.movementY) > 6 && leave()
+          }
+          {ondragstart}
+        >
+          {#if isList}
+            <Virtual bind:this={lists.folders} items={all} height="var(--row)" children={line} />
+          {:else}
+            {#if folders.length}
+              <div class="mb-2 font-medium text-mute" aria-hidden="true">{m.folders()}</div>
+              <div role="rowgroup" aria-label={m.folders()} class="-me-2.5 [&_[role=row]]:me-2.5">
+                <Virtual
+                  bind:this={lists.folders}
+                  items={folders}
+                  {columns}
+                  height="3.625rem"
+                  children={line}
+                />
+              </div>
+            {/if}
+            {#if files.length}
+              <div class="mt-4 mb-1 font-medium text-mute" aria-hidden="true">{m.files()}</div>
+              <div role="rowgroup" aria-label={m.files()} class="-mx-2">
+                <Virtual bind:this={lists.files} items={files} {columns} height="13rem">
+                  {#snippet children(item, index)}
+                    {@render line(item, folders.length + index)}
+                  {/snippet}
+                </Virtual>
+              </div>
+            {/if}
+          {/if}
+        </div>
+      {:else}
+        {@render empty()}
       {/if}
-    {/if}
-  </aside>
+    </div>
+
+    <aside
+      aria-label={m.details()}
+      class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] w-95 shrink-0 overflow-y-auto rounded-panel bg-panel @min-[60rem]/files:block"
+    >
+      {#if picked.items.length === 1}
+        <Details item={picked.items[0]!} {place} />
+      {:else if picked.items.length}
+        <PickedBar {picked} {place} isPanel />
+      {:else}
+        {#if beside}
+          {@render beside(place)}
+        {:else if all.length}
+          <p class="p-6 text-mute">{isVisitor ? m.visit_select_hint() : m.select_hint()}</p>
+        {/if}
+      {/if}
+    </aside>
+  </div>
 </div>
 
 {#if opened}
@@ -431,8 +449,10 @@
   {/await}
 {/if}
 {#if question}
-  {const { what, items } = $derived(question)}
-  {#await loadQuestion[what]() then { default: Question }}
-    <Question {items} {place} onclose={() => (question = undefined)} />
-  {/await}
+  {#key question}
+    {const { what, items } = $derived(question)}
+    {#await loadQuestion[what]() then { default: Question }}
+      <Question {items} {place} onclose={() => (question = undefined)} />
+    {/await}
+  {/key}
 {/if}

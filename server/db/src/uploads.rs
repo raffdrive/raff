@@ -84,6 +84,27 @@ pub async fn find(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<Opt
     .await
 }
 
+/// Where the file is that an upload became, with the folders on the way. Nothing if it is not in
+/// this folder any more, or was replaced since.
+pub async fn became(
+    db: impl PgExecutor<'_>,
+    upload: &Upload,
+    file: Uuid,
+) -> Result<Option<Vec<String>>> {
+    query_scalar!(
+        "select array_agg(above.name order by up.depth desc)
+         from nodes n cross join path_up(n.id) up join nodes above on above.id = up.id
+         where n.id = $1 and n.bytes = $2 and n.changed_at = coalesce($3, n.changed_at)
+           and up.depth < (select depth from path_up($1) where id = $4)",
+        file,
+        upload.bytes_total,
+        upload.changed_at,
+        upload.folder
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// The disk has confirmed so many bytes.
 pub async fn reached(
     db: impl PgExecutor<'_>,

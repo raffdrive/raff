@@ -36,7 +36,7 @@
         "type": "object"
       },
       "Access": {
-        "description": "One person or one group that may open something.",
+        "description": "One person or one group that may open something. If it is neither, it is a public link: then\neverybody who has it can, and the name is that of what it opens.",
         "properties": {
           "group": {
             "format": "uuid",
@@ -503,12 +503,41 @@
               },
               "level": {
                 "$ref": "#/components/schemas/Level"
+              },
+              "link": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/MyLink",
+                    "description": "The public link that I made for it."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "openedAt": {
+                "description": "When I opened it last.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sharedBy": {
+                "description": "The name of who shared exactly this with me.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "drive",
               "folder",
-              "level"
+              "level",
+              "link",
+              "openedAt",
+              "sharedBy"
             ],
             "type": "object"
           }
@@ -820,7 +849,7 @@
       "LinkRules": {
         "properties": {
           "expiresAt": {
-            "description": "Without it, the link works until somebody removes it.",
+            "description": "Without it, the end stays as it is. With `null` it works until somebody removes it.",
             "format": "date-time",
             "type": [
               "string",
@@ -934,6 +963,25 @@
           "email",
           "id",
           "name"
+        ],
+        "type": "object"
+      },
+      "MyLink": {
+        "properties": {
+          "expiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasPassword": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "expiresAt",
+          "hasPassword"
         ],
         "type": "object"
       },
@@ -6589,7 +6637,7 @@
             "device": []
           }
         ],
-        "summary": "How much of it is here? Whoever asks wants to go on, so an older connection that still sends\nsomething stops.",
+        "summary": "How much of it is here? Whoever asks wants to go on, so an older connection that still sends\nsomething stops. One that is finished is only there as long as its file is.",
         "tags": [
           "uploads"
         ]

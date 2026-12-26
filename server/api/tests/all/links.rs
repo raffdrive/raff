@@ -112,6 +112,13 @@ async fn a_link_opens_one_folder_and_nothing_else() {
     let opened = "select count(*) from actions where action = 'link_opened'";
     assert_eq!(testing::count(&db, opened).await, 1);
 
+    // Whoever manages something in it sees that the door is open.
+    let (_, access) = ida.get(&format!("/api/items/{boat}/access")).await;
+    assert_eq!(names(&access), ["ida", "Trip"]);
+    let link_line = json!({ "id": access[1]["id"], "person": null, "group": null, "name": "Trip",
+        "level": "view", "isHere": false });
+    assert_eq!(access[1], link_line);
+
     // In the trash it opens nothing. Back again, it works again.
     ida.delete(&trip).await;
     assert_eq!(stranger.file(&boat).await.0, StatusCode::NOT_FOUND);
@@ -159,13 +166,22 @@ async fn a_link_can_have_a_password_and_an_end() {
     assert_eq!(stranger.file(&boat).await.0, StatusCode::OK);
     ida.link(&trip, json!({ "password": "another password" })).await;
     assert_eq!(stranger.file(&boat).await.0, StatusCode::NOT_FOUND);
-    ida.link(&trip, json!({ "password": "" })).await;
+    let (_, still) = ida.get(&format!("/api/items/{trip}/link")).await;
+    assert_eq!(still["expiresAt"], rule["expiresAt"], "a new password does not touch the end");
+    ida.link(&trip, json!({ "password": "", "expiresAt": null })).await;
     let mut stranger = Stranger::with(&raff, &link).await;
     assert_eq!(stranger.file(&boat).await.0, StatusCode::OK);
 
     testing::run(&db, "update links set expires_at = now() where expires_at is null").await;
     assert_eq!(stranger.file(&boat).await.0, StatusCode::NOT_FOUND);
     assert_eq!(stranger.browser.open_link(&link, None).await.0, StatusCode::NOT_FOUND);
+    let (_, mine) = ida.get("/api/links").await;
+    let wanted = [&mine[1]["hasLink"], &mine[1]["link"]["hasPassword"]];
+    assert_eq!(
+        (&mine[1]["name"], wanted),
+        (&json!("Trip"), [false, false].map(Value::from).each_ref())
+    );
+    assert!(mine[1]["link"]["expiresAt"].is_string());
     let (_, still) = ida.get(&format!("/api/items/{trip}/link")).await;
     assert_eq!(still["address"], json!(link), "she can see that it is over, and make it longer");
     ida.link(&trip, rule).await;
@@ -174,6 +190,16 @@ async fn a_link_can_have_a_password_and_an_end() {
     let short = json!({ "password": "12345" });
     let (status, _) = ida.send("PUT", &format!("/api/items/{trip}/link"), short).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn two_who_make_a_link_at_once_get_the_same_one() {
+    let (mut ida, mut leo, db, _, [_, trip, day, ..]) = trip().await;
+    allow(&db, "leo", &trip, 30).await;
+    for item in [&trip, &day] {
+        let (one, other) = tokio::join!(ida.link(item, no_rules()), leo.link(item, no_rules()));
+        assert_eq!(one, other);
+    }
 }
 
 #[tokio::test]

@@ -226,7 +226,7 @@ async fn send_more(
 }
 
 /// How much of it is here? Whoever asks wants to go on, so an older connection that still sends
-/// something stops.
+/// something stops. One that is finished is only there as long as its file is.
 #[get("/api/uploads/{id}", ok = Progress)]
 async fn progress(
     server: Server,
@@ -235,6 +235,7 @@ async fn progress(
 ) -> ApiResult<(HeaderMap, Json<Progress>)> {
     let _turn = server.running.take(id, &server.shutdown).await?;
     let upload = uploads::find(&server.db, me.session.person, id).await?.ok_or_else(gone)?;
+    server.is_still_there(&upload).await?.then_some(()).ok_or_else(gone)?;
     let (bytes_here, bytes_total, file) = (upload.bytes_here, upload.bytes_total, upload.file);
     Ok((answer(Some(&upload)), Json(Progress { bytes_here, bytes_total, file })))
 }
@@ -327,6 +328,19 @@ impl Server {
         let arrived = Arrived { on_disk: &on_disk, bytes: total, upload: Some(id) };
         save(db, &self.disk, me, upload.folder, arrived, &[file]).await?;
         uploads::find(db, person, id).await?.ok_or_else(gone)
+    }
+
+    /// Somebody can delete, move or replace the file and then send it again. That has to begin anew,
+    /// and not end at once because all bytes were here before.
+    async fn is_still_there(&self, upload: &Upload) -> ApiResult<bool> {
+        let Some(file) = upload.file else { return Ok(true) };
+        let Some(mut now) = uploads::became(&self.db, upload, file).await? else {
+            return Ok(false);
+        };
+        let (folders, name) = way(&upload.path).ok_or_else(gone)?;
+        // With "keep both" there can be a number after its name.
+        let has_name = now.pop() == Some(name) || upload.if_exists == IfExists::KeepBoth;
+        Ok(has_name && now == folders)
     }
 
     async fn remove(&self, me: &LoggedIn, upload: &Upload) -> ApiResult<()> {

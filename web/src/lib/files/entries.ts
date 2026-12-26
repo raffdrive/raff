@@ -4,15 +4,16 @@ import FolderInput from "@lucide/svelte/icons/folder-input";
 import FolderOpen from "@lucide/svelte/icons/folder-open";
 import History from "@lucide/svelte/icons/history";
 import Info from "@lucide/svelte/icons/info";
+import Link from "@lucide/svelte/icons/link";
 import Pencil from "@lucide/svelte/icons/pencil";
 import Star from "@lucide/svelte/icons/star";
 import StarOff from "@lucide/svelte/icons/star-off";
 import Trash from "@lucide/svelte/icons/trash-2";
 import Users from "@lucide/svelte/icons/users";
-import { Level } from "#lib/api/index.ts";
+import { type Access, Level } from "#lib/api/index.ts";
 import type { Entry } from "#lib/menu.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
-import { type At, download, type Line, remove, setStar, type Source } from "./actions.ts";
+import { type At, copyLink, download, type Line, remove, setStar, type Source } from "./actions.ts";
 
 export type Question = "rename" | "move" | "share" | "versions" | "details";
 
@@ -20,8 +21,12 @@ const levels = Object.values(Level);
 export const may = (is: Level | undefined, wanted: Level) =>
   !!is && levels.indexOf(is) >= levels.indexOf(wanted);
 
+/** What a list is about decides what it says about every file. */
+export type About = "shared" | "recent" | "links";
+
 /** Where files are shown, and what somebody may do there. */
 export interface Place {
+  about?: About;
   at: At;
   /** For lines that do not say it themselves. */
   level?: Level;
@@ -35,6 +40,13 @@ export interface Place {
   open: (item: Line) => void;
   ask: (question: Question, items: Line[]) => void;
 }
+
+/** Neither a person nor a group may open it, but whoever has the public link. */
+export const isLink = ({ person, group }: Access) => !person && !group;
+
+/** The date that counts here. */
+export const dateOf = (item: Line, { about }: Pick<Place, "about">) =>
+  (about === "recent" && item.openedAt) || item.changedAt;
 
 const when = (condition: boolean, ...entries: Entry[]) => (condition ? entries : []);
 
@@ -54,6 +66,11 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
         icon: item.isFolder ? FolderOpen : Eye,
         text: m.open(),
         run: () => open(item),
+      }),
+      ...when(own && isOne && item.hasLink && all("manage"), {
+        icon: Link,
+        text: m.copy_link(),
+        run: () => void copyLink(item, question("share")),
       }),
       ...when(own && isOne && all("manage"), {
         icon: Users,

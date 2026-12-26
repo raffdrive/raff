@@ -4,6 +4,7 @@
   import type { Found } from "#lib/api/index.ts";
   import Title from "#lib/ui/Title.svelte";
   import Empty from "./Empty.svelte";
+  import type { About } from "./entries.ts";
   import Files from "./Files.svelte";
   import SearchLink from "./SearchLink.svelte";
   import ViewSwitch from "./ViewSwitch.svelte";
@@ -11,6 +12,7 @@
   let {
     title,
     query,
+    about,
     isReady = true,
     keepsOrder = false,
     noneTitle,
@@ -19,6 +21,7 @@
   }: {
     title: string;
     query: CreateQueryResult<Found[], Error>;
+    about?: About;
     /** What stands above the list is there too. */
     isReady?: boolean;
     keepsOrder?: boolean;
@@ -33,7 +36,7 @@
 </script>
 
 <!-- Files that belong together for another reason than their folder. -->
-<Files name={title} {items} {keepsOrder}>
+<Files name={title} {items} {about} {keepsOrder}>
   {#snippet head()}
     <Title text={title}>
       <SearchLink />

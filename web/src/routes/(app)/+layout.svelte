@@ -15,7 +15,7 @@
   import Upload from "@lucide/svelte/icons/upload";
   import Users from "@lucide/svelte/icons/users";
   import { onMount } from "svelte";
-  import { beforeNavigate, preloadData } from "$app/navigation";
+  import { beforeNavigate, preloadCode, preloadData } from "$app/navigation";
   import { page } from "$app/state";
   import { createMyDrives, createStart } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
@@ -75,20 +75,21 @@
   /** The phone has room for three. The others are behind "More". */
   const ON_PHONE = 3;
 
-  // Which folder is open, and who may put something into it. Elsewhere it goes to the own files.
+  // Which folder is open, and may this person put something into it? Elsewhere there is no upload:
+  // nobody would see where it went.
   const folder = createQuery(() => ({
     ...folderOf(page.data.folder ?? data.me.folder),
     enabled: !!page.data.folder,
   }));
   const target = $derived(page.data.folder ?? data.me.folder);
   const mayAdd = $derived(!page.data.folder || !folder.data || may(folder.data.level, "edit"));
-  const isAboutFiles = $derived(!/^\/(admin|settings)/.test(page.url.pathname));
   const nameOfTarget = $derived.by(() => {
     const [top, ...way] = page.data.folder ? (folder.data?.way ?? []) : [];
     return way.at(-1)?.name || top?.name || nameOfTop(target, drives.data);
   });
 
   const path = $derived(page.url.pathname);
+  const isFolder = $derived(path === "/" || path.startsWith("/folder/"));
   const here = $derived.by(() => {
     if (!path.startsWith("/folder/")) return places.find(({ href }) => isHere(href))?.href;
     const top = folder.data?.way[0]?.id;
@@ -104,6 +105,7 @@
   onMount(() => {
     for (const { href } of places) void preloadData(href);
     void preloadData("/settings");
+    void preloadCode("/(app)/folder/[id]");
     void import("#lib/files/Viewer.svelte");
   });
 
@@ -222,7 +224,7 @@
         <PanelLeft size={20} strokeWidth={1.75} aria-hidden="true" class="rtl:-scale-x-100" />
       </button>
       <div class="flex max-w-125 flex-1"><SearchField /></div>
-      {#if isAboutFiles}
+      {#if isFolder}
         <div class="ms-auto flex shrink-0 gap-2" title={mayAdd ? undefined : m.view_only()}>
           <Button
             disabled={!mayAdd}
@@ -244,7 +246,7 @@
       tabindex="-1"
       class={[
         "flex-1 px-4 py-6 outline-none tablet:px-8 tablet:pt-3",
-        isAboutFiles && "max-tablet:pb-24", // so the last line is not below the add button
+        isFolder && "max-tablet:pb-24", // so the last line is not below the add button
       ]}
     >
       {@render children()}
@@ -267,7 +269,7 @@
               {m.offline()}
             </p>
           {/if}
-          {#if isAboutFiles && mayAdd}
+          {#if isFolder && mayAdd}
             <button
               type="button"
               aria-label={m.add_menu()}
@@ -285,7 +287,7 @@
   </div>
 </div>
 
-<DropZone folder={isAboutFiles && mayAdd ? target : undefined} name={nameOfTarget} />
+<DropZone folder={isFolder && mayAdd ? target : undefined} name={nameOfTarget} />
 {#if adding.folderIn}
   <NewFolder at={adding.folderIn} onclose={() => (adding.folderIn = undefined)} />
 {/if}

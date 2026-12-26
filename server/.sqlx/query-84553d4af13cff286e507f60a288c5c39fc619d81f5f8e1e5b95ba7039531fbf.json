@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with up as materialized (select * from path_up($1)), found as (\n             select a.id, a.person_id, a.group_id, coalesce(p.name, g.name) as name, a.level, up.depth\n             from up join access a on a.node_id = up.id\n             left join people p on p.id = a.person_id left join groups g on g.id = a.group_id\n             union all\n             select l.id, null, null, n.name, 10::smallint, up.depth\n             from up join links l on l.node_id = up.id join nodes n on n.id = up.id\n             where (l.expires_at is null or l.expires_at > now()) and is_alive(l)\n           )\n           select id as \"id!\", person_id as person, group_id as \"group\", name as \"name!\",\n             level as \"level!\", depth = 0 as \"is_here!\"\n           from found order by level desc, name collate by_name, id limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "person",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "group",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "level!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "is_here!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "84553d4af13cff286e507f60a288c5c39fc619d81f5f8e1e5b95ba7039531fbf"
+}

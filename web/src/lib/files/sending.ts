@@ -1,3 +1,4 @@
+import type { UploadOptions } from "tus-js-client";
 import { type NewFile, type Outcome } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { at, type Upload } from "./uploads.svelte.ts";
@@ -44,49 +45,57 @@ export function sendBundle(uploads: Upload[], signal: AbortSignal, onprogress: P
 }
 
 /** A big file goes in pieces, so it can go on after a break, tomorrow too. */
-export async function sendBig([upload]: Upload[], signal: AbortSignal, onprogress: Progress) {
-  const { Upload: Resumable, DetailedError } = await import("tus-js-client");
-  const { file, path, folder, ifExists } = upload!;
-  signal.throwIfAborted();
-  return new Promise<Outcome[]>((resolve, reject) => {
-    const end = () => {
-      watch.end();
-      signal.removeEventListener("abort", stop);
-    };
-    const stop = () => {
-      end();
-      void sending.abort();
-      reject(isDead());
-    };
-    const watch = alarm(stop);
-    const sending = new Resumable(file, {
-      endpoint: `/api/folders/${folder}/uploads`,
-      chunkSize: PIECE,
-      metadata: { path, ifExists, changedAt: at(file) },
-      fingerprint: () => Promise.resolve(["raff", folder, path, file.size, at(file)].join(" ")),
-      removeFingerprintOnSuccess: true,
-      retryDelays: null, // whoever calls this tries again, for ever
-      onProgress(sent, total) {
-        watch.again();
-        onprogress((sent / total) * 0.99);
-      },
-      onError(error) {
-        end();
-        const answer = error instanceof DetailedError ? error.originalResponse : null;
-        reject(answer ? refused(answer.getStatus(), answer.getBody()) : error);
-      },
-      onSuccess() {
-        end();
-        resolve([{ id: null, name: path, problem: null }]);
-      },
-    });
-    signal.addEventListener("abort", stop);
-    void sending.findPreviousUploads().then(([before]) => {
-      if (signal.aborted) return;
-      if (before) sending.resumeFromPreviousUpload(before);
-      sending.start();
-    }, reject);
+async function inPieces(upload: Upload, on: Partial<UploadOptions> = {}) {
+  const { file, path, folder, ifExists, twin } = upload;
+  const { Upload: Resumable } = await import("tus-js-client");
+  const sending = new Resumable(file, {
+    endpoint: `/api/folders/${folder}/uploads`,
+    chunkSize: PIECE,
+    metadata: { path, ifExists, changedAt: at(file) },
+    fingerprint: () =>
+      Promise.resolve(["raff", folder, path, file.size, at(file), ifExists, twin].join(" ")),
+    removeFingerprintOnSuccess: true,
+    retryDelays: null, // whoever calls this tries again, for ever
+    ...on,
   });
+  const [before] = await sending.findPreviousUploads();
+  if (before) sending.resumeFromPreviousUpload(before);
+  return { sending, isKnown: !!before };
+}
+
+export async function sendBig([upload]: Upload[], signal: AbortSignal, onprogress: Progress) {
+  let settle: { resolve: (outcomes: Outcome[]) => void; reject: (error: Error) => void };
+  const outcome = new Promise<Outcome[]>((resolve, reject) => (settle = { resolve, reject }));
+  const { sending } = await inPieces(upload!, {
+    onProgress(sent, total) {
+      watch.again();
+      onprogress((sent / total) * 0.99);
+    },
+    onError(error) {
+      const answer = "originalResponse" in error ? error.originalResponse : null;
+      settle.reject(answer ? refused(answer.getStatus(), answer.getBody()) : error);
+    },
+    onSuccess: () => settle.resolve([{ id: null, name: upload!.path, problem: null }]),
+  });
+  signal.throwIfAborted();
+  const stop = () => {
+    void sending.abort();
+    settle.reject(isDead());
+  };
+  const watch = alarm(stop);
+  signal.addEventListener("abort", stop);
+  sending.start();
+  return outcome.finally(() => {
+    watch.end();
+    signal.removeEventListener("abort", stop);
+  });
+}
+
+/** Nobody wants it any more. What is on the server of it goes away, or it would take up room there. */
+export async function forgetBig(upload: Upload) {
+  const { sending, isKnown } = await inPieces(upload);
+  // Without an answer the server forgets it by itself, after a week.
+  if (isKnown) await sending.abort(true).catch(() => undefined);
 }
 
 function refused(status: number, body: string) {

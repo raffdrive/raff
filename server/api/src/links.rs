@@ -6,10 +6,10 @@ use raff_core::{key, password};
 use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
-use raff_db::files::Node;
+use raff_db::files::{self, Node};
 use raff_db::links::{self, Link};
 use raff_db::{Db, PgExecutor};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::json;
 use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
@@ -80,9 +80,16 @@ async fn get_link(
 struct LinkRules {
     /// Without it, the password stays as it is. An empty one takes it away.
     password: Option<String>,
-    /// Without it, the link works until somebody removes it.
-    #[serde(default, with = "rfc3339::option")]
-    expires_at: Option<OffsetDateTime>,
+    /// Without it, the end stays as it is. With `null` it works until somebody removes it.
+    #[serde(default, deserialize_with = "a_new_end")]
+    #[schema(value_type = Option<String>, format = DateTime)]
+    expires_at: Option<Option<OffsetDateTime>>,
+}
+
+fn a_new_end<'de, D: Deserializer<'de>>(
+    end: D,
+) -> Result<Option<Option<OffsetDateTime>>, D::Error> {
+    rfc3339::option::deserialize(end).map(Some)
 }
 
 /// Makes a public link: whoever has it can look and download without an account. If there is one
@@ -106,6 +113,8 @@ async fn set_link(
         Some(password) => Some(Some(password::hash(password).await.ok_or_else(busy)?)),
     };
     let mut tx = db.begin().await?;
+    // Two people can make one at the same moment. It has to be the same one for both.
+    files::lock(&mut *tx, id).await?;
     let node = need_item(&mut *tx, &me, id).await?;
     let old = links::of(&mut *tx, id).await?;
     let what = if old.is_some() { What::LinkChanged } else { What::LinkMade };
@@ -123,7 +132,7 @@ async fn set_link(
         }
     };
     link.password_hash = new_password.unwrap_or(link.password_hash);
-    link.expires_at = rules.expires_at;
+    link.expires_at = rules.expires_at.unwrap_or(link.expires_at);
     link.created_by = me.session.name.clone();
     links::save(&mut *tx, id, &link, &key::fingerprint(&key), me.session.person).await?;
     changes::add(&mut *tx, node.drive, &[id], Kind::Shared).await?;

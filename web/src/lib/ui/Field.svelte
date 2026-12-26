@@ -1,6 +1,7 @@
 <script lang="ts">
   import Eye from "@lucide/svelte/icons/eye";
   import EyeOff from "@lucide/svelte/icons/eye-off";
+  import Search from "@lucide/svelte/icons/search";
   import type { HTMLInputAttributes } from "svelte/elements";
   import { m } from "#lib/paraglide/messages.js";
 
@@ -19,6 +20,14 @@
 <div>
   <label for={id} class="font-medium">{label}</label>
   <div class="relative mt-1.5">
+    {#if type === "search"}
+      <Search
+        size={19}
+        strokeWidth={1.75}
+        class="pointer-events-none absolute inset-y-0 start-3.5 my-auto text-mute"
+        aria-hidden="true"
+      />
+    {/if}
     <input
       {id}
       type={visible ? "text" : type}
@@ -27,6 +36,7 @@
       class={[
         "h-11.5 w-full rounded-control border border-field bg-paper px-3 text-name caret-accent max-tablet:text-[1rem]",
         type === "password" && "pe-12",
+        type === "search" && "ps-11",
       ]}
       {...rest}
     />

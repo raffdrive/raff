@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { checkScreen, expectTrouble, logIn, newPerson } from "./screens.ts";
+import { checkScreen, expectTrouble, logIn, newPerson, setHidden } from "./screens.ts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -51,6 +51,7 @@ test("an old page out of the memory of the browser is loaded anew", async ({ bro
   // memory, so it only hears what a real one says.
   const { page } = await newPerson(browser);
   await page.waitForLoadState("networkidle"); // or what is loaded ahead finds out first
+  await setHidden(page, true);
   await page.context().clearCookies();
   await page.evaluate(() => {
     const shown = new PageTransitionEvent("pageshow", { persisted: true });
@@ -64,11 +65,10 @@ test("somebody logs out in another tab, and nobody learns what they saw", async 
   await page.goto("/settings");
   await expect(page.getByText(email)).toBeVisible();
   await page.waitForLoadState("networkidle");
+  await setHidden(page, true);
   await page.request.post("/api/logout", { headers: { origin: new URL(page.url()).origin } });
   // Somebody looks at the first tab again.
-  await page.evaluate(() => {
-    setTimeout(() => window.dispatchEvent(new Event("visibilitychange")));
-  });
+  await setHidden(page, false);
   await expect(page).toHaveURL("/login");
 });
 
@@ -76,6 +76,7 @@ test("somebody else logs in, in another tab", async ({ browser }) => {
   const { page, email } = await newPerson(browser);
   await page.goto("/settings");
   await expect(page.getByText(email)).toBeVisible();
+  await setHidden(page, true);
   const other = await page.context().newPage();
   await other.goto("/settings");
   await other.getByRole("button", { name: "Log out", exact: true }).click();
@@ -83,7 +84,7 @@ test("somebody else logs in, in another tab", async ({ browser }) => {
   await logIn(other);
   await expect(other).toHaveURL("/");
   // Somebody looks at the first tab again.
-  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await setHidden(page, false);
   await expect(page.getByText("sam@example.com")).toBeVisible();
   await expect(page.getByText(email)).toBeHidden();
 });

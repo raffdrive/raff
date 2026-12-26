@@ -6,7 +6,7 @@
   import { createOpenLink, openLink } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
   import { download, type Line, type Source } from "#lib/files/actions.ts";
-  import Empty from "#lib/files/Empty.svelte";
+  import Empty, { isNo } from "#lib/files/Empty.svelte";
   import type { Place } from "#lib/files/entries.ts";
   import FileIcon from "#lib/files/FileIcon.svelte";
   import Files from "#lib/files/Files.svelte";
@@ -55,7 +55,9 @@
     enabled: !!id && !!item?.isFolder,
     refetchInterval: again,
   }));
-  const way = $derived(folder.data?.way ?? []);
+  // The link was removed while they looked. Then what they saw before goes too.
+  const known = $derived(isNo(folder.error) ? undefined : folder.data);
+  const way = $derived(known?.way ?? []);
   const name = $derived(way.at(-1)?.name ?? (at === item?.id ? item.name : undefined));
 
   function hrefOf(param: "folder" | "open", value: string) {
@@ -149,17 +151,17 @@
     {:else if item && id}
       <Files
         name={name ?? ""}
-        items={folder.data?.items ?? (folder.error ? [] : undefined)}
+        items={known?.items ?? (folder.error ? [] : undefined)}
         {at}
         level="view"
         {source}
         isVisitor
-        isWhole={!folder.data?.next}
+        isWhole={!known?.next}
       >
         {#snippet head()}
           <Title text={name ?? (folder.error ? m.folder_gone() : undefined)} way={crumbs}>
             <span class="max-tablet:hidden"><ViewSwitch /></span>
-            {#if folder.data?.items.length}
+            {#if known?.items.length}
               <Button
                 look="main"
                 aria-label={m.visit_all()}

@@ -22,28 +22,41 @@ import { beginAt } from "./live.svelte.ts";
 const FIRST = 200;
 const MORE = 1000;
 
-type Part = { items: { id: string }[]; next?: string | null };
+/** `gone` are lines that an earlier part still had. */
+type Part = { items: { id: string }[]; next?: string | null; gone?: string[] };
 type Which = { after?: string; most: number };
 
 /** Something in this part can be here already, because it was changed a moment ago. */
 export function join<T extends Part>(known: T, part: T): T {
   if (!known.items.length) return part;
-  const ids = new Set(part.items.map(({ id }) => id));
+  const ids = new Set([...part.items.map(({ id }) => id), ...(part.gone ?? [])]);
   return { ...part, items: [...known.items.filter(({ id }) => !ids.has(id)), ...part.items] };
 }
+
+/** What changed while a folder was still on its way. Its parts can be older than that. */
+const late = new Set<Map<string, Found | undefined>>();
 
 /** A long list, part for part. While `next` is there, more is on its way. */
 const inParts = <T extends Part>(
   ask: (which: Which, options: { signal: AbortSignal }) => Promise<T>,
+  folder?: string,
 ) => ({
   queryFn: streamedQuery({
     async *streamFn({ signal }) {
-      let after: string | undefined;
-      do {
-        const part = await ask({ after, most: after ? MORE : FIRST }, { signal });
-        yield part;
-        after = part.next ?? undefined;
-      } while (after);
+      const news = new Map<string, Found | undefined>();
+      late.add(news);
+      try {
+        let part: T | undefined;
+        do {
+          const after = part?.next ?? undefined;
+          part = await ask({ after, most: after ? MORE : FIRST }, { signal });
+          yield part;
+        } while (part.next);
+        const here = [...news.values()].filter((item) => item?.folder?.id === folder);
+        if (folder && news.size) yield { ...part, items: here, gone: [...news.keys()] };
+      } finally {
+        late.delete(news);
+      }
     },
     reducer: join<T>,
     initialValue: { items: [] as T["items"] } as T,
@@ -66,8 +79,9 @@ async function openAndFollow(id: string, ...rest: [Which, RequestInit]): Promise
 export const folderOf = (id: string, link?: string) =>
   ({
     queryKey: ["folder", id, link] as readonly unknown[],
-    ...inParts<Listing>((...which) =>
-      link ? visitFolder(link, id, ...which) : openAndFollow(id, ...which),
+    ...inParts<Listing>(
+      (...which) => (link ? visitFolder(link, id, ...which) : openAndFollow(id, ...which)),
+      id,
     ),
     staleTime: 60_000,
   }) satisfies FetchQueryOptions<Listing>;
@@ -79,7 +93,10 @@ export const trashOf = (drive: string) =>
     ...inParts<Trash>((...which) => show(drive, ...which)),
   }) satisfies FetchQueryOptions<Trash>;
 
-/** What the virus scanner says comes a moment after the file. Nobody tells us, so we look again. */
+/**
+ * What the virus scanner says comes a moment after the file. Nobody tells a visitor what changed, so
+ * they look again.
+ */
 export const again = (query: { state: { data?: unknown } }) => {
   const known = query.state.data as Listing | undefined;
   const waits = known?.items.some(({ isFolder, scan }) => !isFolder && !scan);
@@ -96,10 +113,10 @@ export const isList = ([key]: readonly unknown[]) =>
 /** Something changed. Every folder that we know gets these lines as they are now, and no others. */
 export function patch(changed: Iterable<string>, items: Found[]) {
   const ids = new Set(changed);
+  const now = new Map(items.map((item) => [item.id, item]));
+  for (const news of late) for (const id of ids) news.set(id, now.get(id));
   client.setQueriesData<Found[]>({ predicate: ({ queryKey }) => isList(queryKey) }, (known) =>
-    known?.flatMap((line) =>
-      ids.has(line.id) ? (items.find(({ id }) => id === line.id) ?? []) : line,
-    ),
+    known?.flatMap((line) => (ids.has(line.id) ? (now.get(line.id) ?? []) : line)),
   );
   for (const query of folders()) {
     const known = listing(query);
@@ -109,9 +126,7 @@ export function patch(changed: Iterable<string>, items: Found[]) {
     const isAbove = known.way.some(({ id }) => ids.has(id));
     if (here.length || others.length < known.items.length)
       client.setQueryData(query.queryKey, { ...known, items: [...others, ...here] });
-    // An answer that is on its way can be older than this change.
-    if (isAbove || query.state.fetchStatus === "fetching")
-      void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
+    if (isAbove) void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
   }
 }
 

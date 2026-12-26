@@ -10,6 +10,9 @@ test("a public link to a folder, with a password and an end", async ({ browser }
   await choose(page, "Photos", "Share");
   const dialog = dialogOf(page);
   await dialog.getByRole("button", { name: "Create a link" }).click();
+  await expect(
+    dialog.getByRole("listitem").filter({ hasText: "Anyone with the link" }),
+  ).toBeVisible();
   const link = (await dialog.getByLabel("Public link", { exact: true }).textContent())!.trim();
   await checkScreen(page);
 
@@ -39,7 +42,7 @@ test("a public link to a folder, with a password and an end", async ({ browser }
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("button", { name: "Change: Password" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose: Expires" }).click();
-  await dialog.getByLabel("Expires").fill("2040-01-31");
+  await dialog.getByLabel("Expires", { exact: true }).fill("2040-01-31");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByText(/2040/)).toBeVisible();
 
@@ -66,12 +69,33 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await page.reload();
   await choose(page, "Letter.txt", "Share");
   await dialogOf(page).getByRole("button", { name: "Create a link" }).click();
+  await dialogOf(page).getByRole("button", { name: "Set up: Password" }).click();
+  await dialogOf(page).getByLabel("Password", { exact: true }).fill("olive tree");
+  await dialogOf(page).getByRole("button", { name: "Save" }).click();
+  // This answer comes late, and must not close what was opened since.
+  const late = Promise.withResolvers<void>();
+  await page.route("**/link", async (route) => {
+    if (route.request().method() === "PUT") await late.promise;
+    await route.continue();
+  });
+  await dialogOf(page).getByRole("button", { name: "Remove: Password" }).click();
+  await dialogOf(page).getByRole("button", { name: "Choose: Expires" }).click();
+  const save = dialogOf(page).getByRole("button", { name: "Save" });
+  await expect(save).toHaveAttribute("aria-busy", "true");
+  late.resolve();
+  await expect(save).toHaveAttribute("aria-busy", "false");
+  await dialogOf(page).getByLabel("Expires", { exact: true }).fill("2040-01-31");
+  await save.click();
   const shown = dialogOf(page).getByLabel("Public link", { exact: true });
   const link = (await shown.textContent())!.trim();
   await dialogOf(page).getByRole("button", { name: "Done" }).click();
   await goTo(page, "Links");
-  await expect(line(page, "Letter.txt")).toBeVisible();
+  await expect(line(page, "Letter.txt")).toContainText("Until Jan 31, 2040");
   await checkScreen(page);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await choose(page, "Letter.txt", "Copy link");
+  await expect(page.getByText("Link copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
 
   const visitor = await newBrowser(browser);
   await visitor.goto(link);

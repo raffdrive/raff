@@ -18,13 +18,13 @@
 </script>
 
 <!-- The browser's own list, so it works like every other one on this device. -->
-<span class="relative inline-flex items-center">
+<span class="relative inline-flex max-w-full items-center">
   <select
     aria-label={label}
     {value}
     {disabled}
     onchange={({ currentTarget }) => onchange(currentTarget.value as T)}
-    class="min-h-11.5 cursor-pointer appearance-none rounded-control bg-transparent ps-3 pe-8 font-semibold text-accent hover:bg-soft disabled:opacity-45 max-tablet:text-[1rem]"
+    class="min-h-11.5 max-w-full cursor-pointer appearance-none text-ellipsis rounded-control bg-transparent ps-3 pe-8 font-semibold text-accent hover:bg-soft disabled:opacity-45 max-tablet:text-[1rem]"
   >
     {#each options as { value, text } (value)}<option {value}>{text}</option>{/each}
   </select>

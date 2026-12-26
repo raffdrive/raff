@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             exists (select from person_nodes p where p.person_id = $1 and p.node_id = i.id\n               and p.starred_at is not null) as \"is_starred!\",\n             i.drive_id as \"drive!\", access.level as \"level!\", up.id as \"folder?\", up.name as \"folder_name?\"\n           from unnest($2::uuid[]) with ordinality asked (id, at)\n           join items i on i.id = asked.id\n           cross join lateral (select access_of($1, i.id) as level offset 0) access\n           left join nodes up on up.id = i.parent_id and access_of($1, up.id) is not null\n           where access.level is not null\n           order by asked.at",
+  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             mine.starred_at is not null as \"is_starred!\", mine.opened_at as \"opened_at?\",\n             i.drive_id as \"drive!\", access.level as \"level!\", up.id as \"folder?\", up.name as \"folder_name?\",\n             (select p.name from access a join people p on p.id = a.created_by\n              where a.node_id = i.id and a.level < 40 and p.id <> $1 and (a.person_id = $1 or\n                exists (select from group_members m where m.person_id = $1 and m.group_id = a.group_id))\n              order by a.created_at desc limit 1) as shared_by,\n             l.password_hash is not null as \"has_password!\", l.expires_at as \"expires_at?\",\n             l.id is not null as \"is_mine!\"\n           from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)\n                 group by id) asked\n           join items i on i.id = asked.id\n           left join person_nodes mine on mine.person_id = $1 and mine.node_id = i.id\n           left join links l on l.node_id = i.id and l.created_by = $1\n           cross join lateral (select access_of($1, i.id) as level offset 0) access\n           left join nodes up on up.id = i.parent_id and access_of($1, up.id) is not null\n           where access.level is not null\n           order by asked.at",
   "describe": {
     "columns": [
       {
@@ -105,6 +105,17 @@
       },
       {
         "ordinal": 10,
+        "name": "opened_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "person_nodes",
+            "name": "opened_at"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
         "name": "drive!",
         "type_info": "Uuid",
         "origin": {
@@ -115,13 +126,13 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "level!",
         "type_info": "Int2",
         "origin": "Expression"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "folder?",
         "type_info": "Uuid",
         "origin": {
@@ -132,7 +143,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "folder_name?",
         "type_info": "Text",
         "origin": {
@@ -141,6 +152,35 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 15,
+        "name": "shared_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "has_password!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "expires_at?",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "is_mine!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -161,10 +201,15 @@
       true,
       null,
       true,
+      true,
+      null,
+      false,
+      false,
+      null,
       null,
       true,
-      true
+      null
     ]
   },
-  "hash": "729241b97d7131ddc54c7af6baf72074668fe04f63faab3a5af8c7e0bfec381a"
+  "hash": "fc5d0bba584dd3c7ae7fe48ff1d29b8c2813346652edfadeed1976510d7dd879"
 }

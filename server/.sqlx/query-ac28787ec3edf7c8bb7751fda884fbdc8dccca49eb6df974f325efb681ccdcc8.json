@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update person_nodes set starred_at = null where person_id = $1 and node_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ac28787ec3edf7c8bb7751fda884fbdc8dccca49eb6df974f325efb681ccdcc8"
+}

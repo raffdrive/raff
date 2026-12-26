@@ -10,7 +10,7 @@
 </script>
 
 <!-- The same as beside the list, where there is no room beside it. -->
-<Dialog title={m.details()} {onclose}>
+<Dialog title={m.details_of({ name: items[0]!.name })} {onclose}>
   <div class="-mx-4"><Details item={items[0]!} {place} /></div>
   <div class="mt-3 grid"><Button onclick={onclose}>{m.close()}</Button></div>
 </Dialog>

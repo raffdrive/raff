@@ -10,14 +10,12 @@
   import { choices } from "#lib/choices.svelte.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import type { Place } from "./entries.ts";
   import type { Sort } from "./folder.ts";
   import ViewSwitch from "./ViewSwitch.svelte";
 
-  let {
-    keepsOrder,
-    hasPlaces,
-    children,
-  }: { keepsOrder: boolean; hasPlaces: boolean; children?: Snippet } = $props();
+  let { keepsOrder, place, children }: { keepsOrder: boolean; place: Place; children?: Snippet } =
+    $props();
 
   const orders = [
     { by: "name", down: false, icon: ArrowDownAZ, text: m.sort_name() },
@@ -93,10 +91,16 @@
   <div class={["flex min-w-0 flex-1 items-center gap-3.5 max-tablet:hidden", isList && "ps-11.5"]}>
     {#if isList}
       {@render column("name", m.name(), "me-auto")}
-      {#if hasPlaces}
-        <span class="w-32 shrink-0 font-medium @max-2xl:hidden">{m.place()}</span>
+      {#if place.at === undefined}
+        <span class="w-32 shrink-0 font-medium @max-2xl:hidden">
+          {place.about === "shared" ? m.shared_by() : m.place()}
+        </span>
       {/if}
-      {@render column("changedAt", m.changed(), "w-26 shrink-0 @max-md:hidden")}
+      {@render column(
+        "changedAt",
+        place.about === "recent" ? m.opened_at() : m.changed(),
+        "w-26 shrink-0 @max-md:hidden",
+      )}
       {@render column("bytes", m.size(), "w-18 shrink-0 justify-end @max-sm:hidden")}
       <span class="w-8 shrink-0"></span>
     {:else}

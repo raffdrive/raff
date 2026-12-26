@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
   import Trash from "@lucide/svelte/icons/trash-2";
   import {
@@ -18,6 +19,7 @@
   import { askNow } from "#lib/files/live.svelte.ts";
   import Shapes from "#lib/files/Shapes.svelte";
   import Virtual from "#lib/files/Virtual.svelte";
+  import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { size } from "#lib/size.ts";
@@ -62,6 +64,12 @@
     }
   }
 
+  function showMenu(item: TrashItem, at: Element) {
+    const back = { icon: RotateCcw, text: m.restore(), run: () => void restore(item) };
+    const end = { icon: Trash, text: m.delete(), isDanger: true, run: () => (ending = item) };
+    menu.now = { at, title: item.name, entries: [[back], mayEnd ? [end] : []] };
+  }
+
   const end = createDelete(() => ({
     mutation: {
       onSuccess: () => {
@@ -73,28 +81,18 @@
   const empty = createEmpty(() => ({ mutation: { onSuccess: () => (isEmptying = false) } }));
 </script>
 
-<Title text={m.trash()}>
-  {#if mayEnd && bin.data?.items.length}
-    <span class="tablet:hidden">
-      <IconButton
-        icon={Trash}
-        label={m.trash_empty()}
-        class="outline-offset-[-3px] outline-bar-ink"
-        onclick={() => (isEmptying = true)}
-      />
-    </span>
-    <span class="max-tablet:hidden">
-      <Button look="danger" onclick={() => (isEmptying = true)}>
-        <Trash size={18} strokeWidth={1.75} aria-hidden="true" />
-        {m.trash_empty()}
-      </Button>
-    </span>
+<Title text={m.trash()} />
+<div class="flex min-h-11.5 flex-wrap items-center gap-x-4 text-mute">
+  {#if bin.data?.items.length}
+    <p class="py-1">{m.trash_text({ days: bin.data.days })}</p>
+    {#if mayEnd}
+      <span class="-mx-3">
+        <Button look="plainDanger" onclick={() => (isEmptying = true)}>{m.trash_empty()}</Button>
+      </span>
+    {/if}
   {/if}
-</Title>
-<div class="flex min-h-11.5 flex-wrap items-center justify-between gap-x-4 text-mute">
-  <p class="py-1">{bin.data?.items.length ? m.trash_text({ days: bin.data.days }) : ""}</p>
   {#if all.length > 1}
-    <span class="-mx-3">
+    <span class="-mx-3 ms-auto">
       <Select
         label={m.trash_of()}
         value={drive?.id ?? ""}
@@ -166,20 +164,12 @@
                   {m.restore()}
                 </Button>
               </span>
-              <span class="tablet:hidden">
-                <IconButton
-                  icon={RotateCcw}
-                  label="{m.restore()}: {item.name}"
-                  onclick={() => restore(item)}
-                />
-              </span>
-              {#if mayEnd}
-                <IconButton
-                  icon={Trash}
-                  label="{m.delete()}: {item.name}"
-                  onclick={() => (ending = item)}
-                />
-              {/if}
+              <IconButton
+                icon={EllipsisVertical}
+                label={m.more({ name: item.name })}
+                aria-haspopup="menu"
+                onclick={({ currentTarget }) => showMenu(item, currentTarget)}
+              />
             </span>
           </div>
         {/snippet}

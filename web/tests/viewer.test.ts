@@ -1,6 +1,6 @@
 import { deflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, line, newPerson, putFiles } from "./screens.ts";
+import { checkScreen, goTo, line, newPerson, putFiles } from "./screens.ts";
 
 /** A blue picture, a few pixels wide. */
 const picture = Buffer.from(
@@ -87,13 +87,17 @@ test("back closes it, and the list stands where it was", async ({ browser }) => 
   await page.mouse.wheel(0, 4000);
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(3500);
   const name = await page.getByRole("row").nth(12).getByRole("link").getAttribute("aria-label");
-  await line(page, name!).getByRole("link").click();
+  const row = line(page, name!);
+  await row.evaluate((it) => it.scrollIntoView({ block: "center" }));
+  const place = () => row.evaluate((it) => Math.round(it.getBoundingClientRect().top));
+  const before = await place();
+  await row.getByRole("link").click();
   await expect(page.getByRole("dialog", { name: name! })).toBeVisible();
-  const before = await page.evaluate(() => scrollY);
-  expect(before).toBeGreaterThan(3000);
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  expect(await page.evaluate(() => scrollY)).toBe(before);
+  // The first file they ever open brings this above the list, which must not move for it.
+  await expect(page.getByRole("region", { name: "Quick access" })).toBeAttached();
+  expect(await place()).toBe(before);
 });
 
 test("what the virus scanner says", async ({ browser }) => {
@@ -119,5 +123,28 @@ test("what the virus scanner says", async ({ browser }) => {
   await next(page, "odd.txt");
   await expect(dialog.getByText("c", { exact: true })).toBeVisible();
   await expect(dialog.getByText("could not be checked for viruses")).toBeVisible();
+  await checkScreen(page);
+});
+
+test("through what was opened last, and a picture that is broken", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "a.txt": "a", "b.txt": "b", "c.txt": "c", "d.png": "no picture" });
+  await page.reload();
+  const dialog = page.getByRole("dialog");
+  for (const name of ["a.txt", "b.txt", "c.txt"]) {
+    await line(page, name).getByRole("link").click();
+    await expect(dialog.getByText(name[0]!, { exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await goTo(page, "Recent");
+  await line(page, "c.txt").getByRole("link").click();
+  await next(page, "b.txt");
+  await next(page, "a.txt");
+  await page.keyboard.press("Escape");
+
+  await goTo(page, "Files");
+  await line(page, "d.png").getByRole("link").click();
+  await expect(dialog.getByRole("alert")).toContainText("It may be damaged");
+  await expect(dialog.getByRole("button", { name: "Download" })).toHaveCount(2);
   await checkScreen(page);
 });
