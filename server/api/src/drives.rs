@@ -10,6 +10,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::{Admin, LoggedIn};
+use crate::files::hold;
 use crate::login::checked_name;
 
 const LIMIT: &str = "drive_limit";
@@ -135,8 +136,7 @@ async fn remove_drive(
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
     me.must_be_confirmed()?;
-    let mut tx = db.begin().await?;
-    drives::lock(&mut *tx, id).await?;
+    let mut tx = hold(&db, &[id], true).await?;
     if !drives::remove(&mut *tx, id).await? {
         let text = "Only a shared drive with nothing in it can be removed. Empty its trash too.";
         return Err(ApiError::conflict(text));

@@ -95,13 +95,22 @@ impl Cleaner {
     }
 
     async fn remove_from_disk(&self) -> Result<()> {
-        loop {
+        let (mut stay, mut problem) = (Vec::new(), None);
+        while stay.len() < 100 {
             let mut tx = self.db.begin().await?;
-            let Some(path) = cleaning::next_to_remove(&mut *tx).await? else { return Ok(()) };
+            let next = cleaning::next_to_remove(&mut *tx, &stay).await?;
+            let Some((id, path)) = next else { break };
             // If the power fails before the commit, the line is still there, and this happens again.
-            self.disk.remove(&path).await?;
-            tx.commit().await?;
+            match self.disk.remove(&path).await {
+                Ok(()) => tx.commit().await?,
+                Err(error) => {
+                    tx.rollback().await?;
+                    stay.push(id);
+                    problem = Some(format!("{path}: {error}"));
+                }
+            }
         }
+        problem.map_or(Ok(()), |problem| Err(problem.into()))
     }
 
     async fn fill_holes(&self) -> Result<()> {

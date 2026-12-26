@@ -1,6 +1,9 @@
 //! Many small files in one request. They go into one file on the disk, so the disk has to confirm
 //! only once.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
 use axkit::axum::extract::multipart::{Field, MultipartError};
 use axkit::axum::http::{HeaderMap, header};
 use axkit::prelude::*;
@@ -11,6 +14,7 @@ use raff_db::access::Level;
 use raff_db::saving::{self, IfExists};
 use serde::Deserialize;
 use time::{OffsetDateTime, serde::rfc3339};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
@@ -20,6 +24,22 @@ use crate::saving::{Arrived, New, Outcome, disk_error, forget, must_fit, save};
 const MOST_FILES: usize = 256;
 const MOST_BYTES: usize = 10 * 1024 * 1024;
 const MOST_BYTES_OF_LIST: usize = 1024 * 1024;
+/// From one person. The others wait: what arrives is partly in the memory, and nobody may fill it.
+const MOST_AT_ONCE: usize = 8;
+
+/// How many bundles of each person can still arrive right now.
+#[derive(Clone, Default)]
+pub struct Places(Arc<Mutex<HashMap<Uuid, Arc<Semaphore>>>>);
+
+impl Places {
+    async fn take(&self, person: Uuid) -> ApiResult<OwnedSemaphorePermit> {
+        let places = {
+            let mut all = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            all.entry(person).or_insert_with(|| Arc::new(Semaphore::new(MOST_AT_ONCE))).clone()
+        };
+        places.acquire_owned().await.map_err(ApiError::internal)
+    }
+}
 
 /// Bigger files come one by one, see uploads.rs.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -56,28 +76,38 @@ struct Bundle {
 async fn add_files(
     State(db): State<Db>,
     State(disk): State<Disk>,
+    State(places): State<Places>,
     me: LoggedIn,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
     mut form: Multipart,
 ) -> ApiResult<Json<Vec<Outcome>>> {
+    let _place = places.take(me.session.person).await?;
     let folder = need_folder(&db, &me, id, Level::Edit).await?;
     let length =
         headers.get(header::CONTENT_LENGTH).and_then(|bytes| bytes.to_str().ok()?.parse().ok());
     must_fit(&db, &disk, folder.drive, length.unwrap_or(MOST_BYTES as u64)).await?;
 
-    let list = next_field(&mut form).await?.text().await.map_err(broken)?;
-    if list.len() > MOST_BYTES_OF_LIST {
-        return Err(unreadable());
-    }
-    let list: Vec<NewFile> = serde_json::from_str(&list).map_err(|_| unreadable())?;
-    if list.len() > MOST_FILES {
-        return Err(ApiError::bad_request(format!("At most {MOST_FILES} files at once.")));
-    }
+    let list = list_of_files(&mut form).await?;
 
     // On its own: if the connection breaks, what came until then still has to leave the disk.
     let saved = tokio::spawn(receive(db, disk, me, id, list, form)).await;
     Ok(Json(saved.map_err(ApiError::internal)??))
+}
+
+async fn list_of_files(form: &mut Multipart) -> ApiResult<Vec<NewFile>> {
+    let (mut field, mut json) = (next_field(form).await?, Vec::new());
+    while let Some(bytes) = field.chunk().await.map_err(broken)? {
+        json.extend_from_slice(&bytes);
+        if json.len() > MOST_BYTES_OF_LIST {
+            return Err(unreadable()); // now, and not when all of it is in the memory
+        }
+    }
+    let list: Vec<NewFile> = serde_json::from_slice(&json).map_err(|_| unreadable())?;
+    if list.len() > MOST_FILES {
+        return Err(ApiError::bad_request(format!("At most {MOST_FILES} files at once.")));
+    }
+    Ok(list)
 }
 
 async fn receive(

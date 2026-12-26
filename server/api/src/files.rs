@@ -1,5 +1,7 @@
 //! Files and folders: looking around, new folders, other names and other places.
 
+use std::time::Duration;
+
 use axkit::prelude::*;
 use raff_core::name;
 use raff_db::access::Level;
@@ -7,9 +9,10 @@ use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, Above, DEEPEST, Item, Node};
 use raff_db::moving::{self, Moved};
-use raff_db::{Db, PgConnection, PgExecutor, drives, keeps};
+use raff_db::{Db, PgConnection, PgExecutor, Tx, drives, keeps};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
+use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
@@ -36,14 +39,40 @@ pub async fn need_folder(
     node.is_folder.then_some(node).ok_or_else(gone)
 }
 
+/// Begins a transaction in which folders stay where they are in these drives. `alone` means that
+/// nobody else adds something there either. Whoever has to wait keeps no connection to the database
+/// meanwhile: otherwise a few people who wait for one big move would stop everybody else.
+pub async fn hold(db: &Db, drives: &[Uuid], alone: bool) -> ApiResult<Tx> {
+    let is_free = async {
+        let mut pause = Duration::from_millis(10);
+        loop {
+            let mut tx = db.begin().await?;
+            let is_mine = match alone {
+                true => drives::try_lock(&mut tx, drives).await?,
+                false => drives::try_hold(&mut *tx, drives).await?,
+            };
+            if is_mine {
+                return Ok(tx);
+            }
+            tx.rollback().await?;
+            sleep(pause).await;
+            pause = (pause * 2).min(Duration::from_secs(1));
+        }
+    };
+    timeout(Duration::from_mins(3), is_free).await.unwrap_or_else(|_| {
+        let text = "Somebody is moving a lot here right now. Try again in a few minutes.";
+        Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, text))
+    })
+}
+
 /// Like [`need_folder`], to add something. It stays where it is until this transaction ends.
-pub async fn hold_folder(tx: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiResult<Node> {
-    let mut folder = need_folder(&mut *tx, me, id, Level::Edit).await?;
+pub async fn hold_folder(db: &Db, me: &LoggedIn, id: Uuid) -> ApiResult<(Tx, Node)> {
+    let mut folder = need_folder(db, me, id, Level::Edit).await?;
     loop {
-        drives::hold(&mut *tx, folder.drive).await?;
+        let mut tx = hold(db, &[folder.drive], false).await?;
         let now = need_folder(&mut *tx, me, id, Level::Edit).await?;
         if now.drive == folder.drive {
-            return Ok(now);
+            return Ok((tx, now));
         }
         folder = now; // it was just moved to another drive
     }
@@ -53,18 +82,17 @@ pub async fn hold_folder(tx: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiR
 /// their drives until this transaction ends. If a folder `leaves` its place, or something goes to
 /// another drive, nobody else moves anything there.
 pub async fn hold_item(
-    tx: &mut PgConnection,
+    db: &Db,
     me: &LoggedIn,
     id: Uuid,
     to: Option<Uuid>,
     leaves: bool,
-) -> ApiResult<(Node, Option<Node>)> {
-    let mut before = None;
-    loop {
-        let item = need(&mut *tx, me, id, Level::Edit).await?;
+) -> ApiResult<(Tx, Node, Option<Node>)> {
+    let look = async |db: &mut PgConnection| {
+        let item = need(&mut *db, me, id, Level::Edit).await?;
         let from = item.parent.ok_or_else(top_stays)?;
         let target = match to {
-            Some(to) if to != from => Some(need_folder(&mut *tx, me, to, Level::Edit).await?),
+            Some(to) if to != from => Some(need_folder(&mut *db, me, to, Level::Edit).await?),
             _ => None,
         };
         let mut all = vec![item.drive];
@@ -72,22 +100,16 @@ pub async fn hold_item(
         all.sort_unstable(); // two that need the same drives never wait for each other
         all.dedup();
         let alone = leaves && (item.is_folder || all.len() > 1);
-        let now = (all, alone);
-        match &before {
-            None => {}
-            Some(before) if *before == now => return Ok((item, target)),
-            Some(_) => {
-                return Err(ApiError::conflict("Somebody else just moved this. Try again."));
-            }
+        Ok::<_, ApiError>((item, target, (all, alone)))
+    };
+    let mut before = look(&mut *db.acquire().await?).await?.2;
+    loop {
+        let mut tx = hold(db, &before.0, before.1).await?;
+        let (item, target, now) = look(&mut tx).await?;
+        if now == before {
+            return Ok((tx, item, target));
         }
-        for drive in &now.0 {
-            if alone {
-                drives::lock(&mut *tx, *drive).await?;
-            } else {
-                drives::hold(&mut *tx, *drive).await?;
-            }
-        }
-        before = Some(now);
+        before = now; // somebody else just moved it
     }
 }
 
@@ -200,8 +222,7 @@ async fn add_folder(
     Json(new): Json<NewFolder>,
 ) -> ApiResult<Json<Added>> {
     let name = name::checked(&new.name).ok_or_else(bad_name)?;
-    let mut tx = db.begin().await?;
-    let folder = hold_folder(&mut tx, &me, id).await?;
+    let (mut tx, folder) = hold_folder(&db, &me, id).await?;
     if files::depth(&mut *tx, id).await? >= DEEPEST {
         return Err(ApiError::conflict(too_deep()));
     }
@@ -231,9 +252,8 @@ async fn move_item(
     Path(id): Path<Uuid>,
     Json(new): Json<NewPlace>,
 ) -> ApiResult<StatusCode> {
-    let mut tx = db.begin().await?;
     let leaves = new.folder.is_some();
-    let (item, target) = hold_item(&mut tx, &me, id, new.folder, leaves).await?;
+    let (mut tx, item, target) = hold_item(&db, &me, id, new.folder, leaves).await?;
     let from = item.parent.ok_or_else(top_stays)?;
     let to = target.as_ref().map_or(from, |target| target.id);
     let drive = target.as_ref().map_or(item.drive, |target| target.drive);

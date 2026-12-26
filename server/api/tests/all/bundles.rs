@@ -1,6 +1,8 @@
 //! Many small files in one request.
 
 use std::io::{Error, ErrorKind};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::time::Duration;
 
 use axkit::axum::body::{Body, Bytes};
@@ -10,6 +12,7 @@ use raff_db::{Db, testing};
 use futures_util::{StreamExt, stream};
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
+use tokio::task::yield_now;
 use tokio::time::{sleep, timeout};
 
 use crate::browser::{Browser, disk, person};
@@ -213,6 +216,45 @@ async fn only_where_i_may_and_where_it_fits() {
     let (status, answer) = ida.bundle(&top, one()).await;
     assert_eq!(status, StatusCode::INSUFFICIENT_STORAGE);
     assert_eq!(answer["message"], "This drive is full.", "{answer}");
+}
+
+#[tokio::test]
+async fn a_list_without_an_end_does_not_fill_the_memory() {
+    let (mut ida, _) = ida().await;
+    let top = ida.top().await;
+    let start = Bytes::from(form(&json!([]), &[]).replace("[]\r\n--x--\r\n", "[{"));
+    let sent = Arc::new(AtomicUsize::new(0));
+    let spaces = stream::unfold(sent.clone(), async |sent| {
+        yield_now().await; // like a real connection, that never has everything at once
+        sent.fetch_add(1000, Relaxed);
+        Some((Bytes::from_static(&[b' '; 1000]), sent))
+    });
+    let endless = stream::once(async { start }).chain(spaces).map(Ok::<_, Error>);
+    let (status, _) = ida.bundle(&top, Body::from_stream(endless)).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert!(sent.load(Relaxed) < 1_500_000, "{sent:?}");
+}
+
+#[tokio::test]
+async fn nobody_takes_all_the_places() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    let leo = person(&db, "leo").await;
+    let mut leo = Browser::logged_in(&ida.raff(), &db, leo).await;
+    allow(&db, "leo", &top, 20).await;
+    let silent = (0..8).map(|_| {
+        let (mut ida, top) = (ida.again(), top.clone());
+        let silence = Body::from_stream(stream::pending::<Result<Bytes, Error>>());
+        tokio::spawn(async move { ida.bundle(&top, silence).await })
+    });
+    let silent: Vec<_> = silent.collect();
+    let one = || form(&json!([{ "path": "a" }]), &["some text"]);
+    let short = Duration::from_millis(300);
+    sleep(short).await; // all of them have a place now
+    assert!(timeout(short, ida.bundle(&top, one())).await.is_err());
+    assert_eq!(leo.bundle(&top, one()).await.0, StatusCode::OK);
+    silent[0].abort();
+    assert_eq!(ida.bundle(&top, one()).await.0, StatusCode::OK);
 }
 
 /// The server only notices that nobody waits for the answer any more.

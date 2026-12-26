@@ -160,6 +160,28 @@ async fn what_never_became_a_file() {
     assert_eq!((count(&db, STORED).await, on_disk(&paths).await), (0, 0));
 }
 
+#[tokio::test]
+async fn one_that_the_disk_does_not_delete_stops_nothing() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    for n in ["0", "1", "2"] {
+        let saved = ida.upload(&top, &[(n, n)]).await;
+        ida.delete(id(&saved[0])).await;
+    }
+    let path = testing::texts(&db, "select path from stored_files order by id").await.remove(0);
+    let path = on_this_computer(&path);
+    std::fs::remove_file(&path).unwrap();
+    std::fs::create_dir(&path).unwrap(); // this is not how a folder can be deleted
+    for _ in 0..2 {
+        later(&db).await;
+        assert_eq!(cleaner(&db).all().await, count(&db, REMOVED).await == 3);
+    }
+    assert_eq!(count(&db, STORED).await, 1);
+    std::fs::remove_dir(&path).unwrap();
+    clean(&db).await;
+    assert_eq!(count(&db, STORED).await, 0);
+}
+
 /// Somebody goes on in the last minute of the week.
 #[tokio::test]
 async fn an_upload_that_goes_on_is_not_old() {

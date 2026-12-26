@@ -131,6 +131,7 @@ pub fn server(
         .state(wake)
         .state(scanning)
         .state(uploads::Running::default())
+        .state(bundles::Places::default())
         .state(oidc);
     Ok(server)
 }

@@ -43,9 +43,9 @@ pub struct Content {
 impl Disk {
     pub fn open(data: &Path, keep_free: u64) -> io::Result<Self> {
         let root = data.join("files");
-        if !root.exists() {
-            fs::create_dir(&root)?;
-            confirm_names(data)?;
+        match fs::create_dir(&root) {
+            Err(error) if error.kind() != io::ErrorKind::AlreadyExists => return Err(error),
+            _ => confirm_names(data)?, // also if another Raff made it just now
         }
         Ok(Self { root, keep_free, confirmed: Arc::default() })
     }
@@ -406,6 +406,24 @@ mod tests {
         let folder = std::env::temp_dir().join(crate::key::new().unwrap());
         fs::create_dir(&folder).unwrap();
         (folder.clone(), Disk::open(&folder, 0).unwrap())
+    }
+
+    #[test]
+    fn several_can_open_a_new_one_together() {
+        for _ in 0..50 {
+            let folder = std::env::temp_dir().join(crate::key::new().unwrap());
+            fs::create_dir(&folder).unwrap();
+            let start = std::sync::Barrier::new(4);
+            std::thread::scope(|all| {
+                for _ in 0..4 {
+                    all.spawn(|| {
+                        start.wait();
+                        Disk::open(&folder, 0).map(drop).unwrap();
+                    });
+                }
+            });
+            fs::remove_dir_all(folder).unwrap();
+        }
     }
 
     /// Different bytes for every length.

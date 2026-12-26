@@ -66,8 +66,7 @@ pub async fn save(
     files: &[New],
 ) -> ApiResult<Vec<Outcome>> {
     for _ in 0..10 {
-        let mut tx = db.begin().await?;
-        let folder = hold_folder(&mut tx, me, folder).await?;
+        let (mut tx, folder) = hold_folder(db, me, folder).await?;
         let step = Step { tx: &mut tx, me, folder, arrived };
         match step.save(files).await {
             Ok(Some((outcomes, is_needed))) => {

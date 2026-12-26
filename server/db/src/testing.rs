@@ -4,11 +4,11 @@
 use std::time::Duration;
 
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
-use sqlx::{AssertSqlSafe, ConnectOptions};
+use sqlx::{AssertSqlSafe, ConnectOptions, PgConnection};
 use tokio::runtime::{Handle, RuntimeFlavor};
 use uuid::Uuid;
 
-use crate::Db;
+use crate::{Db, drives};
 
 /// `DATABASE_URL` says where. `./check server` starts a Postgres for it that is thrown away after.
 pub async fn empty() -> Db {
@@ -44,6 +44,14 @@ pub async fn run(db: &Db, sql: &'static str) {
 
 pub async fn run_with(db: &Db, sql: &'static str, id: Uuid, text: &str, number: i16) {
     sqlx::query(sql).bind(id).bind(text).bind(number).execute(db).await.unwrap();
+}
+
+/// Somebody else moves a lot in this drive right now, until this connection is dropped.
+pub async fn moving(db: &Db, drive: Uuid) -> PgConnection {
+    let mut other = db.connect_options().connect().await.unwrap();
+    sqlx::raw_sql("begin").execute(&mut other).await.unwrap();
+    assert!(drives::try_lock(&mut other, &[drive]).await.unwrap());
+    other
 }
 
 pub async fn count(db: &Db, sql: &'static str) -> i64 {

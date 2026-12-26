@@ -163,19 +163,26 @@ pub async fn old_uploads(db: impl PgExecutor<'_>) -> Result<()> {
 /// The next file that can leave the disk: nobody needed it for a week, or it never became anything.
 /// The week is for backups: whoever copies the database first and the disk after that has
 /// everything, even if the copy takes days. Delete it from the disk before this transaction ends.
-pub async fn next_to_remove(db: impl PgExecutor<'_>) -> Result<Option<String>> {
-    query_scalar!(
+/// `skip` are those that the disk did not want to delete.
+pub async fn next_to_remove(
+    db: impl PgExecutor<'_>,
+    skip: &[i64],
+) -> Result<Option<(i64, String)>> {
+    query!(
         "delete from stored_files where id = (
-           (select id from stored_files where removed_at <= now() - interval '7 days' limit 1)
+           (select id from stored_files
+            where removed_at <= now() - interval '7 days' and id <> all($1) limit 1)
            union all
            (select id from stored_files s where saved_at is null
-              and created_at < now() - interval '1 day'
+              and created_at < now() - interval '1 day' and id <> all($1)
               and not exists (select from uploads u where u.stored_file_id = s.id)
             limit 1)
            limit 1
          )
-         returning path"
+         returning id, path",
+        skip
     )
+    .map(|file| (file.id, file.path))
     .fetch_optional(db)
     .await
 }

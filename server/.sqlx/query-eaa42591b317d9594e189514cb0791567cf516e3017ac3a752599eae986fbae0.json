@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select bool_and(pg_try_advisory_xact_lock(hashtextextended(id::text, 1))) as \"all!\"\n           from unnest($1::uuid[]) id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "all!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "eaa42591b317d9594e189514cb0791567cf516e3017ac3a752599eae986fbae0"
+}

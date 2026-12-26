@@ -1,7 +1,7 @@
 //! Drives: the personal one of everybody, and shared ones.
 
 use serde::Serialize;
-use sqlx::{Error, PgExecutor, Result, query, query_as, query_scalar};
+use sqlx::{Error, PgConnection, PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -76,13 +76,43 @@ async fn add_personal(db: impl PgExecutor<'_>, person: Uuid) -> Result<()> {
     .map(drop)
 }
 
-/// Until this transaction ends, the folders of this drive stay where they are. Everybody who adds
-/// something asks for this, all at the same time. Only [`lock`] has to wait for them.
-pub async fn hold(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
-    query!("select pg_advisory_xact_lock_shared(hashtextextended($1::uuid::text, 0))", drive)
-        .execute(db)
-        .await
-        .map(drop)
+/// Until this transaction ends, the folders of these drives stay where they are. Everybody who adds
+/// something asks for this, all at the same time. False if somebody has the [`lock`] of one of them:
+/// then try again in a new transaction.
+pub async fn try_hold(db: impl PgExecutor<'_>, drives: &[Uuid]) -> Result<bool> {
+    query_scalar!(
+        r#"select bool_and(pg_try_advisory_xact_lock_shared(hashtextextended(id::text, 0))) as "all!"
+           from unnest($1::uuid[]) id"#,
+        drives
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// Like [`lock`] for several drives, always in the same order. False if somebody else already has it
+/// or waits for it: then try again in a new transaction. So per drive only one connection waits, and
+/// only for those who are just adding something. Nobody new gets a turn meanwhile.
+pub async fn try_lock(db: &mut PgConnection, drives: &[Uuid]) -> Result<bool> {
+    let is_next = query_scalar!(
+        r#"select bool_and(pg_try_advisory_xact_lock(hashtextextended(id::text, 1))) as "all!"
+           from unnest($1::uuid[]) id"#,
+        drives
+    );
+    if !is_next.fetch_one(&mut *db).await? {
+        return Ok(false);
+    }
+    wait_at_most(&mut *db, "5s").await?;
+    for drive in drives {
+        match lock(&mut *db, *drive).await {
+            Err(Error::Database(e)) if e.code().as_deref() == Some("55P03") => return Ok(false),
+            done => done?,
+        }
+    }
+    wait_at_most(db, "0").await.map(|()| true) // for ever, as always
+}
+
+async fn wait_at_most(db: impl PgExecutor<'_>, time: &str) -> Result<()> {
+    query!("select from set_config('lock_timeout', $1, true)", time).execute(db).await.map(drop)
 }
 
 /// Until this transaction ends, nobody else moves folders in this drive or adds something. Two moves

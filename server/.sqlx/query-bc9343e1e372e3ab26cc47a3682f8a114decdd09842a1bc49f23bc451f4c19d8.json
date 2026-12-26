@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from set_config('lock_timeout', $1, true)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bc9343e1e372e3ab26cc47a3682f8a114decdd09842a1bc49f23bc451f4c19d8"
+}

@@ -5,11 +5,13 @@ use std::time::Duration;
 use axkit::axum::http::StatusCode;
 use raff_db::testing;
 use serde_json::{Value, json};
-use tokio::time::sleep;
+use tokio::task::JoinHandle;
+use tokio::time::{sleep, timeout};
 
 use crate::browser::{Browser, raff, owner, person};
 use crate::bundles::all_good;
 use crate::cleaning::cleaner;
+use crate::folders::ida;
 
 fn into(folder: &str) -> Value {
     json!({ "folder": folder })
@@ -156,4 +158,37 @@ async fn a_folder_moves_while_it_is_used() {
     all_good(&db).await;
     assert_eq!(sam.names(&trip).await.len(), 62);
     assert_eq!(sam.names(&mine).await, ["Trip"]);
+}
+
+/// Tests like this one have only a single connection to the database. So if one of these kept it
+/// while it waits, nobody else could do anything.
+#[tokio::test]
+async fn whoever_waits_for_a_big_move_stops_nobody_else() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    let trip = ida.add_folder(&top, "Trip").await;
+    let big_move = testing::moving(&db, ida.my_drive().await.parse().unwrap()).await;
+    let waiting = (0..30).map(|n| {
+        let (mut ida, top, trip) = (ida.again(), top.clone(), trip.clone());
+        tokio::spawn(async move {
+            if n == 0 {
+                ida.delete(&trip).await;
+            } else {
+                ida.upload(&top, &[(&n.to_string(), "x")]).await;
+            }
+        })
+    });
+    let waiting: Vec<_> = waiting.collect();
+    for _ in 0..50 {
+        let quick = timeout(Duration::from_secs(1), ida.get("/api/drives"));
+        assert_eq!(quick.await.expect("everybody waits").0, StatusCode::OK);
+        sleep(Duration::from_millis(10)).await;
+    }
+    assert!(!waiting.iter().any(JoinHandle::is_finished));
+    drop(big_move);
+    for one in waiting {
+        one.await.unwrap();
+    }
+    assert_eq!(ida.names(&top).await.len(), 29);
+    all_good(&db).await;
 }
