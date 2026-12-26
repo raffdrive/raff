@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id from nodes n\n         where n.drive_id = $1 and n.trashed_at is not null\n           and n.trashed_at <= now() - make_interval(days => $2)\n           and not exists (select from nodes inside where inside.parent_id = n.id)\n           and not is_kept(n.id)\n         limit $3",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "837e2ff5a592cbffa33229b0ffa18a6fa8708fc9f9e017b610d2e5e9ca4300f7"
+}

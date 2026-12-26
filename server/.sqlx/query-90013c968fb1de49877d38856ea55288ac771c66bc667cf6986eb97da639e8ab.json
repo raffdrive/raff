@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update nodes n set parent_id = top.id\n         from nodes up, nodes top\n         where up.drive_id = $1 and up.trashed_at is not null\n           and up.trashed_at <= now() - make_interval(days => $2)\n           and n.parent_id = up.id and n.trashed_at > now() - make_interval(days => $2)\n           and top.drive_id = $1 and top.parent_id is null\n           and not is_kept(up.id)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "90013c968fb1de49877d38856ea55288ac771c66bc667cf6986eb97da639e8ab"
+}

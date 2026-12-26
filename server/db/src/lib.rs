@@ -12,6 +12,7 @@ pub type Tx = sqlx::Transaction<'static, sqlx::Postgres>;
 pub mod access;
 pub mod actions;
 pub mod changes;
+pub mod cleaning;
 pub mod codes;
 pub mod drives;
 pub mod files;

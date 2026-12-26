@@ -13,6 +13,7 @@ use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::cleaning::Wake;
 use crate::device::LoggedIn;
 use crate::files::{Part, gone, must_take_from, need, need_drive, top_stays};
 use crate::saving::free_name;
@@ -122,6 +123,7 @@ async fn take_back(
 #[delete("/api/trash/{id}")]
 async fn delete(
     State(db): State<Db>,
+    State(wake): State<Wake>,
     State(KeepDays(days)): State<KeepDays>,
     me: LoggedIn,
     Path(id): Path<Uuid>,
@@ -134,17 +136,24 @@ async fn delete(
     let detail = json!({ "name": node.name });
     actions::add_about(&mut *tx, me.who(), What::Deleted, &node, detail).await?;
     tx.commit().await?;
+    wake.now();
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Deletes everything in the trash of a drive for ever.
 #[delete("/api/drives/{id}/trash")]
-async fn empty(State(db): State<Db>, me: LoggedIn, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+async fn empty(
+    State(db): State<Db>,
+    State(wake): State<Wake>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
     let mut tx = db.begin().await?;
     let drive = need_drive(&mut tx, &me, id, Level::Manage).await?;
     trash::end_all(&mut *tx, id).await?;
     actions::add_about(&mut *tx, me.who(), What::TrashEmptied, &drive, json!({})).await?;
     tx.commit().await?;
+    wake.now();
     Ok(StatusCode::NO_CONTENT)
 }
 

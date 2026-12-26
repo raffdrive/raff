@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update contents c set stored_file_id = $1, position = new.position\n         from unnest($2::bigint[], $3::bigint[]) new (id, position)\n         where c.id = new.id and c.stored_file_id = any($4)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8Array",
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "af1670717fd4cb1b1642754d56f07f990ae4cbf8c7a8c8d4fa5248cec59047cc"
+}

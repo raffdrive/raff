@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from versions where id = any(array(\n           select id from versions\n           where replaced_at <= now() - make_interval(days => $1) and not is_kept(node_id)\n           limit $2\n         ))\n         returning content_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "content_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8c45a34106c783279cb8717c6b8b39c41e0f3bfef89593c89c5b85d60e4d8472"
+}

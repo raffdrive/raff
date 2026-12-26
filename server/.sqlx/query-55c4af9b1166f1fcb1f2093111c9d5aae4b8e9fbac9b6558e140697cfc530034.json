@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from uploads where used_at < now() - interval '7 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "55c4af9b1166f1fcb1f2093111c9d5aae4b8e9fbac9b6558e140697cfc530034"
+}

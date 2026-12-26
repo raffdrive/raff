@@ -2,10 +2,12 @@
 //! so a file is there completely or not at all.
 
 use serde::Deserialize;
-use sqlx::{Error, PgExecutor, Result, query, query_as, query_scalar};
+use sqlx::{Error, PgConnection, PgExecutor, Result, query, query_as, query_scalar};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
+
+use crate::cleaning::count_needed;
 
 /// What happens if a file with this name is there already.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema, sqlx::Type)]
@@ -49,16 +51,16 @@ pub async fn give_up(db: impl PgExecutor<'_>, arriving: i64) -> Result<bool> {
 }
 
 /// From now on it counts.
-pub async fn finish(db: impl PgExecutor<'_>, arriving: i64, bytes: i64) -> Result<()> {
+pub async fn finish(db: &mut PgConnection, arriving: i64, bytes: i64) -> Result<()> {
     let done = query!(
         "update stored_files set saved_at = now(), bytes = $2 where id = $1 and saved_at is null",
         arriving,
         bytes
     );
-    match done.execute(db).await?.rows_affected() {
-        1 => Ok(()),
-        _ => Err(Error::RowNotFound), // it took so long that it was cleaned up
+    if done.execute(&mut *db).await?.rows_affected() == 0 {
+        return Err(Error::RowNotFound); // it took so long that it was cleaned up
     }
+    count_needed(db, &[arriving]).await // the drive can have most of it already
 }
 
 /// Something that has the name of a new file already.

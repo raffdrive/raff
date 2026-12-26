@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update stored_files set is_damaged = true where id = any($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f20d080b6c10f161f5cc556b471c3c30df3f98d051123e52192535b541506584"
+}

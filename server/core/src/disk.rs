@@ -265,6 +265,24 @@ impl Pack {
         Ok(Content { hash, bytes, position })
     }
 
+    /// Copies a file that is on the disk already. Says what it really was, or nothing if the disk
+    /// cannot read it any more.
+    pub async fn copy(
+        &mut self,
+        disk: &Disk,
+        path: &str,
+        position: u64,
+        bytes: u64,
+    ) -> io::Result<Option<Content>> {
+        let mut piece = Vec::with_capacity(PIECE);
+        let Ok(mut old) = disk.read(path, position, bytes).await else { return Ok(None) };
+        while let Ok(1..) = old.read_buf(&mut piece).await {
+            self.write(&piece).await?;
+            piece.clear();
+        }
+        self.end_file().await.map(Some)
+    }
+
     /// Waits until the disk has confirmed everything, and says how long the tar file is.
     pub async fn confirm(mut self) -> io::Result<u64> {
         self.writer.write(&[0; 2 * BLOCK]).await?; // the end of a tar file

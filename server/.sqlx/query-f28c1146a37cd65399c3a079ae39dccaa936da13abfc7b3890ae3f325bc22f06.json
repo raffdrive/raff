@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update stored_files s\n         set removed_at = case when needed is null then now() end,\n           has_holes = coalesce(needed < s.bytes * 0.7, false)\n         from (\n           select s.id, 1024 + sum(512 + (c.bytes + 511) / 512 * 512) as needed\n           from stored_files s left join contents c on c.stored_file_id = s.id\n           where s.id = any($1) group by s.id\n         ) rest\n         where s.id = rest.id and s.removed_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f28c1146a37cd65399c3a079ae39dccaa936da13abfc7b3890ae3f325bc22f06"
+}

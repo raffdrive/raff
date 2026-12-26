@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from stored_files where id = (\n           (select id from stored_files where removed_at <= now() - interval '7 days' limit 1)\n           union all\n           (select id from stored_files s where saved_at is null\n              and created_at < now() - interval '1 day'\n              and not exists (select from uploads u where u.stored_file_id = s.id)\n            limit 1)\n           limit 1\n         )\n         returning path",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c8646ac542cc24ab94ff12a306c8792d0cd722fb6af6f4b7d43d31221c1ec572"
+}

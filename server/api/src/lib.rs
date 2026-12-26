@@ -8,6 +8,7 @@ use raff_core::vault::Vault;
 use raff_db::Db;
 use tokio::time::sleep;
 
+use crate::cleaning::{Cleaner, Wake};
 use crate::device::Proxies;
 use crate::limits::Limits;
 use crate::login::SetupCode;
@@ -16,6 +17,7 @@ use crate::trash::KeepDays;
 
 mod admin;
 mod bundles;
+pub mod cleaning;
 mod codes;
 pub mod device;
 mod downloads;
@@ -44,6 +46,7 @@ pub fn server(
     sso: env::Sso,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
+    let wake = Wake::default();
     let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
     let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
@@ -76,6 +79,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("cleaning", {
+            let cleaner = Cleaner { db: db.clone(), disk: disk.clone(), days: keep.0 };
+            let wake = wake.clone();
+            |stop| async move {
+                cleaner.run(wake, stop).await;
+                Ok::<_, String>(())
+            }
+        })
         .task("sso", {
             let (db, oidc, sso) = (db.clone(), oidc.clone(), sso.clone());
             |stop| async move {
@@ -92,6 +103,7 @@ pub fn server(
         .state(vault)
         .state(disk)
         .state(keep)
+        .state(wake)
         .state(uploads::Running::default())
         .state(oidc);
     Ok(server)

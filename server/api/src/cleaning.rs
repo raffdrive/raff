@@ -1,0 +1,162 @@
+//! Work for quiet moments: deletes what nobody can get back any more, and keeps the disk tidy.
+//! It can stop at any moment, and goes on the next time.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use raff_core::disk::{Content, Disk, Pack};
+use raff_db::cleaning::{self, Moving};
+use raff_db::{Db, drives, saving};
+use tokio::sync::Notify;
+use tokio::time::timeout;
+use tokio_util::sync::CancellationToken;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+
+/// Every hour, or as soon as somebody wants their space back.
+#[derive(Clone, Default)]
+pub struct Wake(Arc<Notify>);
+
+impl Wake {
+    pub fn now(&self) {
+        self.0.notify_one();
+    }
+}
+
+#[derive(Clone)]
+pub struct Cleaner {
+    pub db: Db,
+    pub disk: Disk,
+    pub days: i32,
+}
+
+impl Cleaner {
+    pub async fn run(self, wake: Wake, stop: CancellationToken) {
+        while !stop.is_cancelled() {
+            let work = {
+                let (cleaner, stop) = (self.clone(), stop.clone());
+                // On its own, so that a mistake in here never stops the server.
+                tokio::spawn(async move { stop.run_until_cancelled(cleaner.all()).await })
+            };
+            if let Err(error) = work.await {
+                tracing::error!(%error, "cleaning up failed, trying again in an hour");
+            }
+            let hour = timeout(Duration::from_hours(1), wake.0.notified());
+            let _ = stop.run_until_cancelled(hour).await;
+        }
+    }
+
+    /// If one part fails, the others still happen. Says whether all of them worked.
+    pub async fn all(&self) -> bool {
+        let report = |name: &str, done: Result<()>| match done {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::error!(%error, "{name} failed, trying again in an hour");
+                false
+            }
+        };
+        report("emptying the trash", self.empty_trash().await)
+            & report("deleting old versions", self.old_versions().await)
+            & report("forgetting old uploads", self.old_uploads().await)
+            & report("deleting from the disk", self.remove_from_disk().await)
+            & report("filling holes on the disk", self.fill_holes().await)
+            & report("putting small files together", self.join_small().await)
+    }
+
+    async fn empty_trash(&self) -> Result<()> {
+        for drive in cleaning::drives(&self.db, self.days).await? {
+            loop {
+                let mut tx = self.db.begin().await?;
+                drives::lock(&mut *tx, drive).await?;
+                let is_more = cleaning::empty_trash(&mut tx, drive, self.days).await?;
+                tx.commit().await?;
+                if !is_more {
+                    break;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    async fn old_versions(&self) -> Result<()> {
+        loop {
+            let mut tx = self.db.begin().await?;
+            let is_more = cleaning::old_versions(&mut tx, self.days).await?;
+            tx.commit().await?;
+            if !is_more {
+                return Ok(());
+            }
+        }
+    }
+
+    async fn old_uploads(&self) -> Result<()> {
+        Ok(cleaning::old_uploads(&self.db).await?)
+    }
+
+    async fn remove_from_disk(&self) -> Result<()> {
+        loop {
+            let mut tx = self.db.begin().await?;
+            let Some(path) = cleaning::next_to_remove(&mut *tx).await? else { return Ok(()) };
+            // If the power fails before the commit, the line is still there, and this happens again.
+            self.disk.remove(&path).await?;
+            tx.commit().await?;
+        }
+    }
+
+    async fn fill_holes(&self) -> Result<()> {
+        loop {
+            let left = cleaning::next_with_holes(&self.db).await?;
+            if left.is_empty() || !self.has_room(&left)? {
+                return Ok(());
+            }
+            self.move_to_new(left).await?;
+        }
+    }
+
+    async fn join_small(&self) -> Result<()> {
+        loop {
+            let small = cleaning::next_small(&self.db).await?;
+            if small.is_empty() || !self.has_room(&small)? {
+                return Ok(());
+            }
+            self.move_to_new(small).await?;
+        }
+    }
+
+    /// Both the old and the new one need room for a week.
+    fn has_room(&self, contents: &[Moving]) -> Result<bool> {
+        let bytes: i64 = contents.iter().map(|content| content.bytes).sum();
+        Ok(self.disk.has_room(bytes.cast_unsigned())?)
+    }
+
+    /// Writes these bytes into one new file. The old ones leave the disk a week later. If something
+    /// is damaged, its old file stays.
+    async fn move_to_new(&self, contents: Vec<Moving>) -> Result<()> {
+        let arriving = saving::begin(&self.db, ".tar").await?;
+        let mut pack = Pack::new(self.disk.create(&arriving.path).await?);
+        let (mut moved, mut damaged) = (Vec::new(), Vec::new());
+        for old in &contents {
+            let (position, bytes) = (old.position.cast_unsigned(), old.bytes.cast_unsigned());
+            match pack.copy(&self.disk, &old.path, position, bytes).await? {
+                Some(Content { hash, position, .. }) if hash[..] == old.hash => {
+                    moved.push((old.id, position.cast_signed()));
+                }
+                _ => {
+                    tracing::error!(path = old.path, position, "this file on the disk is damaged");
+                    damaged.push(old.stored);
+                }
+            }
+        }
+        let bytes = pack.confirm().await?;
+        let mut old: Vec<_> = contents.iter().map(|old| old.stored).collect();
+        old.dedup();
+        let mut tx = self.db.begin().await?;
+        if cleaning::moved(&mut tx, &old, &arriving, bytes.cast_signed(), &moved).await? {
+            tx.commit().await?;
+        } else {
+            tx.rollback().await?;
+            crate::saving::forget(&self.db, &self.disk, &arriving).await;
+        }
+        Ok(cleaning::damaged(&self.db, &damaged).await?)
+    }
+}
