@@ -18,14 +18,23 @@ use crate::files::need;
 /// the last one who managed it left.
 async fn need_to_share(db: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiResult<Node> {
     let shared = drives::shared(&mut *db, id).await?;
-    let is_shared = shared.is_some();
-    if let Some(top) = shared.filter(|_| me.session.is_admin) {
-        return Ok(top);
+    match (need(db, me, id, Level::Manage).await, shared) {
+        (Ok(node), None) if node.parent.is_none() => {
+            let text =
+                "Your own drive is only for you. Share a folder in it, or use a shared drive.";
+            Err(ApiError::conflict(text))
+        }
+        (Err(_), Some(top)) if me.session.is_admin => Ok(top),
+        (node, _) => node,
     }
-    let node = need(db, me, id, Level::Manage).await?;
-    if node.parent.is_none() && !is_shared {
-        let text = "Your own drive is only for you. Share a folder in it, or use a shared drive.";
-        return Err(ApiError::conflict(text));
+}
+
+/// The same, to change something. As an admin that is like everything else that only admins can do.
+async fn need_to_change(db: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiResult<Node> {
+    let is_mine = need(&mut *db, me, id, Level::Manage).await.is_ok();
+    let node = need_to_share(db, me, id).await?;
+    if !is_mine {
+        me.must_be_confirmed()?;
     }
     Ok(node)
 }
@@ -64,7 +73,7 @@ async fn give(
         return Err(ApiError::bad_request(text));
     }
     let mut tx = db.begin().await?;
-    let node = need_to_share(&mut tx, &me, id).await?;
+    let node = need_to_change(&mut tx, &me, id).await?;
     match access::give(&mut *tx, id, person, group, level, me.session.person).await? {
         Given::Yes => {}
         Given::NoSuchPerson => return Err(ApiError::not_found("This person does not exist.")),
@@ -85,7 +94,7 @@ async fn take(
     Path((id, access)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<StatusCode> {
     let mut tx = db.begin().await?;
-    let node = need_to_share(&mut tx, &me, id).await?;
+    let node = need_to_change(&mut tx, &me, id).await?;
     if let Some(from) = access::take(&mut *tx, id, access).await? {
         changes::add(&mut *tx, node.drive, &[id], Kind::Shared).await?;
         let detail = json!({ "name": node.name, "from": from });

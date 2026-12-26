@@ -190,6 +190,8 @@ async fn back_to_an_older_version() {
     assert_eq!(ida.versions(&file).await.len(), 1);
     let first = go_back(&versions[2]);
     assert_eq!(ida.send("POST", &first, Value::Null).await.0, StatusCode::NOT_FOUND);
+    let old = format!("/api/files/{file}/content?version={}", id(&versions[2]));
+    assert_eq!(ida.ask("GET", &old, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
 
     let leo = person(&db, "leo").await;
     let mut leo = Browser::logged_in(&ida.raff(), &db, leo).await;

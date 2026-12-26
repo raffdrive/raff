@@ -30,8 +30,8 @@ struct NewKeep {
     id: Uuid,
 }
 
-/// From now on this is never deleted, with everything in it and all its versions. Nobody notices:
-/// for them the trash works as always.
+/// From now on this is never deleted, with everything in it and all its versions. For everybody else
+/// the trash works as always. They only notice that they cannot move anything out of it.
 #[post("/api/admin/keeps")]
 async fn add_keep(
     State(db): State<Db>,

@@ -2326,7 +2326,7 @@
             "device": []
           }
         ],
-        "summary": "From now on this is never deleted, with everything in it and all its versions. Nobody notices:\nfor them the trash works as always.",
+        "summary": "From now on this is never deleted, with everything in it and all its versions. For everybody else\nthe trash works as always. They only notice that they cannot move anything out of it.",
         "tags": [
           "keeps"
         ]

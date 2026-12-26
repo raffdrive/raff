@@ -25,7 +25,7 @@ const TOGETHER: usize = 4;
 pub struct Scanning(pub Option<Scanner>);
 
 impl Scanning {
-    /// My own files open at once: they come from my own device. Everybody else waits for the scan.
+    /// What I uploaded opens at once: it comes from my own device. Everybody else waits for the scan.
     pub fn may_open(&self, file: &Stored) -> ApiResult<()> {
         let wait = match file.scan {
             Some(Scan::Infected) => return Err(ApiError::forbidden("This file has a virus.")),

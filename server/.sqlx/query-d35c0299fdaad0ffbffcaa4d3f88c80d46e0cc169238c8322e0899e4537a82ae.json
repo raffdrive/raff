@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.path, c.position, c.bytes, c.hash, c.scan as \"scan: Scan\",\n             v.created_by is not distinct from $3 or d.person_id is not distinct from $3\n               as \"is_mine!\"\n           from nodes n\n           join drives d on d.id = n.drive_id\n           join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id\n           join contents c on c.id = v.content_id\n           join stored_files s on s.id = c.stored_file_id\n           where n.id = $1",
+  "query": "select s.path, c.position, c.bytes, c.hash, c.scan as \"scan: Scan\",\n             v.created_by is not distinct from $3 as \"is_mine!\"\n           from nodes n\n           join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id\n             and (v.replaced_at is null or v.replaced_at > now() - make_interval(days => $4))\n           join contents c on c.id = v.content_id\n           join stored_files s on s.id = c.stored_file_id\n           where n.id = $1",
   "describe": {
     "columns": [
       {
@@ -69,7 +69,8 @@
       "Left": [
         "Uuid",
         "Uuid",
-        "Uuid"
+        "Uuid",
+        "Int4"
       ]
     },
     "nullable": [
@@ -81,5 +82,5 @@
       null
     ]
   },
-  "hash": "bc85780a3158ec539e273335c6b8f9ade7f358aee3a703f34012930076afc444"
+  "hash": "d35c0299fdaad0ffbffcaa4d3f88c80d46e0cc169238c8322e0899e4537a82ae"
 }

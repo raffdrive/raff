@@ -32,9 +32,9 @@ pub struct Trashed {
     pub drive: Uuid,
     pub is_folder: bool,
     pub name: String,
-    /// Where it was. Nothing if that folder is gone, or if this person may not open it.
-    pub folder: Option<Uuid>,
-    /// What this person may do in that folder.
+    /// Where it was.
+    pub folder: Uuid,
+    /// What this person may do in that folder. Nothing if it is in the trash too.
     pub level: Option<Level>,
     pub top: Uuid,
     /// What this person may do in the top folder of the drive.
@@ -101,7 +101,7 @@ pub async fn find(
     days: i32,
 ) -> Result<Option<Trashed>> {
     let node = query!(
-        r#"select n.id, n.drive_id, n.kind = 'folder' as "is_folder!", n.name, n.parent_id,
+        r#"select n.id, n.drive_id, n.kind = 'folder' as "is_folder!", n.name, n.parent_id as "folder!",
              access_of($1, n.parent_id) as level, top.id as top, access_of($1, top.id) as level_top
            from nodes n join nodes top on top.drive_id = n.drive_id and top.parent_id is null
            where n.id = $2 and n.trashed_at > now() - make_interval(days => $3)
@@ -115,7 +115,7 @@ pub async fn find(
         drive: node.drive_id,
         is_folder: node.is_folder,
         name: node.name,
-        folder: node.parent_id.filter(|_| node.level.is_some()),
+        folder: node.folder,
         level: node.level.map(Into::into),
         top: node.top,
         level_top: node.level_top.map(Into::into),

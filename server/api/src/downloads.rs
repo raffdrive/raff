@@ -17,6 +17,7 @@ use uuid::Uuid;
 use crate::device::LoggedIn;
 use crate::files::{gone, need};
 use crate::scanning::Scanning;
+use crate::trash::KeepDays;
 
 /// These are read from the disk and sent at once.
 const PIECE: usize = 128 * 1024;
@@ -45,14 +46,15 @@ struct Which {
 async fn download(
     State(db): State<Db>,
     State(disk): State<Disk>,
-    State(scanning): State<Scanning>,
+    settings: (State<Scanning>, State<KeepDays>),
     me: LoggedIn,
     Path(id): Path<Uuid>,
     Query(which): Query<Which>,
     headers: HeaderMap,
 ) -> ApiResult<Response> {
+    let (State(scanning), State(KeepDays(days))) = settings;
     let file = need(&db, &me, id, Level::View).await?;
-    let content = files::content(&db, me.session.person, id, which.version).await?;
+    let content = files::content(&db, me.session.person, id, which.version, days).await?;
     let content = content.ok_or_else(gone)?;
     scanning.may_open(&content)?;
     let bytes = content.bytes.cast_unsigned();

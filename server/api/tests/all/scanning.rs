@@ -10,6 +10,7 @@ use raff_api::env::Sso;
 use raff_api::scanning::Scanning;
 use raff_core::scanner::Scanner;
 use raff_db::{Db, testing};
+use serde_json::Value;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep, timeout};
@@ -142,10 +143,19 @@ async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
     let found = "select count(*) from actions where action = 'virus_found'";
     assert_eq!(testing::count(&db, found).await, 1);
 
-    // What was uploaded by Leo is Leo's own, even in a drive of Ida.
-    let file = leo.upload(&top, &[("from leo", "another")]).await;
-    assert_eq!(leo.open(file[0]["id"].as_str().unwrap()).await, StatusCode::OK);
+    // What was uploaded by Leo is Leo's own, even in a drive of Ida. And she does not know what he
+    // put into it.
     scanner.abort();
+    let file = leo.upload(&top, &[("from leo", "a virus?")]).await;
+    let file = file[0]["id"].as_str().unwrap();
+    let opens = (leo.open(file).await, ida.open(file).await);
+    assert_eq!(opens, (StatusCode::OK, StatusCode::FORBIDDEN));
+    // It does not become hers by going back to this version.
+    ida.upload(&top, &[("from leo", "a newer one")]).await;
+    let (_, versions) = ida.get(&format!("/api/files/{file}/versions")).await;
+    let back = versions[1]["id"].as_str().unwrap();
+    let back = format!("/api/files/{file}/versions/{back}/restore");
+    assert_eq!(ida.send("POST", &back, Value::Null).await.0, StatusCode::FORBIDDEN);
 }
 
 #[tokio::test]

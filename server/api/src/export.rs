@@ -83,7 +83,7 @@ impl Export {
     }
 
     async fn file(&self, item: &Item, path: PathBuf, done: &mut Done) -> Result<(), Error> {
-        let Some(stored) = files::content(&self.db, Uuid::nil(), item.id, None).await? else {
+        let Some(stored) = files::content(&self.db, Uuid::nil(), item.id, None, 0).await? else {
             return Ok(()); // deleted right now
         };
         if stored.scan == Some(Scan::Infected) {

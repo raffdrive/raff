@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select n.id, n.drive_id, n.kind = 'folder' as \"is_folder!\", n.name, n.parent_id,\n             access_of($1, n.parent_id) as level, top.id as top, access_of($1, top.id) as level_top\n           from nodes n join nodes top on top.drive_id = n.drive_id and top.parent_id is null\n           where n.id = $2 and n.trashed_at > now() - make_interval(days => $3)\n           for no key update of n",
+  "query": "select n.id, n.drive_id, n.kind = 'folder' as \"is_folder!\", n.name, n.parent_id as \"folder!\",\n             access_of($1, n.parent_id) as level, top.id as top, access_of($1, top.id) as level_top\n           from nodes n join nodes top on top.drive_id = n.drive_id and top.parent_id is null\n           where n.id = $2 and n.trashed_at > now() - make_interval(days => $3)\n           for no key update of n",
   "describe": {
     "columns": [
       {
@@ -44,7 +44,7 @@
       },
       {
         "ordinal": 4,
-        "name": "parent_id",
+        "name": "folder!",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -95,5 +95,5 @@
       null
     ]
   },
-  "hash": "7cab9eefe72c09f4079cea4a2c11a26557a585888d44566fce97673a71800a66"
+  "hash": "c5fd858b0f06c5ed05c9a06a2912a689ff5e5f9197f9eb75280fe30dfd046499"
 }

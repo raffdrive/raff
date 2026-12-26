@@ -1,22 +1,25 @@
 //! Deleting, and everything that takes it back: the trash and older versions.
 
 use axkit::prelude::*;
-use raff_db::Db;
 use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
-use raff_db::files::Node;
+use raff_db::files::{self, Node};
 use raff_db::saving::{self, Files};
 use raff_db::trash::{self, After, TrashItem};
 use raff_db::versions::{self, Version};
+use raff_db::{Db, keeps};
 use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
 
 use crate::cleaning::Wake;
 use crate::device::LoggedIn;
-use crate::files::{Part, gone, hold, hold_item, must_take_from, need, need_drive, top_stays};
+use crate::files::{
+    Part, gone, hold, hold_item, is_kept, must_take_from, need, need_drive, top_stays,
+};
 use crate::saving::free_name;
+use crate::scanning::Scanning;
 
 /// So many days things stay in the trash, and versions after a newer one replaced them.
 #[derive(Clone, Copy)]
@@ -90,11 +93,17 @@ async fn take_back(
     let there = trash::find(&mut *tx, person, id, days).await?;
     let there = there.filter(|there| there.drive == drive).ok_or_else(gone)?;
     let can_edit = |level: Option<Level>| level >= Some(Level::Edit);
-    let folder = match there.folder {
-        Some(folder) if can_edit(there.level) => folder,
-        _ if can_edit(there.level_top) => there.top,
-        _ => return Err(gone()),
+    let folder = if can_edit(there.level) {
+        there.folder
+    } else if can_edit(there.level_top) {
+        there.top
+    } else {
+        return Err(gone());
     };
+    // Its folder can be in the trash itself, and kept.
+    if keeps::is_lost(&mut *tx, there.folder, folder).await? {
+        return Err(is_kept());
+    }
     let name = free_name(&mut tx, folder, &there.name, |_| false).await?;
     if !trash::take_back(&mut *tx, id, folder, &name).await? {
         return Err(ApiError::conflict("Somebody just took this name. Try again."));
@@ -168,14 +177,19 @@ async fn show_versions(
 #[post("/api/files/{id}/versions/{version}/restore")]
 async fn restore_version(
     State(db): State<Db>,
+    State(scanning): State<Scanning>,
     State(KeepDays(days)): State<KeepDays>,
     me: LoggedIn,
     Path((id, version)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<StatusCode> {
     let person = me.session.person;
     let (mut tx, file, _) = hold_item(&db, &me, id, None, false).await?;
-    let old = versions::find_old(&mut *tx, id, version, days).await?;
-    let old = old.ok_or_else(|| ApiError::not_found("This version is gone."))?;
+    let gone = || ApiError::not_found("This version is gone.");
+    let old = versions::find_old(&mut *tx, id, version, days).await?.ok_or_else(gone)?;
+    // The new version is from me, so it opens at once for me. That must not be a way around the scan.
+    let bytes =
+        files::content(&mut *tx, person, id, Some(version), days).await?.ok_or_else(gone)?;
+    scanning.may_open(&bytes)?;
     let files = Files {
         ids: vec![id],
         versions: vec![Uuid::now_v7()],

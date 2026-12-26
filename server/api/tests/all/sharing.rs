@@ -223,3 +223,42 @@ async fn what_must_be_kept_is_never_deleted() {
     crate::cleaning::clean(&db).await;
     assert_eq!(testing::count(&db, "select count(*) from nodes").await, 1);
 }
+
+/// Deleted, then its folder too, and then taken back to somewhere else: so it would not be kept any
+/// more.
+#[tokio::test]
+async fn nobody_gets_it_out_through_the_trash() {
+    let (mut sam, mut ida, _, _, _) = three().await;
+    let top = ida.top().await;
+    let saved = ida.upload(&top, &[("Case/proof", "proof")]).await;
+    let proof = id(&saved[0]).to_owned();
+    let case = ida.get(&format!("/api/folders/{top}")).await.1["items"][0].clone();
+    let keep = json!({ "item": id(&case), "reason": "case 7" });
+    sam.must("POST", "/api/admin/keeps", keep).await;
+    ida.delete(&proof).await;
+    ida.delete(id(&case)).await;
+    let back = |item: &str| format!("/api/items/{item}/restore");
+    let (status, _) = ida.send("POST", &back(&proof), Value::Null).await;
+    assert_eq!((status, ida.names(&top).await), (StatusCode::CONFLICT, vec![]));
+    ida.must("POST", &back(id(&case)), Value::Null).await;
+    ida.must("POST", &back(&proof), Value::Null).await;
+    assert_eq!(ida.names(id(&case)).await, ["proof"], "together with its folder");
+}
+
+/// An admin who is not one of its people opens it, for example for themselves.
+#[tokio::test]
+async fn opening_a_shared_drive_as_an_admin_needs_a_new_login() {
+    let (mut sam, mut ida, _, db, _) = three().await;
+    let (id_ida, id_sam) = (id_of(&db, "ida").await, id_of(&db, "Sam").await);
+    let (_, top) = sam.add_drive("Family", None).await;
+    sam.give(&top, "person", &id_ida, "manage").await;
+    let long_ago = "update sessions set confirmed_at = now() - interval '1 day'";
+    testing::run(&db, long_ago).await;
+    assert_eq!(sam.give(&top, "person", &id_ida, "manage").await, StatusCode::NO_CONTENT, "theirs");
+    let access = ida.access(&top).await;
+    let sams = access.iter().find(|line| line["name"] == "Sam").unwrap();
+    ida.must("DELETE", &format!("/api/items/{top}/access/{}", id(sams)), Value::Null).await;
+    assert_eq!(sam.access(&top).await.len(), 1, "an admin sees who is in it");
+    let opens = sam.give(&top, "person", &id_sam, "view").await;
+    assert_eq!(opens, StatusCode::PRECONDITION_REQUIRED);
+}
