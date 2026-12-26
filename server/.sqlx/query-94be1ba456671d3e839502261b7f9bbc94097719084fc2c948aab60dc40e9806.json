@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select\n             hashint8extended(system_identifier, timeline_id::bigint * 4294967296\n               + 'changes'::regclass::oid::bigint) as \"list!\",\n             pg_snapshot_xmin(pg_current_snapshot())::text as \"tx!\",\n             extract(epoch from now())::bigint as \"at!\"\n           from pg_control_system(), pg_control_checkpoint()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "list!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "tx!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "at!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "94be1ba456671d3e839502261b7f9bbc94097719084fc2c948aab60dc40e9806"
+}

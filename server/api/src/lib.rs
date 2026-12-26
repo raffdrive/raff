@@ -20,6 +20,7 @@ use crate::trash::KeepDays;
 mod access;
 mod admin;
 mod bundles;
+mod changes;
 pub mod cleaning;
 mod codes;
 pub mod device;

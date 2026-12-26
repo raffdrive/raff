@@ -13,6 +13,10 @@ server() (
     echo "error: this part does not take over the shared rules (lints)"
     exit 1
   fi
+  if grep -hA6 ToSchema ./*/src/*.rs | grep -oP '^(pub )?(struct|enum) \K\w+' | sort | uniq -d | grep .; then
+    echo "error: the API has two things with this name, and one would replace the other"
+    exit 1
+  fi
   cargo fmt --all --check
   # sqlx checks every query while building, with what it noted in .sqlx. Is that still right?
   source ../tests/database.sh

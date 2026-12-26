@@ -78,6 +78,7 @@ pub async fn update(db: &Db) -> Result<(), Error> {
 pub async fn keep_house(db: &Db) -> Result<(), Error> {
     actions::make_room(db).await?;
     login_steps::forget_old(db).await?;
+    changes::forget_old(db).await?;
     invitations::forget_old(db).await?;
     sessions::forget_old(db).await
 }

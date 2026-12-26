@@ -63,6 +63,16 @@ pub async fn texts(db: &Db, sql: &'static str) -> Vec<String> {
     sqlx::query_scalar(sql).fetch_all(db).await.unwrap()
 }
 
+/// Waits until every save that is running right now has ended, also of other tests: they use the same
+/// Postgres, and changes come only after the oldest one of all.
+pub async fn settle(db: &Db) {
+    let now = count(db, "select pg_current_xact_id()::text::bigint").await;
+    let oldest = "select pg_snapshot_xmin(pg_current_snapshot())::text::bigint";
+    while count(db, oldest).await <= now {
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+}
+
 /// Everything that must be true at any time, whatever happened before. Says what is not.
 pub async fn mistakes(db: &Db) -> Vec<String> {
     let sql = "

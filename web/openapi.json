@@ -207,6 +207,68 @@
         },
         "type": "object"
       },
+      "ChangedItem": {
+        "description": "A file or folder that changed.",
+        "properties": {
+          "drive": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "folder": {
+            "description": "The folder it is in now. Nothing for the top folder of a drive, or if it is gone.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Saved, moved, trashed, restored or shared. A newer Raff may know more.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "drive",
+          "folder",
+          "item",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "Changes": {
+        "properties": {
+          "changes": {
+            "description": "The oldest first. The same file can be in it more than once.",
+            "items": {
+              "$ref": "#/components/schemas/ChangedItem"
+            },
+            "type": "array"
+          },
+          "hasMore": {
+            "description": "There are more right now.",
+            "type": "boolean"
+          },
+          "next": {
+            "description": "Ask with this the next time.",
+            "type": "string"
+          },
+          "startAgain": {
+            "description": "This device was away for too long, or the server was restored from a backup. Nothing it knows\ncounts any more, so it has to load everything again.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "changes",
+          "hasMore",
+          "next",
+          "startAgain"
+        ],
+        "type": "object"
+      },
       "Confirm": {
         "properties": {
           "password": {
@@ -2816,6 +2878,63 @@
         "summary": "How many bytes fit into every drive without a limit of its own.",
         "tags": [
           "storage"
+        ]
+      }
+    },
+    "/api/changes": {
+      "get": {
+        "operationId": "what_changed",
+        "parameters": [
+          {
+            "description": "What came as `next` the last time. Without it: only where to begin.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Changes"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "What changed since the last time in everything that I can open.",
+        "tags": [
+          "changes"
         ]
       }
     },

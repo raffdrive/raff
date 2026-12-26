@@ -3,6 +3,7 @@
 
 mod browser;
 mod bundles;
+mod changes;
 mod cleaning;
 mod codes;
 mod description;

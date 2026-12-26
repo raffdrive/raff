@@ -1,0 +1,56 @@
+//! What changed since the last time, for open websites and phones.
+
+use axkit::prelude::*;
+use raff_db::Db;
+use raff_db::changes::{self, ChangedItem, Place};
+use serde::{Deserialize, Serialize};
+
+use crate::device::LoggedIn;
+
+const MOST: i64 = 1000;
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Since {
+    /// What came as `next` the last time. Without it: only where to begin.
+    after: Option<String>,
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct Changes {
+    /// The oldest first. The same file can be in it more than once.
+    changes: Vec<ChangedItem>,
+    /// Ask with this the next time.
+    next: String,
+    /// There are more right now.
+    has_more: bool,
+    /// This device was away for too long, or the server was restored from a backup. Nothing it knows
+    /// counts any more, so it has to load everything again.
+    start_again: bool,
+}
+
+/// What changed since the last time in everything that I can open.
+#[get("/api/changes")]
+async fn what_changed(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Query(since): Query<Since>,
+) -> ApiResult<Json<Changes>> {
+    let end = changes::end(&db).await?;
+    let nothing = |start_again| {
+        let next = end.to_string();
+        Ok(Json(Changes { changes: vec![], next, has_more: false, start_again }))
+    };
+    let Some(after) = since.after else { return nothing(false) };
+    let after: Option<Place> = after.parse().ok();
+    let Some(after) = after.filter(|after| after.is_known(&end)) else { return nothing(true) };
+
+    let mut changes = changes::list(&db, me.session.person, &after, &end, MOST).await?;
+    let last = changes.last().filter(|_| changes.len() as i64 == MOST);
+    let last = last.and_then(|last| Some(Place { tx: last.tx.parse().ok()?, id: last.id, ..end }));
+    let has_more = last.is_some();
+    let next = last.unwrap_or(end).to_string();
+    changes.retain(|change| change.is_visible);
+    Ok(Json(Changes { changes, next, has_more, start_again: false }))
+}
