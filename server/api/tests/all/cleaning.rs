@@ -213,6 +213,30 @@ async fn many_small_ones_become_one() {
 }
 
 #[tokio::test]
+async fn a_damaged_one_does_not_stop_the_others() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    for n in 0..250 {
+        let text = n.to_string();
+        ida.upload(&top, &[(&text, &text)]).await;
+    }
+    testing::run(&db, "update stored_files set saved_at = now() - interval '2 hours'").await;
+    let path = testing::texts(&db, "select path from stored_files order by id").await.remove(0);
+    let bytes = std::fs::read(on_this_computer(&path)).unwrap();
+    std::fs::remove_file(on_this_computer(&path)).unwrap();
+    assert!(cleaner(&db).all().await);
+    let used = "select count(*) from stored_files where removed_at is null";
+    assert_eq!(count(&db, used).await, 53, "two new ones, 50 that wait for more, and this one");
+    let damaged = "select count(*) from stored_files where is_damaged";
+    assert_eq!(count(&db, damaged).await, 1);
+    // Somebody copies it back from the backup.
+    std::fs::write(on_this_computer(&path), bytes).unwrap();
+    assert_eq!(cleaner(&db).check_all().await.unwrap(), 0);
+    assert_eq!(count(&db, damaged).await, 0);
+    all_good(&db).await;
+}
+
+#[tokio::test]
 async fn damaged_bytes_never_replace_anything() {
     let (mut ida, db) = ida().await;
     let top = ida.top().await;
@@ -233,6 +257,27 @@ async fn damaged_bytes_never_replace_anything() {
     let stored = count(&db, STORED).await;
     assert!(cleaner(&db).all().await);
     assert_eq!(count(&db, STORED).await, stored, "it does not try again and again");
+    assert_eq!(cleaner(&db).check_all().await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn every_byte_is_read_again_once_a_month() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    ida.upload(&top, &[("a", "one"), ("b", "")]).await;
+    ida.upload(&top, &[("c", "two")]).await;
+    assert_eq!(cleaner(&db).check_all().await.unwrap(), 0);
+    let fresh = "select count(*) from stored_files where checked_at > now() - interval '1 day'";
+    testing::run(&db, "update stored_files set checked_at = now() - interval '29 days'").await;
+    clean(&db).await;
+    assert_eq!(count(&db, fresh).await, 0);
+    testing::run(&db, "update stored_files set checked_at = now() - interval '31 days'").await;
+    clean(&db).await;
+    assert_eq!(count(&db, fresh).await, 2);
+
+    let path = testing::texts(&db, "select path from stored_files order by id").await.remove(1);
+    disk().remove(&path).await.unwrap();
+    assert_eq!(cleaner(&db).check_all().await.unwrap(), 1);
 }
 
 /// Uploads, deletions and cleaning, all about the same few bytes.

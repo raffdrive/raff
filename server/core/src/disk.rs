@@ -4,7 +4,7 @@
 //! "Saved" is only said after the disk has confirmed the bytes and the name of the file.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
+use std::io::{self, Seek, SeekFrom};
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -108,23 +108,18 @@ impl Disk {
 
     /// Reads a content from the disk again. Is it still what was saved?
     pub async fn is_intact(&self, path: &str, content: &Content) -> io::Result<bool> {
-        let (path, content) = (self.root.join(path), content.clone());
-        blocking(move || {
-            let mut file = File::open(path)?;
-            file.seek(SeekFrom::Start(content.position))?;
-            let mut hash = Sha256::new();
-            let mut file = BufReader::with_capacity(PIECE, file.take(content.bytes));
-            loop {
-                let piece = file.fill_buf()?;
-                if piece.is_empty() {
-                    break Ok(hash.finalize() == content.hash);
-                }
-                hash.update(piece);
-                let bytes = piece.len();
-                file.consume(bytes);
-            }
-        })
-        .await
+        let mut file = self.read(path, content.position, content.bytes).await?;
+        let mut fingerprint = Fingerprint::default();
+        let mut piece = Vec::with_capacity(PIECE);
+        while file.read_buf(&mut piece).await? > 0 {
+            fingerprint.add(&piece);
+            piece.clear();
+        }
+        Ok(fingerprint.finish() == content.hash)
+    }
+
+    pub fn has(&self, path: &str) -> bool {
+        self.root.join(path).exists()
     }
 
     /// Deletes a file, and waits until the disk has confirmed that. Otherwise it can come back after

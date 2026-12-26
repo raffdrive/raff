@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select path from stored_files\n         where id = any(array(select stored_file_id from contents order by id desc limit 10))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "path"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e49dd4781014ae19c602e95832b467c06207275ac2d0cecf4cf91137f9086dd8"
+}

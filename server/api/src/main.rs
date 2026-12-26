@@ -2,12 +2,14 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 
 use axkit::telemetry;
+use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
 use raff_api::env;
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::people::link_for;
 use raff_api::trash::KeepDays;
 use raff_core::{disk::Disk, key, password, vault::Vault};
+use raff_db::cleaning;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -34,6 +36,13 @@ impl Default for Config {
             sso: env::Sso::default(),
             telemetry: telemetry::Config::default(),
         }
+    }
+}
+
+impl Config {
+    fn disk(&self) -> Result<Disk, String> {
+        let disk = Disk::open(&self.data, self.storage.keep_free_mb * 1024 * 1024);
+        disk.map_err(|e| format!("cannot use the folder {:?}: {e}", self.data))
     }
 }
 
@@ -97,15 +106,33 @@ async fn main() -> Result<(), String> {
             println!("{}", link_for(&db, email).await.map_err(|e| e.to_string())?);
             return Ok(());
         }
-        _ => return Err("use: raff, raff health, or raff link <email>".into()),
+        ["check"] => {
+            let cleaner = Cleaner { db, disk: config.disk()?, days: 0 };
+            return match cleaner.check_all().await.map_err(|e| e.to_string())? {
+                0 => {
+                    println!("Every byte is still what was saved.");
+                    Ok(())
+                }
+                damaged => Err(format!("{damaged} files on the disk are damaged")),
+            };
+        }
+        _ => {
+            let words = "raff, raff health, raff check, or raff link <email>";
+            return Err(format!("use: {words}"));
+        }
     }
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     config.sso.start(&db).await?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
     let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
-    let disk = Disk::open(&config.data, config.storage.keep_free_mb * 1024 * 1024);
-    let disk = disk.map_err(|e| format!("cannot use the folder {:?}: {e}", config.data))?;
+    let disk = config.disk()?;
+    // After a restore, or if a disk is not there. Better no Raff at all than an empty one.
+    let newest = cleaning::newest(&db).await.map_err(|e| e.to_string())?;
+    if !newest.is_empty() && !newest.iter().any(|path| disk.has(path)) {
+        let data = &config.data;
+        return Err(format!("the files of this database are not in {data:?}. Is the disk there?"));
+    }
     let code = SetupCode(key::to_type(2).map_err(|e| e.to_string())?.into());
     if !is_set_up(&db).await.map_err(|e| e.to_string())? {
         tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);

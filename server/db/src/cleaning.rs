@@ -260,3 +260,69 @@ pub async fn damaged(db: impl PgExecutor<'_>, stored: &[i64]) -> Result<()> {
         .await
         .map(drop)
 }
+
+/// Everything that must be in one file on the disk: the next one after this ID.
+pub async fn next_after(db: impl PgExecutor<'_>, stored: i64) -> Result<Vec<Moving>> {
+    query_as!(
+        Moving,
+        "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
+         from contents c join stored_files s on s.id = c.stored_file_id
+         where s.id = (
+           select stored_file_id from contents where stored_file_id > $1
+           order by stored_file_id limit 1
+         )
+         order by c.position",
+        stored
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The same for the one that was not read for the longest time, if that is a month ago.
+pub async fn next_to_check(db: impl PgExecutor<'_>) -> Result<Vec<Moving>> {
+    query_as!(
+        Moving,
+        "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
+         from contents c join stored_files s on s.id = c.stored_file_id
+         where s.id = (
+           select id from stored_files
+           where removed_at is null and checked_at < now() - interval '30 days'
+             and saved_at is not null
+           order by checked_at limit 1
+         )
+         order by c.position"
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// It was read completely.
+pub async fn checked(db: impl PgExecutor<'_>, stored: i64, is_good: bool) -> Result<()> {
+    let done = query!(
+        "update stored_files set checked_at = now(), is_damaged = not $2 where id = $1",
+        stored,
+        is_good
+    );
+    done.execute(db).await.map(drop)
+}
+
+/// The names of all files that have or had these bytes.
+pub async fn names(db: impl PgExecutor<'_>, content: i64) -> Result<Vec<String>> {
+    query_scalar!(
+        "select distinct n.name from versions v join nodes n on n.id = v.node_id
+         where v.content_id = $1 limit 100",
+        content
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The newest files that must be on the disk.
+pub async fn newest(db: impl PgExecutor<'_>) -> Result<Vec<String>> {
+    query_scalar!(
+        "select path from stored_files
+         where id = any(array(select stored_file_id from contents order by id desc limit 10))"
+    )
+    .fetch_all(db)
+    .await
+}

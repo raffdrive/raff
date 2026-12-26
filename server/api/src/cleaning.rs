@@ -8,7 +8,7 @@ use raff_core::disk::{Content, Disk, Pack};
 use raff_db::cleaning::{self, Moving};
 use raff_db::{Db, drives, saving};
 use tokio::sync::Notify;
-use tokio::time::timeout;
+use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
@@ -61,6 +61,7 @@ impl Cleaner {
             & report("deleting from the disk", self.remove_from_disk().await)
             & report("filling holes on the disk", self.fill_holes().await)
             & report("putting small files together", self.join_small().await)
+            & report("reading the disk again", self.check_some().await)
     }
 
     async fn empty_trash(&self) -> Result<()> {
@@ -158,5 +159,56 @@ impl Cleaner {
             crate::saving::forget(&self.db, &self.disk, &arriving).await;
         }
         Ok(cleaning::damaged(&self.db, &damaged).await?)
+    }
+
+    /// Disks forget, slowly and in silence. So every byte is read again once a month, a few minutes
+    /// every hour, as long as there is still a backup that has it.
+    async fn check_some(&self) -> Result<()> {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_mins(3) {
+            let contents = cleaning::next_to_check(&self.db).await?;
+            let Some(stored) = contents.first().map(|content| content.stored) else { break };
+            self.check(stored, &contents).await?;
+        }
+        Ok(())
+    }
+
+    /// `raff check`: reads everything again, right now. Says how many files on the disk are not
+    /// what they were.
+    pub async fn check_all(&self) -> Result<usize> {
+        let (mut last, mut damaged) = (0, 0);
+        loop {
+            let contents = cleaning::next_after(&self.db, last).await?;
+            let Some(content) = contents.first() else { return Ok(damaged) };
+            last = content.stored;
+            damaged += usize::from(!self.check(last, &contents).await?);
+        }
+    }
+
+    /// Is everything in this file on the disk still what was saved?
+    async fn check(&self, stored: i64, contents: &[Moving]) -> Result<bool> {
+        let mut is_good = true;
+        for content in contents {
+            let what = Content {
+                hash: content.hash.as_slice().try_into()?,
+                bytes: content.bytes.cast_unsigned(),
+                position: content.position.cast_unsigned(),
+            };
+            let error = match self.disk.is_intact(&content.path, &what).await {
+                Ok(true) => continue,
+                Ok(false) => "it changed".to_owned(),
+                Err(error) => error.to_string(),
+            };
+            is_good = false;
+            let names = cleaning::names(&self.db, content.id).await?;
+            tracing::error!(
+                on_disk = content.path,
+                error,
+                "damaged: {}. Copy the file on the disk back from a backup",
+                names.join(", ")
+            );
+        }
+        cleaning::checked(&self.db, stored, is_good).await?;
+        Ok(is_good)
     }
 }
