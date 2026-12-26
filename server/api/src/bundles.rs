@@ -21,8 +21,9 @@ use crate::device::LoggedIn;
 use crate::files::need_folder;
 use crate::saving::{Arrived, New, Outcome, disk_error, forget, must_fit, save};
 
-const MOST_FILES: usize = 256;
-const MOST_BYTES: usize = 10 * 1024 * 1024;
+/// A disk that turns needs a tenth of a second for every bundle, so big ones are much faster there.
+const MOST_FILES: usize = 1000;
+const MOST_BYTES: usize = 32 * 1024 * 1024;
 const MOST_BYTES_OF_LIST: usize = 1024 * 1024;
 /// From one person. The others wait: what arrives is partly in the memory, and nobody may fill it.
 const MOST_AT_ONCE: usize = 8;
@@ -65,7 +66,7 @@ struct Bundle {
     file: Vec<String>,
 }
 
-/// Saves up to 256 small files, together at most 10 MB. The answer says for each one whether it is
+/// Saves up to 1000 small files, together at most 32 MB. The answer says for each one whether it is
 /// saved. Saved means: on the disk, and nothing can take it away any more.
 #[post(
     "/api/folders/{id}/files",

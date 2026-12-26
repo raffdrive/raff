@@ -71,7 +71,7 @@ impl Disk {
         }
         drop(confirmed);
         let file = blocking(move || OpenOptions::new().write(true).create_new(true).open(path));
-        Writer::new(file.await?, 0, folder)
+        Writer::new(file.await?, 0, Some(folder))
     }
 
     /// Goes on with a file. Of what it has, only the first `bytes` count: after a crash there can
@@ -79,9 +79,8 @@ impl Disk {
     /// `NotFound` or `UnexpectedEof` that they are not here, as after a restore from a backup.
     pub async fn go_on(&self, path: &str, bytes: u64) -> io::Result<Writer> {
         let path = self.root.join(path);
-        let folder = path.parent().unwrap_or(&self.root).to_owned();
         let file = blocking(move || OpenOptions::new().write(true).open(path)).await?;
-        let writer = Writer::new(file, bytes, folder)?;
+        let writer = Writer::new(file, bytes, None)?;
         let file = writer.file.clone();
         blocking(move || {
             if file.metadata()?.len() < bytes {
@@ -191,7 +190,8 @@ impl Disk {
 /// Writes one file. While it is open, nobody else can write to the same one.
 pub struct Writer {
     file: Arc<File>,
-    folder: PathBuf,
+    /// The folder it is in, until the disk has confirmed the name too.
+    folder: Option<PathBuf>,
     /// So many bytes are with the system already.
     written: u64,
     /// And these come after them.
@@ -201,7 +201,7 @@ pub struct Writer {
 }
 
 impl Writer {
-    fn new(file: File, written: u64, folder: PathBuf) -> io::Result<Self> {
+    fn new(file: File, written: u64, folder: Option<PathBuf>) -> io::Result<Self> {
         match file.try_lock() {
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => return Err(io::ErrorKind::WouldBlock.into()),
@@ -274,8 +274,12 @@ impl Writer {
     /// Waits until the disk has confirmed everything. Only then may anybody say "saved".
     pub async fn confirm(&mut self) -> io::Result<()> {
         self.hand_over().await?;
-        let (file, folder) = (self.file.clone(), self.folder.clone());
-        self.work(move || file.sync_all().and_then(|()| confirm_names(&folder))).await
+        let (file, folder) = (self.file.clone(), self.folder.take());
+        let confirm = move || {
+            file.sync_all()?;
+            folder.map_or(Ok(()), |folder| confirm_names(&folder))
+        };
+        self.work(confirm).await
     }
 }
 
@@ -523,7 +527,7 @@ mod tests {
     #[tokio::test]
     async fn after_an_error_nothing_is_confirmed() {
         let full = OpenOptions::new().write(true).open("/dev/full").unwrap();
-        let mut writer = Writer::new(full, 0, "/tmp".into()).unwrap();
+        let mut writer = Writer::new(full, 0, None).unwrap();
         let error = writer.write(&some(PIECE)).await.unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::StorageFull);
         assert!(writer.is_broken());

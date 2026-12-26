@@ -3703,7 +3703,7 @@
             "device": []
           }
         ],
-        "summary": "Saves up to 256 small files, together at most 10 MB. The answer says for each one whether it is\nsaved. Saved means: on the disk, and nothing can take it away any more.",
+        "summary": "Saves up to 1000 small files, together at most 32 MB. The answer says for each one whether it is\nsaved. Saved means: on the disk, and nothing can take it away any more.",
         "tags": [
           "folders"
         ]

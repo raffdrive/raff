@@ -171,11 +171,11 @@ async fn every_drive_has_a_limit() {
     let (_, drives) = sam.get("/api/admin/drives?text=ida@").await;
     assert_eq!(names(&drives), ["ida"]);
     let drive = format!("/api/admin/drives/{}", id(&drives[0]));
-    sam.must("PUT", &drive, limit(json!(20_000_000))).await;
+    sam.must("PUT", &drive, limit(json!(40_000_000))).await;
     assert_eq!(ida.bundle(&top, one).await.0, StatusCode::OK);
     let (_, drives) = sam.get("/api/admin/drives?text=ida@").await;
     let drive_now = (&drives[0]["usedBytes"], &drives[0]["limitBytes"]);
-    assert_eq!(drive_now, (&json!(2000), &json!(20_000_000)));
+    assert_eq!(drive_now, (&json!(2000), &json!(40_000_000)));
     sam.must("PUT", &drive, limit(Value::Null)).await;
     let more = form(&json!([{ "path": "b" }]), &["1"]);
     assert_eq!(ida.bundle(&top, more).await.0, StatusCode::INSUFFICIENT_STORAGE);

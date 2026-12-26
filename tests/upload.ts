@@ -1,6 +1,6 @@
 // Uploads many small files like the website does: bun tests/upload.ts <address> <cookie>
 const [url, cookie] = process.argv.slice(2);
-const [FILES, BYTES, AT_ONCE, SECONDS] = [256, 4096, 8, 10];
+const [FILES, BYTES, AT_ONCE, SECONDS] = [1000, 4096, 8, 10];
 
 const ask = async (path: string, body?: BodyInit) => {
   const headers = { cookie, origin: url!, "sec-fetch-site": "same-origin" } as Record<string, string>;
@@ -12,7 +12,6 @@ const ask = async (path: string, body?: BodyInit) => {
 
 const [{ folder }] = await ask("/api/drives");
 const run = crypto.randomUUID();
-const bytes = crypto.getRandomValues(new Uint8Array(BYTES));
 let [next, done] = [0, 0];
 const times: number[] = [];
 
@@ -20,11 +19,8 @@ const bundle = (number: number) => {
   const names = Array.from({ length: FILES }, (_, n) => `${run}/${number}/${n}.bin`);
   const form = new FormData();
   form.append("files", JSON.stringify(names.map((path) => ({ path }))));
-  for (const n of names.keys()) {
-    const file = bytes.slice(); // every file is different, so each one has to be saved
-    new DataView(file.buffer).setFloat64(0, number * FILES + n);
-    form.append("file", new Blob([file]));
-  }
+  // Nothing repeats, also not for a disk that compresses.
+  for (const _ of names) form.append("file", new Blob([crypto.getRandomValues(new Uint8Array(BYTES))]));
   return form;
 };
 

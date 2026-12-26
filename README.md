@@ -84,8 +84,10 @@ Without any settings, Docker keeps the files in a volume of its own. If you want
 ```sh
 RAFF_DATA=/srv/raff        # all files
 RAFF_USER=1000:1000         # whom the folder belongs to, see `id`
-RAFF_DATABASE=/srv/raff-db # only if you want it on another disk than Docker. A fast one is best
+RAFF_DATABASE=/srv/raff-db # only if you want it on another disk than Docker
 ```
+
+The files can be on a big, slow disk that turns. The database belongs on an SSD: otherwise everything takes about five times as long.
 
 Did you start without it? `docker compose cp raff:/data/. /srv/raff` copies the files there.
 

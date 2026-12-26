@@ -181,9 +181,9 @@ async fn what_a_browser_would_never_send() {
         let (status, answer) = ida.bundle(&top, bad).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{answer}");
     }
-    let many = vec![one[0].clone(); 257];
+    let many = vec![one[0].clone(); 1001];
     assert_eq!(ida.bundle(&top, form(&many.into(), &[])).await.0, StatusCode::BAD_REQUEST);
-    let big = form(&one, &[&"x".repeat(11 * 1024 * 1024)]);
+    let big = form(&one, &[&"x".repeat(33 * 1024 * 1024)]);
     assert_eq!(ida.bundle(&top, big).await.0, StatusCode::PAYLOAD_TOO_LARGE);
 
     // The connection breaks in the middle.
