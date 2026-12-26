@@ -127,8 +127,9 @@ async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
     for file in &ids {
         open.push((ida.open(file).await.is_success(), leo.open(file).await.is_success()));
     }
-    let only_mine = (true, false);
-    assert_eq!(open, [(true, true), (false, false), only_mine, only_mine, only_mine, only_mine]);
+    // What the scanner cannot look into opens with a warning.
+    let yes = (true, true);
+    assert_eq!(open, [yes, (false, false), yes, yes, yes, yes]);
     let (_, folder) = leo.get(&format!("/api/folders/{top}")).await;
     let scans: Vec<_> = folder["items"]
         .as_array()

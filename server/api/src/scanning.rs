@@ -26,15 +26,17 @@ pub struct Scanning(pub Option<Scanner>);
 
 impl Scanning {
     /// What I uploaded opens at once: it comes from my own device. Everybody else waits for the scan.
+    /// What the scanner cannot look into, such as a locked zip, opens too. The app shows a warning.
     pub fn may_open(&self, file: &Stored) -> ApiResult<()> {
-        let wait = match file.scan {
-            Some(Scan::Infected) => return Err(ApiError::forbidden("This file has a virus.")),
-            Some(Scan::Clean) => return Ok(()),
-            Some(Scan::NotScannable) => "The virus scanner cannot look into this file.",
-            None if self.0.is_none() => return Ok(()),
-            None => "This file is not scanned for viruses yet. Try again in a moment.",
-        };
-        if file.is_mine { Ok(()) } else { Err(ApiError::forbidden(wait)) }
+        match file.scan {
+            Some(Scan::Infected) => Err(ApiError::forbidden("This file has a virus.")),
+            Some(Scan::Clean | Scan::NotScannable) => Ok(()),
+            None if file.is_mine || self.0.is_none() => Ok(()),
+            None => {
+                let text = "This file is not scanned for viruses yet. Try again in a moment.";
+                Err(ApiError::forbidden(text))
+            }
+        }
     }
 
     /// Scans everything that is not scanned yet, for ever.

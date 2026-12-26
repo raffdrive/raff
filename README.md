@@ -138,7 +138,7 @@ COMPOSE_PROFILES=clamav
 RAFF__SCANNER__CLAMAV=clamav:3310
 ```
 
-New files are scanned right after they are saved, and older ones one after the other. Nobody can download a file with a virus. Whoever uploaded a file can open it at once, everybody else only after the scan.
+New files are scanned right after they are saved, and older ones one after the other. Nobody can download a file with a virus. Whoever uploaded a file can open it at once, everybody else only after the scan. What the scanner cannot look into, such as a locked zip or a file with more than 100 MB, opens with a warning.
 
 ## Update
 
