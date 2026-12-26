@@ -1,12 +1,13 @@
 //! Drives: the personal one of everybody, and shared ones.
 
 use serde::Serialize;
-use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
+use sqlx::{Error, PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::Db;
 use crate::access::Level;
+use crate::files::Node;
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -50,7 +51,7 @@ async fn list(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Drive>> {
                where name = 'drive_limit')) as limit_bytes
            from mine
            join nodes n on n.id = mine.node_id and n.parent_id is null and n.trashed_at is null
-           join drives d on d.id = n.drive_id and (d.person_id is null or d.person_id = $1)
+           join drives d on d.id = n.drive_id and coalesce(d.person_id, $1) = $1
            group by d.id, n.id
            order by d.person_id is null, d.name collate by_name, d.id"#,
         person
@@ -113,4 +114,117 @@ pub async fn room(db: impl PgExecutor<'_>, drive: Uuid) -> Result<Option<i64>> {
 /// Until this transaction ends, nobody else can lock it. So [`room`] stays right.
 pub async fn lock_room(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
     query!("select from drives where id = $1 for no key update", drive).execute(db).await.map(drop)
+}
+
+/// A line in the list of drives, for admins.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveDetails {
+    pub id: Uuid,
+    /// Its top folder.
+    pub folder: Uuid,
+    /// Of a shared drive, or the name of whose drive it is.
+    pub name: String,
+    pub is_shared: bool,
+    pub used_bytes: i64,
+    /// Its own limit. Nothing if the one for all drives counts.
+    pub limit_bytes: Option<i64>,
+}
+
+/// Shared drives with this in their name, and the drives of people with this in their name or
+/// email. Without a text: all shared drives. At most 1000.
+pub async fn search(db: impl PgExecutor<'_>, text: &str) -> Result<Vec<DriveDetails>> {
+    let text = crate::people::as_typed(text);
+    query_as!(
+        DriveDetails,
+        r#"with owners as materialized (
+             select id, name from people where name || ' ' || email ilike '%' || $1 || '%'
+           ), found as (
+             select id, name, true as is_shared, limit_bytes from drives
+             where person_id is null and name ilike '%' || $1 || '%'
+             union all
+             select d.id, o.name, false, d.limit_bytes
+             from owners o join drives d on d.person_id = o.id where $1 <> ''
+           )
+           select f.id as "id!", n.id as folder, f.name as "name!", is_shared as "is_shared!",
+             (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = f.id)
+               as "used_bytes!",
+             limit_bytes
+           from found f join nodes n on n.drive_id = f.id and n.parent_id is null
+           order by is_shared desc, f.name collate by_name, f.id
+           limit 1000"#,
+        text
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Makes a shared drive. Nobody can open it yet. Gives back its ID and its top folder.
+pub async fn add_shared(
+    db: impl PgExecutor<'_>,
+    name: &str,
+    limit_bytes: Option<i64>,
+) -> Result<(Uuid, Uuid)> {
+    let new = query!(
+        "with drive as (insert into drives (name, limit_bytes) values ($1, $2) returning id)
+         insert into nodes (drive_id, kind, name) select id, 'folder', '' from drive
+         returning drive_id, id",
+        name,
+        limit_bytes
+    );
+    new.fetch_one(db).await.map(|new| (new.drive_id, new.id))
+}
+
+/// Changes the limit, and the name of a shared drive. Says whether there is such a drive.
+pub async fn change(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    name: Option<&str>,
+    limit_bytes: Option<i64>,
+) -> Result<bool> {
+    let done = query!(
+        "update drives set limit_bytes = $3,
+           name = case when person_id is null then coalesce($2, name) else name end
+         where id = $1",
+        id,
+        name,
+        limit_bytes
+    );
+    Ok(done.execute(db).await?.rows_affected() == 1)
+}
+
+/// Deletes a shared drive, if really nothing is in it any more. Needs [`lock`].
+pub async fn remove(db: impl PgExecutor<'_>, id: Uuid) -> Result<bool> {
+    let done = query!(
+        "with top as (
+           delete from nodes where drive_id = $1 and parent_id is null
+             and not exists (select from nodes n where n.drive_id = $1 and n.parent_id is not null)
+             and exists (select from drives where id = $1 and person_id is null)
+           returning drive_id
+         )
+         delete from drives where id in (select drive_id from top)",
+        id
+    );
+    match done.execute(db).await {
+        // Something is on its way into it right now, or on its way out.
+        Err(Error::Database(e)) if e.is_foreign_key_violation() => Ok(false),
+        done => Ok(done?.rows_affected() == 1),
+    }
+}
+
+/// The top folder of a shared drive, if this is one.
+pub async fn shared(db: impl PgExecutor<'_>, folder: Uuid) -> Result<Option<Node>> {
+    let drive = query_scalar!(
+        "select d.id from nodes n join drives d on d.id = n.drive_id
+         where n.id = $1 and n.parent_id is null and d.person_id is null",
+        folder
+    );
+    Ok(drive.fetch_optional(db).await?.map(|drive| Node {
+        id: folder,
+        drive,
+        parent: None,
+        is_folder: true,
+        name: String::new(),
+        level: Level::Manage,
+    }))
 }

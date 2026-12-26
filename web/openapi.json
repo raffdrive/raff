@@ -35,6 +35,48 @@
         ],
         "type": "object"
       },
+      "Access": {
+        "description": "One person or one group that may open something.",
+        "properties": {
+          "group": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isHere": {
+            "description": "It was given here, and not on a folder above. Only here it can be changed.",
+            "type": "boolean"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "name": {
+            "type": "string"
+          },
+          "person": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "group",
+          "id",
+          "isHere",
+          "level",
+          "name",
+          "person"
+        ],
+        "type": "object"
+      },
       "Added": {
         "properties": {
           "id": {
@@ -145,6 +187,26 @@
         },
         "type": "object"
       },
+      "ChangeDrive": {
+        "properties": {
+          "limitBytes": {
+            "description": "Nothing: the limit for all drives counts.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Only for a shared drive.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Confirm": {
         "properties": {
           "password": {
@@ -246,6 +308,48 @@
         ],
         "type": "object"
       },
+      "DriveDetails": {
+        "description": "A line in the list of drives, for admins.",
+        "properties": {
+          "folder": {
+            "description": "Its top folder.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isShared": {
+            "type": "boolean"
+          },
+          "limitBytes": {
+            "description": "Its own limit. Nothing if the one for all drives counts.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Of a shared drive, or the name of whose drive it is.",
+            "type": "string"
+          },
+          "usedBytes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "folder",
+          "id",
+          "isShared",
+          "limitBytes",
+          "name",
+          "usedBytes"
+        ],
+        "type": "object"
+      },
       "Folder": {
         "properties": {
           "drive": {
@@ -279,6 +383,66 @@
           "items",
           "level",
           "way"
+        ],
+        "type": "object"
+      },
+      "Give": {
+        "properties": {
+          "group": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level",
+            "description": "View, edit or manage."
+          },
+          "person": {
+            "description": "Either a person or a group.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "level"
+        ],
+        "type": "object"
+      },
+      "Group": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "people": {
+            "description": "How many people are in it.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "people"
+        ],
+        "type": "object"
+      },
+      "GroupName": {
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       },
@@ -358,6 +522,69 @@
         ],
         "type": "object"
       },
+      "Keep": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "description": "The name of who decided it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "drive": {
+            "description": "The name of the drive, or of whose drive it is.",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "item": {
+            "description": "The file or folder, with everything in it. The top folder means a whole drive.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Empty for a whole drive.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "createdBy",
+          "drive",
+          "id",
+          "item",
+          "name",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "KeepThis": {
+        "properties": {
+          "item": {
+            "description": "A file or folder. For a whole drive: its top folder.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why, for whoever asks years later.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "reason"
+        ],
+        "type": "object"
+      },
       "Key": {
         "properties": {
           "key": {
@@ -412,6 +639,7 @@
         "type": "object"
       },
       "Level": {
+        "description": "What somebody may do, from least to most.",
         "enum": [
           "view",
           "edit",
@@ -471,6 +699,44 @@
         ],
         "type": "object"
       },
+      "Member": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "NewDrive": {
+        "properties": {
+          "folder": {
+            "description": "Its top folder.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "id"
+        ],
+        "type": "object"
+      },
       "NewFile": {
         "description": "Bigger files come one by one, see uploads.rs.",
         "properties": {
@@ -504,6 +770,43 @@
         "required": [
           "name"
         ],
+        "type": "object"
+      },
+      "NewGroup": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "NewKeep": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "NewLimit": {
+        "properties": {
+          "limitBytes": {
+            "description": "Nothing means no limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "NewPassword": {
@@ -792,6 +1095,25 @@
         ],
         "type": "object"
       },
+      "SharedDrive": {
+        "properties": {
+          "limitBytes": {
+            "description": "Nothing: the limit for all drives counts.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "SsoButton": {
         "description": "For the login page.",
         "properties": {
@@ -917,6 +1239,27 @@
           "me",
           "onlySso",
           "sso"
+        ],
+        "type": "object"
+      },
+      "StorageSettings": {
+        "properties": {
+          "isFixed": {
+            "description": "It comes from an environment variable. Only there can it be changed.",
+            "type": "boolean"
+          },
+          "limitBytes": {
+            "description": "For every drive without a limit of its own. Nothing means no limit.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "isFixed",
+          "limitBytes"
         ],
         "type": "object"
       },
@@ -1197,6 +1540,768 @@
         "summary": "From now on people reach Raff at the address where this admin has it open.",
         "tags": [
           "address"
+        ]
+      }
+    },
+    "/api/admin/drives": {
+      "get": {
+        "operationId": "list_drives",
+        "parameters": [
+          {
+            "description": "Any part of the name of a shared drive, or of the name or email of a person. Without it: all\nshared drives.",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DriveDetails"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Drives and how full they are. What is in them, admins do not see.",
+        "tags": [
+          "drives"
+        ]
+      },
+      "post": {
+        "operationId": "add_drive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SharedDrive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewDrive"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Makes a shared drive. It belongs to nobody, so its files stay when somebody leaves. At first\nonly the admin who made it can open it.",
+        "tags": [
+          "drives"
+        ]
+      }
+    },
+    "/api/admin/drives/{id}": {
+      "delete": {
+        "operationId": "remove_drive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Removes a shared drive that is empty, also its trash. So nobody can delete everything of a\ncompany with one click.",
+        "tags": [
+          "drives"
+        ]
+      },
+      "put": {
+        "operationId": "change_drive",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDrive"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Changes the limit of a drive, and the name of a shared one.",
+        "tags": [
+          "drives"
+        ]
+      }
+    },
+    "/api/admin/groups": {
+      "get": {
+        "operationId": "list_groups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Group"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "All groups by name.",
+        "tags": [
+          "groups"
+        ]
+      },
+      "post": {
+        "operationId": "add_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewGroup"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Makes a new group.",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/admin/groups/{id}": {
+      "delete": {
+        "operationId": "remove_group",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Removes a group. What was open for it closes for everybody in it.",
+        "tags": [
+          "groups"
+        ]
+      },
+      "put": {
+        "operationId": "rename_group",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupName"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Gives a group another name.",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/admin/groups/{id}/people": {
+      "get": {
+        "operationId": "list_members",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Member"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Everybody in a group.",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/admin/groups/{id}/people/{person}": {
+      "delete": {
+        "operationId": "remove_member",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "person",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Takes somebody out of a group.",
+        "tags": [
+          "groups"
+        ]
+      },
+      "put": {
+        "operationId": "add_member",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "person",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Adds somebody to a group.",
+        "tags": [
+          "groups"
+        ]
+      }
+    },
+    "/api/admin/keeps": {
+      "get": {
+        "operationId": "list_keeps",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Keep"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Everything that must never be deleted.",
+        "tags": [
+          "keeps"
+        ]
+      },
+      "post": {
+        "operationId": "add_keep",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepThis"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NewKeep"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on this is never deleted, with everything in it and all its versions. Nobody notices:\nfor them the trash works as always.",
+        "tags": [
+          "keeps"
+        ]
+      }
+    },
+    "/api/admin/keeps/{id}": {
+      "delete": {
+        "operationId": "remove_keep",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "It can be deleted again. What is in the trash for too long already goes soon.",
+        "tags": [
+          "keeps"
         ]
       }
     },
@@ -1619,6 +2724,98 @@
         "summary": "Removes an SSO. Whoever only used this one needs a new invitation.",
         "tags": [
           "sso"
+        ]
+      }
+    },
+    "/api/admin/storage": {
+      "get": {
+        "operationId": "storage_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "storage"
+        ]
+      },
+      "put": {
+        "operationId": "set_limit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewLimit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "How many bytes fit into every drive without a limit of its own.",
+        "tags": [
+          "storage"
         ]
       }
     },
@@ -2749,6 +3946,183 @@
           }
         ],
         "summary": "Gives a file or folder another name, or puts it into another folder.",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{id}/access": {
+      "get": {
+        "operationId": "who",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Access"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Everybody who may open this, also because of a folder above.",
+        "tags": [
+          "items"
+        ]
+      },
+      "put": {
+        "operationId": "give",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Give"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Opens this for a person or a group, or changes what they may do.",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{id}/access/{access}": {
+      "delete": {
+        "operationId": "take",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "access",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Closes this for a person or a group again. What was shared on a folder above still counts.",
         "tags": [
           "items"
         ]

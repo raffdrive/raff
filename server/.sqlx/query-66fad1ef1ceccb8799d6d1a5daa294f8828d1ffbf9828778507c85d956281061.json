@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select k.id, k.node_id as item, n.name, n.drive as \"drive!\", k.reason,\n             (select name from people where id = k.created_by) as created_by, k.created_at\n           from (select * from keeps order by id desc limit 1000) k cross join lateral (\n             select n.name, coalesce(owner.name, d.name) as drive\n             from nodes n join drives d on d.id = n.drive_id\n             left join people owner on owner.id = d.person_id\n             where n.id = k.node_id\n             offset 0 -- keeps Postgres looking up one at a time\n           ) n\n           order by k.id desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "keeps",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "item",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "keeps",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "drive!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "keeps",
+            "name": "reason"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "created_by",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "keeps",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      false
+    ]
+  },
+  "hash": "66fad1ef1ceccb8799d6d1a5daa294f8828d1ffbf9828778507c85d956281061"
+}

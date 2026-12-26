@@ -10,20 +10,25 @@ use tokio::time::sleep;
 
 use crate::cleaning::{Cleaner, Wake};
 use crate::device::Proxies;
+use crate::drives::FixedLimit;
 use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::oidc::Oidc;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
 
+mod access;
 mod admin;
 mod bundles;
 pub mod cleaning;
 mod codes;
 pub mod device;
 mod downloads;
+pub mod drives;
 pub mod env;
 mod files;
+mod groups;
+mod keeps;
 mod limits;
 pub mod login;
 pub mod oidc;
@@ -41,6 +46,7 @@ mod web;
 pub struct Storage {
     pub disk: Disk,
     pub keep: KeepDays,
+    pub limit: FixedLimit,
     pub scanning: Scanning,
 }
 
@@ -48,7 +54,7 @@ pub struct Storage {
 pub fn server(
     db: Db,
     vault: Vault,
-    Storage { disk, keep, scanning }: Storage,
+    Storage { disk, keep, limit, scanning }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
     sso: env::Sso,
@@ -119,6 +125,7 @@ pub fn server(
         .state(vault)
         .state(disk)
         .state(keep)
+        .state(limit)
         .state(wake)
         .state(scanning)
         .state(uploads::Running::default())

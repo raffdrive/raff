@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with drive as (insert into drives (name, limit_bytes) values ($1, $2) returning id)\n         insert into nodes (drive_id, kind, name) select id, 'folder', '' from drive\n         returning drive_id, id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "drive_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "drive_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "8d3229c8461e3ce54cb5b1976e3ef6ce70313bfca7162e6876eeb9f894c4208a"
+}

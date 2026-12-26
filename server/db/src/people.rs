@@ -145,10 +145,14 @@ pub async fn forget_ways_in(db: impl PgExecutor<'_>, person: Uuid) -> Result<()>
     .map(drop)
 }
 
+/// These three have a meaning in a search, but people type them as they are.
+pub(crate) fn as_typed(text: &str) -> String {
+    text.replace('\\', r"\\").replace('%', r"\%").replace('_', r"\_")
+}
+
 /// Finds people by any part of their name or email, the newest first, at most 100.
 pub async fn search(db: impl PgExecutor<'_>, text: &str) -> Result<Vec<Person>> {
-    // These three have a meaning in a search, but people type them as they are.
-    let text = text.replace('\\', r"\\").replace('%', r"\%").replace('_', r"\_");
+    let text = as_typed(text);
     query_as!(
         Person,
         r#"with found as materialized (

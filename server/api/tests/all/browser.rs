@@ -7,6 +7,7 @@ use axkit::axum::extract::ConnectInfo;
 use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
 use raff_api::Storage;
 use raff_api::device::Proxies;
+use raff_api::drives::FixedLimit;
 use raff_api::env::Sso;
 use raff_api::login::SetupCode;
 use raff_api::oidc::Oidc;
@@ -36,7 +37,8 @@ pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
     sso.start(db).await.unwrap();
     sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
     let code = SetupCode(CODE.into());
-    let storage = Storage { disk: disk(), keep: KeepDays(30), scanning };
+    let limit = FixedLimit(None);
+    let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning };
     let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, sso.clone());
     raff.unwrap().check_responses().into_router()
 }

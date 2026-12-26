@@ -44,6 +44,19 @@ pub enum What {
     Deleted,
     TrashEmptied,
     VirusFound,
+    AccessGiven,
+    AccessTaken,
+    GroupAdded,
+    GroupRenamed,
+    GroupRemoved,
+    GroupPersonAdded,
+    GroupPersonRemoved,
+    DriveAdded,
+    DriveChanged,
+    DriveRemoved,
+    LimitChanged,
+    KeepAdded,
+    KeepRemoved,
 }
 
 /// Who did it, and from where.

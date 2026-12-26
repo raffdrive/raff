@@ -38,7 +38,7 @@ async fn sso_settings(
     }))
 }
 
-fn fixed() -> ApiError {
+pub fn fixed() -> ApiError {
     ApiError::conflict("This is set by an environment variable. Change it there.")
 }
 

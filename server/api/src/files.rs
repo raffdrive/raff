@@ -91,12 +91,6 @@ pub fn too_deep() -> String {
     format!("Folders can be at most {DEEPEST} levels deep.")
 }
 
-/// All drives I can open, my own one first.
-#[get("/api/drives")]
-async fn my_drives(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<drives::Drive>>> {
-    Ok(Json(drives::of_person(&db, me.session.person).await?))
-}
-
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
 pub struct Part {

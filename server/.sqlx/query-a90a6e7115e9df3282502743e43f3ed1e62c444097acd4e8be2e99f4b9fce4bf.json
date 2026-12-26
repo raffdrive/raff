@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with top as (\n           delete from nodes where drive_id = $1 and parent_id is null\n             and not exists (select from nodes n where n.drive_id = $1 and n.parent_id is not null)\n             and exists (select from drives where id = $1 and person_id is null)\n           returning drive_id\n         )\n         delete from drives where id in (select drive_id from top)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a90a6e7115e9df3282502743e43f3ed1e62c444097acd4e8be2e99f4b9fce4bf"
+}

@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from access where id = $2 and node_id = $1 and level < 40\n           returning coalesce(person_id, group_id) as \"who!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "who!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2d850cf985356ee5ef28d84fa875d66efeebe9da32314ab4ac2cbf3ea48aba79"
+}

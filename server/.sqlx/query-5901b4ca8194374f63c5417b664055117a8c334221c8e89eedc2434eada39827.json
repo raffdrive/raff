@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update drives set limit_bytes = $3,\n           name = case when person_id is null then coalesce($2, name) else name end\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5901b4ca8194374f63c5417b664055117a8c334221c8e89eedc2434eada39827"
+}

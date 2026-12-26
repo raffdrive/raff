@@ -4,6 +4,7 @@ use std::path::PathBuf;
 use axkit::telemetry;
 use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
+use raff_api::drives::FixedLimit;
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
@@ -56,11 +57,13 @@ struct StorageConfig {
     keep_free_mb: u64,
     /// So many days things stay in the trash, and older versions of a file after a newer one.
     keep_deleted_days: i32,
+    /// So many gigabytes fit into every drive that has no limit of its own.
+    drive_limit_gb: Option<u32>,
 }
 
 impl Default for StorageConfig {
     fn default() -> Self {
-        Self { keep_free_mb: 1024, keep_deleted_days: 30 }
+        Self { keep_free_mb: 1024, keep_deleted_days: 30, drive_limit_gb: None }
     }
 }
 
@@ -134,6 +137,9 @@ async fn main() -> Result<(), String> {
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     config.sso.start(&db).await?;
+    let limit = config.storage.drive_limit_gb.map(|gb| i64::from(gb) * 1024 * 1024 * 1024);
+    let limit = FixedLimit(limit);
+    limit.start(&db).await?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
     let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
     let disk = config.disk()?;
@@ -152,6 +158,7 @@ async fn main() -> Result<(), String> {
     let storage = Storage {
         disk,
         keep: KeepDays(config.storage.keep_deleted_days),
+        limit,
         scanning: Scanning((!scanner.is_empty()).then_some(Scanner(scanner))),
     };
     let proxies = Proxies(config.http.proxies);

@@ -41,7 +41,7 @@ impl Browser {
         saved
     }
 
-    async fn bundle(&mut self, folder: &str, form: impl Into<Body>) -> (StatusCode, Value) {
+    pub async fn bundle(&mut self, folder: &str, form: impl Into<Body>) -> (StatusCode, Value) {
         let path = format!("/api/folders/{folder}/files");
         let (status, _, body) = self.ask("POST", &path, &[FORM], form.into()).await;
         (status, serde_json::from_slice(&body).unwrap())

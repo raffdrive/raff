@@ -1,0 +1,45 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select id, name,\n             (select count(*) from group_members m where m.group_id = g.id) as \"people!\"\n           from groups g order by lower(name) limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "groups",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "people!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "13ae71407715d91b4549665bccfddb684c6f66a3830ee009d8b10fef4c9af72b"
+}

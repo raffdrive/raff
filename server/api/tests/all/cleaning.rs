@@ -17,7 +17,7 @@ fn cleaner(db: &Db) -> Cleaner {
     Cleaner { db: db.clone(), disk: disk(), days: 30 }
 }
 
-async fn clean(db: &Db) {
+pub async fn clean(db: &Db) {
     assert!(cleaner(db).all().await);
     all_good(db).await;
 }

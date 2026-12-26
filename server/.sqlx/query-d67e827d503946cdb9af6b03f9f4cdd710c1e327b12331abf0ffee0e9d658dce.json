@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.id, p.name, p.email from group_members m join people p on p.id = m.person_id\n         where m.group_id = $1 order by p.name collate by_name, p.id limit 10000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "email"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "d67e827d503946cdb9af6b03f9f4cdd710c1e327b12331abf0ffee0e9d658dce"
+}

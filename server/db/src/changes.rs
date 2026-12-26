@@ -12,6 +12,8 @@ pub enum Kind {
     Moved,
     Trashed,
     Restored,
+    /// Somebody else may open it now, or not any more.
+    Shared,
 }
 
 /// In the same transaction as the change itself, so nobody can miss it.
