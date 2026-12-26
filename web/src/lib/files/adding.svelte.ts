@@ -45,11 +45,16 @@ async function* picked(files: File[]): AsyncIterable<Found> {
 
 /** What was dropped onto the page. The browser forgets it right after, so this begins at once. */
 export function dropped({ items }: DataTransfer): AsyncIterable<Found> {
-  return inside([...items].flatMap((item) => item.webkitGetAsEntry() ?? []));
+  // Other programs, like a mail program, can give a file that is in no folder.
+  return inside([...items].flatMap((item) => item.webkitGetAsEntry() ?? item.getAsFile() ?? []));
 }
 
-async function* inside(entries: FileSystemEntry[]): AsyncIterable<Found> {
+async function* inside(entries: (FileSystemEntry | File)[]): AsyncIterable<Found> {
   for (const entry of entries) {
+    if (entry instanceof File) {
+      yield [entry.name, entry];
+      continue;
+    }
     const path = entry.fullPath.slice(1);
     if (entry.isFile) {
       const { file } = entry as FileSystemFileEntry;

@@ -53,7 +53,7 @@ test("files, and what happens if a name is taken", async ({ browser }, info) => 
   await expect(page.getByRole("region", { name: "Upload" })).toHaveCount(0);
 });
 
-test("a folder dropped onto the page", async ({ browser, isMobile }, info) => {
+test("files and folders dropped onto the page", async ({ browser, isMobile }, info) => {
   test.skip(isMobile, "phones cannot do that");
   const { page } = await newPerson(browser);
   const device = await onDevice(info, { "Trip/Day 1/boat.txt": "a", "Trip/plan.txt": "b" });
@@ -61,16 +61,51 @@ test("a folder dropped onto the page", async ({ browser, isMobile }, info) => {
   await page.reload();
   const { x, y } = (await line(page, "Holidays").boundingBox())!;
   const mouse = await page.context().newCDPSession(page);
-  const data = { items: [], files: [join(device, "Trip")], dragOperationsMask: 1 };
-  const at = { x: x + 300, y: y + 20, data };
-  await mouse.send("Input.dispatchDragEvent", { type: "dragEnter", ...at });
-  await mouse.send("Input.dispatchDragEvent", { type: "dragOver", ...at });
-  await expect(page.getByText("Drop to upload to Holidays")).toBeVisible();
-  await mouse.send("Input.dispatchDragEvent", { type: "drop", ...at });
+  const drop = async (at: { x: number; y: number }, names: string[], hint: string) => {
+    const files = names.map((name) => join(device, name));
+    const all = { ...at, data: { items: [], files, dragOperationsMask: 1 } };
+    await mouse.send("Input.dispatchDragEvent", { type: "dragEnter", ...all });
+    await mouse.send("Input.dispatchDragEvent", { type: "dragOver", ...all });
+    await expect(page.getByText(hint)).toBeVisible();
+    await mouse.send("Input.dispatchDragEvent", { type: "drop", ...all });
+  };
+  await drop({ x: x + 300, y: y + 20 }, ["Trip"], "Drop to upload to Holidays");
   await expect(page.getByText("2 files uploaded")).toBeVisible();
+
+  // Next to the list it goes into the open folder, and files and folders can come together.
+  await drop({ x: x + 300, y: y + 400 }, ["Trip", "Trip/plan.txt"], "Drop to upload to My files");
+  await expect(page.getByText("3 files uploaded")).toBeVisible();
+  await expect(line(page, "Trip")).toBeVisible();
+  await expect(line(page, "plan.txt")).toBeVisible();
+
+  // A mail program gives a file that is in no folder.
+  await page.evaluate(() => {
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File(["c"], "letter.txt"));
+    for (const type of ["dragover", "drop"]) {
+      document.body.dispatchEvent(new DragEvent(type, { dataTransfer, bubbles: true }));
+    }
+  });
+  await expect(line(page, "letter.txt")).toBeVisible();
+
   for (const name of ["Holidays", "Trip", "Day 1"]) {
     await line(page, name).getByRole("link").click();
   }
+  await expect(line(page, "boat.txt")).toBeVisible();
+});
+
+test("an empty folder takes files and whole folders", async ({ browser }, info) => {
+  const { page } = await newPerson(browser);
+  await checkScreen(page);
+  await expect(page.getByRole("main").getByRole("button", { name: "Upload files" })).toBeVisible();
+  const device = await onDevice(info, { "Trip/Day 1/boat.txt": "a", "Trip/plan.txt": "b" });
+  const asked = page.waitForEvent("filechooser");
+  await page.getByRole("main").getByRole("button", { name: "Upload folder" }).click();
+  await (await asked).setFiles(join(device, "Trip"));
+  await expect(page.getByText("2 files uploaded")).toBeVisible();
+  await line(page, "Trip").getByRole("link").click();
+  await expect(line(page, "plan.txt")).toBeVisible();
+  await line(page, "Day 1").getByRole("link").click();
   await expect(line(page, "boat.txt")).toBeVisible();
 });
 

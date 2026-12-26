@@ -1,6 +1,5 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
-  import Upload from "@lucide/svelte/icons/upload";
   import type { Snippet } from "svelte";
   import { page } from "$app/state";
   import { createMyDrives } from "#lib/api/index.ts";
@@ -72,15 +71,18 @@
   {/snippet}
   {#snippet empty()}
     {#if known && may(known.level, "edit")}
-      {const [files] = $derived(uploadEntries(id))}
       <Empty title={m.empty_title()}>
         <!-- Nobody drops files on a phone. -->
         <span class="max-tablet:hidden">{m.empty_text()}</span>
         {#snippet action()}
-          <Button onclick={files!.run}>
-            <Upload size={18} strokeWidth={1.75} aria-hidden="true" />
-            {m.upload_files()}
-          </Button>
+          <div class="flex flex-wrap justify-center gap-2">
+            {#each uploadEntries(id) as { icon: Icon, text, run } (text)}
+              <Button onclick={run}>
+                <Icon size={18} strokeWidth={1.75} aria-hidden="true" />
+                {text}
+              </Button>
+            {/each}
+          </div>
         {/snippet}
       </Empty>
     {:else if known}
