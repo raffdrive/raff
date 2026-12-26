@@ -1,4 +1,4 @@
-//! The 6-digit codes that some people type after their password, and the recovery codes for them.
+//! The authenticator app that some people use after their password, and its recovery codes.
 
 use sqlx::{PgConnection, PgExecutor, Result, query, query_scalar};
 use uuid::Uuid;

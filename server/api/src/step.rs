@@ -15,7 +15,7 @@ use crate::{passkeys, sso};
 pub enum Step {
     /// They are at the SSO.
     Sso(sso::Away),
-    /// The password with this fingerprint was right, the 6-digit code is still missing.
+    /// The password with this fingerprint was right, the authenticator code is still missing.
     Code { person: Uuid, password: [u8; 32] },
     /// The browser is asking for a passkey.
     Passkey(passkeys::Asked),

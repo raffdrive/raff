@@ -56,13 +56,13 @@
   border-radius: 6px;
   background: var(--color-line);
 }
-/* Around bones. They come only if it takes a moment, but their place is kept from the start. */
-@utility bones {
+/* Around the grey shapes. They come only if it takes a moment, but their place is kept from the start. */
+@utility skeleton {
   animation:
     appear 150ms 100ms backwards,
     breathe 900ms 250ms ease-in-out infinite alternate;
 }
-@utility bones-now {
+@utility skeleton-now {
   animation: breathe 900ms ease-in-out infinite alternate;
 }
 /* Something that works right now, like a pressed button. */

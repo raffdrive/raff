@@ -101,7 +101,7 @@ async fn save_passkey(
     let mut tx = db.begin().await?;
     me.lock(&mut tx).await?;
     if !passkeys::add(&mut *tx, me.session.person, passkey.cred_id(), data, &name).await? {
-        return Err(ApiError::conflict("This passkey exists already."));
+        return Err(ApiError::conflict("This passkey already exists."));
     }
     let detail = json!({ "passkey": name });
     actions::add(&mut *tx, me.who(), actions::What::PasskeyAdded, detail).await?;
@@ -123,9 +123,7 @@ async fn remove_passkey(
     let name = passkeys::remove(&mut *tx, person, id).await?;
     let name = name.ok_or_else(|| ApiError::not_found("This passkey does not exist."))?;
     if !people::can_log_in(&mut *tx, &[person]).await? {
-        return Err(ApiError::conflict(
-            "This is your only way in. Please choose a password first.",
-        ));
+        return Err(ApiError::conflict("This is your only login method. Set a password first."));
     }
     let detail = json!({ "passkey": name });
     actions::add(&mut *tx, me.who(), actions::What::PasskeyRemoved, detail).await?;

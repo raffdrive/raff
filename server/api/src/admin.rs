@@ -39,7 +39,7 @@ async fn sso_settings(
 }
 
 fn fixed() -> ApiError {
-    ApiError::conflict("An environment variable of the server says so. Please change it there.")
+    ApiError::conflict("This is set by an environment variable. Change it there.")
 }
 
 /// Before an admin takes a way in away from everybody: one of them must still be able to log in.

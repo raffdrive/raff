@@ -30,7 +30,7 @@ impl SetupCode {
         // Fingerprints, so the time it takes does not tell how much of it was right.
         let is_right =
             key::fingerprint(&key::typed(&self.0)) == key::fingerprint(&key::typed(typed));
-        let wrong = || ApiError::forbidden("This is not the code from the log.");
+        let wrong = || ApiError::forbidden("This setup code is wrong.");
         is_right.then_some(()).ok_or_else(wrong)
     }
 }
@@ -140,7 +140,7 @@ async fn setup(
 
     let mut tx = db.begin().await?;
     let person = first_person(&mut tx, &client, origin(&client)?, name, email).await?;
-    let person = person.ok_or_else(|| ApiError::conflict("This Raff is already set up."))?;
+    let person = person.ok_or_else(|| ApiError::conflict("This server is already set up."))?;
     people::change_password(&mut *tx, person, None, &hash).await?;
     let proof = Proof::Password { hash: key::fingerprint(&hash), with_code: false };
     log_in(tx, jar, &client, person, proof).await
@@ -173,7 +173,7 @@ struct Login {
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct HalfWay {
-    /// Not logged in yet: a 6-digit code has to follow.
+    /// Not logged in yet: an authenticator code has to follow.
     needs_code: bool,
 }
 
@@ -268,7 +268,7 @@ async fn change_password(
 #[serde(rename_all = "camelCase")]
 struct Ways {
     has_password: bool,
-    /// They type a 6-digit code after the password.
+    /// They type an authenticator code after the password.
     has_codes: bool,
     recovery_codes_left: i64,
     passkeys: Vec<passkeys::Passkey>,

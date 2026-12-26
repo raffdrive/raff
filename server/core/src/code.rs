@@ -1,4 +1,4 @@
-//! The 6-digit codes that an app on the phone shows, a new one every half minute (TOTP).
+//! The codes of an authenticator app, a new one every half minute (TOTP).
 
 use totp_rs::{Builder, Secret, Totp};
 

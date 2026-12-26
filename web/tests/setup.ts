@@ -7,16 +7,16 @@ test("a new Raff is set up with the code from its log", async ({ page }) => {
   await expect(page).toHaveURL("/setup");
   await checkScreen(page);
 
-  await page.getByLabel("Code from the server").fill("00000-00000");
+  await page.getByLabel("Setup code").fill("00000-00000");
   await page.getByLabel("Name").fill(person.name);
   await page.getByLabel("Email").fill(person.email);
   await page.getByLabel("Password", { exact: true }).fill(person.password);
-  await page.getByRole("button", { name: "Set up Raff" }).click();
-  await expectTrouble(page, "not the code");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expectTrouble(page, "setup code is wrong");
   await checkScreen(page);
 
-  await page.getByLabel("Code from the server").fill(process.env.RAFF_CODE!);
-  await page.getByRole("button", { name: "Set up Raff" }).click();
+  await page.getByLabel("Setup code").fill(process.env.RAFF_CODE!);
+  await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
 
   await page.goto("/setup");

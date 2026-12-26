@@ -32,7 +32,7 @@ test("a link cannot lead out of Raff after the login", async ({ page }) => {
 test("without an answer from the server, it says so and offers to try again", async ({ page }) => {
   await page.route("/api/start", (route) => route.abort());
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Raff does not answer" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Can't reach Raff" })).toBeVisible();
   await checkScreen(page);
 
   await page.unroute("/api/start");
@@ -42,7 +42,7 @@ test("without an answer from the server, it says so and offers to try again", as
 
 test("an address that does not exist", async ({ page }) => {
   await page.goto("/nothing/here");
-  await expect(page.getByRole("heading", { name: "There is nothing here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await checkScreen(page);
 });
 
@@ -50,6 +50,7 @@ test("an old page out of the memory of the browser is loaded anew", async ({ bro
   // Back after a log-out would show the person again. The small browser of the tests has no such
   // memory, so it only hears what a real one says.
   const { page } = await newPerson(browser);
+  await page.waitForLoadState("networkidle"); // or what is loaded ahead finds out first
   await page.context().clearCookies();
   await page.evaluate(() => {
     const shown = new PageTransitionEvent("pageshow", { persisted: true });

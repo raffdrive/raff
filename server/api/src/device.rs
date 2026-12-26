@@ -67,7 +67,7 @@ fn only_admins() -> ApiError {
 }
 
 pub fn only_sso() -> ApiError {
-    ApiError::forbidden("Here you can only log in with the SSO.")
+    ApiError::forbidden("This server only allows login with the SSO.")
 }
 
 /// An admin who is logged in.
@@ -185,7 +185,7 @@ fn is_our_network(ip: IpAddr) -> bool {
 
 /// What somebody showed to get in.
 pub enum Proof {
-    /// The fingerprint of the saved password that was right, and whether a 6-digit code was too.
+    /// The fingerprint of the saved password that was right, and whether an authenticator code was too.
     Password { hash: [u8; 32], with_code: bool },
     /// The ID of the passkey.
     Passkey(Uuid),
@@ -225,7 +225,7 @@ pub async fn log_in(
         return Err(only_sso());
     }
     if !people::lock(&mut *tx, person).await? || !proof.still_counts(&mut tx, person).await? {
-        return Err(ApiError::forbidden("This account, or this way to log in, was switched off."));
+        return Err(ApiError::forbidden("This account or login method is disabled."));
     }
     let (method, is_fresh) = match proof {
         Proof::Password { .. } => (Method::Password, true),

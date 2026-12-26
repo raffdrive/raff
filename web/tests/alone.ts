@@ -11,9 +11,9 @@ async function atTheSso(page: Page, email: string) {
 test("SSO only: one button, and no other way in", async ({ page, browser }) => {
   const { page: ida } = await newPerson(browser);
   await page.goto("/admin/server");
-  await page.getByRole("button", { name: "Turn on: Only SSO" }).click();
+  await page.getByRole("button", { name: "Turn on: SSO only" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("has not connected an SSO yet")).toBeVisible();
+  await expect(dialog.getByText("have not connected an SSO")).toBeVisible();
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Turn on" }).click();
   await expectTrouble(page, "no admin could log in any more");
@@ -24,9 +24,9 @@ test("SSO only: one button, and no other way in", async ({ page, browser }) => {
   await atTheSso(page, "sam@example.com");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
   await page.goto("/admin/server");
-  await page.getByRole("button", { name: "Turn on: Only SSO" }).click();
+  await page.getByRole("button", { name: "Turn on: SSO only" }).click();
   await dialog.getByRole("button", { name: "Turn on" }).click();
-  await expect(page.getByText("Nobody gets in with a password")).toBeVisible();
+  await expect(page.getByText("Passwords and passkeys are disabled")).toBeVisible();
   await checkScreen(page);
   await page.goto("/settings");
   await expect(page.getByText("Connected", { exact: true })).toBeVisible();
@@ -49,6 +49,6 @@ test("SSO only: one button, and no other way in", async ({ page, browser }) => {
   await expect(ida.getByText("Connected", { exact: true })).toBeVisible();
 
   await page.goto("/admin/server");
-  await page.getByRole("button", { name: "Turn off: Only SSO" }).click();
-  await expect(page.getByText("People can also log in with a password")).toBeVisible();
+  await page.getByRole("button", { name: "Turn off: SSO only" }).click();
+  await expect(page.getByText("Passwords and passkeys work too")).toBeVisible();
 });

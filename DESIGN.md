@@ -101,24 +101,33 @@ The list is the product, so everything else steps back. Anyone who knows Google 
 **Key Characteristics:**
 - One strong blue, white paper, and a little gold.
 - Tile shapes only as file icons and in the upload line, never as wallpaper.
-- Two switches that are always one press away: list or tiles, slim or wide side bar.
+- Two switches that are always one press away: list or tiles, slim or wide sidebar.
 - Light and dark are equals. Every colour exists in both.
 
 The working name must not become part of the look, because it will change. The star in the corner is a placeholder.
+
+## Rules for every screen
+
+- **Known words.** Call things what every other app calls them: authenticator app, passkey, disabled, theme. Never describe a thing instead of naming it.
+- **Same kind, same look.** Two login methods, two kinds of settings, two lists: same line, same place for the button. A difference has to mean something.
+- **One main button.** Only one filled blue button per screen. In lists the buttons are only words, because many boxes shout.
+- **At once.** What is known shows at once, and the server is asked behind it. What comes next is loaded before anybody asks. Small changes show right away and go back if the server says no. Only what protects an account waits.
+- **No circles.** Nothing ever turns in a circle. What is missing shows as a skeleton: grey shapes with the size and place of what comes. Nothing blinks, nothing jumps.
+- **Everybody.** Every screen works with a keyboard, a screen reader, letters twice the size, right to left, light and dark.
 
 ## Colors
 
 Every colour has a dark partner with the same name plus `-dark`.
 
 ### Primary
-- **Cabinet Blue** (`bar`, `button`, `accent`): the side bar, the one main button on a screen, folder icons and progress. In dark mode these three split into separate blues, so text and shapes stay readable.
+- **Cabinet Blue** (`bar`, `button`, `accent`): the sidebar, the one main button on a screen, folder icons and progress. In dark mode these three split into separate blues, so text and shapes stay readable.
 
 ### Secondary
 - **Brass** (`gold`): the add button on the phone, the account badge and the storage bar. Nowhere else.
 - **Glaze Green** (`second`): every third tile in the upload line. Nowhere else.
 
 ### Neutral
-- **Bones** use `line`, the same grey as the lines between rows.
+- **Skeletons** use `line`, the same grey as the lines between rows.
 - **Paper** (`paper`) is the page, **panel** the preview and quick access, **line** separates rows, **field** is the edge of inputs.
 - **Ink** (`ink`) for names, **mute** for dates and sizes.
 
@@ -128,11 +137,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 ### Named Rules
 **The Same Folder Rule.** Every folder has the same icon in the same blue. No folder gets its own colour or pattern.
 
-**The Red Means Trouble Rule.** `danger` is only for something that went wrong or is about to be lost. It always comes with an icon and words, never colour alone.
-
-**The No Circles Rule.** Nothing ever turns in a circle, on no screen, in no button and in no app. What is not there yet shows as bones: grey shapes with the size and place of what comes.
-
-**The At Once Rule.** Whatever we know already is on the screen at once, and the server is asked behind it. Whatever somebody will probably need next is loaded before they ask. A small change that nearly always works shows at once too: if the server says no, it goes back and says why. Only what protects an account waits for the answer.
+**The Red Means Trouble Rule.** `danger` is only for something that went wrong or is about to be lost. It always comes with words, never colour alone.
 
 ## Typography
 
@@ -145,7 +150,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Body** (400, 14.5px): everything else. Numbers have equal widths so columns line up.
 - **Small** (400, 12.5px): the second line in tiles. Nothing is smaller.
 
-Whoever needs large letters gets them: every screen also works with letters twice the size, on the web and with `sp` on Android. Rows grow in height, buttons go below, and text is never cut to keep a row short. What somebody types is 16px on the phone, or Safari zooms in.
+With large letters rows grow in height, buttons go below, and text is never cut to keep a row short. What somebody types is 16px on the phone, or Safari zooms in.
 
 ## Layout
 
@@ -156,7 +161,7 @@ Whoever needs large letters gets them: every screen also works with letters twic
 | 1100px and up | Slim or wide, the user chooses | Beside the list, 380px |
 
 - The phone has the blue bar at the top, 56px, with the title of the screen. It stays there while scrolling. The bottom bar is paper with a line above, 56px, and only the icon of the current place has a small pill behind it.
-- The gesture line, the camera and round corners belong to the phone. Bars reach into those places with their colour only, and nothing to read or press is there. Browsers move the line in and out while scrolling, so the bottom bar keeps its room from the start.
+- The gesture line and the camera belong to the phone. Bars reach there only with their colour, never with something to read or press.
 - List rows are 46px on the web and 66px on the phone. Tiles are at least 170px wide, and as many fit in a row as there is room for.
 - Everything you can press is at least 44px on the web and 48dp on Android.
 - Quick access is only on the start page: one row, four things at most, and it folds away.
@@ -164,7 +169,7 @@ Whoever needs large letters gets them: every screen also works with letters twic
 
 ## Elevation & Depth
 
-Flat. Depth comes from paper, panel and the blue side bar. Only two things float: the add button on the phone (`0 8px 18px rgb(6 14 34 / 0.3)`), and menus and dialogs with the same shadow.
+Flat. Depth comes from paper, panel and the blue sidebar. Only two things float: the add button on the phone (`0 8px 18px rgb(6 14 34 / 0.3)`), and menus and dialogs with the same shadow.
 
 ## Shapes
 
@@ -178,8 +183,8 @@ One switch, top right above the files, with both icons visible and the current o
 - **Tiles:** folders as small equal cards, then files with a large picture. A file without a picture shows its icon.
 - The choice counts for every folder and is remembered on that device. The scroll position and the selection stay.
 
-### Slim or wide side bar
-The button is first in the top bar, always in the same spot next to the side bar.
+### Slim or wide sidebar
+The button is first in the top bar, always in the same spot next to the sidebar.
 - **Slim** (104px): icon above a short word. **Wide** (240px): icon, full name, storage used and account name.
 - The list gets narrower, and no button jumps to another place. Remembered on that device.
 
@@ -190,23 +195,24 @@ One row of small tiles that fills from the reading start, with a sentence above 
 Shown in the row as icon plus words: uploading with percent, checking for viruses, shared with a count, public, not uploaded, virus found. "Not uploaded" always offers trying again.
 
 ### Buttons
-One filled blue button per screen. The rest are quiet (soft blue). Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
+Filled blue for the main one, soft blue for others, only words in the lines of a list. Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
+
+### Settings
+What belongs together stands on one panel with a title above. Every line: icon, name, how it is now, and one button that says what happens. What belongs to the line above has no icon. A list that can grow ends with the button for one more. What the server fixes with environment variables is shown without a button, and says so. Lists that are the page itself, such as files and people, stand on paper without a panel.
 
 ### Focus
-A 3px ring in `accent`, 2px away from the control. On the blue side bar the ring is white, and dark blue on its white current place.
+A 3px ring in `accent`, 2px away from the control. On the blue sidebar the ring is white, and dark blue on its white current place.
 
 ### Empty, loading, offline
 - **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
-- **Loading:** first, avoid it. All places load quietly once the app is open, a link loads its screen as soon as a finger or the mouse reaches it, and what was seen in the last hour stays. What is still missing shows as bones.
-- **Bones:** the real frame, titles and buttons are there from the start, and only the unknown parts are bones, in the real row height, so nothing jumps when the content comes. They keep their place at once and become visible after 100 ms, so a quick answer does not flicker. The first moment of the app has bones too, never an empty page. Bones on the screen never blink, and they take the room their part needed the last time.
-- **Every new screen brings its bones with it, and is measured.** Without that it is not finished. `web/tests/feel.test.ts` looks at every single frame for blinks and jumps, and `./check speed` says how long a slow phone waits. Going from place to place takes less than 100 ms.
+- **Loading:** the real frame, titles and buttons are there from the start, only the unknown parts are skeletons, as tall as they were the last time. They become visible after 100 ms, so a quick answer does not flicker. Every new screen brings its skeleton with it, and `web/tests/feel.test.ts` looks for blinks and jumps.
 - **Offline:** what is saved on the phone stays usable, and one line at the top says so.
 
 ### Motion
-150 to 200 ms, easing out, and only when something changes: the side bar width, the view switch, a new row. A finished upload tile fades in. Only waiting moves by itself: bones and working buttons breathe, 900 ms to and fro. With "reduce motion" on, everything switches at once.
+150 to 200 ms, easing out, and only when something changes: the sidebar width, the view switch, a new row. A finished upload tile fades in. Only waiting moves by itself: skeletons and working buttons breathe, 900 ms to and fro. With "reduce motion" on, everything switches at once.
 
 ### Android
-Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim side bar.
+Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim sidebar.
 
 ## Do's and Don'ts
 
@@ -217,8 +223,7 @@ Built from Google's own Compose Material 3 parts with these colours and shapes, 
 - **Do** check every screen in light, dark, list, tiles, slim, wide and right-to-left.
 
 ### Don't:
-- **Don't** show a loading circle. Not even a small one, and not in Android's parts either.
 - **Don't** give single folders a colour, a pattern or a large card.
 - **Don't** use star patterns as backgrounds.
 - **Don't** use more than one row of tiles for progress.
-- **Don't** move a button to another place when the side bar changes width.
+- **Don't** move a button to another place when the sidebar changes width.

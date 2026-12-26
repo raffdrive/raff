@@ -26,12 +26,12 @@ test("with a slow server, screens open at once and show the shape of what comes"
   await page.route("/api/start", hold);
   await page.getByRole("link", { name: "Settings" }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
-  const bones = page.getByRole("status", { name: "Loading" });
-  await expect(bones).toHaveCount(2);
+  const skeleton = page.getByRole("status", { name: "Loading" });
+  await expect(skeleton).toHaveCount(2);
   await checkScreen(page);
   answer();
   await expect(page.getByText("This device ·")).toBeVisible();
-  await expect(bones).toHaveCount(0);
+  await expect(skeleton).toHaveCount(0);
 });
 
 test("all places are loaded before somebody goes there", async ({ page }) => {
@@ -89,12 +89,12 @@ test("the side bar switch is remembered, and does not move away", async ({ page,
   await page.goto("/");
   const bar = page.getByRole("navigation");
   await expect(bar).toHaveCSS("width", "104px");
-  await page.getByRole("button", { name: "Make the side bar wide" }).click();
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(bar).toHaveCSS("width", "240px");
 
   await page.goto("/settings");
   await expect(bar).toHaveCSS("width", "240px");
-  const button = page.getByRole("button", { name: "Make the side bar slim" });
+  const button = page.getByRole("button", { name: "Collapse sidebar" });
   const next = { bar: await bar.boundingBox(), button: await button.boundingBox() };
   expect(next.button!.x - next.bar!.width).toBe(32);
 });

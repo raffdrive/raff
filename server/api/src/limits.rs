@@ -25,7 +25,7 @@ struct Inner {
     /// One account from anywhere: 100 tries, then one every 10 seconds. Higher than the first, so a
     /// stranger cannot easily lock somebody out.
     anywhere: DefaultKeyedRateLimiter<u64>,
-    /// The 6-digit code of one person: 10 tries, then one every 5 minutes. Only whoever knows the
+    /// The authenticator code of one person: 10 tries, then one every 5 minutes. Only whoever knows the
     /// password gets here, so this can be strict.
     codes: DefaultKeyedRateLimiter<u64>,
 }
@@ -68,7 +68,7 @@ impl Limits {
         self.0.visits.check_key(&ip).map_err(|_| too_many())
     }
 
-    /// Ask before every 6-digit code.
+    /// Ask before every authenticator code.
     pub fn one_more_code(&self, person: Uuid) -> ApiResult<()> {
         let person = self.0.hasher.hash_one(person);
         self.0.codes.check_key(&person).map_err(|_| too_many())
@@ -85,7 +85,7 @@ impl Limits {
 }
 
 fn too_many() -> ApiError {
-    ApiError::new(StatusCode::TOO_MANY_REQUESTS, "Too many tries. Please wait a few minutes.")
+    ApiError::new(StatusCode::TOO_MANY_REQUESTS, "Too many attempts. Please wait a few minutes.")
 }
 
 /// With IPv6 one connection often has 256 networks, and a free tunnel 65536. They count as one.

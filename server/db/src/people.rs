@@ -42,7 +42,7 @@ pub struct Change {
 pub struct Login {
     pub person: Uuid,
     pub password_hash: Option<String>,
-    /// They type a 6-digit code after the password.
+    /// They type an authenticator code after the password.
     pub has_codes: bool,
 }
 

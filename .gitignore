@@ -8,3 +8,4 @@ web/src/lib/paraglide/
 web/src/lib/api/
 web/project.inlang/cache/
 web/test-results/
+/AGENTS.local.md

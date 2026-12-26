@@ -130,7 +130,7 @@
       "HalfWay": {
         "properties": {
           "needsCode": {
-            "description": "Not logged in yet: a 6-digit code has to follow.",
+            "description": "Not logged in yet: an authenticator code has to follow.",
             "type": "boolean"
           }
         },
@@ -628,7 +628,7 @@
       "Ways": {
         "properties": {
           "hasCodes": {
-            "description": "They type a 6-digit code after the password.",
+            "description": "They type an authenticator code after the password.",
             "type": "boolean"
           },
           "hasPassword": {

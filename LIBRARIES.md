@@ -24,7 +24,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `webauthn-rs` | Passkeys: finger, face or security key | Never write this yourself; made by Kanidm |
 | `webauthn-rs-proto` | The words of `webauthn-rs`, to change one wish of ours | Same project |
 | `webauthn-authenticator-rs` | Only in tests: plays a finger | Same project |
-| `totp-rs` | The 6-digit codes from an app | Small, but never write this yourself |
+| `totp-rs` | Checks the codes of an authenticator app | Small, but never write this yourself |
 | `chacha20poly1305` | Locks the secrets in the database | Never write this yourself |
 | `governor` | Slows down whoever tries many passwords | Exact and with little memory |
 | `base64` | Keys as text | Tiny, already inside |
@@ -48,7 +48,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `oxfmt` | One style of writing | Same project as oxlint |
 | `@tanstack/svelte-query` | Asks the server, remembers answers, tries again | The hard parts of loading data |
 | `orval` | Makes the code that talks to our API from its description | No types written twice |
-| `uqr` | Draws the QR code for 6-digit codes | The rules of QR codes; without any library of its own |
+| `uqr` | Draws the QR code for an authenticator app | The rules of QR codes; without any library of its own |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
 | `@tailwindcss/vite` | Lets Vite read it | Part of Tailwind |
 | `@inlang/paraglide-js` | Texts in several languages | A missing text does not build |

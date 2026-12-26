@@ -6,7 +6,7 @@ It is being built and cannot store files yet. What works: accounts, logging in w
 
 - [PRODUCT.md](PRODUCT.md): who it is for
 - [DESIGN.md](DESIGN.md): how it looks
-- [CLAUDE.md](CLAUDE.md): the rules for the code, and which folder holds what
+- [AGENTS.md](AGENTS.md): what counts, the rules for the code, and which folder holds what
 
 ## Start
 

@@ -346,9 +346,9 @@ async fn disconnect(
     if let Some(name) = sso::disconnect(&mut *tx, id, person).await? {
         if !people::can_log_in(&mut *tx, &[person]).await? {
             return Err(ApiError::conflict(if sso::is_only(&mut *tx).await? {
-                "This is your only way in."
+                "This is your only login method."
             } else {
-                "This is your only way in. Please choose a password first."
+                "This is your only login method. Set a password first."
             }));
         }
         let detail = json!({ "sso": name });

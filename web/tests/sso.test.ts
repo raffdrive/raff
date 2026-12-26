@@ -16,10 +16,10 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await page.getByRole("button", { name: "Add an SSO" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Dex");
-  await dialog.getByLabel("Address of the SSO").fill("http://dex:5556");
+  await dialog.getByLabel("Issuer URL").fill("http://dex:5556");
   await dialog.getByLabel("Client ID").fill("raff");
   await dialog.getByLabel("Client secret").fill("secret");
-  await dialog.getByLabel("Let everybody in").check();
+  await dialog.getByLabel("Create accounts automatically").check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("http://dex:5556")).toBeVisible();
   await checkScreen(page);
@@ -36,7 +36,7 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
 
   // It is her only way in, so it has to stay.
   await nora.getByRole("button", { name: "Disconnect" }).click();
-  await expectTrouble(nora, "This is your only way in");
+  await expectTrouble(nora, "This is your only login method");
 
   // Proving again who she is, also with the SSO.
   const question = { status: 428, json: { message: "Please prove again who you are." } };
@@ -48,7 +48,7 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await nora.getByRole("button", { name: "Add a passkey" }).click();
   await nora.getByRole("dialog").getByRole("button", { name: "Continue with Dex" }).click();
   await atTheSso(nora);
-  await expect(nora.getByText("Now you can go on")).toBeVisible();
+  await expect(nora.getByText("Press the button again to finish")).toBeVisible();
   await nora.getByRole("button", { name: "Add a passkey" }).click();
   await expect(nora.getByRole("button", { name: /^Remove: Passkey/ })).toBeVisible();
   await nora.getByRole("button", { name: "Disconnect" }).click();

@@ -82,7 +82,7 @@ export async function newPerson(browser: Browser, { isAdmin = false } = {}) {
   return { page, email };
 }
 
-/** What an app for 6-digit codes shows. Written after RFC 6238. `later` counts half minutes. */
+/** What an authenticator app shows. Written after RFC 6238. `later` counts half minutes. */
 export function codeOf(secret: string, later = 0) {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
   const bits = [...secret].map((letter) => letters.indexOf(letter).toString(2).padStart(5, "0"));

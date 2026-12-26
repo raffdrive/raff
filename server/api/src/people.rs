@@ -77,7 +77,7 @@ async fn invite_again(
     me.must_be_confirmed()?;
     let mut tx = db.begin().await?;
     if !people::lock(&mut *tx, person).await? {
-        return Err(ApiError::not_found("This person does not exist, or is switched off."));
+        return Err(ApiError::not_found("This person does not exist, or is disabled."));
     }
     let detail = json!({ "person": person });
     actions::add(&mut *tx, me.who(), actions::What::PersonInvited, detail).await?;
@@ -108,7 +108,7 @@ pub async fn link_for(db: &Db, email: &str) -> ApiResult<String> {
 }
 
 fn taken() -> ApiError {
-    ApiError::conflict("Somebody has this email already.")
+    ApiError::conflict("There is already an account with this email.")
 }
 
 /// Changes somebody, makes them an admin, or switches them off or on.
@@ -160,7 +160,7 @@ struct Invited {
 }
 
 fn no_link() -> ApiError {
-    ApiError::not_found("This link was used already, or it is too old. Ask for a new one.")
+    ApiError::not_found("This link was already used, or it is too old. Ask for a new one.")
 }
 
 /// Who is this link for?

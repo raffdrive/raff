@@ -5,7 +5,7 @@
   import { accept, createInvited } from "#lib/api/index.ts";
   import { Refused } from "#lib/ask.ts";
   import { m } from "#lib/paraglide/messages.js";
-  import Bones from "#lib/ui/Bones.svelte";
+  import Skeleton from "#lib/ui/Skeleton.svelte";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";
@@ -73,7 +73,7 @@
     <Button onclick={find}>{m.try_again()}</Button>
   {/if}
 {:else}
-  <Bones>
+  <Skeleton>
     <span class="bone h-7 w-3/5"></span>
     <span class="bone mt-4 h-3 w-full"></span>
     {#each { length: 2 }}
@@ -81,5 +81,5 @@
       <span class="bone mt-2.5 h-11.5 rounded-control"></span>
     {/each}
     <span class="bone mt-7 h-11.5 rounded-control"></span>
-  </Bones>
+  </Skeleton>
 {/if}

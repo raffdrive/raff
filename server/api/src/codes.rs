@@ -1,4 +1,4 @@
-//! 6-digit codes after the password, for whoever wants that.
+//! An authenticator app after the password, for whoever wants that.
 
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
@@ -61,7 +61,7 @@ async fn turn_codes_on(
     me.must_be_confirmed()?;
     let step = code::check(&secret, &key::typed(&code), now());
     let step = step.ok_or_else(|| {
-        ApiError::bad_request("This is not the code from your authenticator app.")
+        ApiError::bad_request("This code is wrong. Use the newest one from your app.")
     })?;
     let person = me.session.person;
     let locked = vault.lock(&place(person), &secret);

@@ -2,7 +2,7 @@
   import type { CreateQueryResult } from "@tanstack/svelte-query";
   import type { Snippet } from "svelte";
   import { m } from "#lib/paraglide/messages.js";
-  import Bones from "./Bones.svelte";
+  import Skeleton from "./Skeleton.svelte";
   import Button from "./Button.svelte";
   import Trouble from "./Trouble.svelte";
 
@@ -23,7 +23,7 @@
     children: Snippet<[T]>;
   } = $props();
 
-  // The bones take the room it needed the last time, so nothing below them jumps when it comes.
+  // The skeleton takes the room it needed the last time, so nothing below it jumps when it comes.
   // svelte-ignore state_referenced_locally (its name never changes)
   const memory = `height ${name}`;
   const before = Number(localStorage.getItem(memory));
@@ -43,6 +43,6 @@
   </div>
 {:else}
   <div class="overflow-clip" style:height={before ? `${before}px` : undefined}>
-    <Bones rows={before ? Math.min(Math.round(before / 67), 12) : rows} children={shape} />
+    <Skeleton rows={before ? Math.min(Math.round(before / 67), 12) : rows} children={shape} />
   </div>
 {/if}
