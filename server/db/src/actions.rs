@@ -7,6 +7,8 @@ use sqlx::{PgExecutor, Result, query, query_as};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
+use crate::files::Node;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum What {
@@ -32,6 +34,9 @@ pub enum What {
     OnlySsoOn,
     OnlySsoOff,
     AddressChanged,
+    FolderAdded,
+    Moved,
+    Renamed,
 }
 
 /// Who did it, and from where.
@@ -60,6 +65,30 @@ pub async fn add(db: impl PgExecutor<'_>, who: Who, what: What, detail: Value) -
         who.session,
         who.ip.map(|ip| ip.to_string()),
         what as _,
+        detail
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// Adds one line about a file or folder.
+pub async fn add_about(
+    db: impl PgExecutor<'_>,
+    who: Who,
+    what: What,
+    node: &Node,
+    detail: Value,
+) -> Result<()> {
+    query!(
+        "insert into actions (person_id, session_id, ip, action, drive_id, node_id, detail)
+         values ($1, $2, $3::text::inet, $4, $5, $6, $7)",
+        who.person,
+        who.session,
+        who.ip.map(|ip| ip.to_string()),
+        what as _,
+        node.drive,
+        node.id,
         detail
     )
     .execute(db)

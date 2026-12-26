@@ -4,5 +4,6 @@ pub mod code;
 pub mod device;
 pub mod disk;
 pub mod key;
+pub mod name;
 pub mod password;
 pub mod vault;

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update nodes set parent_id = $2, name = $3 where id = $1 and trashed_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e8a799a947435257902088778e578547b3c34c44d112e9032a37fe504b966914"
+}

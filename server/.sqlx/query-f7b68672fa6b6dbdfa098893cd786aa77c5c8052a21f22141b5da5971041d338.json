@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive down as (\n             select $1::uuid as id, 0::bigint as level\n             union all\n             select n.id, level + 1 from down join nodes n on n.parent_id = down.id\n             where n.kind = 'folder' and level < 100\n           )\n           select max(level) as \"height!\" from down",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "height!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f7b68672fa6b6dbdfa098893cd786aa77c5c8052a21f22141b5da5971041d338"
+}

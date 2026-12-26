@@ -99,6 +99,10 @@ impl Browser {
         browser
     }
 
+    pub fn raff(&self) -> Router {
+        self.raff.clone()
+    }
+
     pub async fn get(&mut self, path: &str) -> (StatusCode, Value) {
         self.send("GET", path, Value::Null).await
     }

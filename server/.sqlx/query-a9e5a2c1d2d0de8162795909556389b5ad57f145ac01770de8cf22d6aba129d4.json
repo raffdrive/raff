@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id, n.name from path_up($2) up join nodes n on n.id = up.id\n         where access_of($1, n.id) is not null\n         order by up.depth desc",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a9e5a2c1d2d0de8162795909556389b5ad57f145ac01770de8cf22d6aba129d4"
+}

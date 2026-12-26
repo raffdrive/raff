@@ -1,0 +1,80 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with mine as (\n             select node_id, level from access where person_id = $1\n             union all\n             select a.node_id, a.level from group_members m join access a using (group_id)\n             where m.person_id = $1\n           )\n           select d.id, n.id as folder, d.name, d.person_id is not null as \"is_mine!\",\n             max(mine.level) as \"level!\",\n             (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = d.id)\n               as \"used_bytes!\",\n             coalesce(d.limit_bytes, (select (value #>> '{}')::bigint from settings\n               where name = 'drive_limit')) as limit_bytes\n           from mine\n           join nodes n on n.id = mine.node_id and n.parent_id is null and n.trashed_at is null\n           join drives d on d.id = n.drive_id and (d.person_id is null or d.person_id = $1)\n           group by d.id, n.id\n           order by d.person_id is null, d.name collate by_name, d.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "drives",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "folder",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "drives",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "is_mine!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "level!",
+        "type_info": "Int2",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "used_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "limit_bytes",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "af96bc332873ef64b2cfe99ae966906d5f0374c5dba39656ded93dd7357f6e09"
+}

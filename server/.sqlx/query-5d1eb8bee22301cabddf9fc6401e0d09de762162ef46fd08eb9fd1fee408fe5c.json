@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with drive as (\n           insert into drives (person_id) values ($1) on conflict do nothing returning id\n         ), top as (\n           insert into nodes (drive_id, kind, name) select id, 'folder', '' from drive returning id\n         )\n         insert into access (node_id, person_id, level) select id, $1, 40 from top",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5d1eb8bee22301cabddf9fc6401e0d09de762162ef46fd08eb9fd1fee408fe5c"
+}

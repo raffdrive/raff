@@ -20,6 +20,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `sha2` | Fingerprints of keys | Never write this yourself |
 | `tar` | The headers inside a tar file | Every tar program must be able to read them |
 | `rustix` | How much room is left on the disk | Rust itself cannot say it, and asking the system needs unsafe code |
+| `icu_normalizer` | One way to write "é" in a file name | The rules of Unicode, from its own makers; already inside |
 | `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
 | `openidconnect` | Logging in with any SSO | Checking the answers of an SSO is easy to get wrong |
 | `reqwest` | Asks the SSO; trusts the certificates of the system | openidconnect is built on it |

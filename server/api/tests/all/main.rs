@@ -7,6 +7,7 @@ mod description;
 mod devices;
 mod doors;
 mod fake_sso;
+mod folders;
 mod login;
 mod only_sso;
 mod passkeys;

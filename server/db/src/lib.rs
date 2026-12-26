@@ -9,8 +9,12 @@ pub use sqlx::{Error, PgConnection, PgExecutor, PgPool as Db};
 /// Several changes that happen together or not at all.
 pub type Tx = sqlx::Transaction<'static, sqlx::Postgres>;
 
+pub mod access;
 pub mod actions;
+pub mod changes;
 pub mod codes;
+pub mod drives;
+pub mod files;
 pub mod invitations;
 pub mod login_steps;
 pub mod passkeys;

@@ -16,6 +16,7 @@ mod admin;
 mod codes;
 pub mod device;
 pub mod env;
+mod files;
 mod limits;
 pub mod login;
 pub mod oidc;

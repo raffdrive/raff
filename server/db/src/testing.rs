@@ -31,3 +31,16 @@ pub async fn ready() -> Db {
 pub async fn run(db: &Db, sql: &'static str) {
     sqlx::query(sql).execute(db).await.unwrap();
 }
+
+pub async fn run_with(db: &Db, sql: &'static str, id: Uuid, text: &str, number: i16) {
+    sqlx::query(sql).bind(id).bind(text).bind(number).execute(db).await.unwrap();
+}
+
+pub async fn count(db: &Db, sql: &'static str) -> i64 {
+    sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
+}
+
+pub async fn id_of(db: &Db, person: &str) -> Uuid {
+    let id = sqlx::query_scalar("select id from people where name = $1").bind(person);
+    id.fetch_one(db).await.unwrap()
+}
