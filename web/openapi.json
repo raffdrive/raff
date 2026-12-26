@@ -955,7 +955,7 @@
         "description": "What became of one file.",
         "properties": {
           "id": {
-            "description": "It is saved, and this is its ID.",
+            "description": "It is saved, and this is its ID. Nothing if there is a problem, or if it was skipped because\nanother file has its name.",
             "format": "uuid",
             "type": [
               "string",
@@ -1069,7 +1069,7 @@
             "type": "integer"
           },
           "file": {
-            "description": "The file it became. Only then it is saved.",
+            "description": "The file it became. Only then it is saved. If all bytes are here and this is still empty, it\nwas skipped, because another file has its name.",
             "format": "uuid",
             "type": [
               "string",
@@ -5333,7 +5333,7 @@
           "204": {
             "headers": {
               "Raff-File": {
-                "description": "The file it became, if all are here",
+                "description": "The file it became, if all are here and it was not skipped",
                 "schema": {
                   "type": "string"
                 }

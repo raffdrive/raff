@@ -133,7 +133,7 @@ pub async fn room(db: impl PgExecutor<'_>, drive: Uuid) -> Result<Option<i64>> {
                where name = 'drive_limit'))
              - (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = d.id)
              - (select coalesce(sum(bytes_total), 0)::bigint from uploads u
-                where u.drive_id = d.id and node_id is null)
+                where u.drive_id = d.id and stored_file_id is not null)
            from drives d where d.id = $1"#,
         drive
     )

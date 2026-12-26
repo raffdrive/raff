@@ -36,7 +36,7 @@ impl Browser {
         self.upload_as("newVersion", folder, files).await
     }
 
-    async fn upload_as(&mut self, how: &str, folder: &str, files: &[(&str, &str)]) -> Value {
+    pub async fn upload_as(&mut self, how: &str, folder: &str, files: &[(&str, &str)]) -> Value {
         let list = files.iter().map(|(path, _)| json!({ "path": path, "ifExists": how }));
         let bytes: Vec<_> = files.iter().map(|(_, bytes)| *bytes).collect();
         let (status, saved) = self.bundle(folder, form(&list.collect(), &bytes)).await;
@@ -127,7 +127,9 @@ async fn the_name_is_there_already() {
     assert_eq!(names(&both), ["a (2).txt", "a (3).txt", "new.txt", "new (2).txt"]);
 
     let skipped = ida.upload_as("skip", &top, &[("a.txt", "three"), ("c.txt", "three")]).await;
-    assert_eq!((&skipped[0]["id"], problems(&skipped)), (&first[0]["id"], vec![]));
+    assert_eq!((&skipped[0]["id"], problems(&skipped)), (&Value::Null, vec![]), "not saved");
+    let same = ida.upload_as("skip", &top, &[("a.txt", "two")]).await;
+    assert_eq!(same[0]["id"], first[0]["id"], "these bytes are there");
     assert_eq!(
         ida.names(&top).await,
         ["a (2).txt", "a (3).txt", "a.txt", "b.txt", "c.txt", "new (2).txt", "new.txt"]

@@ -33,7 +33,8 @@ pub struct New {
 /// What became of one file.
 #[derive(Debug, Clone, Default, Serialize, ToSchema)]
 pub struct Outcome {
-    /// It is saved, and this is its ID.
+    /// It is saved, and this is its ID. Nothing if there is a problem, or if it was skipped because
+    /// another file has its name.
     pub id: Option<Uuid>,
     /// The name it has now.
     pub name: String,
@@ -178,14 +179,15 @@ impl Step<'_> {
                     outcome.problem = Some("There is a folder with this name.".into());
                     continue;
                 }
-                Some(there) => {
+                Some(there) if there.hash.as_deref() == Some(&file.content.hash) => {
                     outcome.id = Some(there.id);
-                    let is_same = there.hash.as_deref() == Some(&file.content.hash);
-                    if file.if_exists == IfExists::Skip || is_same {
-                        continue;
+                    if there.is_damaged {
+                        contents.insert(file.content.hash, &file.content); // now it is good again
                     }
-                    (&mut newer, there.id)
+                    continue;
                 }
+                Some(_) if file.if_exists == IfExists::Skip => continue,
+                Some(there) => (&mut newer, there.id),
                 None => (&mut new, Uuid::now_v7()),
             };
             names.insert((folder, outcome.name.clone()));
@@ -289,7 +291,8 @@ impl Step<'_> {
         Ok(existing.filter_map(|there| Some((place(there.at)?, there))).collect())
     }
 
-    /// Saves the bytes, and fills in for each file which ones it has. Says whether any are new.
+    /// Saves the bytes, and fills in for each file which ones it has. Says whether any of them are in
+    /// the new file on the disk.
     async fn contents(
         &mut self,
         contents: &BTreeMap<[u8; 32], &Content>,
@@ -304,9 +307,9 @@ impl Step<'_> {
         let drive = self.folder.drive;
         let saved =
             saving::add_contents(&mut *self.tx, drive, self.arrived.on_disk.id, &columns).await?;
-        let new: Vec<_> = saved.iter().filter(|content| content.is_new).collect();
-        if !new.is_empty() {
-            let bytes = new.iter().map(|content| content.bytes).sum();
+        let new = saved.iter().filter(|content| content.is_new);
+        let bytes = new.map(|content| content.bytes).sum();
+        if bytes > 0 {
             saving::use_space(&mut *self.tx, drive, bytes).await?;
         }
         let ids: HashMap<_, _> =
@@ -315,7 +318,7 @@ impl Step<'_> {
             files.contents =
                 files.hashes.iter().filter_map(|hash| ids.get(hash.as_slice()).copied()).collect();
         }
-        Ok(!new.is_empty())
+        Ok(saved.iter().any(|content| content.is_here))
     }
 }
 

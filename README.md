@@ -116,7 +116,7 @@ docker compose exec raff raff check   # reads every file again
 
 It also names files that came after the backup. You can delete them, nobody can open them any more.
 
-`raff check` can also run at any other time. By itself, Raff reads every file again once a month, and writes into its log if one is damaged. Such a file comes back from a backup: copy it to where it was.
+`raff check` can also run at any other time. By itself, Raff reads every file again once a month, and writes into its log if one is damaged. Such a file comes back from a backup: copy it to where it was. Uploading the same file again works too.
 
 ## Take everything out
 

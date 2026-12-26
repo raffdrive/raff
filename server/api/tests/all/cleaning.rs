@@ -4,6 +4,7 @@ use std::convert::Infallible;
 use std::path::{Path, PathBuf};
 
 use axkit::axum::body::Body;
+use axkit::axum::http::StatusCode;
 use raff_api::cleaning::Cleaner;
 use raff_db::{Db, testing};
 use futures_util::stream;
@@ -155,6 +156,11 @@ async fn what_never_became_a_file() {
     clean(&db).await;
     assert_eq!(on_disk(&paths).await, 1, "the upload can still go on");
     assert_eq!(ida.go_on(&upload, 4, "a").await.unwrap().0, 5);
+    let empty = ida.begin(&top, &[("path", "nothing came")], 10).await;
+    testing::run(&db, "update uploads set used_at = now() - interval '25 hours'").await;
+    clean(&db).await;
+    assert_eq!(ida.is_here(&empty).await, Err(StatusCode::NOT_FOUND), "it only takes room");
+    assert_eq!(ida.is_here(&upload).await, Ok(5));
     later(&db).await;
     clean(&db).await;
     assert_eq!((count(&db, STORED).await, on_disk(&paths).await), (0, 0));
@@ -249,7 +255,7 @@ async fn a_damaged_one_does_not_stop_the_others() {
     assert!(cleaner(&db).all().await);
     let used = "select count(*) from stored_files where removed_at is null";
     assert_eq!(count(&db, used).await, 53, "two new ones, 50 that wait for more, and this one");
-    let damaged = "select count(*) from stored_files where is_damaged";
+    let damaged = "select count(*) from contents where is_damaged";
     assert_eq!(count(&db, damaged).await, 1);
     // Somebody copies it back from the backup.
     std::fs::write(on_this_computer(&path), bytes).unwrap();
@@ -273,13 +279,40 @@ async fn damaged_bytes_never_replace_anything() {
     testing::run(&db, "update nodes set trashed_at = trashed_at - interval '31 days'").await;
     testing::run(&db, "update stored_files set bytes = bytes * 10").await;
     assert!(cleaner(&db).all().await);
-    let old = "select count(*) from stored_files where is_damaged and removed_at is null";
+    let old = "select count(*) from contents c join stored_files s on s.id = stored_file_id
+        where is_damaged and removed_at is null";
     assert_eq!(count(&db, old).await, 1, "it is still needed for what is damaged");
     assert_eq!(ida.download(id(&saved[1])).await, "good");
     let stored = count(&db, STORED).await;
     assert!(cleaner(&db).all().await);
     assert_eq!(count(&db, STORED).await, stored, "it does not try again and again");
     assert_eq!(cleaner(&db).check_all().await.unwrap(), 1);
+}
+
+/// The disk lost some files, and whoever has them uploads them again.
+#[tokio::test]
+async fn uploading_it_again_repairs_it() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    let files = [("a", "one"), ("b", "two"), ("c", "three"), ("d", "four")];
+    let saved = ida.upload(&top, &files).await;
+    let path = testing::texts(&db, "select path from stored_files").await.remove(0);
+    disk().remove(&path).await.unwrap();
+    assert_eq!(cleaner(&db).check_all().await.unwrap(), 1);
+
+    assert_eq!(ida.upload(&top, &files[..1]).await[0], saved[0]);
+    assert_eq!(ida.upload_as("skip", &top, &files[1..2]).await[0], saved[1]);
+    ida.upload(&top, &[("another name", "three")]).await;
+    assert_eq!(count(&db, REMOVED).await, 0, "one is still missing");
+    let upload = ida.begin(&top, &[("path", "d")], 4).await;
+    ida.go_on(&upload, 0, "four").await.unwrap();
+    for (n, (_, bytes)) in files.iter().enumerate() {
+        assert_eq!(ida.download(id(&saved[n])).await, *bytes);
+    }
+    assert_eq!(count(&db, "select count(*) from versions").await, 5, "nothing is newer");
+    assert_eq!(count(&db, REMOVED).await, 1, "nobody needs the one that is gone");
+    assert_eq!(ida.get("/api/drives").await.1[0]["usedBytes"], 15);
+    all_good(&db).await;
 }
 
 #[tokio::test]

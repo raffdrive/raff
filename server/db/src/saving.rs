@@ -7,7 +7,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::cleaning::count_needed;
+use crate::cleaning::{count_needed, forget_stored};
 
 /// What happens if a file with this name is there already.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema, sqlx::Type)]
@@ -73,6 +73,8 @@ pub struct Existing {
     pub version: Option<Uuid>,
     /// The fingerprint of its newest version.
     pub hash: Option<Vec<u8>>,
+    /// The disk lost the bytes of its newest version.
+    pub is_damaged: bool,
 }
 
 /// What is there already with these names? Until this transaction ends, nobody else changes it.
@@ -84,7 +86,8 @@ pub async fn existing(
     query_as!(
         Existing,
         r#"select asked.at as "at!", n.id, n.kind = 'folder' as "is_folder!",
-             n.version_id as version, c.hash as "hash?"
+             n.version_id as version, c.hash as "hash?",
+             coalesce(c.is_damaged, false) as "is_damaged!"
            from unnest($1::uuid[], $2::text[]) with ordinality asked (folder, name, at)
            join nodes n on n.parent_id = asked.folder and n.name collate "C" = asked.name
              and n.trashed_at is null
@@ -164,30 +167,42 @@ pub struct Saved {
     pub bytes: i64,
     /// The drive did not have it before.
     pub is_new: bool,
+    /// It is in the file that is arriving, and not in another one from before.
+    pub is_here: bool,
+    /// The file on the disk that lost it.
+    lost_by: Option<i64>,
 }
 
-/// What this drive has already is not stored again. Until this transaction ends, nobody deletes any
-/// of them.
+/// What this drive has already is not stored again, only what the disk lost. Until this transaction
+/// ends, nobody deletes any of them.
 pub async fn add_contents(
-    db: impl PgExecutor<'_>,
+    db: &mut PgConnection,
     drive: Uuid,
     arriving: i64,
     contents: &Contents,
 ) -> Result<Vec<Saved>> {
-    query_as!(
+    let saved = query_as!(
         Saved,
-        r#"insert into contents (drive_id, stored_file_id, hash, bytes, position)
+        r#"insert into contents as c (drive_id, stored_file_id, hash, bytes, position)
            select $1, $2, * from unnest($3::bytea[], $4::bigint[], $5::bigint[])
-           on conflict (drive_id, hash) do update set hash = excluded.hash
-           returning id, hash, bytes, stored_file_id = $2 as "is_new!""#,
+           on conflict (drive_id, hash) do update set is_damaged = false,
+             stored_file_id = case when c.is_damaged then $2 else c.stored_file_id end,
+             position = case when c.is_damaged then excluded.position else c.position end
+           returning c.id, c.hash, c.bytes, old.id is null as "is_new!",
+             c.stored_file_id = $2 as "is_here!",
+             case when old.is_damaged then old.stored_file_id end as lost_by"#,
         drive,
         arriving,
         &contents.hashes,
         &contents.bytes,
         &contents.positions
-    )
-    .fetch_all(db)
-    .await
+    );
+    let saved = saved.fetch_all(&mut *db).await?;
+    let lost_by: Vec<_> = saved.iter().filter_map(|content| content.lost_by).collect();
+    if !lost_by.is_empty() {
+        forget_stored(db, &lost_by).await?;
+    }
+    Ok(saved)
 }
 
 /// Counts used space, in one of 16 places, so that uploads at the same time rarely wait for each

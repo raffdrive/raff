@@ -4,6 +4,7 @@ use sqlx::{PgConnection, PgExecutor, Result, query, query_as};
 use uuid::Uuid;
 
 use crate::changes::{self, Kind};
+use crate::cleaning::OnDisk;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
@@ -13,26 +14,17 @@ pub enum Scan {
     NotScannable,
 }
 
-#[derive(Debug)]
-pub struct Unscanned {
-    pub id: i64,
-    pub path: String,
-    pub position: i64,
-    pub bytes: i64,
-}
-
-/// The newest first: somebody is waiting for them right now. After the scanner was switched on, all
-/// the others come after that. `before` is the last one of the part before.
-pub async fn next(db: impl PgExecutor<'_>, before: i64, most: i64) -> Result<Vec<Unscanned>> {
+/// The newest ones: somebody is waiting for them right now. After the scanner was switched on, all
+/// the others come after that.
+pub async fn next(db: impl PgExecutor<'_>, most: i64) -> Result<Vec<OnDisk>> {
     query_as!(
-        Unscanned,
-        "select c.id, s.path, c.position, c.bytes
+        OnDisk,
+        "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
          from contents c join stored_files s on s.id = c.stored_file_id
          where c.id = any(array(
-           select id from contents where scan is null and id < $1 order by id desc limit $2
+           select id from contents where scan is null and not is_damaged order by id desc limit $1
          ))
          order by c.id desc",
-        before,
         most
     )
     .fetch_all(db)

@@ -4,7 +4,7 @@
 use sqlx::{PgConnection, Result, query, query_scalar};
 use uuid::Uuid;
 
-use crate::cleaning::forget_contents;
+use crate::cleaning::{forget_contents, forget_stored};
 use crate::saving::use_space;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -76,18 +76,23 @@ async fn move_contents(db: &mut PgConnection, files: &[Uuid], from: Uuid, to: Uu
     )
     .execute(&mut *db)
     .await?;
-    let new = query_scalar!(
-        "insert into contents
-           (drive_id, hash, bytes, stored_file_id, position, scan, scanned_at)
-         select $2, hash, bytes, stored_file_id, position, scan, scanned_at
-         from contents where id = any($1)
-         on conflict (drive_id, hash) do nothing
-         returning bytes",
+    // If the other drive has the same bytes already, those stay. Only not if the disk lost them.
+    let new = query!(
+        r#"insert into contents as c
+             (drive_id, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at)
+           select $2, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at
+           from contents where id = any($1)
+           on conflict (drive_id, hash) do update set is_damaged = false,
+             stored_file_id = excluded.stored_file_id, position = excluded.position
+             where c.is_damaged and not excluded.is_damaged
+           returning c.bytes, old.stored_file_id as "lost_by?""#,
         &old,
         to
     );
-    let new: i64 = new.fetch_all(&mut *db).await?.iter().sum();
-    use_space(&mut *db, to, new).await?;
+    let new = new.fetch_all(&mut *db).await?;
+    let bytes = new.iter().filter(|new| new.lost_by.is_none()).map(|new| new.bytes).sum();
+    use_space(&mut *db, to, bytes).await?;
+    let lost_by: Vec<_> = new.iter().filter_map(|new| new.lost_by).collect();
     query!(
         "update versions v set content_id = new.id
          from contents old join contents new on new.drive_id = $3 and new.hash = old.hash
@@ -98,5 +103,6 @@ async fn move_contents(db: &mut PgConnection, files: &[Uuid], from: Uuid, to: Uu
     )
     .execute(&mut *db)
     .await?;
-    forget_contents(db, old).await
+    forget_contents(&mut *db, old).await?;
+    forget_stored(db, &lost_by).await
 }

@@ -49,15 +49,13 @@ create table stored_files (
   saved_at   timestamptz,                           -- empty while it is still arriving
   removed_at timestamptz,                           -- nobody needs it any more. It leaves the disk a week later
   has_holes  boolean not null default false,        -- much of it is not needed any more, so the rest moves to a new one
-  is_damaged boolean not null default false,        -- the disk lost some of it. Then it is not touched until it is copied back
   checked_at timestamptz not null default now()     -- the last time that all of it was read again
 );
 create index stored_files_arriving on stored_files (created_at) where saved_at is null;
 create index stored_files_removed on stored_files (removed_at) where removed_at is not null;
-create index stored_files_holes on stored_files (id)
-  where has_holes and removed_at is null and not is_damaged;
+create index stored_files_holes on stored_files (id) where has_holes and removed_at is null;
 create index stored_files_small on stored_files (saved_at)
-  where bytes < 1048576 and removed_at is null and not is_damaged; -- many of them become one
+  where bytes < 1048576 and removed_at is null;     -- many of them become one
 create index stored_files_checked on stored_files (checked_at) where removed_at is null;
 
 -- The bytes of a file. The same bytes twice in a drive are stored once.
@@ -68,12 +66,13 @@ create table contents (
   bytes          bigint not null,
   stored_file_id bigint not null references stored_files,
   position       bigint not null default 0,         -- where it starts in the stored file
+  is_damaged     boolean not null default false,    -- the disk lost it. Until it is copied back, or uploaded again
   scan           text,                              -- clean, infected or not_scannable. Empty: no virus scanner has seen it
   scanned_at     timestamptz,
   unique (drive_id, hash)
 );
 create index contents_stored_file on contents (stored_file_id);
-create index contents_unscanned on contents (id) where scan is null;
+create index contents_unscanned on contents (id) where scan is null and not is_damaged;
 
 -- Files and folders. Every drive has one top folder, without a parent and without a name.
 create table nodes (

@@ -174,3 +174,44 @@ async fn without_a_scanner_everything_else_goes_on() {
     let mut leo = Browser::logged_in(&raff, &db, leo).await;
     assert_eq!(leo.open(saved[0]["id"].as_str().unwrap()).await, StatusCode::OK);
 }
+
+/// The scanner was switched on just now, and the drive is full of files that it never saw.
+#[tokio::test]
+async fn new_files_do_not_wait_for_all_the_old_ones() {
+    let scanning = Scanning(Some(Scanner(fake().await.address)));
+    let (mut ida, mut leo, top, db) = both(&scanning).await;
+    let old: Vec<_> = (0..100).map(|n| n.to_string()).collect();
+    let old: Vec<_> = old.iter().map(|n| (n.as_str(), n.as_str())).collect();
+    ida.upload(&top, &old).await;
+    let scanner = tokio::spawn(scanning.clone().run(db.clone(), disk()));
+    let waiting = "select count(*) from contents where scan is null";
+    while testing::count(&db, waiting).await == 100 {
+        sleep(Duration::from_millis(5)).await;
+    }
+    let new = ida.upload(&top, &[("new", "new")]).await;
+    let new = new[0]["id"].as_str().unwrap();
+    while leo.open(new).await != StatusCode::OK {
+        sleep(Duration::from_millis(20)).await;
+    }
+    assert!(testing::count(&db, waiting).await > 50);
+    scanner.abort();
+}
+
+/// That says nothing about a virus. As soon as it is there again, it is scanned.
+#[tokio::test]
+async fn the_disk_lost_a_file_before_the_scan() {
+    let scanning = Scanning(Some(Scanner(fake().await.address)));
+    let (mut ida, mut leo, top, db) = both(&scanning).await;
+    let saved = ida.upload(&top, &[("a", "good")]).await;
+    let path = testing::texts(&db, "select path from stored_files").await.remove(0);
+    disk().remove(&path).await.unwrap();
+    let scanner = tokio::spawn(scanning.clone().run(db.clone(), disk()));
+    let damaged = "select count(*) from contents where is_damaged and scan is null";
+    while testing::count(&db, damaged).await == 0 {
+        sleep(Duration::from_millis(20)).await;
+    }
+    ida.upload(&top, &[("a", "good")]).await;
+    scanned(&db).await;
+    assert_eq!(leo.open(saved[0]["id"].as_str().unwrap()).await, StatusCode::OK);
+    scanner.abort();
+}

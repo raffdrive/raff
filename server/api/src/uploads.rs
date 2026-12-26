@@ -114,7 +114,8 @@ impl<S: Send + Sync> FromRequestParts<S> for Server {
 struct Progress {
     bytes_here: i64,
     bytes_total: i64,
-    /// The file it became. Only then it is saved.
+    /// The file it became. Only then it is saved. If all bytes are here and this is still empty, it
+    /// was skipped, because another file has its name.
     file: Option<Uuid>,
 }
 
@@ -179,7 +180,7 @@ async fn begin(
 
     let mut upload = None;
     if bytes == 0 || headers.get(header::CONTENT_TYPE).is_some_and(|kind| kind == KIND) {
-        upload = Some(server.go_on(me, id, 0, body).await?);
+        upload = Some(server.first(me, id, body).await?);
     }
     let mut headers = answer(upload.as_ref());
     let place = HeaderValue::from_str(&format!("/api/uploads/{id}")).map_err(ApiError::internal)?;
@@ -200,7 +201,7 @@ async fn begin(
     responses(
         (status = 204, headers(
             ("Upload-Offset", description = "So many bytes are saved now"),
-            ("Raff-File", description = "The file it became, if all are here"),
+            ("Raff-File", description = "The file it became, if all are here and it was not skipped"),
         )),
         (status = 409, body = ApiError, description = "Other bytes are needed. Ask how many are here"),
         (status = "4XX", body = ApiError),
@@ -243,14 +244,27 @@ async fn progress(
 async fn cancel(server: Server, me: LoggedIn, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
     let _turn = server.running.take(id, &server.shutdown).await?;
     let upload = uploads::find(&server.db, me.session.person, id).await?.ok_or_else(gone)?;
-    uploads::remove(&server.db, me.session.person, id).await?;
-    if let Some(arriving) = upload.arriving() {
-        forget(&server.db, &server.disk, &arriving).await;
-    }
+    server.remove(&me, &upload).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
 impl Server {
+    /// The bytes that come with the beginning. If that fails, nobody ever hears the address of this
+    /// upload, so nobody can go on with it.
+    async fn first(self, me: LoggedIn, id: Uuid, body: Body) -> ApiResult<Upload> {
+        tokio::spawn(async move {
+            let first = self.receive(&me, id, 0, body).await;
+            if first.is_err()
+                && let Some(upload) = uploads::find(&self.db, me.session.person, id).await?
+            {
+                self.remove(&me, &upload).await?;
+            }
+            first
+        })
+        .await
+        .map_err(ApiError::internal)?
+    }
+
     /// Goes on alone: if the connection breaks, what came until then still has to be saved.
     async fn go_on(self, me: LoggedIn, id: Uuid, offset: i64, body: Body) -> ApiResult<Upload> {
         tokio::spawn(async move { self.receive(&me, id, offset, body).await })
@@ -258,7 +272,7 @@ impl Server {
             .map_err(ApiError::internal)?
     }
 
-    async fn receive(self, me: &LoggedIn, id: Uuid, offset: i64, body: Body) -> ApiResult<Upload> {
+    async fn receive(&self, me: &LoggedIn, id: Uuid, offset: i64, body: Body) -> ApiResult<Upload> {
         let (db, person) = (&self.db, me.session.person);
         let turn = self.running.take(id, &self.shutdown).await?;
         let upload = uploads::find(db, person, id).await?.ok_or_else(gone)?;
@@ -315,6 +329,14 @@ impl Server {
         uploads::find(db, person, id).await?.ok_or_else(gone)
     }
 
+    async fn remove(&self, me: &LoggedIn, upload: &Upload) -> ApiResult<()> {
+        uploads::remove(&self.db, me.session.person, upload.id).await?;
+        if let Some(arriving) = upload.arriving() {
+            forget(&self.db, &self.disk, &arriving).await;
+        }
+        Ok(())
+    }
+
     /// Writes what comes, until it is complete, breaks off, or somebody else goes on with it.
     async fn write(
         &self,
@@ -327,7 +349,7 @@ impl Server {
     ) -> ApiResult<()> {
         let mut body = body.into_data_stream();
         let mut confirmed = writer.bytes();
-        loop {
+        while writer.bytes() < total {
             let piece = tokio::select! {
                 biased; // what is here already is never thrown away
                 piece = body.next() => piece,
@@ -336,7 +358,7 @@ impl Server {
                     return Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, text));
                 }
             };
-            let Some(piece) = piece else { return Ok(()) };
+            let Some(piece) = piece else { break };
             let piece = piece.map_err(|_| ApiError::bad_request("The connection broke."))?;
             if writer.bytes() + piece.len() as u64 > total {
                 return Err(ApiError::bad_request("These are more bytes than it should have."));
@@ -349,6 +371,7 @@ impl Server {
                 must_fit_on(&self.disk, 0)?;
             }
         }
+        Ok(())
     }
 }
 

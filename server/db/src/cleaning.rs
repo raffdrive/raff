@@ -124,7 +124,7 @@ pub(crate) async fn forget_contents(db: &mut PgConnection, contents: Vec<i64>) -
 }
 
 /// Some bytes in these files on the disk are not needed any more. Are any others?
-async fn forget_stored(db: &mut PgConnection, stored: &[i64]) -> Result<()> {
+pub(crate) async fn forget_stored(db: &mut PgConnection, stored: &[i64]) -> Result<()> {
     // One after the other. Otherwise two could each think that the other one still needs it.
     query!("select from stored_files where id = any($1) order by id for update", stored)
         .execute(&mut *db)
@@ -152,12 +152,16 @@ pub(crate) async fn count_needed(db: impl PgExecutor<'_>, stored: &[i64]) -> Res
     .map(drop)
 }
 
-/// Uploads that nobody goes on with.
+/// Uploads that nobody goes on with. One that never got anything can go sooner: the connection broke
+/// before anybody heard its address, or it was skipped, and it still takes room.
 pub async fn old_uploads(db: impl PgExecutor<'_>) -> Result<()> {
-    query!("delete from uploads where used_at < now() - interval '7 days'")
-        .execute(db)
-        .await
-        .map(drop)
+    query!(
+        "delete from uploads where used_at < now() - interval '1 day'
+           and (bytes_here = 0 or used_at < now() - interval '7 days')"
+    )
+    .execute(db)
+    .await
+    .map(drop)
 }
 
 /// The next file that can leave the disk: nobody needed it for a week, or it never became anything.
@@ -187,9 +191,9 @@ pub async fn next_to_remove(
     .await
 }
 
-/// Bytes on the disk that move to another file.
+/// The bytes of a file, and where they are on the disk.
 #[derive(Debug)]
-pub struct Moving {
+pub struct OnDisk {
     pub id: i64,
     pub stored: i64,
     pub path: String,
@@ -198,15 +202,17 @@ pub struct Moving {
     pub position: i64,
 }
 
-/// What is left in a file that is mostly not needed any more.
-pub async fn next_with_holes(db: impl PgExecutor<'_>) -> Result<Vec<Moving>> {
+/// What is left in a file that is mostly not needed any more. What is damaged stays where it is.
+pub async fn next_with_holes(db: impl PgExecutor<'_>) -> Result<Vec<OnDisk>> {
     query_as!(
-        Moving,
+        OnDisk,
         "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
          from contents c join stored_files s on s.id = c.stored_file_id
-         where s.id = (
-           select id from stored_files where has_holes and removed_at is null and not is_damaged
-           limit 1
+         where not c.is_damaged and s.id = (
+           select id from stored_files holes where has_holes and removed_at is null and exists (
+             select from contents c where c.stored_file_id = holes.id and not c.is_damaged
+           )
+           order by id limit 1
          )
          order by c.position"
     )
@@ -215,17 +221,20 @@ pub async fn next_with_holes(db: impl PgExecutor<'_>) -> Result<Vec<Moving>> {
 }
 
 /// Many small files on the disk that are better off as one. Nothing if there are only a few.
-pub async fn next_small(db: impl PgExecutor<'_>) -> Result<Vec<Moving>> {
+pub async fn next_small(db: impl PgExecutor<'_>) -> Result<Vec<OnDisk>> {
     let small = query_as!(
-        Moving,
+        OnDisk,
         "with small as (
-           select id, path from stored_files
-           where bytes < 1048576 and removed_at is null and not is_damaged and saved_at < now() - interval '1 hour'
+           select id, path from stored_files s
+           where bytes < 1048576 and removed_at is null
+             and saved_at < now() - interval '1 hour' and exists (
+               select from contents c where c.stored_file_id = s.id and not c.is_damaged
+             )
            order by saved_at limit 100
          )
          select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
          from small s join contents c on c.stored_file_id = s.id
-         where (select count(*) from small) = 100
+         where (select count(*) from small) = 100 and not c.is_damaged
          order by c.stored_file_id, c.position"
     );
     small.fetch_all(db).await
@@ -261,18 +270,26 @@ pub async fn moved(
     Ok(true)
 }
 
-/// Something in these files on the disk is damaged. They stay as they are until it is good again.
-pub async fn damaged(db: impl PgExecutor<'_>, stored: &[i64]) -> Result<()> {
-    query!("update stored_files set is_damaged = true where id = any($1)", stored)
-        .execute(db)
-        .await
-        .map(drop)
+/// The disk lost these. They stay where they are until somebody copies them back, or uploads the
+/// same again.
+pub async fn damaged(db: impl PgExecutor<'_>, contents: &[&OnDisk]) -> Result<()> {
+    let (ids, stored): (Vec<_>, Vec<_>) = contents.iter().map(|it| (it.id, it.stored)).unzip();
+    query!(
+        "update contents c set is_damaged = true
+         from unnest($1::bigint[], $2::bigint[]) lost (id, stored)
+         where c.id = lost.id and c.stored_file_id = lost.stored", // or it is somewhere else by now
+        &ids,
+        &stored
+    )
+    .execute(db)
+    .await
+    .map(drop)
 }
 
 /// Everything that must be in one file on the disk: the next one after this ID.
-pub async fn next_after(db: impl PgExecutor<'_>, stored: i64) -> Result<Vec<Moving>> {
+pub async fn next_after(db: impl PgExecutor<'_>, stored: i64) -> Result<Vec<OnDisk>> {
     query_as!(
-        Moving,
+        OnDisk,
         "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
          from contents c join stored_files s on s.id = c.stored_file_id
          where s.id = (
@@ -287,9 +304,9 @@ pub async fn next_after(db: impl PgExecutor<'_>, stored: i64) -> Result<Vec<Movi
 }
 
 /// The same for the one that was not read for the longest time, if that is a month ago.
-pub async fn next_to_check(db: impl PgExecutor<'_>) -> Result<Vec<Moving>> {
+pub async fn next_to_check(db: impl PgExecutor<'_>) -> Result<Vec<OnDisk>> {
     query_as!(
-        Moving,
+        OnDisk,
         "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
          from contents c join stored_files s on s.id = c.stored_file_id
          where s.id = (
@@ -304,14 +321,18 @@ pub async fn next_to_check(db: impl PgExecutor<'_>) -> Result<Vec<Moving>> {
     .await
 }
 
-/// It was read completely.
-pub async fn checked(db: impl PgExecutor<'_>, stored: i64, is_good: bool) -> Result<()> {
-    let done = query!(
-        "update stored_files set checked_at = now(), is_damaged = not $2 where id = $1",
+/// All of this file on the disk was read again, and these contents in it are damaged.
+pub async fn checked(db: impl PgExecutor<'_>, stored: i64, damaged: &[i64]) -> Result<()> {
+    query!(
+        "with checked as (update stored_files set checked_at = now() where id = $1)
+         update contents set is_damaged = id = any($2)
+         where stored_file_id = $1 and is_damaged <> (id = any($2))",
         stored,
-        is_good
-    );
-    done.execute(db).await.map(drop)
+        damaged
+    )
+    .execute(db)
+    .await
+    .map(drop)
 }
 
 /// The names of all files that have or had these bytes.

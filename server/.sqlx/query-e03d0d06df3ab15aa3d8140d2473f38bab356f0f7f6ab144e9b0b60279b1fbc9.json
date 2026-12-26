@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position\n         from contents c join stored_files s on s.id = c.stored_file_id\n         where s.id = (\n           select id from stored_files where has_holes and removed_at is null and not is_damaged\n           limit 1\n         )\n         order by c.position",
+  "query": "with small as (\n           select id, path from stored_files s\n           where bytes < 1048576 and removed_at is null\n             and saved_at < now() - interval '1 hour' and exists (\n               select from contents c where c.stored_file_id = s.id and not c.is_damaged\n             )\n           order by saved_at limit 100\n         )\n         select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position\n         from small s join contents c on c.stored_file_id = s.id\n         where (select count(*) from small) = 100 and not c.is_damaged\n         order by c.stored_file_id, c.position",
   "describe": {
     "columns": [
       {
@@ -82,5 +82,5 @@
       false
     ]
   },
-  "hash": "d4022cd40f2d8ec57d6d23cf77c6886be854e95ca4ba27d4a8550f0397eff239"
+  "hash": "e03d0d06df3ab15aa3d8140d2473f38bab356f0f7f6ab144e9b0b60279b1fbc9"
 }

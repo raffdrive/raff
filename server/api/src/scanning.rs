@@ -1,17 +1,21 @@
 //! Virus scanning, always after saving. An upload never waits for it, and if the scanner is gone,
 //! everything else goes on.
 
+use std::io;
 use std::time::Duration;
 
 use axkit::prelude::*;
 use raff_core::disk::Disk;
 use raff_core::scanner::{Scanner, Verdict};
+use raff_db::Db;
 use raff_db::actions::{self, What, Who};
+use raff_db::cleaning::{self, OnDisk};
 use raff_db::files::Stored;
-use raff_db::scanning::{self, Scan, Unscanned};
-use raff_db::{Db, Error};
+use raff_db::scanning::{self, Scan};
 use futures_util::{StreamExt, stream};
 use tokio::time::sleep;
+
+use crate::cleaning::{Result, is_intact};
 
 /// So many at once.
 const TOGETHER: usize = 4;
@@ -54,12 +58,14 @@ impl Scanning {
 }
 
 /// False if the scanner is gone.
-async fn scan_all(scanner: &Scanner, db: &Db, disk: &Disk) -> Result<bool, Error> {
-    let mut before = i64::MAX;
+async fn scan_all(scanner: &Scanner, db: &Db, disk: &Disk) -> Result<bool> {
     loop {
-        let next = scanning::next(db, before, 100).await?;
-        let Some(last) = next.last() else { return Ok(true) };
-        before = last.id;
+        // Only a few, and then the newest again: whoever opens a new file does not wait for all the
+        // old ones.
+        let next = scanning::next(db, 2 * TOGETHER as i64).await?;
+        if next.is_empty() {
+            return Ok(true);
+        }
         let scans: Vec<_> = next.iter().map(|it| scan_one(scanner, db, disk, it)).collect();
         let mut scans = stream::iter(scans).buffer_unordered(TOGETHER);
         while let Some(is_there) = scans.next().await {
@@ -70,17 +76,18 @@ async fn scan_all(scanner: &Scanner, db: &Db, disk: &Disk) -> Result<bool, Error
     }
 }
 
-async fn scan_one(
-    scanner: &Scanner,
-    db: &Db,
-    disk: &Disk,
-    content: &Unscanned,
-) -> Result<bool, Error> {
-    let Some(verdict) = ask(scanner, disk, content).await else { return Ok(false) };
-    let scan = match verdict {
-        Verdict::Clean => Scan::Clean,
-        Verdict::Infected => Scan::Infected,
-        Verdict::NotScannable => Scan::NotScannable,
+async fn scan_one(scanner: &Scanner, db: &Db, disk: &Disk, content: &OnDisk) -> Result<bool> {
+    let scan = match ask(scanner, disk, content).await {
+        None => return Ok(false),
+        Some(Ok(Verdict::Clean)) => Scan::Clean,
+        Some(Ok(Verdict::Infected)) => Scan::Infected,
+        Some(Ok(Verdict::NotScannable)) => Scan::NotScannable,
+        Some(Err(_)) if is_intact(db, disk, content).await? => Scan::NotScannable,
+        Some(Err(_)) => {
+            // The disk lost it. That says nothing about a virus.
+            cleaning::damaged(db, &[content]).await?;
+            return Ok(true);
+        }
     };
     let mut tx = db.begin().await?;
     let files = scanning::done(&mut tx, content.id, scan).await?;
@@ -97,17 +104,22 @@ async fn scan_one(
 
 /// Nothing if the scanner is gone: the file stays waiting. If the scanner is there but fails three
 /// times, it is the fault of this file. That never counts as clean.
-async fn ask(scanner: &Scanner, disk: &Disk, content: &Unscanned) -> Option<Verdict> {
+async fn ask(scanner: &Scanner, disk: &Disk, content: &OnDisk) -> Option<io::Result<Verdict>> {
     let (position, bytes) = (content.position.cast_unsigned(), content.bytes.cast_unsigned());
-    for _ in 0..3 {
+    let mut tries = 0;
+    loop {
         let scan = async { scanner.scan(disk.read(&content.path, position, bytes).await?).await };
-        match scan.await {
-            Ok(verdict) => return Some(verdict),
-            Err(error) => tracing::warn!(%error, on_disk = content.path, "a scan failed"),
-        }
+        let error = match scan.await {
+            Ok(verdict) => return Some(Ok(verdict)),
+            Err(error) => error,
+        };
+        tracing::warn!(%error, on_disk = content.path, "a scan failed");
         if !scanner.is_there().await {
             return None;
         }
+        tries += 1;
+        if tries == 3 {
+            return Some(Err(error));
+        }
     }
-    Some(Verdict::NotScannable)
 }

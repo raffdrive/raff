@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select asked.at as \"at!\", n.id, n.kind = 'folder' as \"is_folder!\",\n             n.version_id as version, c.hash as \"hash?\"\n           from unnest($1::uuid[], $2::text[]) with ordinality asked (folder, name, at)\n           join nodes n on n.parent_id = asked.folder and n.name collate \"C\" = asked.name\n             and n.trashed_at is null\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           order by n.id\n           for no key update of n",
+  "query": "select asked.at as \"at!\", n.id, n.kind = 'folder' as \"is_folder!\",\n             n.version_id as version, c.hash as \"hash?\",\n             coalesce(c.is_damaged, false) as \"is_damaged!\"\n           from unnest($1::uuid[], $2::text[]) with ordinality asked (folder, name, at)\n           join nodes n on n.parent_id = asked.folder and n.name collate \"C\" = asked.name\n             and n.trashed_at is null\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           order by n.id\n           for no key update of n",
   "describe": {
     "columns": [
       {
@@ -47,6 +47,12 @@
             "name": "hash"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_damaged!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -60,8 +66,9 @@
       false,
       null,
       true,
-      false
+      false,
+      null
     ]
   },
-  "hash": "976a032c22e7e0debec715516c97174820eb244a1fcde294eb40596bc243b6f3"
+  "hash": "f4181645c3c5cb25107c271e23efdfdc428176bb59913e6f465252a1958a09ff"
 }

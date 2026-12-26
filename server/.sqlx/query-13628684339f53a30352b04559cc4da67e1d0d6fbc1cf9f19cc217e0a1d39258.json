@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "with small as (\n           select id, path from stored_files\n           where bytes < 1048576 and removed_at is null and not is_damaged and saved_at < now() - interval '1 hour'\n           order by saved_at limit 100\n         )\n         select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position\n         from small s join contents c on c.stored_file_id = s.id\n         where (select count(*) from small) = 100\n         order by c.stored_file_id, c.position",
+  "query": "select c.id, s.id as stored, s.path, c.hash, c.bytes, c.position\n         from contents c join stored_files s on s.id = c.stored_file_id\n         where c.id = any(array(\n           select id from contents where scan is null and not is_damaged order by id desc limit $1\n         ))\n         order by c.id desc",
   "describe": {
     "columns": [
       {
@@ -71,7 +71,9 @@
       }
     ],
     "parameters": {
-      "Left": []
+      "Left": [
+        "Int8"
+      ]
     },
     "nullable": [
       false,
@@ -82,5 +84,5 @@
       false
     ]
   },
-  "hash": "b73c7d6bdbad3a815c3066545effc17eb3076e6cc0a0278cf60ffa3bcaa6367b"
+  "hash": "13628684339f53a30352b04559cc4da67e1d0d6fbc1cf9f19cc217e0a1d39258"
 }

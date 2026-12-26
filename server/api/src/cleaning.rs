@@ -5,13 +5,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use raff_core::disk::{Content, Disk, Pack};
-use raff_db::cleaning::{self, Moving};
+use raff_db::cleaning::{self, OnDisk};
 use raff_db::{Db, drives, saving};
 use tokio::sync::Notify;
 use tokio::time::{Instant, timeout};
 use tokio_util::sync::CancellationToken;
 
-type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
+pub type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 /// Every hour, or as soon as somebody wants their space back.
 #[derive(Clone, Default)]
@@ -134,14 +134,14 @@ impl Cleaner {
     }
 
     /// Both the old and the new one need room for a week.
-    fn has_room(&self, contents: &[Moving]) -> Result<bool> {
+    fn has_room(&self, contents: &[OnDisk]) -> Result<bool> {
         let bytes: i64 = contents.iter().map(|content| content.bytes).sum();
         Ok(self.disk.has_room(bytes.cast_unsigned())?)
     }
 
-    /// Writes these bytes into one new file. The old ones leave the disk a week later. If something
-    /// is damaged, its old file stays.
-    async fn move_to_new(&self, contents: Vec<Moving>) -> Result<()> {
+    /// Writes these bytes into one new file. The old ones leave the disk a week later. What is
+    /// damaged stays in its old file.
+    async fn move_to_new(&self, contents: Vec<OnDisk>) -> Result<()> {
         let arriving = saving::begin(&self.db, ".tar").await?;
         let mut pack = Pack::new(self.disk.create(&arriving.path).await?);
         let (mut moved, mut damaged) = (Vec::new(), Vec::new());
@@ -153,7 +153,7 @@ impl Cleaner {
                 }
                 _ => {
                     tracing::error!(path = old.path, position, "this file on the disk is damaged");
-                    damaged.push(old.stored);
+                    damaged.push(old);
                 }
             }
         }
@@ -207,29 +207,32 @@ impl Cleaner {
     }
 
     /// Is everything in this file on the disk still what was saved?
-    async fn check(&self, stored: i64, contents: &[Moving]) -> Result<bool> {
-        let mut is_good = true;
+    async fn check(&self, stored: i64, contents: &[OnDisk]) -> Result<bool> {
+        let mut damaged = Vec::new();
         for content in contents {
-            let what = Content {
-                hash: content.hash.as_slice().try_into()?,
-                bytes: content.bytes.cast_unsigned(),
-                position: content.position.cast_unsigned(),
-            };
-            let error = match self.disk.is_intact(&content.path, &what).await {
-                Ok(true) => continue,
-                Ok(false) => "it changed".to_owned(),
-                Err(error) => error.to_string(),
-            };
-            is_good = false;
-            let names = cleaning::names(&self.db, content.id).await?;
-            tracing::error!(
-                on_disk = content.path,
-                error,
-                "damaged: {}. Copy the file on the disk back from a backup",
-                names.join(", ")
-            );
+            if !is_intact(&self.db, &self.disk, content).await? {
+                damaged.push(content.id);
+            }
         }
-        cleaning::checked(&self.db, stored, is_good).await?;
-        Ok(is_good)
+        cleaning::checked(&self.db, stored, &damaged).await?;
+        Ok(damaged.is_empty())
     }
+}
+
+/// Reads it again. If it is not what was saved, the log says which files that are.
+pub async fn is_intact(db: &Db, disk: &Disk, on_disk: &OnDisk) -> Result<bool> {
+    let content = Content {
+        hash: on_disk.hash.as_slice().try_into()?,
+        bytes: on_disk.bytes.cast_unsigned(),
+        position: on_disk.position.cast_unsigned(),
+    };
+    let error = match disk.is_intact(&on_disk.path, &content).await {
+        Ok(true) => return Ok(true),
+        Ok(false) => "it changed".to_owned(),
+        Err(error) => error.to_string(),
+    };
+    let names = cleaning::names(db, on_disk.id).await?.join(", ");
+    let help = "Copy the file on the disk back from a backup, or upload it again";
+    tracing::error!(on_disk = on_disk.path, error, "damaged: {names}. {help}");
+    Ok(false)
 }

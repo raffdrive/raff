@@ -6,8 +6,8 @@ use raff_db::testing;
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, Row, query_scalar};
 
-/// These stay small, so reading all of them is fine.
-const SMALL: [&str; 2] = ["settings", "sso_providers"];
+/// These stay small, so reading all of them is fine. The last one is an index of work to do.
+const SMALL: [&str; 3] = ["settings", "sso_providers", "stored_files_holes"];
 
 /// Postgres plans differently for empty tables. Every table that can grow gets a line here.
 const MANY: &str = "
@@ -79,7 +79,7 @@ async fn every_query_goes_straight_to_its_rows() {
 /// The table or index that this step, or one below it, reads from start to end.
 fn reads_all(step: &Value, stops_early: bool) -> Option<&str> {
     let kind = step["Node Type"].as_str()?;
-    let table = step["Relation Name"].as_str().or(step["Index Name"].as_str());
+    let (table, index) = (step["Relation Name"].as_str(), step["Index Name"].as_str());
     let whole = match kind {
         "Seq Scan" => true,
         "Index Scan" | "Index Only Scan" | "Bitmap Index Scan" => {
@@ -87,8 +87,8 @@ fn reads_all(step: &Value, stops_early: bool) -> Option<&str> {
         }
         _ => false,
     };
-    if whole && !table.is_some_and(|table| SMALL.contains(&table)) {
-        return table;
+    if whole && ![table, index].into_iter().flatten().any(|name| SMALL.contains(&name)) {
+        return table.or(index);
     }
     // "The first 100 lines" is fine, as long as none are skipped on the way.
     let stops_early =

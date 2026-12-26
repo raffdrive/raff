@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use tokio::task::JoinHandle;
 use tokio::time::{sleep, timeout};
 
-use crate::browser::{Browser, raff, owner, person};
+use crate::browser::{Browser, disk, raff, owner, person};
 use crate::bundles::all_good;
 use crate::cleaning::cleaner;
 use crate::folders::ida;
@@ -119,6 +119,39 @@ async fn not_everybody_can_take_something_out_of_a_drive() {
     }
     assert_eq!(leo.change(&trip, into(&family)).await, StatusCode::NO_CONTENT);
     assert_eq!(leo.used().await, [0, 6]);
+    all_good(&db).await;
+}
+
+/// Both drives have the same bytes, but the disk lost one of the two.
+#[tokio::test]
+async fn the_good_one_of_two_stays() {
+    let (raff, db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let mine = sam.top().await;
+    let (_, family) = sam.add_drive("Family", None).await;
+    let good = sam.upload(&mine, &[("Good/a", "the same")]).await;
+    let path = testing::texts(&db, "select path from stored_files").await.remove(0);
+    let bad = sam.upload(&family, &[("Bad/b", "the same")]).await;
+    let [good, bad] = [good, bad].map(|saved| saved[0]["id"].as_str().unwrap().to_owned());
+    let lost = "select path from stored_files order by id desc limit 1";
+    disk().remove(&testing::texts(&db, lost).await[0]).await.unwrap();
+    assert_eq!(cleaner(&db).check_all().await.unwrap(), 1);
+
+    // What is damaged stays damaged in the next drive, and what is good repairs it.
+    let folder = sam.inside(&family, "Bad").await;
+    let (_, third) = sam.add_drive("Work", None).await;
+    assert_eq!(sam.change(&folder, into(&third)).await, StatusCode::NO_CONTENT);
+    let damaged = "select count(*) from contents where is_damaged";
+    assert_eq!(testing::count(&db, damaged).await, 1);
+    let folder = sam.inside(&mine, "Good").await;
+    assert_eq!(sam.change(&folder, into(&third)).await, StatusCode::NO_CONTENT);
+    assert_eq!(testing::count(&db, damaged).await, 0);
+    for file in [good, bad] {
+        assert_eq!(sam.download(&file).await, "the same");
+    }
+    let used = "select path from stored_files where removed_at is null";
+    assert_eq!(testing::texts(&db, used).await, [path]);
+    assert_eq!(sam.used().await, [0, 0, 8]);
     all_good(&db).await;
 }
 

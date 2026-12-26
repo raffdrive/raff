@@ -32,7 +32,7 @@ pub struct Upload {
     /// The file on the disk. Nothing when it is done.
     pub stored_id: Option<i64>,
     pub stored_path: Option<String>,
-    /// The file it became.
+    /// The file it became. Nothing if it was skipped.
     pub file: Option<Uuid>,
 }
 

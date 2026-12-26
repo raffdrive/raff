@@ -285,6 +285,43 @@ async fn only_one_gets_the_last_room() {
     assert_eq!(began, 1);
 }
 
+#[tokio::test]
+async fn skipped_is_not_saved() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    ida.upload(&top, &[("a", "old")]).await;
+    let about = [("path", "a"), ("ifExists", "skip")];
+    let upload = ida.begin(&top, &about, 3).await;
+    assert_eq!(ida.go_on(&upload, 0, "new").await, Ok((3, None)));
+    assert!(ida.get(&upload).await.1["file"].is_null());
+    let upload = ida.begin(&top, &about, 3).await;
+    assert!(ida.go_on(&upload, 0, "old").await.unwrap().1.is_some(), "it is there");
+    testing::run(&db, "update drives set limit_bytes = 6").await;
+    ida.begin(&top, &[("path", "b")], 3).await; // nothing that is skipped takes room
+    all_good(&db).await;
+}
+
+#[tokio::test]
+async fn the_connection_breaks_at_the_wrong_moment() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    let broken = |bytes| {
+        let pieces = [Ok(Bytes::from_static(bytes)), Err(Error::from(ErrorKind::ConnectionReset))];
+        Body::from_stream(stream::iter(pieces))
+    };
+    // Before anybody knows its address: nobody could go on with it.
+    let (about, path) = (metadata(&[("path", "film")]), format!("/api/folders/{top}/uploads"));
+    let headers = [VERSION, KIND, ("upload-length", "5"), ("upload-metadata", &about)];
+    let (status, ..) = ida.ask("POST", &path, &headers, broken(b"hel")).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(testing::count(&db, "select count(*) from uploads").await, 0);
+    assert_eq!(testing::count(&db, "select count(*) from stored_files").await, 0);
+    // After the last byte: it is complete.
+    let upload = ida.begin(&top, &[("path", "film")], 5).await;
+    let (_, file) = ida.go_on(&upload, 0, broken(b"hello")).await.unwrap();
+    assert_eq!(ida.download(&file.unwrap()).await, "hello");
+}
+
 /// If the disk does not delete it now, the cleaning has to know about it later.
 #[tokio::test]
 async fn a_cancelled_upload_is_only_forgotten_when_it_is_gone() {

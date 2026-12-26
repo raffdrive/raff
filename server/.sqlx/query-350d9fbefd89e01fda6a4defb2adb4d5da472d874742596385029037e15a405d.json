@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "insert into contents (drive_id, stored_file_id, hash, bytes, position)\n           select $1, $2, * from unnest($3::bytea[], $4::bigint[], $5::bigint[])\n           on conflict (drive_id, hash) do update set hash = excluded.hash\n           returning id, hash, bytes, stored_file_id = $2 as \"is_new!\"",
+  "query": "insert into contents as c (drive_id, stored_file_id, hash, bytes, position)\n           select $1, $2, * from unnest($3::bytea[], $4::bigint[], $5::bigint[])\n           on conflict (drive_id, hash) do update set is_damaged = false,\n             stored_file_id = case when c.is_damaged then $2 else c.stored_file_id end,\n             position = case when c.is_damaged then excluded.position else c.position end\n           returning c.id, c.hash, c.bytes, old.id is null as \"is_new!\",\n             c.stored_file_id = $2 as \"is_here!\",\n             case when old.is_damaged then old.stored_file_id end as lost_by",
   "describe": {
     "columns": [
       {
@@ -41,6 +41,18 @@
         "name": "is_new!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "is_here!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "lost_by",
+        "type_info": "Int8",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -56,8 +68,10 @@
       false,
       false,
       false,
+      null,
+      null,
       null
     ]
   },
-  "hash": "b80914f28375f6cf129a594405cad84d5c55da7b13fd36ecc4250649bc4880d1"
+  "hash": "350d9fbefd89e01fda6a4defb2adb4d5da472d874742596385029037e15a405d"
 }
