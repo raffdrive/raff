@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update contents set scan = $2, scanned_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e30ccde626d7f568e789b2b7b9f45f490b5965c94de28474ec300d0ad1714f5d"
+}

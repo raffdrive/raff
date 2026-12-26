@@ -21,6 +21,7 @@ pub mod login_steps;
 pub mod passkeys;
 pub mod people;
 pub mod saving;
+pub mod scanning;
 pub mod sessions;
 pub mod settings;
 pub mod sso;

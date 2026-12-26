@@ -15,6 +15,7 @@ mod login;
 mod only_sso;
 mod passkeys;
 mod people;
+mod scanning;
 mod sso;
 mod trash;
 mod uploads;

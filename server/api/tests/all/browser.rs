@@ -5,10 +5,12 @@ use axkit::axum::Router;
 use axkit::axum::body::{Body, Bytes, to_bytes};
 use axkit::axum::extract::ConnectInfo;
 use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
+use raff_api::Storage;
 use raff_api::device::Proxies;
 use raff_api::env::Sso;
 use raff_api::login::SetupCode;
 use raff_api::oidc::Oidc;
+use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
 use raff_core::{disk::Disk, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
@@ -26,12 +28,16 @@ pub async fn raff() -> (Router, Db) {
 
 /// Starts Raff like the program does, with an SSO from environment variables.
 pub async fn start(db: &Db, sso: &Sso) -> Router {
+    start_with(db, sso, Scanning(None)).await
+}
+
+pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
     let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
     sso.start(db).await.unwrap();
     sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
     let code = SetupCode(CODE.into());
-    let raff =
-        raff_api::server(db.clone(), vault, disk(), KeepDays(30), Proxies(1), code, sso.clone());
+    let storage = Storage { disk: disk(), keep: KeepDays(30), scanning };
+    let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, sso.clone());
     raff.unwrap().check_responses().into_router()
 }
 

@@ -6,4 +6,5 @@ pub mod disk;
 pub mod key;
 pub mod name;
 pub mod password;
+pub mod scanner;
 pub mod vault;

@@ -4,11 +4,12 @@ use std::path::PathBuf;
 use axkit::telemetry;
 use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
-use raff_api::env;
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::people::link_for;
+use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
-use raff_core::{disk::Disk, key, password, vault::Vault};
+use raff_api::{Storage, env};
+use raff_core::{disk::Disk, key, password, scanner::Scanner, vault::Vault};
 use raff_db::cleaning;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -19,7 +20,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 struct Config {
     /// The folder for everything that is not in the database.
     data: PathBuf,
-    storage: Storage,
+    storage: StorageConfig,
+    scanner: ScannerConfig,
     http: Http,
     database: Database,
     sso: env::Sso,
@@ -30,7 +32,8 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             data: "data".into(),
-            storage: Storage::default(),
+            storage: StorageConfig::default(),
+            scanner: ScannerConfig::default(),
             http: Http::default(),
             database: Database::default(),
             sso: env::Sso::default(),
@@ -48,17 +51,24 @@ impl Config {
 
 #[derive(Serialize, Deserialize)]
 #[serde(default)]
-struct Storage {
+struct StorageConfig {
     /// So many megabytes stay free on the disk. Uploads stop before that.
     keep_free_mb: u64,
     /// So many days things stay in the trash, and older versions of a file after a newer one.
     keep_deleted_days: i32,
 }
 
-impl Default for Storage {
+impl Default for StorageConfig {
     fn default() -> Self {
         Self { keep_free_mb: 1024, keep_deleted_days: 30 }
     }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(default)]
+struct ScannerConfig {
+    /// Where ClamAV is, such as `clamav:3310`. Without it nothing is scanned.
+    clamav: String,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -138,9 +148,14 @@ async fn main() -> Result<(), String> {
         tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
     }
     password::is_right(String::new(), None).await; // the first one is slower, so do it now
-    let keep = KeepDays(config.storage.keep_deleted_days);
+    let scanner = config.scanner.clamav;
+    let storage = Storage {
+        disk,
+        keep: KeepDays(config.storage.keep_deleted_days),
+        scanning: Scanning((!scanner.is_empty()).then_some(Scanner(scanner))),
+    };
     let proxies = Proxies(config.http.proxies);
-    let server = raff_api::server(db, vault, disk, keep, proxies, code, config.sso)?;
+    let server = raff_api::server(db, vault, storage, proxies, code, config.sso)?;
     server.serve(config.http.address).await
 }
 

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.path, c.position, c.bytes, c.hash\n         from nodes n\n         join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id\n         join contents c on c.id = v.content_id\n         join stored_files s on s.id = c.stored_file_id\n         where n.id = $1",
+  "query": "select s.path, c.position, c.bytes, c.hash, c.scan as \"scan: Scan\",\n             v.created_by is not distinct from $3 or d.person_id is not distinct from $3\n               as \"is_mine!\"\n           from nodes n\n           join drives d on d.id = n.drive_id\n           join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id\n           join contents c on c.id = v.content_id\n           join stored_files s on s.id = c.stored_file_id\n           where n.id = $1",
   "describe": {
     "columns": [
       {
@@ -46,10 +46,28 @@
             "name": "hash"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "scan: Scan",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "scan"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_mine!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Uuid",
         "Uuid"
       ]
@@ -58,8 +76,10 @@
       false,
       false,
       false,
-      false
+      false,
+      true,
+      null
     ]
   },
-  "hash": "6aa8be7a8be0d3e1e751a80ce90f42759c5f027917a356702cd5345da0bd1a97"
+  "hash": "bc85780a3158ec539e273335c6b8f9ade7f358aee3a703f34012930076afc444"
 }

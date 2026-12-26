@@ -43,6 +43,7 @@ pub enum What {
     VersionRestored,
     Deleted,
     TrashEmptied,
+    VirusFound,
 }
 
 /// Who did it, and from where.

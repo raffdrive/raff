@@ -7,6 +7,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::access::Level;
+use crate::scanning::Scan;
 
 /// Folders are at most this deep.
 pub const DEEPEST: i64 = 100;
@@ -190,25 +191,33 @@ pub struct Stored {
     pub position: i64,
     pub bytes: i64,
     pub hash: Vec<u8>,
+    pub scan: Option<Scan>,
+    /// This person uploaded it, or it is in their own drive.
+    pub is_mine: bool,
 }
 
 /// The newest version, or the one that is asked for. Ask [`find`] first whether this person may
 /// open it.
 pub async fn content(
     db: impl PgExecutor<'_>,
+    person: Uuid,
     id: Uuid,
     version: Option<Uuid>,
 ) -> Result<Option<Stored>> {
     query_as!(
         Stored,
-        "select s.path, c.position, c.bytes, c.hash
-         from nodes n
-         join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id
-         join contents c on c.id = v.content_id
-         join stored_files s on s.id = c.stored_file_id
-         where n.id = $1",
+        r#"select s.path, c.position, c.bytes, c.hash, c.scan as "scan: Scan",
+             v.created_by is not distinct from $3 or d.person_id is not distinct from $3
+               as "is_mine!"
+           from nodes n
+           join drives d on d.id = n.drive_id
+           join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id
+           join contents c on c.id = v.content_id
+           join stored_files s on s.id = c.stored_file_id
+           where n.id = $1"#,
         id,
-        version
+        version,
+        person
     )
     .fetch_optional(db)
     .await

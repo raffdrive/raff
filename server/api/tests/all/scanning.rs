@@ -1,0 +1,176 @@
+//! Virus scanning with a scanner that is slow, and sometimes not there.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::time::Duration;
+
+use axkit::axum::body::Body;
+use axkit::axum::http::StatusCode;
+use raff_api::env::Sso;
+use raff_api::scanning::Scanning;
+use raff_core::scanner::Scanner;
+use raff_db::{Db, testing};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::time::{sleep, timeout};
+
+use crate::browser::{Browser, disk, person, start_with};
+use crate::folders::allow;
+
+/// Says the same words as ClamAV, but only knows the virus "virus".
+struct Fake {
+    address: String,
+    is_there: Arc<AtomicBool>,
+}
+
+async fn fake() -> Fake {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap().to_string();
+    let is_there = Arc::new(AtomicBool::new(true));
+    let here = is_there.clone();
+    tokio::spawn(async move {
+        loop {
+            let (stream, _) = listener.accept().await.unwrap();
+            if here.load(Relaxed) {
+                tokio::spawn(answer(stream));
+            }
+        }
+    });
+    Fake { address, is_there }
+}
+
+async fn answer(mut stream: TcpStream) -> std::io::Result<()> {
+    let mut command = Vec::new();
+    while command.last() != Some(&0) {
+        command.push(stream.read_u8().await?);
+    }
+    if command == b"zPING\0" {
+        return stream.write_all(b"PONG\0").await;
+    }
+    let mut file = Vec::new();
+    loop {
+        let length = stream.read_u32().await?;
+        if length == 0 {
+            break;
+        }
+        let mut piece = vec![0; length as usize];
+        stream.read_exact(&mut piece).await?;
+        file.extend(piece);
+        if file.len() > 1_000_000 {
+            return stream.write_all(b"INSTREAM size limit exceeded. ERROR\0").await;
+        }
+    }
+    sleep(Duration::from_millis(100)).await;
+    let file = String::from_utf8(file).unwrap();
+    let answer: &[u8] = match &*file {
+        "crash" => return Ok(()), // hangs up without a word
+        "error" => b"stream: Can't allocate memory ERROR\0",
+        "locked" => b"stream: Heuristics.Encrypted.Zip FOUND\0",
+        file if file.contains("virus") => b"stream: Test-Virus FOUND\0",
+        _ => b"stream: OK\0",
+    };
+    stream.write_all(answer).await
+}
+
+/// Ida shares a folder with Leo.
+async fn both(scanning: &Scanning) -> (Browser, Browser, String, Db) {
+    let db = testing::ready().await;
+    let raff = start_with(&db, &Sso::default(), scanning.clone()).await;
+    let (ida, leo) = (person(&db, "ida").await, person(&db, "leo").await);
+    let mut ida = Browser::logged_in(&raff, &db, ida).await;
+    let leo = Browser::logged_in(&raff, &db, leo).await;
+    let top = ida.top().await;
+    allow(&db, "leo", &top, 20).await;
+    (ida, leo, top, db)
+}
+
+impl Browser {
+    async fn open(&mut self, file: &str) -> StatusCode {
+        self.ask("GET", &format!("/api/files/{file}/content"), &[], Body::empty()).await.0
+    }
+}
+
+async fn scanned(db: &Db) {
+    let wait = async {
+        while testing::count(db, "select count(*) from contents where scan is null").await > 0 {
+            sleep(Duration::from_millis(20)).await;
+        }
+    };
+    assert!(timeout(Duration::from_secs(20), wait).await.is_ok(), "not everything is scanned");
+}
+
+#[tokio::test]
+async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
+    let fake = fake().await;
+    let scanning = Scanning(Some(Scanner(fake.address)));
+    let (mut ida, mut leo, top, db) = both(&scanning).await;
+    let big = "x".repeat(1_500_000);
+    let files = [
+        ("good", "good"),
+        ("bad", "a virus"),
+        ("locked", "locked"),
+        ("big", &big),
+        ("crash", "crash"),
+        ("error", "error"),
+    ];
+    let saved = ida.upload(&top, &files).await;
+    let ids: Vec<_> = saved.as_array().unwrap().iter().map(|f| f["id"].as_str().unwrap()).collect();
+    for file in &ids {
+        assert_eq!(ida.open(file).await, StatusCode::OK, "my own files open at once");
+        assert_eq!(leo.open(file).await, StatusCode::FORBIDDEN);
+    }
+
+    let scanner = tokio::spawn(scanning.clone().run(db.clone(), disk()));
+    scanned(&db).await;
+    let mut open = Vec::new();
+    for file in &ids {
+        open.push((ida.open(file).await.is_success(), leo.open(file).await.is_success()));
+    }
+    let only_mine = (true, false);
+    assert_eq!(open, [(true, true), (false, false), only_mine, only_mine, only_mine, only_mine]);
+    let (_, folder) = leo.get(&format!("/api/folders/{top}")).await;
+    let scans: Vec<_> = folder["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["scan"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        scans,
+        ["infected", "not_scannable", "not_scannable", "not_scannable", "clean", "not_scannable"]
+    );
+    let found = "select count(*) from actions where action = 'virus_found'";
+    assert_eq!(testing::count(&db, found).await, 1);
+
+    // What was uploaded by Leo is Leo's own, even in a drive of Ida.
+    let file = leo.upload(&top, &[("from leo", "another")]).await;
+    assert_eq!(leo.open(file[0]["id"].as_str().unwrap()).await, StatusCode::OK);
+    scanner.abort();
+}
+
+#[tokio::test]
+async fn without_a_scanner_everything_else_goes_on() {
+    let fake = fake().await;
+    fake.is_there.store(false, Relaxed);
+    let scanning = Scanning(Some(Scanner(fake.address.clone())));
+    let (mut ida, mut leo, top, db) = both(&scanning).await;
+    let scanner = tokio::spawn(scanning.clone().run(db.clone(), disk()));
+    let saved = ida.upload(&top, &[("a", "good")]).await;
+    let file = saved[0]["id"].as_str().unwrap();
+    sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        (ida.open(file).await, leo.open(file).await),
+        (StatusCode::OK, StatusCode::FORBIDDEN)
+    );
+    fake.is_there.store(true, Relaxed);
+    scanned(&db).await;
+    assert_eq!(leo.open(file).await, StatusCode::OK);
+    scanner.abort();
+
+    // Switched off: nobody waits for something that never comes.
+    let raff = start_with(&db, &Sso::default(), Scanning(None)).await;
+    let saved = ida.upload(&top, &[("b", "new")]).await;
+    let leo = testing::id_of(&db, "leo").await;
+    let mut leo = Browser::logged_in(&raff, &db, leo).await;
+    assert_eq!(leo.open(saved[0]["id"].as_str().unwrap()).await, StatusCode::OK);
+}

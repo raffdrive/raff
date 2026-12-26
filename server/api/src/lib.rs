@@ -13,6 +13,7 @@ use crate::device::Proxies;
 use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::oidc::Oidc;
+use crate::scanning::Scanning;
 use crate::trash::KeepDays;
 
 mod admin;
@@ -29,18 +30,25 @@ pub mod oidc;
 mod passkeys;
 pub mod people;
 mod saving;
+pub mod scanning;
 mod sso;
 mod step;
 pub mod trash;
 mod uploads;
 mod web;
 
+/// Where the files are, and what happens to them there.
+pub struct Storage {
+    pub disk: Disk,
+    pub keep: KeepDays,
+    pub scanning: Scanning,
+}
+
 /// Everything Raff answers to.
 pub fn server(
     db: Db,
     vault: Vault,
-    disk: Disk,
-    keep: KeepDays,
+    Storage { disk, keep, scanning }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
     sso: env::Sso,
@@ -87,6 +95,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("scanning", {
+            let (scanning, db, disk) = (scanning.clone(), db.clone(), disk.clone());
+            |stop| async move {
+                stop.run_until_cancelled(scanning.run(db, disk)).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
         .task("sso", {
             let (db, oidc, sso) = (db.clone(), oidc.clone(), sso.clone());
             |stop| async move {
@@ -104,6 +120,7 @@ pub fn server(
         .state(disk)
         .state(keep)
         .state(wake)
+        .state(scanning)
         .state(uploads::Running::default())
         .state(oidc);
     Ok(server)
