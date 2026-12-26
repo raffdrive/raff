@@ -294,9 +294,13 @@ impl Server {
         let total = upload.bytes_total.cast_unsigned();
         let ended = self.write(&turn, id, total, body, &mut writer, &mut fingerprint).await;
         if writer.bytes() < total {
-            // Whatever happened, what is here stays here.
-            let saved = confirm(db, id, &mut writer, &fingerprint).await;
-            ended.and(saved)?;
+            // Even if the connection broke, what is here stays here.
+            if !writer.is_broken() {
+                let saved = confirm(db, id, &mut writer, &fingerprint).await;
+                ended.and(saved)?;
+            } else {
+                ended?;
+            }
             return uploads::find(db, person, id).await?.ok_or_else(gone);
         }
         ended?;

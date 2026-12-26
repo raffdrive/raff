@@ -38,6 +38,19 @@ services:
     mem_limit: 512m
     shm_size: 128m
 
+  # Only if you want it, see "Virus scanner" in the README.
+  clamav:
+    image: clamav/clamav:stable
+    profiles: [clamav]
+    environment:
+      # Say so if something is too big or locked, instead of calling it clean.
+      CLAMD_CONF_AlertExceedsMax: "yes"
+      CLAMD_CONF_AlertEncrypted: "yes"
+    volumes: ["clamav:/var/lib/clamav"]
+    restart: unless-stopped
+    mem_limit: 4g
+
 volumes:
   data:
   postgres:
+  clamav:

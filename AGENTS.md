@@ -33,5 +33,5 @@ Read this first, then [DESIGN.md](DESIGN.md) before you touch a screen. Keep bot
 - `./check` is green. After changing a query or an address of the API: `./check update`.
 - You used it yourself in a real browser, on a phone and a desktop size, in light and dark, and looked at the pictures.
 - For anything that can lose a file or let somebody in: tests for two things at the same moment, and for a crash in the middle.
-- At the end of a phase: `./check speed` alone, and a review of everything by somebody who did not write it.
+- At the end of a phase: `./check speed` and `./check safety` alone, and a review of everything by somebody who did not write it.
 - Tell what you did in a few plain sentences, with pictures and numbers. Say openly what does not work.

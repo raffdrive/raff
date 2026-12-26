@@ -215,6 +215,11 @@ impl Writer {
         self.written + self.waiting.len() as u64
     }
 
+    /// Something went wrong, so nothing more can be confirmed.
+    pub fn is_broken(&self) -> bool {
+        self.is_broken
+    }
+
     pub async fn write(&mut self, bytes: &[u8]) -> io::Result<()> {
         for piece in bytes.chunks(PIECE) {
             self.waiting.extend_from_slice(piece);
@@ -503,6 +508,7 @@ mod tests {
         let mut writer = Writer::new(full, 0, "/tmp".into()).unwrap();
         let error = writer.write(&some(PIECE)).await.unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+        assert!(writer.is_broken());
         assert!(writer.confirm().await.is_err(), "the bytes from before are lost");
     }
 

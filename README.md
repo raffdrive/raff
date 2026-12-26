@@ -127,6 +127,17 @@ mkdir export
 docker compose run --rm --user "$(id -u)" --volume ./export:/export raff raff export /export
 ```
 
+## Virus scanner
+
+[ClamAV](https://www.clamav.net) comes with it, but it is off, because it needs about 2 GB of memory. To switch it on, put this into `.env`:
+
+```sh
+COMPOSE_PROFILES=clamav
+RAFF__SCANNER__CLAMAV=clamav:3310
+```
+
+New files are scanned right after they are saved, and older ones one after the other. Nobody can download a file with a virus. Whoever uploaded a file can open it at once, everybody else only after the scan.
+
 ## Update
 
 Get the new version, then `docker compose up --build --wait`. If an update fails, it changes nothing: start the version before again, it still works.
@@ -151,6 +162,7 @@ All of them are environment variables, and none is needed.
 | `RAFF__STORAGE__KEEP_DELETED_DAYS` | So long things stay in the trash, and older versions of a file: 30 if nothing is set |
 | `RAFF__STORAGE__DRIVE_LIMIT_GB` | So much fits into every drive that has no limit of its own |
 | `RAFF__STORAGE__KEEP_FREE_MB` | So much stays free on the disk, 1024 if nothing is set. Before that, uploads stop |
+| `RAFF__SCANNER__CLAMAV` | See [Virus scanner](#virus-scanner) |
 | `RAFF__SSO__...` | See [Log in with your SSO](#log-in-with-your-sso) |
 
 ## Working on it

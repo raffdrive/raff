@@ -3,6 +3,7 @@ services:
   raff:
     image: raff-test
     ports: !override ["127.0.0.1::8480"]
+    environment: { RAFF__SCANNER__CLAMAV: "${RAFF__SCANNER__CLAMAV:-}" }
 
   # A real SSO for the browser test. It starts later, when it is known where Raff can be reached.
   dex:
