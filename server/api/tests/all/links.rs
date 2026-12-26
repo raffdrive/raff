@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use crate::browser::{Browser, PASSWORD};
 use crate::folders::{allow, names};
 use crate::sharing::three;
-use crate::zips::read;
+use crate::zips::{FORM, read};
 
 /// Somebody without an account.
 struct Stranger {
@@ -45,9 +45,9 @@ impl Stranger {
         self.browser.get(&format!("{}/folders/{id}", self.at)).await
     }
 
-    async fn zip(&mut self, id: &str) -> (StatusCode, BTreeMap<String, String>) {
-        let path = format!("{}/folders/{id}/zip", self.at);
-        let (status, _, zip) = self.browser.ask("GET", &path, &[], Body::empty()).await;
+    async fn zip(&mut self, items: &str) -> (StatusCode, BTreeMap<String, String>) {
+        let (path, items) = (format!("{}/zip", self.at), Body::from(format!("item={items}")));
+        let (status, _, zip) = self.browser.ask("POST", &path, &FORM, items).await;
         (status, if status == StatusCode::OK { read(&zip) } else { BTreeMap::new() })
     }
 
@@ -93,6 +93,8 @@ async fn a_link_opens_one_folder_and_nothing_else() {
     let (status, zip) = stranger.zip(&day).await;
     assert_eq!((status, zip.len()), (StatusCode::OK, 2));
     assert_eq!(zip["Day 1/boat.jpg"], "boat");
+    let (_, zip) = stranger.zip(&format!("{boat}&item={secret}")).await;
+    assert_eq!(zip.into_keys().collect::<Vec<_>>(), ["boat.jpg"], "nothing that is beside it");
     assert_eq!(stranger.zip(&top).await.0, StatusCode::NOT_FOUND);
 
     assert_eq!(stranger.folder(&top).await.0, StatusCode::NOT_FOUND);

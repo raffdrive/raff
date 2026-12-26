@@ -1610,6 +1610,10 @@
             "description": "They are the only ways: no password, code or passkey counts.",
             "type": "boolean"
           },
+          "scansFiles": {
+            "description": "A new file is checked for viruses. Until then only who uploaded it can open it.",
+            "type": "boolean"
+          },
           "sso": {
             "description": "The other ways to log in.",
             "items": {
@@ -1622,6 +1626,7 @@
           "isSetUp",
           "me",
           "onlySso",
+          "scansFiles",
           "sso"
         ],
         "type": "object"
@@ -5221,6 +5226,25 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "What came as `next` with the part before.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many at once, up to 1000.",
+            "in": "query",
+            "name": "most",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -5261,8 +5285,8 @@
         ]
       }
     },
-    "/api/links/{link}/folders/{id}/zip": {
-      "get": {
+    "/api/links/{link}/zip": {
+      "post": {
         "operationId": "visit_zip",
         "parameters": [
           {
@@ -5273,17 +5297,18 @@
               "format": "uuid",
               "type": "string"
             }
-          },
-          {
-            "in": "path",
-            "name": "id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Several"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -5318,7 +5343,7 @@
             }
           }
         },
-        "summary": "Downloads such a folder as one zip.",
+        "summary": "Downloads several files and folders that a public link opens as one zip. See `/api/zip`.",
         "tags": [
           "links"
         ]

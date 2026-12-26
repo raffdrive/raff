@@ -25,7 +25,7 @@ use crate::files::{Listing, Part, listing};
 use crate::limits::Limits;
 use crate::login::busy;
 use crate::scanning::Scanning;
-use crate::zips::Packer;
+use crate::zips::{Packer, Several};
 
 /// The same answer for a wrong key, a link that was removed, and one that is over.
 fn gone() -> ApiError {
@@ -37,7 +37,7 @@ fn gone() -> ApiError {
 struct Visitor {
     /// `{link}` in the address.
     link: Working,
-    /// `{id}` in the address: which file or folder they ask for.
+    /// `{id}` in the address: which file or folder they ask for. Without it: what the link opens.
     asked: Uuid,
 }
 
@@ -84,10 +84,11 @@ impl<S: Send + Sync> FromRequestParts<S> for Visitor {
         let jar = CookieJar::from_headers(&parts.headers);
         let params = RawPathParams::from_request_parts(parts, state).await.map_err(|_| gone())?;
         let param = |wanted| params.iter().find(|(name, _)| *name == wanted)?.1.parse().ok();
-        let (id, asked) = param("link").zip(param("id")).ok_or_else(gone)?;
+        let id = param("link").ok_or_else(gone)?;
         let link = links::working(&db, None, Some(id)).await?;
         let link = link.filter(|link| Self::is_let_in(&vault, &jar, &client, link));
-        Ok(Self { link: link.ok_or_else(gone)?, asked })
+        let link = link.ok_or_else(gone)?;
+        Ok(Self { asked: param("id").unwrap_or(link.item), link })
     }
 }
 
@@ -158,7 +159,7 @@ async fn open_link(
 }
 
 /// What is in a folder that a public link opens.
-#[get("/api/links/{link}/folders/{id}", params(("link" = Uuid, Path), ("id" = Uuid, Path)))]
+#[get("/api/links/{link}/folders/{id}", params(("link" = Uuid, Path), ("id" = Uuid, Path), Part))]
 async fn visit_folder(
     State(db): State<Db>,
     visitor: Visitor,
@@ -172,10 +173,11 @@ async fn visit_folder(
     Ok(Json(listing))
 }
 
-/// Downloads such a folder as one zip.
-#[get(
-    "/api/links/{link}/folders/{id}/zip",
-    params(("link" = Uuid, Path), ("id" = Uuid, Path)),
+/// Downloads several files and folders that a public link opens as one zip. See `/api/zip`.
+#[post(
+    "/api/links/{link}/zip",
+    params(("link" = Uuid, Path)),
+    request_body(content = Several, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, content_type = "application/zip", body = Vec<u8>),
         (status = "4XX", body = ApiError),
@@ -187,9 +189,10 @@ async fn visit_zip(
     State(disk): State<Disk>,
     State(scanning): State<Scanning>,
     visitor: Visitor,
+    Form(several): Form<Several>,
 ) -> ApiResult<Response> {
-    let folder = visitor.asked(&db).await?;
-    let found = lists::some(&db, visitor.link.person, &[folder.id]).await?;
+    let items = files::only_inside(&db, visitor.link.item, &several.item).await?;
+    let found = lists::some(&db, visitor.link.person, &items).await?;
     Packer { db, disk, scanning, person: Uuid::nil() }.send(found)
 }
 

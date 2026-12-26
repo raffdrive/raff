@@ -119,6 +119,18 @@ pub async fn find_inside(db: impl PgExecutor<'_>, folder: Uuid, id: Uuid) -> Res
     }))
 }
 
+/// Those of them that are this folder itself, or somewhere in it.
+pub async fn only_inside(db: impl PgExecutor<'_>, folder: Uuid, ids: &[Uuid]) -> Result<Vec<Uuid>> {
+    query_scalar!(
+        r#"select id as "id!" from unnest($2::uuid[]) id
+           where exists (select from path_up(id) up where up.id = $1)"#,
+        folder,
+        ids
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// The way from one folder to another one somewhere in it, both included.
 pub async fn way_inside(db: impl PgExecutor<'_>, folder: Uuid, id: Uuid) -> Result<Vec<Above>> {
     query_as!(

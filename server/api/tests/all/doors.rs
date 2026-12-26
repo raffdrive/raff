@@ -19,7 +19,7 @@ const OPEN: [&str; 15] = [
     // For a public link. All but the first want the cookie that the first one gives.
     "POST /api/links/open",
     "GET /api/links/{link}/folders/{id}",
-    "GET /api/links/{link}/folders/{id}/zip",
+    "POST /api/links/{link}/zip",
     "GET /api/links/{link}/files/{id}/content",
 ];
 
@@ -39,7 +39,8 @@ async fn every_address_is_closed_without_a_login() {
             let address = format!("{} {path}", method.to_uppercase());
             let path = path.replace("{id}", NOBODY).replace("{link}", NOBODY);
             if path.starts_with(&format!("/api/links/{NOBODY}")) {
-                assert_eq!(stranger.get(&path).await.0, StatusCode::NOT_FOUND, "{address}");
+                let (status, _) = stranger.send(&method.to_uppercase(), &path, json!({})).await;
+                assert_eq!(status, StatusCode::NOT_FOUND, "{address}");
             }
             if OPEN.contains(&address.as_str()) {
                 continue;

@@ -125,6 +125,8 @@ async fn the_name_is_there_already() {
     let twice = [("a.txt", "x"), ("a.txt", "y"), ("new.txt", "z"), ("new.txt", "z")];
     let both = ida.upload_as("keepBoth", &top, &twice).await;
     assert_eq!(names(&both), ["a (2).txt", "a (3).txt", "new.txt", "new (2).txt"]);
+    let again = ida.upload_as("keepBoth", &top, &twice[..2]).await;
+    assert_eq!(again[1], both[1], "it comes again if the answer got lost, and is saved once");
 
     let skipped = ida.upload_as("skip", &top, &[("a.txt", "three"), ("c.txt", "three")]).await;
     assert_eq!((&skipped[0]["id"], problems(&skipped)), (&Value::Null, vec![]), "not saved");

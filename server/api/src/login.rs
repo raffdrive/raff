@@ -15,6 +15,7 @@ use uuid::Uuid;
 
 use crate::device::{Admin, Client, LoggedIn, Proof, log_in, only_sso, renew};
 use crate::limits::Limits;
+use crate::scanning::Scanning;
 use crate::step::{self, Step};
 
 /// Settings that Raff writes when it is set up.
@@ -85,6 +86,8 @@ struct Start {
     sso: Vec<sso::SsoButton>,
     /// They are the only ways: no password, code or passkey counts.
     only_sso: bool,
+    /// A new file is checked for viruses. Until then only who uploaded it can open it.
+    scans_files: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -102,6 +105,7 @@ struct Me {
 #[get("/api/start", ok = Start)]
 async fn start(
     State(db): State<Db>,
+    State(scanning): State<Scanning>,
     me: Result<LoggedIn, ApiError>,
     client: Client,
     jar: CookieJar,
@@ -121,7 +125,8 @@ async fn start(
     let is_set_up = me.is_some() || is_set_up(&db).await?;
     let jar = if me.is_some() { renew(jar, &client) } else { jar };
     let (sso, only_sso) = (sso::buttons(&db).await?, sso::is_only(&db).await?);
-    Ok((jar, Json(Start { is_set_up, me, sso, only_sso })))
+    let scans_files = scanning.0.is_some();
+    Ok((jar, Json(Start { is_set_up, me, sso, only_sso, scans_files })))
 }
 
 #[derive(Deserialize, ToSchema)]

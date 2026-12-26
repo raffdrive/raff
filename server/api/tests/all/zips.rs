@@ -12,7 +12,7 @@ use zip::ZipArchive;
 use crate::browser::{Browser, person};
 use crate::folders::{allow, ida};
 
-const FORM: [(&str, &str); 1] = [("content-type", "application/x-www-form-urlencoded")];
+pub const FORM: [(&str, &str); 1] = [("content-type", "application/x-www-form-urlencoded")];
 
 impl Browser {
     async fn zip(&mut self, items: &[&str]) -> (StatusCode, HeaderMap, Bytes) {

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{self, ErrorKind};
+use std::iter;
 
 use axkit::prelude::*;
 use raff_core::disk::{Content, Disk};
@@ -166,6 +167,11 @@ impl Step<'_> {
             let (into, id) = match there {
                 _ if any_name || file.if_exists == IfExists::KeepBoth => {
                     if there.is_some() || is_twice || any_name {
+                        // It comes again, because the answer to the first time got lost.
+                        if let Some((id, name)) = self.same(folder, file).await? {
+                            (outcome.id, outcome.name) = (Some(id), name);
+                            continue;
+                        }
                         let is_new = |name: &str| names.contains(&(folder, name.to_owned()));
                         outcome.name = free_name(self.tx, folder, &file.name, is_new).await?;
                     }
@@ -289,6 +295,20 @@ impl Step<'_> {
         let existing = saving::existing(&mut *self.tx, &above, &names).await?.into_iter();
         let place = |at: i64| places.get(usize::try_from(at - 1).ok()?).copied();
         Ok(existing.filter_map(|there| Some((place(there.at)?, there))).collect())
+    }
+
+    /// The same file, saved before under its name or with a number after it.
+    async fn same(&mut self, folder: Uuid, file: &New) -> Result<Option<(Uuid, String)>, Error> {
+        let numbers = (2..50).map(|number| numbered(&file.name, number));
+        let names: Vec<_> = iter::once(file.name.clone()).chain(numbers).collect();
+        let there = saving::existing(&mut *self.tx, &vec![folder; names.len()], &names).await?;
+        let mut there = there.into_iter();
+        let same = there
+            .find(|there| !there.is_damaged && there.hash.as_deref() == Some(&file.content.hash));
+        Ok(same.and_then(|same| {
+            let at = usize::try_from(same.at - 1).ok()?;
+            Some((same.id, names.into_iter().nth(at)?))
+        }))
     }
 
     /// Saves the bytes, and fills in for each file which ones it has. Says whether any of them are in

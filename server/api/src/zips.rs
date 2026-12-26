@@ -39,9 +39,9 @@ const LONG: i64 = u32::MAX as i64;
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
 
 #[derive(Deserialize, ToSchema)]
-struct Several {
+pub struct Several {
     /// Files and folders.
-    item: Vec<Uuid>,
+    pub item: Vec<Uuid>,
 }
 
 /// Downloads several files and folders as one zip. The website sends this as a form, so the browser
