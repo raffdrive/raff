@@ -9,6 +9,7 @@ use raff_api::device::Proxies;
 use raff_api::env::Sso;
 use raff_api::login::SetupCode;
 use raff_api::oidc::Oidc;
+use raff_api::trash::KeepDays;
 use raff_core::{disk::Disk, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
@@ -29,7 +30,8 @@ pub async fn start(db: &Db, sso: &Sso) -> Router {
     sso.start(db).await.unwrap();
     sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
     let code = SetupCode(CODE.into());
-    let raff = raff_api::server(db.clone(), vault, disk(), Proxies(1), code, sso.clone());
+    let raff =
+        raff_api::server(db.clone(), vault, disk(), KeepDays(30), Proxies(1), code, sso.clone());
     raff.unwrap().check_responses().into_router()
 }
 

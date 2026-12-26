@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.content_id as content, c.bytes, v.changed_at\n         from versions v join contents c on c.id = v.content_id\n         where v.id = $2 and v.node_id = $1 and v.replaced_at > now() - make_interval(days => $3)\n         for update of v",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "content",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "content_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "changed_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "679b5dccf13fed92c7325c7e0f65332470f038ca0a6c0227bccb267603cafe88"
+}

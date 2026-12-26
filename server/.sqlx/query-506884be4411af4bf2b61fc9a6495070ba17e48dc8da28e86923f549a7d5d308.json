@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update nodes set trashed_at = '-infinity'\n         where drive_id = $1 and trashed_at > '-infinity'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "506884be4411af4bf2b61fc9a6495070ba17e48dc8da28e86923f549a7d5d308"
+}

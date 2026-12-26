@@ -1,0 +1,98 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes,\n             n.trashed_at as \"trashed_at!\", p.name as \"trashed_by?\", up.name as \"folder?\"\n           from nodes n\n           left join people p on p.id = n.trashed_by\n           left join nodes up on up.id = n.parent_id\n           where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)\n             and (n.trashed_at, n.id) < (\n               select l.trashed_at, l.id from nodes l where l.id = $3\n               union all select 'infinity', 'ffffffff-ffff-ffff-ffff-ffffffffffff' limit 1\n             )\n           order by n.trashed_at desc, n.id desc\n           limit $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "is_folder!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "trashed_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "trashed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "trashed_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "folder?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "8ac7ac105cc47299c901ed0df7f77601bc433fd4ad37dac0d2ebdd8bb947bb26"
+}

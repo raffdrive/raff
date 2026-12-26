@@ -10,6 +10,8 @@ pub enum Kind {
     Saved,
     /// In another folder or with another name.
     Moved,
+    Trashed,
+    Restored,
 }
 
 /// In the same transaction as the change itself, so nobody can miss it.

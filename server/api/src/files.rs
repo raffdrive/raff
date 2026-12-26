@@ -21,7 +21,6 @@ pub async fn need(
     level: Level,
 ) -> ApiResult<Node> {
     let node = files::find(db, me.session.person, id).await?.ok_or_else(gone)?;
-    let too_little = || ApiError::forbidden("You can only look at this, not change it.");
     (node.level >= level).then_some(node).ok_or_else(too_little)
 }
 
@@ -49,6 +48,33 @@ pub async fn hold_folder(tx: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiR
     }
 }
 
+/// The top folder of the drive with this ID.
+pub async fn need_drive(
+    db: &mut PgConnection,
+    me: &LoggedIn,
+    id: Uuid,
+    level: Level,
+) -> ApiResult<Node> {
+    let top = files::top(&mut *db, id).await?.ok_or_else(gone)?;
+    need(db, me, top, level).await
+}
+
+/// To take something away from a folder I have to be allowed to change that folder too. It is not
+/// enough that somebody shared one file in it with me.
+pub async fn must_take_from(db: impl PgExecutor<'_>, me: &LoggedIn, folder: Uuid) -> ApiResult<()> {
+    let folder = files::find(db, me.session.person, folder).await?;
+    let can_edit = folder.is_some_and(|folder| folder.level >= Level::Edit);
+    can_edit.then_some(()).ok_or_else(too_little)
+}
+
+fn too_little() -> ApiError {
+    ApiError::forbidden("You are not allowed to do this here.")
+}
+
+pub fn top_stays() -> ApiError {
+    ApiError::conflict("The top folder of a drive stays as it is.")
+}
+
 pub fn gone() -> ApiError {
     ApiError::not_found("This does not exist any more, or you may not open it.")
 }
@@ -73,12 +99,12 @@ async fn my_drives(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<dri
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-struct Part {
+pub struct Part {
     /// The last one of the part before.
-    after: Option<Uuid>,
+    pub after: Option<Uuid>,
     /// How many at once, up to 1000.
     #[serde(default = "a_screen_full")]
-    most: i64,
+    pub most: i64,
 }
 
 fn a_screen_full() -> i64 {
@@ -165,15 +191,14 @@ async fn move_item(
 ) -> ApiResult<StatusCode> {
     let mut tx = db.begin().await?;
     let node = need(&mut *tx, &me, id, Level::Edit).await?;
-    let top = || ApiError::conflict("The top folder of a drive stays as it is.");
-    let from = node.parent.ok_or_else(top)?;
+    let from = node.parent.ok_or_else(top_stays)?;
     let to = new.folder.unwrap_or(from);
     let name = match &new.name {
         Some(name) => name::checked(name).ok_or_else(bad_name)?,
         None => node.name.clone(),
     };
     if to != from {
-        need_folder(&mut *tx, &me, from, Level::Edit).await?;
+        must_take_from(&mut *tx, &me, from).await?;
         if node.is_folder {
             drives::lock(&mut *tx, node.drive).await?;
         }

@@ -1,0 +1,192 @@
+//! Deleting, and everything that takes it back: the trash and older versions.
+
+use axkit::prelude::*;
+use raff_db::access::Level;
+use raff_db::actions::{self, What};
+use raff_db::changes::{self, Kind};
+use raff_db::files::Node;
+use raff_db::saving::{self, Files};
+use raff_db::trash::{self, TrashItem};
+use raff_db::versions::{self, Version};
+use raff_db::{Db, drives};
+use serde::Serialize;
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::device::LoggedIn;
+use crate::files::{Part, gone, must_take_from, need, need_drive, top_stays};
+use crate::saving::free_name;
+
+/// So many days things stay in the trash, and versions after a newer one replaced them.
+#[derive(Clone, Copy)]
+pub struct KeepDays(pub i32);
+
+/// Puts a file or folder into the trash.
+#[delete("/api/items/{id}")]
+async fn to_trash(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    let mut tx = db.begin().await?;
+    let node = need(&mut *tx, &me, id, Level::Edit).await?;
+    let from = node.parent.ok_or_else(top_stays)?;
+    must_take_from(&mut *tx, &me, from).await?;
+    if node.is_folder {
+        drives::lock(&mut *tx, node.drive).await?;
+    }
+    if trash::add(&mut *tx, id, me.session.person).await? {
+        changes::add(&mut *tx, node.drive, &[id], Kind::Trashed).await?;
+        let detail = json!({ "name": node.name });
+        actions::add_about(&mut *tx, me.who(), What::Trashed, &node, detail).await?;
+        tx.commit().await?;
+    }
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct Trash {
+    /// After so many days things in the trash are gone for ever.
+    days: i32,
+    items: Vec<TrashItem>,
+    /// There is more after these.
+    has_more: bool,
+}
+
+/// What is in the trash of a drive, the newest first.
+#[get("/api/drives/{id}/trash")]
+async fn show(
+    State(db): State<Db>,
+    State(KeepDays(days)): State<KeepDays>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+    Query(part): Query<Part>,
+) -> ApiResult<Json<Trash>> {
+    need_drive(&mut *db.acquire().await?, &me, id, Level::Edit).await?;
+    let most = part.most.clamp(1, 1000);
+    let mut items = trash::list(&db, id, days, part.after, most + 1).await?;
+    let has_more = items.len() as i64 > most;
+    items.truncate(most as usize);
+    Ok(Json(Trash { days, items, has_more }))
+}
+
+#[derive(Serialize, ToSchema)]
+struct Back {
+    /// Where it is now: the folder it was in, or the top folder if that one is gone.
+    folder: Uuid,
+    /// The name can have a number now, if somebody else took it.
+    name: String,
+}
+
+/// Takes something out of the trash again.
+#[post("/api/items/{id}/restore")]
+async fn take_back(
+    State(db): State<Db>,
+    State(KeepDays(days)): State<KeepDays>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Back>> {
+    let person = me.session.person;
+    let there = trash::find(&db, person, id, days).await?.ok_or_else(gone)?;
+    let mut tx = db.begin().await?;
+    // Nobody is deleting it right now, and nobody moves the folder it goes to.
+    drives::lock(&mut *tx, there.drive).await?;
+    let there = trash::find(&mut *tx, person, id, days).await?.ok_or_else(gone)?;
+    let can_edit = |level: Option<Level>| level >= Some(Level::Edit);
+    let folder = match there.folder {
+        Some(folder) if can_edit(there.level) => folder,
+        _ if can_edit(there.level_top) => there.top,
+        _ => return Err(gone()),
+    };
+    let name = free_name(&mut tx, folder, &there.name, |_| false).await?;
+    if !trash::take_back(&mut *tx, id, folder, &name).await? {
+        return Err(ApiError::conflict("Somebody just took this name. Try again."));
+    }
+    changes::add(&mut *tx, there.drive, &[id], Kind::Restored).await?;
+    let node = Node {
+        id,
+        drive: there.drive,
+        parent: Some(folder),
+        is_folder: there.is_folder,
+        name: name.clone(),
+        level: Level::Edit,
+    };
+    let detail = json!({ "name": name });
+    actions::add_about(&mut *tx, me.who(), What::Restored, &node, detail).await?;
+    tx.commit().await?;
+    Ok(Json(Back { folder, name }))
+}
+
+/// Deletes something in the trash for ever.
+#[delete("/api/trash/{id}")]
+async fn delete(
+    State(db): State<Db>,
+    State(KeepDays(days)): State<KeepDays>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+) -> ApiResult<StatusCode> {
+    let mut tx = db.begin().await?;
+    let there = trash::find(&mut *tx, me.session.person, id, days).await?.ok_or_else(gone)?;
+    let drive = need_drive(&mut tx, &me, there.drive, Level::Manage).await?;
+    trash::end(&mut *tx, id).await?;
+    let node = Node { id, is_folder: there.is_folder, name: there.name, ..drive };
+    let detail = json!({ "name": node.name });
+    actions::add_about(&mut *tx, me.who(), What::Deleted, &node, detail).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Deletes everything in the trash of a drive for ever.
+#[delete("/api/drives/{id}/trash")]
+async fn empty(State(db): State<Db>, me: LoggedIn, Path(id): Path<Uuid>) -> ApiResult<StatusCode> {
+    let mut tx = db.begin().await?;
+    let drive = need_drive(&mut tx, &me, id, Level::Manage).await?;
+    trash::end_all(&mut *tx, id).await?;
+    actions::add_about(&mut *tx, me.who(), What::TrashEmptied, &drive, json!({})).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// The older versions of a file, and the newest.
+#[get("/api/files/{id}/versions")]
+async fn show_versions(
+    State(db): State<Db>,
+    State(KeepDays(days)): State<KeepDays>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<Vec<Version>>> {
+    need(&db, &me, id, Level::View).await?;
+    Ok(Json(versions::list(&db, id, days).await?))
+}
+
+/// Makes an older version the newest again. The one that is the newest now stays as an older one.
+#[post("/api/files/{id}/versions/{version}/restore")]
+async fn restore_version(
+    State(db): State<Db>,
+    State(KeepDays(days)): State<KeepDays>,
+    me: LoggedIn,
+    Path((id, version)): Path<(Uuid, Uuid)>,
+) -> ApiResult<StatusCode> {
+    let person = me.session.person;
+    let mut tx = db.begin().await?;
+    let file = need(&mut *tx, &me, id, Level::Edit).await?;
+    versions::lock(&mut *tx, id).await?;
+    let old = versions::find_old(&mut *tx, id, version, days).await?;
+    let old = old.ok_or_else(|| ApiError::not_found("This version is gone."))?;
+    let files = Files {
+        ids: vec![id],
+        versions: vec![Uuid::now_v7()],
+        contents: vec![old.content],
+        bytes: vec![old.bytes],
+        changed_at: vec![Some(old.changed_at)],
+        ..Files::default()
+    };
+    saving::replace(&mut *tx, person, &files).await?;
+    saving::add_versions(&mut *tx, person, &files).await?;
+    changes::add(&mut *tx, file.drive, &[id], Kind::Saved).await?;
+    let detail = json!({ "name": file.name });
+    actions::add_about(&mut *tx, me.who(), What::VersionRestored, &file, detail).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}

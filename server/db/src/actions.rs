@@ -38,6 +38,11 @@ pub enum What {
     FileSaved,
     Moved,
     Renamed,
+    Trashed,
+    Restored,
+    VersionRestored,
+    Deleted,
+    TrashEmptied,
 }
 
 /// Who did it, and from where.

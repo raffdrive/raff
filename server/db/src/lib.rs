@@ -25,7 +25,9 @@ pub mod settings;
 pub mod sso;
 #[cfg(feature = "testing")]
 pub mod testing;
+pub mod trash;
 pub mod uploads;
+pub mod versions;
 
 /// Opens the database. If Postgres is still starting, it waits. A wrong password or address in the
 /// settings is an error at once.

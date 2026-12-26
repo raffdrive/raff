@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from nodes where id = $1 for no key update",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c01d48cba954d8ffc0a6b938b44b8d460501711f5cfdcaf664125b4d498cab5f"
+}

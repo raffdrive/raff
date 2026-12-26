@@ -71,6 +71,24 @@
         ],
         "type": "object"
       },
+      "Back": {
+        "properties": {
+          "folder": {
+            "description": "Where it is now: the folder it was in, or the top folder if that one is gone.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name can have a number now, if somebody else took it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder",
+          "name"
+        ],
+        "type": "object"
+      },
       "Bundle": {
         "description": "Only for the description of the API.",
         "properties": {
@@ -902,6 +920,78 @@
         ],
         "type": "object"
       },
+      "Trash": {
+        "properties": {
+          "days": {
+            "description": "After so many days things in the trash are gone for ever.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "hasMore": {
+            "description": "There is more after these.",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TrashItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "days",
+          "hasMore",
+          "items"
+        ],
+        "type": "object"
+      },
+      "TrashItem": {
+        "description": "A line in the list of the trash.",
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "folder": {
+            "description": "The name of the folder it was in. Empty for the top folder of a drive.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "trashedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "trashedBy": {
+            "description": "The name of who did it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "bytes",
+          "folder",
+          "id",
+          "isFolder",
+          "name",
+          "trashedAt",
+          "trashedBy"
+        ],
+        "type": "object"
+      },
       "TurnOn": {
         "properties": {
           "code": {
@@ -927,6 +1017,41 @@
         },
         "required": [
           "code"
+        ],
+        "type": "object"
+      },
+      "Version": {
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When it was uploaded.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "description": "The name of who uploaded it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isNewest": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bytes",
+          "createdAt",
+          "createdBy",
+          "id",
+          "isNewest"
         ],
         "type": "object"
       },
@@ -1778,6 +1903,131 @@
         ]
       }
     },
+    "/api/drives/{id}/trash": {
+      "delete": {
+        "operationId": "empty",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Deletes everything in the trash of a drive for ever.",
+        "tags": [
+          "drives"
+        ]
+      },
+      "get": {
+        "operationId": "show",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The last one of the part before.",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many at once, up to 1000.",
+            "in": "query",
+            "name": "most",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Trash"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "What is in the trash of a drive, the newest first.",
+        "tags": [
+          "drives"
+        ]
+      }
+    },
     "/api/files/{id}/content": {
       "get": {
         "operationId": "download",
@@ -1859,6 +2109,125 @@
           }
         ],
         "summary": "Downloads a file. With the `Range` header only a part of it, so a download that broke off goes on\nwhere it stopped.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{id}/versions": {
+      "get": {
+        "operationId": "show_versions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Version"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The older versions of a file, and the newest.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{id}/versions/{version}/restore": {
+      "post": {
+        "operationId": "restore_version",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Makes an older version the newest again. The one that is the newest now stays as an older one.",
         "tags": [
           "files"
         ]
@@ -2278,6 +2647,54 @@
       }
     },
     "/api/items/{id}": {
+      "delete": {
+        "operationId": "to_trash",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Puts a file or folder into the trash.",
+        "tags": [
+          "items"
+        ]
+      },
       "patch": {
         "operationId": "move_item",
         "parameters": [
@@ -2332,6 +2749,63 @@
           }
         ],
         "summary": "Gives a file or folder another name, or puts it into another folder.",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{id}/restore": {
+      "post": {
+        "operationId": "take_back",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Back"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Takes something out of the trash again.",
         "tags": [
           "items"
         ]
@@ -3158,6 +3632,56 @@
         "summary": "The first question of the website: is somebody logged in?",
         "tags": [
           "start"
+        ]
+      }
+    },
+    "/api/trash/{id}": {
+      "delete": {
+        "operationId": "delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Deletes something in the trash for ever.",
+        "tags": [
+          "trash"
         ]
       }
     },

@@ -12,6 +12,7 @@ use crate::device::Proxies;
 use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::oidc::Oidc;
+use crate::trash::KeepDays;
 
 mod admin;
 mod bundles;
@@ -28,6 +29,7 @@ pub mod people;
 mod saving;
 mod sso;
 mod step;
+pub mod trash;
 mod uploads;
 mod web;
 
@@ -36,6 +38,7 @@ pub fn server(
     db: Db,
     vault: Vault,
     disk: Disk,
+    keep: KeepDays,
     proxies: Proxies,
     setup_code: SetupCode,
     sso: env::Sso,
@@ -88,6 +91,7 @@ pub fn server(
         .state(limits)
         .state(vault)
         .state(disk)
+        .state(keep)
         .state(uploads::Running::default())
         .state(oidc);
     Ok(server)

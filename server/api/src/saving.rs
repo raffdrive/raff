@@ -166,7 +166,8 @@ impl Step<'_> {
             let (into, id) = match there {
                 _ if any_name || file.if_exists == IfExists::KeepBoth => {
                     if there.is_some() || is_twice || any_name {
-                        outcome.name = self.free_name(folder, &file.name, &names).await?;
+                        let is_new = |name: &str| names.contains(&(folder, name.to_owned()));
+                        outcome.name = free_name(self.tx, folder, &file.name, is_new).await?;
                     }
                     (&mut new, Uuid::now_v7())
                 }
@@ -317,25 +318,24 @@ impl Step<'_> {
         }
         Ok(!new.is_empty())
     }
+}
 
-    /// The name itself, "Boat (2).jpg", or with the first number that is free.
-    async fn free_name(
-        &mut self,
-        folder: Uuid,
-        name: &str,
-        names: &HashSet<(Uuid, String)>,
-    ) -> Result<String, Error> {
-        let mut some = vec![name.to_owned()];
-        let mut first = 2;
-        loop {
-            let taken = saving::taken(&mut *self.tx, folder, &some).await?;
-            let is_free =
-                |name: &String| !taken.contains(name) && !names.contains(&(folder, name.clone()));
-            if let Some(free) = some.iter().find(|name| is_free(name)) {
-                return Ok(free.clone());
-            }
-            some = (first..first + 50).map(|number| numbered(name, number)).collect();
-            first += 50;
+/// The name itself, "Boat (2).jpg", or with the first number that is free.
+pub async fn free_name(
+    db: &mut PgConnection,
+    folder: Uuid,
+    name: &str,
+    is_taken_too: impl Fn(&str) -> bool,
+) -> Result<String, Error> {
+    let mut some = vec![name.to_owned()];
+    let mut first = 2;
+    loop {
+        let taken = saving::taken(&mut *db, folder, &some).await?;
+        let mut free = some.into_iter().filter(|name| !taken.contains(name) && !is_taken_too(name));
+        if let Some(free) = free.next() {
+            return Ok(free);
         }
+        some = (first..first + 50).map(|number| numbered(name, number)).collect();
+        first += 50;
     }
 }

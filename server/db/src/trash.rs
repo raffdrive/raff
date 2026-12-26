@@ -1,0 +1,154 @@
+//! The trash: things stay there for some days, and then they are gone. Only the thing itself is
+//! marked, not everything inside.
+
+use serde::Serialize;
+use sqlx::{PgExecutor, Result, query, query_as};
+use time::{OffsetDateTime, serde::rfc3339};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::access::Level;
+
+/// A line in the list of the trash.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashItem {
+    pub id: Uuid,
+    pub is_folder: bool,
+    pub name: String,
+    pub bytes: i64,
+    #[serde(with = "rfc3339")]
+    pub trashed_at: OffsetDateTime,
+    /// The name of who did it.
+    pub trashed_by: Option<String>,
+    /// The name of the folder it was in. Empty for the top folder of a drive.
+    pub folder: Option<String>,
+}
+
+/// Something in the trash, and where it can go back to.
+#[derive(Debug)]
+pub struct Trashed {
+    pub id: Uuid,
+    pub drive: Uuid,
+    pub is_folder: bool,
+    pub name: String,
+    /// Where it was. Nothing if that folder is gone, or if this person may not open it.
+    pub folder: Option<Uuid>,
+    /// What this person may do in that folder.
+    pub level: Option<Level>,
+    pub top: Uuid,
+    /// What this person may do in the top folder of the drive.
+    pub level_top: Option<Level>,
+}
+
+/// Puts something into the trash. False if it is there already.
+pub async fn add(db: impl PgExecutor<'_>, id: Uuid, person: Uuid) -> Result<bool> {
+    let done = query!(
+        "update nodes set trashed_at = now(), trashed_by = $2
+         where id = $1 and trashed_at is null and parent_id is not null",
+        id,
+        person
+    );
+    Ok(done.execute(db).await?.rows_affected() == 1)
+}
+
+/// What is in the trash of a drive, the newest first. `after` is the last one of the part before.
+pub async fn list(
+    db: impl PgExecutor<'_>,
+    drive: Uuid,
+    days: i32,
+    after: Option<Uuid>,
+    most: i64,
+) -> Result<Vec<TrashItem>> {
+    query_as!(
+        TrashItem,
+        r#"select n.id, n.kind = 'folder' as "is_folder!", n.name, n.bytes,
+             n.trashed_at as "trashed_at!", p.name as "trashed_by?", up.name as "folder?"
+           from nodes n
+           left join people p on p.id = n.trashed_by
+           left join nodes up on up.id = n.parent_id
+           where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)
+             and (n.trashed_at, n.id) < (
+               select l.trashed_at, l.id from nodes l where l.id = $3
+               union all select 'infinity', 'ffffffff-ffff-ffff-ffff-ffffffffffff' limit 1
+             )
+           order by n.trashed_at desc, n.id desc
+           limit $4"#,
+        drive,
+        days,
+        after,
+        most
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Nothing if it is not in the trash, or if its days are over. Until this transaction ends, nobody
+/// else changes it.
+pub async fn find(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    id: Uuid,
+    days: i32,
+) -> Result<Option<Trashed>> {
+    let node = query!(
+        r#"select n.id, n.drive_id, n.kind = 'folder' as "is_folder!", n.name, n.parent_id,
+             access_of($1, n.parent_id) as level, top.id as top, access_of($1, top.id) as level_top
+           from nodes n join nodes top on top.drive_id = n.drive_id and top.parent_id is null
+           where n.id = $2 and n.trashed_at > now() - make_interval(days => $3)
+           for no key update of n"#,
+        person,
+        id,
+        days
+    );
+    Ok(node.fetch_optional(db).await?.map(|node| Trashed {
+        id: node.id,
+        drive: node.drive_id,
+        is_folder: node.is_folder,
+        name: node.name,
+        folder: node.parent_id.filter(|_| node.level.is_some()),
+        level: node.level.map(Into::into),
+        top: node.top,
+        level_top: node.level_top.map(Into::into),
+    }))
+}
+
+/// Takes it out again, into this folder and with this name. False if the name is taken there.
+pub async fn take_back(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    folder: Uuid,
+    name: &str,
+) -> Result<bool> {
+    let done = query!(
+        "update nodes set trashed_at = null, trashed_by = null, parent_id = $2, name = $3
+         where id = $1",
+        id,
+        folder,
+        name
+    );
+    match done.execute(db).await {
+        Err(sqlx::Error::Database(e)) if e.is_unique_violation() => Ok(false),
+        done => done.map(|_| true),
+    }
+}
+
+/// Its days are over right now. Nobody sees it any more, and soon it is deleted.
+pub async fn end(db: impl PgExecutor<'_>, id: Uuid) -> Result<()> {
+    query!("update nodes set trashed_at = '-infinity' where id = $1", id)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
+/// The same for everything in the trash of a drive.
+pub async fn end_all(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
+    query!(
+        "update nodes set trashed_at = '-infinity'
+         where drive_id = $1 and trashed_at > '-infinity'",
+        drive
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}

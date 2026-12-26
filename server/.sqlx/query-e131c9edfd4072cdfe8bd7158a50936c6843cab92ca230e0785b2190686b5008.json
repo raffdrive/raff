@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select v.id, v.replaced_at is null as \"is_newest!\", c.bytes, v.created_at,\n             p.name as \"created_by?\"\n           from versions v join contents c on c.id = v.content_id\n           left join people p on p.id = v.created_by\n           where v.node_id = $1\n             and (v.replaced_at is null or v.replaced_at > now() - make_interval(days => $2))\n           order by v.created_at desc, v.id desc\n           limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "is_newest!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "versions",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_by?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "e131c9edfd4072cdfe8bd7158a50936c6843cab92ca230e0785b2190686b5008"
+}

@@ -46,6 +46,13 @@ pub struct Above {
     pub name: String,
 }
 
+/// The top folder of a drive.
+pub async fn top(db: impl PgExecutor<'_>, drive: Uuid) -> Result<Option<Uuid>> {
+    query_scalar!("select id from nodes where drive_id = $1 and parent_id is null", drive)
+        .fetch_optional(db)
+        .await
+}
+
 /// Nothing if this person may not open it, if it is in the trash, or if it does not exist. Nobody
 /// learns which of the three.
 pub async fn find(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<Option<Node>> {
