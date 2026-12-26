@@ -17,9 +17,11 @@
 
   const start = createStart(() => ({ query: { refetchOnWindowFocus: "always" } }));
   const me = $derived(start.data?.me);
-  // Somebody else logged in, in another tab. Nothing of the last person may stay.
+  // Somebody logged out, or logged in as somebody else, maybe in another tab. Nothing of the last
+  // person may stay, also not which page they saw.
   $effect(() => {
-    if (start.data && me?.id !== data.me.id) location.reload();
+    if (start.data && !me) location.assign("/login");
+    else if (start.data && me?.id !== data.me.id) location.reload();
   });
 
   const places = $derived([

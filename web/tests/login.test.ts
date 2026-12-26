@@ -59,6 +59,19 @@ test("an old page out of the memory of the browser is loaded anew", async ({ bro
   await expect(page).toHaveURL(/\/login/);
 });
 
+test("somebody logs out in another tab, and nobody learns what they saw", async ({ browser }) => {
+  const { page, email } = await newPerson(browser);
+  await page.goto("/settings");
+  await expect(page.getByText(email)).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.request.post("/api/logout", { headers: { origin: new URL(page.url()).origin } });
+  // Somebody looks at the first tab again.
+  await page.evaluate(() => {
+    setTimeout(() => window.dispatchEvent(new Event("visibilitychange")));
+  });
+  await expect(page).toHaveURL("/login");
+});
+
 test("somebody else logs in, in another tab", async ({ browser }) => {
   const { page, email } = await newPerson(browser);
   await page.goto("/settings");
