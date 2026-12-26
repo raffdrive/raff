@@ -1,0 +1,149 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with u as (\n             update uploads set used_at = now() where id = $1 and person_id = $2 returning *\n           )\n           select u.id, folder_id as folder, u.path, changed_at,\n             if_exists as \"if_exists: IfExists\", bytes_total, bytes_here, hash_state,\n             stored_file_id as stored_id, s.path as \"stored_path?\", node_id as file\n           from u left join stored_files s on s.id = stored_file_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "folder",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "folder_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "changed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "if_exists: IfExists",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "if_exists"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "bytes_total",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "bytes_total"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "bytes_here",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "bytes_here"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "hash_state",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "hash_state"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "stored_id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "stored_file_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "stored_path?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "file",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "uploads",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "0847d819c2329686a61f00594f0c33d58ea94ca1197d78e5d731eec30745bcb6"
+}

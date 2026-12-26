@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select coalesce(d.limit_bytes, (select (value #>> '{}')::bigint from settings\n               where name = 'drive_limit'))\n             - (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = d.id)\n             - (select coalesce(sum(bytes_total), 0)::bigint from uploads u\n                where u.drive_id = d.id and node_id is null)\n           from drives d where d.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "?column?",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "5227235a28a4e1739117e9ce1bec2adc05a52ca05923f69d97e517547a35b5ef"
+}

@@ -15,3 +15,4 @@ mod only_sso;
 mod passkeys;
 mod people;
 mod sso;
+mod uploads;

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update uploads set bytes_here = bytes_total, node_id = $2, stored_file_id = null,\n           hash_state = '', used_at = now()\n         where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "17b4f231df7f600b3094b97330e64793d6f227b18708e09fe398ad13f241fab6"
+}

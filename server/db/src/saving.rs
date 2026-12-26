@@ -1,9 +1,25 @@
 //! Saving files. Their bytes are on the disk already. Everything here happens in one transaction,
 //! so a file is there completely or not at all.
 
+use serde::Deserialize;
 use sqlx::{Error, PgExecutor, Result, query, query_as, query_scalar};
 use time::OffsetDateTime;
+use utoipa::ToSchema;
 use uuid::Uuid;
+
+/// What happens if a file with this name is there already.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "camelCase")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub enum IfExists {
+    /// This one becomes its newest version. If it is the same as the newest one, nothing changes.
+    #[default]
+    NewVersion,
+    /// This one gets a number after its name.
+    KeepBoth,
+    /// This one is not saved.
+    Skip,
+}
 
 /// A file on the disk that is still arriving. Nothing uses it yet.
 #[derive(Debug, Clone)]

@@ -2,6 +2,7 @@
 //! step. After that they are saved, and only then anybody is told so.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::io::{self, ErrorKind};
 
 use axkit::prelude::*;
 use raff_core::disk::{Content, Disk};
@@ -9,27 +10,14 @@ use raff_core::name::numbered;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, DEEPEST, Node};
-use raff_db::saving::{self, Arriving, Contents, Existing, Files};
-use raff_db::{Db, Error, PgConnection};
-use serde::{Deserialize, Serialize};
+use raff_db::saving::{self, Arriving, Contents, Existing, Files, IfExists};
+use raff_db::{Db, Error, PgConnection, PgExecutor, drives, uploads};
+use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
 use crate::files::{hold_folder, too_deep};
-
-/// What happens if a file with this name is there already.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub enum IfExists {
-    /// This one becomes its newest version. If it is the same as the newest one, nothing changes.
-    #[default]
-    NewVersion,
-    /// This one gets a number after its name.
-    KeepBoth,
-    /// This one is not saved.
-    Skip,
-}
 
 /// A file whose bytes are on the disk.
 #[derive(Debug)]
@@ -59,24 +47,33 @@ impl Outcome {
     }
 }
 
+/// A file on the disk, complete and confirmed.
+#[derive(Debug, Clone, Copy)]
+pub struct Arrived<'a> {
+    pub on_disk: &'a Arriving,
+    pub bytes: u64,
+    /// Is it a big upload, alone in its file? Then nothing about its name can be a problem any more.
+    pub upload: Option<Uuid>,
+}
+
 /// Saves all of them. If this fails, the file on the disk is not needed any more and goes away too.
 pub async fn save(
     db: &Db,
     disk: &Disk,
     me: &LoggedIn,
     folder: Uuid,
-    (arriving, bytes): (&Arriving, u64),
+    arrived: Arrived<'_>,
     files: &[New],
 ) -> ApiResult<Vec<Outcome>> {
     for _ in 0..10 {
         let mut tx = db.begin().await?;
         let folder = hold_folder(&mut tx, me, folder).await?;
-        let step = Step { tx: &mut tx, me, folder, arriving, bytes: bytes.cast_signed() };
+        let step = Step { tx: &mut tx, me, folder, arrived };
         match step.save(files).await {
             Ok(Some((outcomes, is_needed))) => {
                 tx.commit().await?;
                 if !is_needed {
-                    forget(db, disk, arriving).await;
+                    forget(db, disk, arrived.on_disk).await;
                 }
                 return Ok(outcomes);
             }
@@ -87,6 +84,34 @@ pub async fn save(
         }
     }
     Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Too many changes at once. Try again."))
+}
+
+/// Says no before the bytes come, not after.
+pub async fn must_fit(
+    db: impl PgExecutor<'_>,
+    disk: &Disk,
+    drive: Uuid,
+    bytes: u64,
+) -> ApiResult<()> {
+    if drives::room(db, drive).await?.is_some_and(|room| room < bytes.cast_signed()) {
+        return Err(ApiError::new(StatusCode::INSUFFICIENT_STORAGE, "This drive is full."));
+    }
+    must_fit_on(disk, bytes)
+}
+
+pub fn must_fit_on(disk: &Disk, bytes: u64) -> ApiResult<()> {
+    if disk.has_room(bytes)? { Ok(()) } else { Err(disk_error(ErrorKind::StorageFull.into())) }
+}
+
+/// Something went wrong while writing. Most of the time the disk is full.
+pub fn disk_error(error: io::Error) -> ApiError {
+    match error.kind() {
+        ErrorKind::StorageFull | ErrorKind::QuotaExceeded | ErrorKind::FileTooLarge => {
+            let text = "The server is full. Please tell your admin.";
+            ApiError::new(StatusCode::INSUFFICIENT_STORAGE, text)
+        }
+        _ => error.into(),
+    }
 }
 
 /// Deletes a file from the disk that never became one. The database forgets it only if that works.
@@ -109,8 +134,7 @@ struct Step<'a> {
     tx: &'a mut PgConnection,
     me: &'a LoggedIn,
     folder: Node,
-    arriving: &'a Arriving,
-    bytes: i64,
+    arrived: Arrived<'a>,
 }
 
 impl Step<'_> {
@@ -128,39 +152,41 @@ impl Step<'_> {
         let existing = self.existing(files, &folders).await?;
 
         for (file, outcome) in files.iter().zip(&mut outcomes) {
-            let Some(&folder) = folders.get(file.folders.as_slice()) else {
+            let place = folders.get(file.folders.as_slice()).copied();
+            let there = place.and_then(|folder| existing.get(&(folder, file.name.as_str())));
+            let is_folder = there.is_some_and(|there| there.is_folder);
+            // After hours of waiting nobody wants to hear that the name is taken.
+            let any_name = self.arrived.upload.is_some() && (place.is_none() || is_folder);
+            let Some(folder) = place.or(any_name.then_some(self.folder.id)) else {
                 let no_folder = || "There is a file where its folder should be.".into();
                 outcome.problem.get_or_insert_with(no_folder);
                 continue;
             };
-            let there = existing.get(&(folder, file.name.as_str()));
             let is_twice = names.contains(&(folder, file.name.clone()));
-            let (into, id) = match (there, file.if_exists) {
-                (Some(_), IfExists::KeepBoth) => {
-                    outcome.name = self.free_name(folder, &file.name, &names).await?;
-                    (&mut new, Uuid::now_v7())
-                }
-                (_, IfExists::KeepBoth) if is_twice => {
-                    outcome.name = self.free_name(folder, &file.name, &names).await?;
+            let (into, id) = match there {
+                _ if any_name || file.if_exists == IfExists::KeepBoth => {
+                    if there.is_some() || is_twice || any_name {
+                        outcome.name = self.free_name(folder, &file.name, &names).await?;
+                    }
                     (&mut new, Uuid::now_v7())
                 }
                 _ if is_twice => {
                     outcome.problem = Some("There is another file with this name.".into());
                     continue;
                 }
-                (Some(there), _) if there.is_folder => {
+                Some(there) if there.is_folder => {
                     outcome.problem = Some("There is a folder with this name.".into());
                     continue;
                 }
-                (Some(there), how) => {
+                Some(there) => {
                     outcome.id = Some(there.id);
                     let is_same = there.hash.as_deref() == Some(&file.content.hash);
-                    if how == IfExists::Skip || is_same {
+                    if file.if_exists == IfExists::Skip || is_same {
                         continue;
                     }
                     (&mut newer, there.id)
                 }
-                (None, _) => (&mut new, Uuid::now_v7()),
+                None => (&mut new, Uuid::now_v7()),
             };
             names.insert((folder, outcome.name.clone()));
             outcome.id = Some(id);
@@ -187,7 +213,11 @@ impl Step<'_> {
             actions::add_files(&mut *self.tx, who, what, drive, &files.ids, &files.names).await?;
         }
         if is_needed {
-            saving::finish(&mut *self.tx, self.arriving.id, self.bytes).await?;
+            let bytes = self.arrived.bytes.cast_signed();
+            saving::finish(&mut *self.tx, self.arrived.on_disk.id, bytes).await?;
+        }
+        if let (Some(upload), Some(file)) = (self.arrived.upload, outcomes.first()) {
+            uploads::done(&mut *self.tx, upload, file.id).await?;
         }
         Ok(Some((outcomes, is_needed)))
     }
@@ -272,7 +302,8 @@ impl Step<'_> {
             columns.positions.push(content.position.cast_signed());
         }
         let drive = self.folder.drive;
-        let saved = saving::add_contents(&mut *self.tx, drive, self.arriving.id, &columns).await?;
+        let saved =
+            saving::add_contents(&mut *self.tx, drive, self.arrived.on_disk.id, &columns).await?;
         let new: Vec<_> = saved.iter().filter(|content| content.is_new).collect();
         if !new.is_empty() {
             let bytes = new.iter().map(|content| content.bytes).sum();
@@ -287,22 +318,23 @@ impl Step<'_> {
         Ok(!new.is_empty())
     }
 
-    /// "Boat (2).jpg", or the first number that is free.
+    /// The name itself, "Boat (2).jpg", or with the first number that is free.
     async fn free_name(
         &mut self,
         folder: Uuid,
         name: &str,
         names: &HashSet<(Uuid, String)>,
     ) -> Result<String, Error> {
+        let mut some = vec![name.to_owned()];
         let mut first = 2;
         loop {
-            let some: Vec<_> = (first..first + 50).map(|number| numbered(name, number)).collect();
             let taken = saving::taken(&mut *self.tx, folder, &some).await?;
             let is_free =
                 |name: &String| !taken.contains(name) && !names.contains(&(folder, name.clone()));
-            if let Some(free) = some.into_iter().find(is_free) {
-                return Ok(free);
+            if let Some(free) = some.iter().find(|name| is_free(name)) {
+                return Ok(free.clone());
             }
+            some = (first..first + 50).map(|number| numbered(name, number)).collect();
             first += 50;
         }
     }

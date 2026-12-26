@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select from drives where id = $1 for no key update",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "98303cc8843a45223b51e2c636dbf317cb7a0dd33ad997c9ec34147d6cd25ad7"
+}

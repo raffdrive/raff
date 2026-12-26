@@ -28,6 +28,7 @@ pub mod people;
 mod saving;
 mod sso;
 mod step;
+mod uploads;
 mod web;
 
 /// Everything Raff answers to.
@@ -87,6 +88,7 @@ pub fn server(
         .state(limits)
         .state(vault)
         .state(disk)
+        .state(uploads::Running::default())
         .state(oidc);
     Ok(server)
 }

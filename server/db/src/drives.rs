@@ -93,16 +93,24 @@ pub async fn lock(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
         .map(drop)
 }
 
-/// How many bytes still fit into this drive. Nothing means that there is no limit. Uploads at the
-/// same moment can go over it a little, so that they do not have to wait for each other.
+/// How many bytes still fit into this drive, big uploads that are still running counted completely.
+/// Nothing means that there is no limit. Small files at the same moment can go over it a little, so
+/// that they do not have to wait for each other.
 pub async fn room(db: impl PgExecutor<'_>, drive: Uuid) -> Result<Option<i64>> {
     query_scalar!(
         r#"select coalesce(d.limit_bytes, (select (value #>> '{}')::bigint from settings
                where name = 'drive_limit'))
              - (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = d.id)
+             - (select coalesce(sum(bytes_total), 0)::bigint from uploads u
+                where u.drive_id = d.id and node_id is null)
            from drives d where d.id = $1"#,
         drive
     )
     .fetch_one(db)
     .await
+}
+
+/// Until this transaction ends, nobody else can lock it. So [`room`] stays right.
+pub async fn lock_room(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
+    query!("select from drives where id = $1 for no key update", drive).execute(db).await.map(drop)
 }

@@ -24,6 +24,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
 | `percent-encoding` | Any file name in the header of a download | Already inside |
 | `tokio-util` | Sends a file piece by piece | Part of tokio |
+| `futures-util` | Waits for the next piece of an upload | Already inside |
 | `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
 | `openidconnect` | Logging in with any SSO | Checking the answers of an SSO is easy to get wrong |
 | `reqwest` | Asks the SSO; trusts the certificates of the system | openidconnect is built on it |
@@ -34,7 +35,6 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `chacha20poly1305` | Locks the secrets in the database | Never write this yourself |
 | `governor` | Slows down whoever tries many passwords | Exact and with little memory |
 | `base64` | Keys as text | Tiny, already inside |
-| `futures-util` | Only in tests: plays a broken connection | Already inside |
 | `tower` | Only in tests: sends requests without a network | axum is built on it |
 | `tracing` | Logs | axkit is built on it |
 | `rust-embed` | The website inside the program | 50 fiddly lines of build script |

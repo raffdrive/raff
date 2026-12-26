@@ -6,15 +6,16 @@ use axkit::axum::http::{HeaderMap, header};
 use axkit::prelude::*;
 use raff_core::disk::{Disk, Pack};
 use raff_core::name;
+use raff_db::Db;
 use raff_db::access::Level;
-use raff_db::{Db, drives, saving};
+use raff_db::saving::{self, IfExists};
 use serde::Deserialize;
 use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
 use crate::files::need_folder;
-use crate::saving::{IfExists, New, Outcome, forget, save};
+use crate::saving::{Arrived, New, Outcome, disk_error, forget, must_fit, save};
 
 const MOST_FILES: usize = 256;
 const MOST_BYTES: usize = 10 * 1024 * 1024;
@@ -89,7 +90,7 @@ async fn receive(
 ) -> ApiResult<Vec<Outcome>> {
     let arriving = saving::begin(&db, ".tar").await?;
     let saved = async {
-        let mut pack = Pack::new(disk.create(&arriving.path).await?);
+        let mut pack = Pack::new(disk.create(&arriving.path).await.map_err(disk_error)?);
         // For each file either what became of it already, or nothing yet.
         let (mut outcomes, mut new) = (Vec::new(), Vec::new());
         for file in list {
@@ -99,15 +100,16 @@ async fn receive(
                 continue; // asking for the next field skips this one
             };
             while let Some(bytes) = field.chunk().await.map_err(broken)? {
-                pack.write(&bytes).await?;
+                pack.write(&bytes).await.map_err(disk_error)?;
             }
-            let content = pack.end_file().await?;
+            let content = pack.end_file().await.map_err(disk_error)?;
             let (changed_at, if_exists) = (file.changed_at, file.if_exists);
             new.push(New { folders, name, changed_at, if_exists, content });
             outcomes.push(None);
         }
-        let bytes = pack.confirm().await?;
-        let mut saved = save(&db, &disk, &me, folder, (&arriving, bytes), &new).await?.into_iter();
+        let bytes = pack.confirm().await.map_err(disk_error)?;
+        let arrived = Arrived { on_disk: &arriving, bytes, upload: None };
+        let mut saved = save(&db, &disk, &me, folder, arrived, &new).await?.into_iter();
         let outcomes = outcomes.into_iter().map(|outcome| outcome.or_else(|| saved.next()));
         Ok(outcomes.map(Option::unwrap_or_default).collect())
     };
@@ -140,16 +142,4 @@ pub fn way(path: &str) -> Option<(Vec<String>, String)> {
     let mut folders = path.split('/').map(name::checked).collect::<Option<Vec<_>>>()?;
     let name = folders.pop()?;
     Some((folders, name))
-}
-
-/// Says no before the bytes come, not after.
-pub async fn must_fit(db: &Db, disk: &Disk, drive: Uuid, bytes: u64) -> ApiResult<()> {
-    let full = |text: &str| ApiError::new(StatusCode::INSUFFICIENT_STORAGE, text);
-    if drives::room(db, drive).await?.is_some_and(|room| room < bytes.cast_signed()) {
-        return Err(full("This drive is full."));
-    }
-    if !disk.has_room(bytes)? {
-        return Err(full("The server is full. Please tell your admin."));
-    }
-    Ok(())
 }
