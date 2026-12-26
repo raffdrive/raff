@@ -118,7 +118,7 @@ struct OpenedLink {
 
 /// Opens a public link. After that, this browser can use the addresses below for one day.
 #[post("/api/links/open", ok = OpenedLink)]
-async fn open(
+async fn open_link(
     State(db): State<Db>,
     State(vault): State<Vault>,
     State(limits): State<Limits>,
@@ -159,7 +159,7 @@ async fn open(
 
 /// What is in a folder that a public link opens.
 #[get("/api/links/{link}/folders/{id}", params(("link" = Uuid, Path), ("id" = Uuid, Path)))]
-async fn open_folder(
+async fn visit_folder(
     State(db): State<Db>,
     visitor: Visitor,
     Query(part): Query<Part>,
@@ -182,7 +182,7 @@ async fn open_folder(
         (status = "5XX", body = ApiError),
     )
 )]
-async fn download_folder(
+async fn visit_zip(
     State(db): State<Db>,
     State(disk): State<Disk>,
     State(scanning): State<Scanning>,
@@ -205,7 +205,7 @@ async fn download_folder(
         (status = "5XX", body = ApiError),
     )
 )]
-async fn download(
+async fn visit_file(
     State(db): State<Db>,
     State(disk): State<Disk>,
     State(scanning): State<Scanning>,

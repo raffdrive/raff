@@ -22,6 +22,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `rustix` | How much room is left on the disk | Rust itself cannot say it, and asking the system needs unsafe code |
 | `icu_normalizer` | One way to write "é" in a file name | The rules of Unicode, from its own makers; already inside |
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
+| `mime_guess` | Tells the browser that a file is a picture or a video, by its ending | A long list; already inside |
+| `zip` | Several files or a folder in one download | Every unzip program must be able to read it |
 | `percent-encoding` | Any file name in the header of a download | Already inside |
 | `tokio-util` | Sends a file piece by piece | Part of tokio |
 | `futures-util` | Waits for the next piece of an upload | Already inside |

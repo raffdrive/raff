@@ -6,8 +6,9 @@ use axkit::axum::http::{HeaderMap, HeaderName, HeaderValue, header};
 use axkit::axum::response::{IntoResponse, Response};
 use axkit::prelude::*;
 use raff_core::disk::{Disk, hex};
+use raff_db::Db;
 use raff_db::access::Level;
-use raff_db::{Db, files};
+use raff_db::files::{self, Stored};
 use http_range_header::parse_range_header;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
@@ -21,8 +22,19 @@ use crate::trash::KeepDays;
 
 /// These are read from the disk and sent at once.
 const PIECE: usize = 128 * 1024;
+/// Only what a browser shows or plays by itself. Never a page or a script: they would be a part of
+/// Raff.
+const SHOWN: [&str; 4] = ["image", "video", "audio", "application/pdf"];
 /// In the name of a download, everything else is written as `%20`.
 const PLAIN: AsciiSet = NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
+
+/// What it is, going by the ending of its name.
+fn kind(name: &str) -> String {
+    let guess = mime_guess::from_path(name).first();
+    let guess =
+        guess.filter(|kind| SHOWN.iter().any(|shown| kind.essence_str().starts_with(shown)));
+    guess.map_or_else(|| "application/octet-stream".into(), |kind| kind.to_string())
+}
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -36,8 +48,8 @@ struct Which {
 #[get(
     "/api/files/{id}/content",
     responses(
-        (status = 200, content_type = "application/octet-stream", body = Vec<u8>),
-        (status = 206, content_type = "application/octet-stream", body = Vec<u8>),
+        (status = 200, content_type = "*/*", body = Vec<u8>),
+        (status = 206, content_type = "*/*", body = Vec<u8>),
         (status = 304, description = "Nothing changed since the last time"),
         (status = "4XX", body = ApiError),
         (status = "5XX", body = ApiError),
@@ -57,17 +69,32 @@ async fn download(
     let content = files::content(&db, me.session.person, id, which.version, days).await?;
     let content = content.ok_or_else(gone)?;
     scanning.may_open(&content)?;
-    let bytes = content.bytes.cast_unsigned();
-    let etag = format!("\"{}\"", hex(&content.hash));
-    let name = utf8_percent_encode(&file.name, &PLAIN);
-    let shared = [
-        (header::ETAG, etag.clone()),
+    send(&disk, &file.name, &content, &headers).await
+}
+
+/// The browser saves it under this name, and never shows it as a page.
+pub fn attachment(name: &str) -> [(HeaderName, String); 4] {
+    let name = utf8_percent_encode(name, &PLAIN);
+    [
         (header::CACHE_CONTROL, "private, no-cache".into()),
-        (header::ACCEPT_RANGES, "bytes".into()),
         (header::CONTENT_DISPOSITION, format!("attachment; filename*=UTF-8''{name}")),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".into()),
         (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'".into()),
-    ];
+    ]
+}
+
+/// The answer with these bytes, or with the part of them that the headers ask for.
+pub async fn send(
+    disk: &Disk,
+    name: &str,
+    content: &Stored,
+    headers: &HeaderMap,
+) -> ApiResult<Response> {
+    let bytes = content.bytes.cast_unsigned();
+    let etag = format!("\"{}\"", hex(&content.hash));
+    let kind = kind(name);
+    let shared =
+        ([(header::ETAG, etag.clone()), (header::ACCEPT_RANGES, "bytes".into())], attachment(name));
     let asked = |name: HeaderName| headers.get(name).and_then(|value| value.to_str().ok());
     if asked(header::IF_NONE_MATCH).is_some_and(|known| known.contains(&etag)) {
         return Ok((StatusCode::NOT_MODIFIED, shared).into_response());
@@ -96,7 +123,7 @@ async fn download(
     let position = content.position.cast_unsigned() + from;
     let read = disk.read(&content.path, position, length).await?;
     let body = Body::from_stream(ReaderStream::with_capacity(read, PIECE));
-    let kind = [(header::CONTENT_TYPE, "application/octet-stream")];
+    let kind = [(header::CONTENT_TYPE, kind)];
     let mut answer = (shared, kind, body).into_response();
     answer.headers_mut().insert(header::CONTENT_LENGTH, HeaderValue::from(length));
     if let Some(part) = part {

@@ -47,6 +47,7 @@ pub mod trash;
 mod uploads;
 mod visitors;
 mod web;
+mod zips;
 
 /// Where the files are, and what happens to them there.
 pub struct Storage {

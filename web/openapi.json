@@ -5071,7 +5071,7 @@
     },
     "/api/links/open": {
       "post": {
-        "operationId": "open",
+        "operationId": "open_link",
         "requestBody": {
           "content": {
             "application/json": {
@@ -5122,7 +5122,7 @@
     },
     "/api/links/{link}/files/{id}/content": {
       "get": {
-        "operationId": "download",
+        "operationId": "visit_file",
         "parameters": [
           {
             "in": "path",
@@ -5202,7 +5202,7 @@
     },
     "/api/links/{link}/folders/{id}": {
       "get": {
-        "operationId": "open_folder",
+        "operationId": "visit_folder",
         "parameters": [
           {
             "in": "path",
@@ -5263,7 +5263,7 @@
     },
     "/api/links/{link}/folders/{id}/zip": {
       "get": {
-        "operationId": "download_folder",
+        "operationId": "visit_zip",
         "parameters": [
           {
             "in": "path",
@@ -6675,7 +6675,7 @@
     },
     "/api/zip": {
       "post": {
-        "operationId": "several",
+        "operationId": "download_zip",
         "requestBody": {
           "content": {
             "application/x-www-form-urlencoded": {

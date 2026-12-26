@@ -26,3 +26,4 @@ mod sharing;
 mod sso;
 mod trash;
 mod uploads;
+mod zips;
