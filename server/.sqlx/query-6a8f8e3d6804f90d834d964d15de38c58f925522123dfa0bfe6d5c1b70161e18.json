@@ -1,0 +1,96 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id, s.path, c.position, c.bytes, c.hash, c.scan as \"scan: Scan\",\n             v.created_by is not distinct from $2 as \"is_mine!\"\n           from nodes n\n           join versions v on v.id = n.version_id\n           join contents c on c.id = v.content_id\n           join stored_files s on s.id = c.stored_file_id\n           where n.id = any($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "position",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "hash"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "scan: Scan",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "scan"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "is_mine!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null
+    ]
+  },
+  "hash": "6a8f8e3d6804f90d834d964d15de38c58f925522123dfa0bfe6d5c1b70161e18"
+}

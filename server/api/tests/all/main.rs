@@ -13,6 +13,7 @@ mod downloads;
 mod export;
 mod fake_sso;
 mod folders;
+mod lists;
 mod login;
 mod moving;
 mod only_sso;

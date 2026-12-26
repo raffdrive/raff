@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id from drives d join nodes n on n.drive_id = d.id and n.parent_id is null\n         where d.person_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "d6fc581004f482eaef766f1f2a234db467b8e04a05f67ab4b7a14a205c4fb5f7"
+}

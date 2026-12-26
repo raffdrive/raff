@@ -1,0 +1,76 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.id, l.key_locked, l.password_hash, l.expires_at, p.name as created_by\n         from links l join people p on p.id = l.created_by\n         where l.node_id = $1 and is_alive(l)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "key_locked",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "key_locked"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "password_hash",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "password_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_by",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "name"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false
+    ]
+  },
+  "hash": "10414fb8d5f1461570c4db39d804d252a3d4d40feff649ee5c66f25d3b0844a5"
+}

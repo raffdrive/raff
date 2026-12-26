@@ -2,11 +2,15 @@
 
 use icu_normalizer::ComposingNormalizer;
 
-/// The name as we save it, or nothing if no file can have it. An "é" can be written in two ways that
-/// look the same, and Apple uses the other one. We always use one way, so nobody gets two files that
-/// seem to have the same name.
+/// An "é" can be written in two ways that look the same, and Apple uses the other one. We always use
+/// one way, so nobody gets two files that seem to have the same name.
+pub fn normal(text: &str) -> String {
+    ComposingNormalizer::new_nfc().normalize(text).into_owned()
+}
+
+/// The name as we save it, or nothing if no file can have it.
 pub fn checked(name: &str) -> Option<String> {
-    let name = ComposingNormalizer::new_nfc().normalize(name).into_owned();
+    let name = normal(name);
     let is_fine = !name.is_empty()
         && name.len() <= 255
         && !name.contains(['/', '\0'])

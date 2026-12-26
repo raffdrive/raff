@@ -73,6 +73,36 @@ pub async fn list(db: impl PgExecutor<'_>, item: Uuid) -> Result<Vec<Access>> {
     .await
 }
 
+/// A person or a group that something can be shared with.
+#[derive(Debug, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct Somebody {
+    pub id: Uuid,
+    pub is_group: bool,
+    pub name: String,
+    /// Nothing for a group.
+    pub email: Option<String>,
+}
+
+/// Groups with this in their name, and people with this in their name or email, by name, at most
+/// 20. Those who are switched off are left out.
+pub async fn somebody(db: impl PgExecutor<'_>, text: &str) -> Result<Vec<Somebody>> {
+    query_as!(
+        Somebody,
+        r#"with found as materialized (
+             select id, false as is_group, name, email, disabled_at from people
+             where name || ' ' || email ilike '%' || $1 || '%'
+             union all
+             select id, true, name, null, null from groups where name ilike '%' || $1 || '%'
+           )
+           select id as "id!", is_group as "is_group!", name as "name!", email from found
+           where disabled_at is null order by name collate by_name, id limit 20"#,
+        crate::people::as_typed(text)
+    )
+    .fetch_all(db)
+    .await
+}
+
 #[derive(Debug)]
 pub enum Given {
     Yes,

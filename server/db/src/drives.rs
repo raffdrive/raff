@@ -24,13 +24,28 @@ pub struct Drive {
     pub limit_bytes: Option<i64>,
 }
 
-/// Every drive this person can open, their own one first. The first time, it is made.
-pub async fn of_person(db: &Db, person: Uuid) -> Result<Vec<Drive>> {
-    let drives = list(db, person).await?;
-    if drives.iter().any(|drive| drive.is_mine) {
-        return Ok(drives);
+/// The top folder of somebody's own drive. The first time, it is made.
+pub async fn home(db: &Db, person: Uuid) -> Result<Uuid> {
+    if let Some(home) = find_home(db, person).await? {
+        return Ok(home);
     }
     add_personal(db, person).await?;
+    find_home(db, person).await?.ok_or(Error::RowNotFound)
+}
+
+async fn find_home(db: impl PgExecutor<'_>, person: Uuid) -> Result<Option<Uuid>> {
+    query_scalar!(
+        "select n.id from drives d join nodes n on n.drive_id = d.id and n.parent_id is null
+         where d.person_id = $1",
+        person
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// Every drive this person can open, their own one first.
+pub async fn of_person(db: &Db, person: Uuid) -> Result<Vec<Drive>> {
+    home(db, person).await?;
     list(db, person).await
 }
 

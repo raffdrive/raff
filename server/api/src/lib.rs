@@ -32,6 +32,7 @@ mod files;
 mod groups;
 mod keeps;
 mod limits;
+mod lists;
 pub mod login;
 pub mod oidc;
 mod passkeys;

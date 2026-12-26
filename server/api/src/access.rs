@@ -2,7 +2,7 @@
 //! top folder.
 
 use axkit::prelude::*;
-use raff_db::access::{self, Access, Given, Level};
+use raff_db::access::{self, Access, Given, Level, Somebody};
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::Node;
@@ -37,6 +37,27 @@ async fn need_to_change(db: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiRe
         me.must_be_confirmed()?;
     }
     Ok(node)
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Who {
+    /// Any part of a name or an email. Without it: the first ones by name.
+    #[serde(default)]
+    text: String,
+}
+
+/// Finds people and groups to share something with, at most 20.
+#[get("/api/somebody")]
+async fn somebody(
+    State(db): State<Db>,
+    _: LoggedIn,
+    Query(Who { text }): Query<Who>,
+) -> ApiResult<Json<Vec<Somebody>>> {
+    if text.contains('\0') {
+        return Ok(Json(vec![]));
+    }
+    Ok(Json(access::somebody(&db, text.trim()).await?))
 }
 
 /// Everybody who may open this, also because of a folder above.

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select node_id from person_nodes where person_id = $1 and opened_at is not null\n         order by opened_at desc limit 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "person_nodes",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "816367a9be4412d312f3ad5cf258cd1e848a8375b1c5ac6a26e696a481851db1"
+}

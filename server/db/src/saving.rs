@@ -314,3 +314,48 @@ pub async fn taken(db: impl PgExecutor<'_>, folder: Uuid, names: &[String]) -> R
     .fetch_all(db)
     .await
 }
+
+/// Something that is there already with the name of a file that somebody wants to upload.
+#[derive(Debug)]
+pub struct There {
+    /// Which of the asked files it is, counted from 1.
+    pub at: i64,
+    /// It looks like the same file: as many bytes, and changed at the same moment.
+    pub is_same: bool,
+}
+
+/// Looks for files by their path below this folder, such as `Trip/boat.jpg`.
+pub async fn there(
+    db: impl PgExecutor<'_>,
+    folder: Uuid,
+    paths: &[String],
+    bytes: &[i64],
+    changed_at: &[Option<OffsetDateTime>],
+) -> Result<Vec<There>> {
+    query_as!(
+        There,
+        r#"with recursive way as (
+             select at, string_to_array(path, '/') as names, 1 as depth, $1::uuid as folder
+             from unnest($2::text[]) with ordinality asked (path, at)
+             union all
+             select at, names, depth + 1, n.id
+             from way join nodes n on n.parent_id = way.folder
+               and n.name collate "C" = names[depth] and n.trashed_at is null
+             where depth < cardinality(names)
+           )
+           select way.at as "at!",
+             coalesce(n.kind = 'file' and n.bytes = ($3::bigint[])[way.at] and not c.is_damaged
+               and n.changed_at = ($4::timestamptz[])[way.at], false) as "is_same!"
+           from way join nodes n on n.parent_id = way.folder
+             and n.name collate "C" = names[depth] and n.trashed_at is null
+           left join versions v on v.id = n.version_id
+           left join contents c on c.id = v.content_id
+           where depth = cardinality(names)"#,
+        folder,
+        paths,
+        bytes,
+        changed_at as _
+    )
+    .fetch_all(db)
+    .await
+}

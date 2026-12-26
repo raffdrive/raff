@@ -103,9 +103,12 @@ async fn what_leaves_a_shared_folder() {
     ida.change(&a, json!({ "name": "not for him any more" })).await;
     testing::settle(&db).await;
     let (_, news) = leo.get(&format!("/api/changes?after={start}")).await;
+    let items = news["items"].clone();
     let news = news["changes"].as_array().unwrap().iter();
     let news: Vec<_> = news.map(|c| [&c["kind"], &c["item"], &c["from"], &c["folder"]]).collect();
     let null = &Value::Null;
+    // Only what he can open now, and how it is now.
+    assert_eq!(crate::folders::names(&items), ["d"]);
     let expected = [
         [&json!("moved"), &json!(a), &json!(trip), null],
         [&json!("trashed"), &json!(b), &json!(trip), null],

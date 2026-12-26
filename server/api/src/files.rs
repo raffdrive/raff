@@ -208,19 +208,41 @@ fn a_screen_full() -> i64 {
     200
 }
 
+/// A part of what is in a folder: folders first, both by name.
 #[derive(Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-struct Folder {
-    drive: Uuid,
+pub struct Listing {
     level: Level,
     /// The way here from the highest folder that I may open. The last one is this folder.
-    way: Vec<Above>,
-    items: Vec<Item>,
+    pub way: Vec<Above>,
+    pub items: Vec<Item>,
     /// If there is more after these: ask for it with this as `after`.
     next: Option<String>,
 }
 
-/// What is in a folder: folders first, both by name.
+/// Everything in this folder, with the stars of this person.
+pub async fn listing(
+    db: &Db,
+    person: Uuid,
+    folder: &Node,
+    way: Vec<Above>,
+    part: &Part,
+) -> ApiResult<Listing> {
+    let after = part.after()?.unwrap_or_default();
+    let mut items = files::list(db, person, folder.id, &after, part.most() + 1).await?;
+    let next = part.cut::<_, After>(&mut items)?;
+    Ok(Listing { level: folder.level, way, items, next })
+}
+
+#[derive(Serialize, ToSchema)]
+struct Folder {
+    drive: Uuid,
+    /// Everything that changes from now on comes after this place, see `/api/changes`.
+    changes: String,
+    #[serde(flatten)]
+    listing: Listing,
+}
+
+/// What is in a folder.
 #[get("/api/folders/{id}")]
 async fn open_folder(
     State(db): State<Db>,
@@ -229,11 +251,11 @@ async fn open_folder(
     Query(part): Query<Part>,
 ) -> ApiResult<Json<Folder>> {
     let folder = need_folder(&db, &me, id, Level::View).await?;
-    let way = files::way_to(&db, me.session.person, id).await?;
-    let after = part.after()?.unwrap_or_default();
-    let mut items = files::list(&db, id, &after, part.most() + 1).await?;
-    let next = part.cut::<_, After>(&mut items)?;
-    Ok(Json(Folder { drive: folder.drive, level: folder.level, way, items, next }))
+    let changes = changes::end(&db).await?.to_string(); // before the list, so nothing is missed
+    let person = me.session.person;
+    let way = files::way_to(&db, person, id).await?;
+    let listing = listing(&db, person, &folder, way, &part).await?;
+    Ok(Json(Folder { drive: folder.drive, changes, listing }))
 }
 
 #[derive(Deserialize, ToSchema)]

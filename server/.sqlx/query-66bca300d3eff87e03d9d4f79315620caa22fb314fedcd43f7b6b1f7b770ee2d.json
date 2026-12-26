@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with mine as (\n           select node_id, created_at from access where person_id = $1 and level < 40\n           union all\n           select a.node_id, a.created_at from group_members m join access a using (group_id)\n           where m.person_id = $1\n         )\n         select n.id from mine join nodes n on n.id = mine.node_id\n         join drives d on d.id = n.drive_id\n         where n.parent_id is not null and d.person_id is distinct from $1\n         group by n.id order by max(mine.created_at) desc, n.id limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "66bca300d3eff87e03d9d4f79315620caa22fb314fedcd43f7b6b1f7b770ee2d"
+}

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select node_id from links where created_by = $1 order by created_at desc limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "2cbf219781e7ac0621d6fa10c85c2414b86288474f47d7e15dda12556b82da29"
+}

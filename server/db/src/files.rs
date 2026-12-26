@@ -1,5 +1,7 @@
 //! Files and folders. Whoever asks for one gets it only if they may open it.
 
+use std::collections::HashMap;
+
 use serde::{Deserialize, Serialize};
 use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use time::{OffsetDateTime, serde::rfc3339};
@@ -35,8 +37,16 @@ pub struct Item {
     /// Of a file: when it was changed on the device it comes from.
     #[serde(with = "rfc3339")]
     pub changed_at: OffsetDateTime,
-    /// What the virus scanner said: clean, infected or not_scannable. Nothing if it has not seen it.
-    pub scan: Option<String>,
+    /// The name of who changed it last.
+    pub changed_by: Option<String>,
+    /// What the virus scanner said. Nothing if it has not seen it.
+    pub scan: Option<Scan>,
+    /// So many people and groups can open it because of a line right here, and not above.
+    pub shared_with: i64,
+    /// It has a public link.
+    pub has_link: bool,
+    /// By the person who asks.
+    pub is_starred: bool,
 }
 
 /// One of the folders above.
@@ -90,6 +100,39 @@ pub async fn way_to(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<V
     .await
 }
 
+/// The same for somebody with a link: only if it is this folder itself, or somewhere in it.
+pub async fn find_inside(db: impl PgExecutor<'_>, folder: Uuid, id: Uuid) -> Result<Option<Node>> {
+    let node = query!(
+        r#"select n.id, n.drive_id, n.parent_id, n.kind = 'folder' as "is_folder!", n.name
+           from nodes n
+           where n.id = $2 and exists (select from path_up($2) up where up.id = $1)"#,
+        folder,
+        id
+    );
+    Ok(node.fetch_optional(db).await?.map(|node| Node {
+        id: node.id,
+        drive: node.drive_id,
+        parent: node.parent_id,
+        is_folder: node.is_folder,
+        name: node.name,
+        level: Level::View,
+    }))
+}
+
+/// The way from one folder to another one somewhere in it, both included.
+pub async fn way_inside(db: impl PgExecutor<'_>, folder: Uuid, id: Uuid) -> Result<Vec<Above>> {
+    query_as!(
+        Above,
+        "select n.id, n.name from path_up($2) up join nodes n on n.id = up.id
+         where up.depth <= (select depth from path_up($2) where id = $1)
+         order by up.depth desc",
+        folder,
+        id
+    )
+    .fetch_all(db)
+    .await
+}
+
 /// The last item of a part of the list: the next part comes after it, even if somebody renamed or
 /// deleted it in between.
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -104,26 +147,29 @@ impl From<&Item> for After {
 /// What is in a folder: folders first, then files, both by name.
 pub async fn list(
     db: impl PgExecutor<'_>,
+    person: Uuid,
     folder: Uuid,
     after: &After,
     most: i64,
 ) -> Result<Vec<Item>> {
     query_as!(
         Item,
-        r#"select n.id, n.kind = 'folder' as "is_folder!", n.name, n.bytes, n.changed_at,
-             c.scan as "scan?"
-           from nodes n
-           left join versions v on v.id = n.version_id
-           left join contents c on c.id = v.content_id
-           where n.parent_id = $1 and n.trashed_at is null
-             and (n.kind = 'file', n.name collate by_name, n.id) > ($2, $3, $4)
-           order by n.kind = 'file', n.name collate by_name, n.id
+        r#"select i.id as "id!", i.kind = 'folder' as "is_folder!", i.name as "name!",
+             i.bytes as "bytes!", i.changed_at as "changed_at!", i.changed_by, i.scan as "scan: Scan",
+             i.shared_with as "shared_with!", i.has_link as "has_link!",
+             exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id
+               and p.starred_at is not null) as "is_starred!"
+           from items i
+           where i.parent_id = $1
+             and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)
+           order by i.kind = 'file', i.name collate by_name, i.id
            limit $5"#,
         folder,
         after.0,
         after.1,
         after.2,
-        most
+        most,
+        person
     )
     .fetch_all(db)
     .await
@@ -237,4 +283,36 @@ pub async fn content(
     )
     .fetch_optional(db)
     .await
+}
+
+/// Where the bytes of many files are, for whoever sends them all at once. As above, ask first
+/// whether this person may open them.
+pub async fn contents(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, Stored>> {
+    let found = query!(
+        r#"select n.id, s.path, c.position, c.bytes, c.hash, c.scan as "scan: Scan",
+             v.created_by is not distinct from $2 as "is_mine!"
+           from nodes n
+           join versions v on v.id = n.version_id
+           join contents c on c.id = v.content_id
+           join stored_files s on s.id = c.stored_file_id
+           where n.id = any($1)"#,
+        ids,
+        person
+    );
+    let found = found.fetch_all(db).await?.into_iter().map(|it| {
+        let stored = Stored {
+            path: it.path,
+            position: it.position,
+            bytes: it.bytes,
+            hash: it.hash,
+            scan: it.scan,
+            is_mine: it.is_mine,
+        };
+        (it.id, stored)
+    });
+    Ok(found.collect())
 }

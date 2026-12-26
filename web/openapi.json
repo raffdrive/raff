@@ -261,6 +261,13 @@
             "description": "There are more right now.",
             "type": "boolean"
           },
+          "items": {
+            "description": "How all of them are now, except those that are gone or that I may not open any more.",
+            "items": {
+              "$ref": "#/components/schemas/Found"
+            },
+            "type": "array"
+          },
           "next": {
             "description": "Ask with this the next time.",
             "type": "string"
@@ -273,8 +280,35 @@
         "required": [
           "changes",
           "hasMore",
+          "items",
           "next",
           "startAgain"
+        ],
+        "type": "object"
+      },
+      "Compared": {
+        "description": "Everything else in the list is not there.",
+        "properties": {
+          "same": {
+            "description": "These are there already, counted from 0: as many bytes, and changed at the same moment.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "taken": {
+            "description": "Something else has the name of these.",
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "same",
+          "taken"
         ],
         "type": "object"
       },
@@ -422,43 +456,64 @@
         "type": "object"
       },
       "Folder": {
-        "properties": {
-          "drive": {
-            "format": "uuid",
-            "type": "string"
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Listing"
           },
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/Item"
+          {
+            "properties": {
+              "changes": {
+                "description": "Everything that changes from now on comes after this place, see `/api/changes`.",
+                "type": "string"
+              },
+              "drive": {
+                "format": "uuid",
+                "type": "string"
+              }
             },
-            "type": "array"
-          },
-          "level": {
-            "$ref": "#/components/schemas/Level"
-          },
-          "next": {
-            "description": "If there is more after these: ask for it with this as `after`.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "way": {
-            "description": "The way here from the highest folder that I may open. The last one is this folder.",
-            "items": {
-              "$ref": "#/components/schemas/Above"
-            },
-            "type": "array"
+            "required": [
+              "changes",
+              "drive"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "drive",
-          "items",
-          "level",
-          "next",
-          "way"
+        ]
+      },
+      "Found": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Item"
+          },
+          {
+            "properties": {
+              "drive": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "folder": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Above",
+                    "description": "The folder it is in. Nothing if this person may not open that one."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "level": {
+                "$ref": "#/components/schemas/Level"
+              }
+            },
+            "required": [
+              "drive",
+              "folder",
+              "level"
+            ],
+            "type": "object"
+          }
         ],
-        "type": "object"
+        "description": "A file or folder outside of its folder."
       },
       "Give": {
         "properties": {
@@ -568,6 +623,17 @@
             "format": "date-time",
             "type": "string"
           },
+          "changedBy": {
+            "description": "The name of who changed it last.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasLink": {
+            "description": "It has a public link.",
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -575,24 +641,41 @@
           "isFolder": {
             "type": "boolean"
           },
+          "isStarred": {
+            "description": "By the person who asks.",
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
           "scan": {
-            "description": "What the virus scanner said: clean, infected or not_scannable. Nothing if it has not seen it.",
-            "type": [
-              "string",
-              "null"
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Scan",
+                "description": "What the virus scanner said. Nothing if it has not seen it."
+              },
+              {
+                "type": "null"
+              }
             ]
+          },
+          "sharedWith": {
+            "description": "So many people and groups can open it because of a line right here, and not above.",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "bytes",
           "changedAt",
+          "changedBy",
+          "hasLink",
           "id",
           "isFolder",
+          "isStarred",
           "name",
-          "scan"
+          "scan",
+          "sharedWith"
         ],
         "type": "object"
       },
@@ -734,6 +817,61 @@
         ],
         "type": "object"
       },
+      "LinkRules": {
+        "properties": {
+          "expiresAt": {
+            "description": "Without it, the link works until somebody removes it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "password": {
+            "description": "Without it, the password stays as it is. An empty one takes it away.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Listing": {
+        "description": "A part of what is in a folder: folders first, both by name.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Item"
+            },
+            "type": "array"
+          },
+          "level": {
+            "$ref": "#/components/schemas/Level"
+          },
+          "next": {
+            "description": "If there is more after these: ask for it with this as `after`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "way": {
+            "description": "The way here from the highest folder that I may open. The last one is this folder.",
+            "items": {
+              "$ref": "#/components/schemas/Above"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "level",
+          "next",
+          "way"
+        ],
+        "type": "object"
+      },
       "Login": {
         "properties": {
           "email": {
@@ -754,6 +892,11 @@
           "email": {
             "type": "string"
           },
+          "folder": {
+            "description": "The top folder of my own drive.",
+            "format": "uuid",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -767,6 +910,7 @@
         },
         "required": [
           "email",
+          "folder",
           "id",
           "isAdmin",
           "name"
@@ -952,6 +1096,31 @@
         ],
         "type": "object"
       },
+      "OnDevice": {
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "changedAt": {
+            "description": "When it was changed on the device.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "path": {
+            "description": "Where it should go, such as `Trip/Day 1/boat.jpg`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "bytes"
+        ],
+        "type": "object"
+      },
       "Only": {
         "properties": {
           "only": {
@@ -960,6 +1129,65 @@
         },
         "required": [
           "only"
+        ],
+        "type": "object"
+      },
+      "OpenLink": {
+        "properties": {
+          "key": {
+            "description": "What comes after the `#` in the link.",
+            "type": "string"
+          },
+          "password": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "OpenedLink": {
+        "properties": {
+          "createdBy": {
+            "description": "The name of who made the link.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "For the other addresses.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "item": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Item",
+                "description": "What it opens."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "needsPassword": {
+            "description": "Ask again, with the password. Everything else is empty.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "createdBy",
+          "id",
+          "item",
+          "needsPassword"
         ],
         "type": "object"
       },
@@ -1096,6 +1324,35 @@
         ],
         "type": "object"
       },
+      "PublicLink": {
+        "properties": {
+          "address": {
+            "description": "The link itself.",
+            "type": "string"
+          },
+          "createdBy": {
+            "description": "The name of who made it, or changed it last.",
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasPassword": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "address",
+          "createdBy",
+          "expiresAt",
+          "hasPassword"
+        ],
+        "type": "object"
+      },
       "Recovery": {
         "properties": {
           "recoveryCodes": {
@@ -1145,6 +1402,14 @@
         ],
         "type": "object"
       },
+      "Scan": {
+        "enum": [
+          "clean",
+          "infected",
+          "not_scannable"
+        ],
+        "type": "string"
+      },
       "Setup": {
         "properties": {
           "code": {
@@ -1169,6 +1434,22 @@
         ],
         "type": "object"
       },
+      "Several": {
+        "properties": {
+          "item": {
+            "description": "Files and folders.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
       "SharedDrive": {
         "properties": {
           "limitBytes": {
@@ -1184,6 +1465,35 @@
           }
         },
         "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "Somebody": {
+        "description": "A person or a group that something can be shared with.",
+        "properties": {
+          "email": {
+            "description": "Nothing for a group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isGroup": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "id",
+          "isGroup",
           "name"
         ],
         "type": "object"
@@ -3385,7 +3695,7 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "items": {
                     "format": "int32",
@@ -3399,7 +3709,7 @@
           },
           "206": {
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "items": {
                     "format": "int32",
@@ -3633,7 +3943,77 @@
             "device": []
           }
         ],
-        "summary": "What is in a folder: folders first, both by name.",
+        "summary": "What is in a folder.",
+        "tags": [
+          "folders"
+        ]
+      }
+    },
+    "/api/folders/{id}/compare": {
+      "post": {
+        "operationId": "compare",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/OnDevice"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Compared"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Compares up to 5000 files of a device with what is in this folder and below it.",
         "tags": [
           "folders"
         ]
@@ -4260,6 +4640,233 @@
         ]
       }
     },
+    "/api/items/{id}/link": {
+      "delete": {
+        "operationId": "remove_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Takes the public link away. Whoever has it finds nothing any more.",
+        "tags": [
+          "items"
+        ]
+      },
+      "get": {
+        "operationId": "get_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PublicLink"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The public link of a file or folder, if it has one.",
+        "tags": [
+          "items"
+        ]
+      },
+      "put": {
+        "operationId": "set_link",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LinkRules"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicLink"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Makes a public link: whoever has it can look and download without an account. If there is one\nalready, it stays the same and only its rules change.",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{id}/opened": {
+      "put": {
+        "operationId": "opened",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The app tells that I looked at this file, for the list of what I opened last.",
+        "tags": [
+          "items"
+        ]
+      }
+    },
     "/api/items/{id}/restore": {
       "post": {
         "operationId": "take_back",
@@ -4314,6 +4921,406 @@
         "summary": "Takes something out of the trash again.",
         "tags": [
           "items"
+        ]
+      }
+    },
+    "/api/items/{id}/star": {
+      "delete": {
+        "operationId": "unstar",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "items"
+        ]
+      },
+      "put": {
+        "operationId": "star",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/links": {
+      "get": {
+        "operationId": "linked",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Found"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Everything I made a public link for, the newest first.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/open": {
+      "post": {
+        "operationId": "open",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenLink"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenedLink"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Opens a public link. After that, this browser can use the addresses below for one day.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/content": {
+      "get": {
+        "operationId": "download",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "206": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing changed since the last time"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Downloads a file that a public link opens. See `/api/files/{id}/content`.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/folders/{id}": {
+      "get": {
+        "operationId": "open_folder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "What is in a folder that a public link opens.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/folders/{id}/zip": {
+      "get": {
+        "operationId": "download_folder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Downloads such a folder as one zip.",
+        "tags": [
+          "links"
         ]
       }
     },
@@ -4952,6 +5959,115 @@
         ]
       }
     },
+    "/api/recent": {
+      "get": {
+        "operationId": "recent",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Found"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The files I opened last, at most 100.",
+        "tags": [
+          "recent"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "search",
+        "parameters": [
+          {
+            "description": "Any parts of the name, in any order.",
+            "in": "query",
+            "name": "text",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Found"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Finds files and folders by their name, in everything that I can open, at most 100.",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/setup": {
       "post": {
         "operationId": "setup",
@@ -4993,6 +6109,115 @@
         "summary": "Creates the first person, an admin, and logs them in. Works only once.",
         "tags": [
           "setup"
+        ]
+      }
+    },
+    "/api/shared": {
+      "get": {
+        "operationId": "shared_with_me",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Found"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "What others shared with me, the newest first. Whole shared drives are in the list of drives.",
+        "tags": [
+          "shared"
+        ]
+      }
+    },
+    "/api/somebody": {
+      "get": {
+        "operationId": "somebody",
+        "parameters": [
+          {
+            "description": "Any part of a name or an email. Without it: the first ones by name.",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Somebody"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Finds people and groups to share something with, at most 20.",
+        "tags": [
+          "somebody"
         ]
       }
     },
@@ -5097,6 +6322,55 @@
         "summary": "Where the browser has to go now.",
         "tags": [
           "sso"
+        ]
+      }
+    },
+    "/api/starred": {
+      "get": {
+        "operationId": "starred",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Found"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "What I starred, the last one first.",
+        "tags": [
+          "starred"
         ]
       }
     },
@@ -5396,6 +6670,64 @@
         "summary": "Sends more bytes of it. If all are here, it becomes a file.",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/zip": {
+      "post": {
+        "operationId": "several",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Several"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Downloads several files and folders as one zip. The website sends this as a form, so the browser\nsaves the answer like any other download.",
+        "tags": [
+          "zip"
         ]
       }
     }

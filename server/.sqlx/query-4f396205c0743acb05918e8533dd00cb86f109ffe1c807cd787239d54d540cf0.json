@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from person_nodes\n         where starred_at is null and opened_at < now() - interval '90 days'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "4f396205c0743acb05918e8533dd00cb86f109ffe1c807cd787239d54d540cf0"
+}

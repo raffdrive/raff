@@ -156,6 +156,23 @@ async fn a_group_opens_something_for_everybody_in_it() {
 }
 
 #[tokio::test]
+async fn finding_somebody_to_share_with() {
+    let (mut sam, mut ida, _, db, _) = three().await;
+    for name in ["Sales in Leon", "Friends"] {
+        sam.must("POST", "/api/admin/groups", json!({ "name": name })).await;
+    }
+    let (_, all) = ida.get("/api/somebody").await;
+    assert_eq!(names(&all), ["Friends", "ida", "leo", "Sales in Leon", "Sam"]);
+    let (_, found) = ida.get("/api/somebody?text=LEO").await;
+    assert_eq!(names(&found), ["leo", "Sales in Leon"]);
+    assert_eq!((&found[0]["email"], &found[1]["email"]), (&json!("leo@example.com"), &Value::Null));
+    assert_eq!(names(&ida.get("/api/somebody?text=sam@ex").await.1), ["Sam"]);
+    assert_eq!(names(&ida.get("/api/somebody?text=%25%00").await.1), [""; 0]);
+    testing::run(&db, "update people set disabled_at = now() where name = 'leo'").await;
+    assert_eq!(names(&ida.get("/api/somebody?text=leo").await.1), ["Sales in Leon"]);
+}
+
+#[tokio::test]
 async fn every_drive_has_a_limit() {
     let (mut sam, mut ida, _, _, _) = three().await;
     let top = ida.top().await;

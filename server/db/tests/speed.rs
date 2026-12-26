@@ -52,6 +52,9 @@ const MANY: &str = "
       select n.id, g.id, 10 from groups g join people p on p.name = g.name
       join drives d on d.person_id = p.id join nodes n on n.drive_id = d.id;
     insert into keeps (node_id, reason, created_by) select id, 'x', id from nodes where kind = 'file';
+    insert into person_nodes select d.person_id, n.id, now(), now() from drives d join nodes n on n.drive_id = d.id;
+    insert into links (node_id, key_hash, key_locked, created_by)
+      select n.id, uuid_send(n.id), '', d.person_id from drives d join nodes n on n.drive_id = d.id;
     insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;
     analyze;
 ";

@@ -64,7 +64,7 @@ impl Export {
         while let Some((id, folder)) = folders.pop() {
             let mut after = After::default();
             loop {
-                let items = files::list(&self.db, id, &after, SOME).await?;
+                let items = files::list(&self.db, Uuid::nil(), id, &after, SOME).await?;
                 let Some(last) = items.last() else { break };
                 after = last.into();
                 for item in items {

@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with found as materialized (\n             select id, false as is_group, name, email, disabled_at from people\n             where name || ' ' || email ilike '%' || $1 || '%'\n             union all\n             select id, true, name, null, null from groups where name ilike '%' || $1 || '%'\n           )\n           select id as \"id!\", is_group as \"is_group!\", name as \"name!\", email from found\n           where disabled_at is null order by name collate by_name, id limit 20",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_group!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "email",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ffbd81fc5b0e403a979460305091e5be574a48cdcc1c44f4ba834666cd7c38fb"
+}

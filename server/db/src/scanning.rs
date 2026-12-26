@@ -1,16 +1,21 @@
 //! What the virus scanner has not seen yet, and what it said.
 
+use serde::Serialize;
 use sqlx::{PgConnection, PgExecutor, Result, query, query_as};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::changes::{self, Kind};
 use crate::cleaning::OnDisk;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 pub enum Scan {
     Clean,
+    /// Nobody can open it.
     Infected,
+    /// It is locked or too big for the scanner. It opens, with a warning.
     NotScannable,
 }
 

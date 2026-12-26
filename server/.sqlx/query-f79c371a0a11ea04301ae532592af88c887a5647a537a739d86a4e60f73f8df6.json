@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into person_nodes (person_id, node_id, opened_at) values ($1, $2, now())\n         on conflict (person_id, node_id) do update set opened_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f79c371a0a11ea04301ae532592af88c887a5647a537a739d86a4e60f73f8df6"
+}

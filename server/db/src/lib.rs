@@ -19,6 +19,8 @@ pub mod files;
 pub mod groups;
 pub mod invitations;
 pub mod keeps;
+pub mod links;
+pub mod lists;
 pub mod login_steps;
 pub mod moving;
 pub mod passkeys;
@@ -81,6 +83,7 @@ pub async fn keep_house(db: &Db) -> Result<(), Error> {
     login_steps::forget_old(db).await?;
     changes::forget_old(db).await?;
     invitations::forget_old(db).await?;
+    lists::forget_old(db).await?;
     sessions::forget_old(db).await
 }
 

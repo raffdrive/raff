@@ -5,8 +5,9 @@ use std::sync::Arc;
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
 use raff_core::{key, password};
+use raff_db::sessions::{self, Session};
 use raff_db::{
-    Db, PgConnection, PgExecutor, actions, codes, passkeys, people, sessions, settings, sso,
+    Db, PgConnection, PgExecutor, actions, codes, drives, passkeys, people, settings, sso,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -93,6 +94,8 @@ struct Me {
     name: String,
     email: String,
     is_admin: bool,
+    /// The top folder of my own drive.
+    folder: Uuid,
 }
 
 /// The first question of the website: is somebody logged in?
@@ -108,7 +111,13 @@ async fn start(
         Err(error) if error.status == StatusCode::UNAUTHORIZED => None,
         Err(error) => return Err(error),
     };
-    let me = me.map(|s| Me { id: s.person, name: s.name, email: s.email, is_admin: s.is_admin });
+    let me = match me {
+        None => None,
+        Some(Session { person: id, name, email, is_admin, .. }) => {
+            let folder = drives::home(&db, id).await?;
+            Some(Me { id, name, email, is_admin, folder })
+        }
+    };
     let is_set_up = me.is_some() || is_set_up(&db).await?;
     let jar = if me.is_some() { renew(jar, &client) } else { jar };
     let (sso, only_sso) = (sso::buttons(&db).await?, sso::is_only(&db).await?);
@@ -312,7 +321,7 @@ async fn confirm(
     Ok(StatusCode::NO_CONTENT)
 }
 
-fn busy() -> ApiError {
+pub fn busy() -> ApiError {
     ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Many people log in right now. Try again.")
 }
 
