@@ -9,13 +9,18 @@
 
   const parts = [
     { href: "/admin", name: m.people() },
+    { href: "/admin/groups", name: m.groups() },
+    { href: "/admin/drives", name: m.drives_short() },
     { href: "/admin/server", name: m.server() },
   ];
   onMount(() => parts.forEach(({ href }) => void preloadData(href)));
 </script>
 
 <Title text={m.admin()} />
-<nav aria-label={m.admin()} class="mt-5 flex max-w-160 rounded-control bg-soft p-1 text-soft-ink">
+<nav
+  aria-label={m.admin()}
+  class="mt-5 flex max-w-160 flex-wrap rounded-control bg-soft p-1 text-soft-ink"
+>
   {#each parts as { href, name } (href)}
     <a
       {href}

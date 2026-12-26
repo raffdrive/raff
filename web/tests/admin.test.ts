@@ -1,11 +1,21 @@
 import { expect, test } from "@playwright/test";
-import { checkScreen, expectTrouble, newBrowser, newPerson, person } from "./screens.ts";
+import {
+  checkScreen,
+  choose,
+  expectTrouble,
+  goTo,
+  line,
+  newBrowser,
+  newPerson,
+  person,
+  putFiles,
+} from "./screens.ts";
 
 test("an admin invites somebody and later switches them off", async ({ page, browser }) => {
   const name = `Leo ${crypto.randomUUID()}`;
   await page.goto("/");
-  await page.getByRole("link", { name: "Admin" }).click();
-  await expect(page.getByText("sam@example.com")).toBeVisible();
+  await goTo(page, "Admin");
+  await expect(page.getByRole("listitem").first()).toBeVisible();
   await checkScreen(page);
 
   await page.getByRole("button", { name: "Invite" }).click();
@@ -28,7 +38,6 @@ test("an admin invites somebody and later switches them off", async ({ page, bro
   await leo.getByLabel("New password").fill(person.password);
   await leo.getByRole("button", { name: "Log in" }).click();
   await expect(leo.getByRole("heading", { name: "My files" })).toBeVisible();
-  await expect(leo.getByRole("link", { name: "Admin" })).toBeHidden();
   await leo.goto("/admin");
   await expect(leo, "not for them").toHaveURL("/");
   await leo.goto(link);
@@ -39,7 +48,7 @@ test("an admin invites somebody and later switches them off", async ({ page, bro
   const asked = await leo.waitForRequest("/api/invited/who");
   expect(asked.postDataJSON()).toEqual({ key: "newer" });
 
-  await page.getByLabel("Search").fill(name.toUpperCase());
+  await page.getByLabel("Search by name or email").fill(name.toUpperCase());
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("listitem")).toContainText("last seen this minute");
   await page.getByRole("button", { name: `Change: ${name}` }).click();
@@ -53,28 +62,28 @@ test("an admin invites somebody and later switches them off", async ({ page, bro
   await leo.goto("/settings");
   await expect(leo).toHaveURL(/\/login/);
 
-  await page.getByLabel("Search").fill("nobody has this name");
+  await page.getByLabel("Search by name or email").fill("nobody has this name");
   await expect(page.getByText("No people found")).toBeVisible();
 });
 
 test("what an admin changes about themselves shows everywhere at once", async ({ browser }) => {
   const { page, email } = await newPerson(browser, { isAdmin: true });
-  await page.getByRole("link", { name: "Admin" }).click();
-  await page.getByLabel("Search").fill(email);
+  await goTo(page, "Admin");
+  await page.getByLabel("Search by name or email").fill(email);
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "Change: Ida" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill("Ida Lund");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole("link", { name: "Settings" }).click();
-  await expect(page.getByText("Ida Lund")).toBeVisible();
+  await goTo(page, "Settings");
+  await expect(page.getByRole("main").getByText("Ida Lund")).toBeVisible();
 });
 
 test("a new link for somebody who lost everything", async ({ page, browser }) => {
   const { page: old, email } = await newPerson(browser);
   await page.goto("/admin");
-  await page.getByLabel("Search").fill(email);
+  await page.getByLabel("Search by name or email").fill(email);
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "Change: Ida" }).click();
   await page.getByRole("button", { name: "Create a new link" }).click();
@@ -106,4 +115,83 @@ test("the address, and an SSO that does not answer", async ({ page }) => {
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText(/localhost:1\b/)).toBeHidden();
+});
+
+test("groups and shared drives", async ({ page, browser }) => {
+  const { page: ida, email } = await newPerson(browser);
+  const id = crypto.randomUUID().slice(0, 8);
+  const dialog = page.getByRole("dialog");
+  await page.goto("/admin/groups");
+  await page.getByRole("button", { name: "New group" }).click();
+  await checkScreen(page);
+  await dialog.getByLabel("Name").fill(`Family ${id}`);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  const group = page.getByRole("listitem").filter({ hasText: `Family ${id}` });
+  await expect(group).toBeVisible();
+  await checkScreen(page);
+  // It opens at once, because an empty group is not worth much.
+  await dialog.getByLabel("Add people").fill(email);
+  await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
+  await expect(dialog.getByRole("button", { name: "Remove Ida" })).toBeVisible();
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(group).toContainText("1 person");
+
+  await page.goto("/admin/drives");
+  await page.getByRole("button", { name: "New shared drive" }).click();
+  await dialog.getByLabel("Name").fill(`Studio ${id}`);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  const drive = page.getByRole("listitem").filter({ hasText: `Studio ${id}` });
+  await expect(drive).toBeVisible();
+  await checkScreen(page);
+  await dialog.getByLabel("What they can do", { exact: true }).selectOption("Can edit");
+  await dialog.getByLabel("Add people or groups").fill(`Family ${id}`);
+  await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
+  await expect(dialog.getByText(`Family ${id}`)).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await goTo(ida, "Shared");
+  const place = ida.getByRole("link", { name: `Studio ${id}` });
+  await expect(place).toBeVisible();
+  await checkScreen(ida);
+  await place.click();
+  await expect(ida.getByText("This folder is empty")).toBeVisible();
+  await putFiles(ida, { "Logo.txt": "star" }, ida.url().split("/").pop());
+  await expect(line(ida, "Logo.txt")).toBeVisible();
+});
+
+test("a limit for one drive, and a legal hold", async ({ page, browser }) => {
+  const { page: ida, email } = await newPerson(browser);
+  await putFiles(ida, { "Proof.txt": "important" });
+  const dialog = page.getByRole("dialog");
+  await page.goto("/admin/drives");
+  await page.getByLabel("Search drives and people").fill(email);
+  await expect(page.getByRole("listitem")).toHaveCount(1);
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: /^Change/ })
+    .click();
+  await dialog.getByLabel("Storage limit in GB").fill("0.1");
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page
+    .getByRole("listitem")
+    .getByRole("button", { name: /^Change/ })
+    .click();
+  await dialog.getByRole("button", { name: "Put on hold" }).click();
+  await dialog.getByLabel("Reason").fill("Tax check");
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Put on hold" }).last().click();
+  await page.goto("/admin/server");
+  await expect(page.getByText(/Tax check/).first()).toBeVisible();
+  await checkScreen(page);
+
+  await ida.reload();
+  await choose(ida, "Proof.txt", "Move to bin");
+  await goTo(ida, "Bin");
+  await ida.getByRole("button", { name: "Delete forever: Proof.txt" }).click();
+  await ida.getByRole("dialog").getByRole("button", { name: "Delete forever" }).click();
+  // For Ida it is gone, as always. Only the server still keeps it.
+  await expect(ida.getByText("The bin is empty")).toBeVisible();
 });

@@ -16,6 +16,7 @@
   import Section from "#lib/ui/Section.svelte";
   import OnlySso from "./OnlySso.svelte";
   import Sso from "./Sso.svelte";
+  import Storage from "./Storage.svelte";
 
   const address = createGetAddress();
   const move = createMoveHere();
@@ -78,6 +79,8 @@
 {#if sso.data?.fixed || sso.data?.onlyIsFixed}
   <p class="mt-3 max-w-160 px-4 text-small text-mute">{m.sso_fixed_text()}</p>
 {/if}
+
+<Storage />
 
 {#if open}
   <Sso
