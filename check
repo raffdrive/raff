@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
-#   ./check server    one part: web, server, libraries, secrets, rules, start or browser
+#   ./check server    one part: web, server, libraries, secrets, rules, start, backup or browser
 #   ./check speed     not part of everything: run it alone, before a phase is reviewed
 #   ./check update    not a check: run it after you changed a query or an address of the API
 set -euo pipefail
@@ -60,6 +60,11 @@ start() (
   tests/start.sh
 )
 
+# Makes a backup while people work, and brings it back.
+backup() (
+  tests/backup.sh
+)
+
 # Uses every screen in a real browser.
 browser() (
   tests/browser.sh
@@ -75,7 +80,7 @@ rules() (
   tests/rules.sh
 )
 
-for part in "${@:-web server libraries secrets rules start browser}"; do
+for part in "${@:-web server libraries secrets rules start backup browser}"; do
   for name in $part; do
     echo "== $name"
     "$name"

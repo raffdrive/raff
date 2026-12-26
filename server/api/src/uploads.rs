@@ -3,6 +3,7 @@
 //! there are finished libraries for browsers and phones.
 
 use std::collections::HashMap;
+use std::io::ErrorKind;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -273,13 +274,21 @@ impl Server {
             self.disk.remove(&on_disk.path).await?; // from an attempt that nobody confirmed
             self.disk.create(&on_disk.path).await.map_err(disk_error)?
         } else {
-            let Some(before) = Fingerprint::go_on(&upload.hash_state) else {
-                // Only after an update that counts fingerprints in another way.
+            // The bytes can be missing after a restore from a backup, and the fingerprint after an
+            // update that counts it in another way. Then it begins again.
+            let before = Fingerprint::go_on(&upload.hash_state);
+            let writer = match self.disk.go_on(&on_disk.path, offset.cast_unsigned()).await {
+                Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::UnexpectedEof) => {
+                    None
+                }
+                writer => Some(writer.map_err(disk_error)?),
+            };
+            let (Some(before), Some(writer)) = (before, writer) else {
                 uploads::reached(db, id, 0, &[]).await?;
                 return Err(other_bytes());
             };
             fingerprint = before;
-            self.disk.go_on(&on_disk.path, offset.cast_unsigned()).await.map_err(disk_error)?
+            writer
         };
 
         let total = upload.bytes_total.cast_unsigned();

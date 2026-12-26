@@ -300,3 +300,27 @@ async fn a_cancelled_upload_is_only_forgotten_when_it_is_gone() {
     assert_eq!(testing::texts(&db, "select path from stored_files").await, [path]);
     fs::remove_dir(on_disk).unwrap();
 }
+
+/// The database is from yesterday, and since then somebody cancelled the upload, or sent less again.
+#[tokio::test]
+async fn after_a_restore_the_bytes_can_be_missing() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    let film = some(1000);
+    for is_shorter in [false, true] {
+        let upload = ida.begin(&top, &[("path", "film")], film.len()).await;
+        ida.go_on(&upload, 0, film.slice(..600)).await.unwrap();
+        let path =
+            testing::texts(&db, "select path from stored_files where saved_at is null").await;
+        disk().remove(&path[0]).await.unwrap();
+        if is_shorter {
+            disk().create(&path[0]).await.unwrap();
+        }
+        assert_eq!(ida.go_on(&upload, 600, film.slice(600..)).await, Err(StatusCode::CONFLICT));
+        assert_eq!(ida.is_here(&upload).await, Ok(0), "so it begins again");
+        let (_, file) = ida.go_on(&upload, 0, film.clone()).await.unwrap();
+        assert_eq!(ida.download(&file.unwrap()).await, film);
+        testing::run(&db, "delete from uploads").await;
+    }
+    all_good(&db).await;
+}

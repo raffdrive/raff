@@ -27,6 +27,7 @@ pub mod device;
 mod downloads;
 pub mod drives;
 pub mod env;
+pub mod export;
 mod files;
 mod groups;
 mod keeps;

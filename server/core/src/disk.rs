@@ -4,10 +4,11 @@
 //! "Saved" is only said after the disk has confirmed the bytes and the name of the file.
 
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{self, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::FileExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use sha2::digest::common::hazmat::SerializableState;
 use sha2::{Digest, Sha256};
@@ -74,7 +75,8 @@ impl Disk {
     }
 
     /// Goes on with a file. Of what it has, only the first `bytes` count: after a crash there can
-    /// be more. An error of the kind `WouldBlock` means that somebody else is still writing.
+    /// be more. An error of the kind `WouldBlock` means that somebody else is still writing, and
+    /// `NotFound` or `UnexpectedEof` that they are not here, as after a restore from a backup.
     pub async fn go_on(&self, path: &str, bytes: u64) -> io::Result<Writer> {
         let path = self.root.join(path);
         let folder = path.parent().unwrap_or(&self.root).to_owned();
@@ -83,7 +85,7 @@ impl Disk {
         let file = writer.file.clone();
         blocking(move || {
             if file.metadata()?.len() < bytes {
-                return Err(io::Error::other("the disk has less than it confirmed"));
+                return Err(io::ErrorKind::UnexpectedEof.into());
             }
             file.set_len(bytes)
         })
@@ -118,8 +120,59 @@ impl Disk {
         Ok(fingerprint.finish() == content.hash)
     }
 
+    /// Copies a content into a normal file. Says whether it is still what was saved.
+    pub async fn copy_out(
+        &self,
+        path: &str,
+        content: Content,
+        to: PathBuf,
+        changed_at: SystemTime,
+    ) -> io::Result<bool> {
+        let path = self.root.join(path);
+        blocking(move || {
+            let mut old = File::open(path)?;
+            old.seek(SeekFrom::Start(content.position))?;
+            let mut old = BufReader::with_capacity(PIECE, old.take(content.bytes));
+            let mut new = File::create_new(to)?;
+            let mut hash = Sha256::new();
+            loop {
+                let piece = old.fill_buf()?;
+                if piece.is_empty() {
+                    break;
+                }
+                hash.update(piece);
+                new.write_all(piece)?;
+                let bytes = piece.len();
+                old.consume(bytes);
+            }
+            new.set_modified(changed_at)?;
+            Ok(<[u8; 32]>::from(hash.finalize()) == content.hash)
+        })
+        .await
+    }
+
     pub fn has(&self, path: &str) -> bool {
         self.root.join(path).exists()
+    }
+
+    /// The folder of every day.
+    pub async fn days(&self) -> io::Result<Vec<String>> {
+        self.names("").await
+    }
+
+    /// Everything in the folder of one day, as paths.
+    pub async fn of_day(&self, day: &str) -> io::Result<Vec<String>> {
+        let names = self.names(day).await?;
+        Ok(names.into_iter().map(|name| format!("{day}/{name}")).collect())
+    }
+
+    async fn names(&self, folder: &str) -> io::Result<Vec<String>> {
+        let folder = self.root.join(folder);
+        blocking(move || {
+            let names = fs::read_dir(folder)?;
+            names.map(|entry| Ok(entry?.file_name().to_string_lossy().into_owned())).collect()
+        })
+        .await
     }
 
     /// Deletes a file, and waits until the disk has confirmed that. Otherwise it can come back after
@@ -382,7 +435,15 @@ mod tests {
         for (file, content) in files.iter().zip(&contents) {
             assert_eq!(read(&disk, "2026-12-26/a.tar", content).await, *file);
             assert!(disk.is_intact("2026-12-26/a.tar", content).await.unwrap());
+            let copy = folder.join(content.bytes.to_string());
+            let when = SystemTime::UNIX_EPOCH;
+            let copied = disk.copy_out("2026-12-26/a.tar", content.clone(), copy.clone(), when);
+            assert!(copied.await.unwrap());
+            assert_eq!(fs::read(&copy).unwrap(), *file);
+            assert_eq!(fs::metadata(&copy).unwrap().modified().unwrap(), when);
         }
+        assert_eq!(disk.days().await.unwrap(), ["2026-12-26"]);
+        assert_eq!(disk.of_day("2026-12-26").await.unwrap(), ["2026-12-26/a.tar"]);
         // Any other program can read it, and the names say what must be inside.
         let run = |command: &mut Command| {
             let output = command.current_dir(&folder).output().unwrap();
@@ -421,6 +482,7 @@ mod tests {
         writer.write(rest).await.unwrap();
         fingerprint.add(rest);
         writer.confirm().await.unwrap();
+        drop(writer);
         let mut content =
             Content { hash: fingerprint.finish(), bytes: file.len() as u64, position: 0 };
         assert_eq!(read(&disk, "day/big", &content).await, file);
@@ -428,7 +490,8 @@ mod tests {
 
         content.bytes -= 1;
         assert!(!disk.is_intact("day/big", &content).await.unwrap(), "a byte is missing");
-        assert!(disk.go_on("day/big", 6 * PIECE as u64).await.is_err(), "it was never that long");
+        let error = disk.go_on("day/big", 6 * PIECE as u64).await.err().unwrap();
+        assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof, "it was never that long");
         assert!(Fingerprint::go_on(b"something else").is_none());
         fs::remove_dir_all(folder).unwrap();
     }

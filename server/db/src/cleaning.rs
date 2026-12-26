@@ -327,3 +327,14 @@ pub async fn newest(db: impl PgExecutor<'_>) -> Result<Vec<String>> {
     .fetch_all(db)
     .await
 }
+
+/// Which of these files on the disk does the database not know?
+pub async fn unknown(db: impl PgExecutor<'_>, paths: &[String]) -> Result<Vec<String>> {
+    query_scalar!(
+        r#"select path as "path!" from unnest($1::text[]) path
+           where not exists (select from stored_files s where s.path = path.path)"#,
+        paths
+    )
+    .fetch_all(db)
+    .await
+}

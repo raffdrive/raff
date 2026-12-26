@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select path as \"path!\" from unnest($1::text[]) path\n           where not exists (select from stored_files s where s.path = path.path)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a9e29eb89e1b930ec75d7992f74c6b47b9575143668942094cea9eb23766df31"
+}

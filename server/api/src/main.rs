@@ -1,3 +1,4 @@
+use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -5,6 +6,7 @@ use axkit::telemetry;
 use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
+use raff_api::export::Export;
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
@@ -46,7 +48,17 @@ impl Default for Config {
 impl Config {
     fn disk(&self) -> Result<Disk, String> {
         let disk = Disk::open(&self.data, self.storage.keep_free_mb * 1024 * 1024);
-        disk.map_err(|e| format!("cannot use the folder {:?}: {e}", self.data))
+        disk.map_err(|e| self.cannot_use(&e))
+    }
+
+    fn cannot_use(&self, error: &io::Error) -> String {
+        let why = match error.kind() {
+            ErrorKind::PermissionDenied => {
+                "It has to belong to the user RAFF_USER, see the README"
+            }
+            _ => "",
+        };
+        format!("cannot use the folder {:?}: {error}. {why}", self.data)
     }
 }
 
@@ -120,17 +132,19 @@ async fn main() -> Result<(), String> {
             return Ok(());
         }
         ["check"] => {
-            let cleaner = Cleaner { db, disk: config.disk()?, days: 0 };
-            return match cleaner.check_all().await.map_err(|e| e.to_string())? {
-                0 => {
-                    println!("Every byte is still what was saved.");
-                    Ok(())
-                }
-                damaged => Err(format!("{damaged} files on the disk are damaged")),
+            return check(&Cleaner { db, disk: config.disk()?, days: 0 }).await;
+        }
+        ["export", folder] => {
+            let done = Export { db, disk: config.disk()? }.all(folder.as_ref()).await?;
+            println!("{} files are in {folder:?} now.", done.files);
+            return match done.missing {
+                0 => Ok(()),
+                missing => Err(format!("{missing} things are missing, see above")),
             };
         }
         _ => {
-            let words = "raff, raff health, raff check, or raff link <email>";
+            let words =
+                "raff, raff health, raff check, raff export <folder>, or raff link <email>";
             return Err(format!("use: {words}"));
         }
     }
@@ -141,7 +155,7 @@ async fn main() -> Result<(), String> {
     let limit = FixedLimit(limit);
     limit.start(&db).await?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
-    let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
+    let vault = vault.map_err(|e| config.cannot_use(&e))?;
     let disk = config.disk()?;
     // After a restore, or if a disk is not there. Better no Raff at all than an empty one.
     let newest = cleaning::newest(&db).await.map_err(|e| e.to_string())?;
@@ -164,6 +178,20 @@ async fn main() -> Result<(), String> {
     let proxies = Proxies(config.http.proxies);
     let server = raff_api::server(db, vault, storage, proxies, code, config.sso)?;
     server.serve(config.http.address).await
+}
+
+/// `raff check`: does the disk have what the database says?
+async fn check(cleaner: &Cleaner) -> Result<(), String> {
+    let unknown = cleaner.unknown().await.map_err(|e| e.to_string())?;
+    if !unknown.is_empty() {
+        println!("These files came after the backup that was restored. Nobody can open them:");
+        unknown.iter().for_each(|path| println!("  files/{path}"));
+    }
+    match cleaner.check_all().await.map_err(|e| e.to_string())? {
+        0 => println!("Every byte is still what was saved."),
+        damaged => return Err(format!("{damaged} files on the disk are damaged")),
+    }
+    Ok(())
 }
 
 /// `raff health`, for Docker: is the Raff in this container ready?

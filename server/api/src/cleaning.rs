@@ -185,6 +185,18 @@ impl Cleaner {
         }
     }
 
+    /// Files on the disk that the database does not know. In the database there is always a line
+    /// before a file, so this only happens after a restore: they came after the backup.
+    pub async fn unknown(&self) -> Result<Vec<String>> {
+        let mut unknown = Vec::new();
+        for day in self.disk.days().await? {
+            let files = self.disk.of_day(&day).await?;
+            unknown.extend(cleaning::unknown(&self.db, &files).await?);
+        }
+        unknown.retain(|path| self.disk.has(path)); // it may have left the disk right now
+        Ok(unknown)
+    }
+
     /// Is everything in this file on the disk still what was saved?
     async fn check(&self, stored: i64, contents: &[Moving]) -> Result<bool> {
         let mut is_good = true;

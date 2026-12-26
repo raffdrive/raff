@@ -228,3 +228,28 @@ pub async fn shared(db: impl PgExecutor<'_>, folder: Uuid) -> Result<Option<Node
         level: Level::Manage,
     }))
 }
+
+/// A drive in the export.
+pub struct Exported {
+    pub id: Uuid,
+    /// Its top folder.
+    pub folder: Uuid,
+    pub is_shared: bool,
+    /// Its name, or the email of its owner.
+    pub name: String,
+}
+
+/// Every drive there is, one after the other: the next one after this ID.
+pub async fn next_after(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<Exported>> {
+    query_as!(
+        Exported,
+        r#"select d.id, n.id as folder, d.person_id is null as "is_shared!",
+             coalesce(p.email, d.name) as "name!"
+           from (select * from drives where id > $1 order by id limit 1) d
+           join nodes n on n.drive_id = d.id and n.parent_id is null
+           left join people p on p.id = d.person_id"#,
+        id
+    )
+    .fetch_optional(db)
+    .await
+}

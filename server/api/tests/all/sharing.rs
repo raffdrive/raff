@@ -10,7 +10,7 @@ use crate::bundles::form;
 use crate::folders::names;
 
 /// Sam is the admin. Ida and Leo are not.
-async fn three() -> (Browser, Browser, Browser, Db, Router) {
+pub async fn three() -> (Browser, Browser, Browser, Db, Router) {
     let (raff, db) = raff().await;
     let sam = owner(&raff).await;
     let (ida, leo) = (person(&db, "ida").await, person(&db, "leo").await);

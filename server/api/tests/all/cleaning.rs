@@ -353,3 +353,20 @@ async fn what_is_in_a_kept_folder_stays_in_it() {
     clean(&db).await;
     assert_eq!(count(&db, "select count(*) from nodes").await, 3);
 }
+
+/// The database is from a backup, and the disk has something newer.
+#[tokio::test]
+async fn a_file_that_the_database_does_not_know() {
+    let (mut ida, db) = ida().await;
+    let top = ida.top().await;
+    ida.upload(&top, &[("a", "a")]).await;
+    let mine = testing::texts(&db, "select path from stored_files").await;
+    let newer = raff_db::saving::begin(&db, ".tar").await.unwrap().path;
+    disk().create(&newer).await.unwrap();
+    assert!(!cleaner(&db).unknown().await.unwrap().contains(&newer));
+
+    testing::run(&db, "delete from stored_files where saved_at is null").await;
+    let unknown = cleaner(&db).unknown().await.unwrap();
+    assert!(unknown.contains(&newer) && !unknown.contains(&mine[0]));
+    disk().remove(&newer).await.unwrap();
+}

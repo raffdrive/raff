@@ -2,7 +2,7 @@
 
 A file server you run yourself, for a family or a company. "Raff" is a working name.
 
-It is being built and cannot store files yet. What works: accounts, logging in with a password, an authenticator app, a passkey or your SSO, invitations, and the list of devices.
+It is being built. What works on the website: accounts, logging in with a password, an authenticator app, a passkey or your SSO, invitations, and the list of devices. The server can store files already, the screens for them come next.
 
 - [PRODUCT.md](PRODUCT.md): who it is for
 - [DESIGN.md](DESIGN.md): how it looks
@@ -77,23 +77,54 @@ Does your SSO have a certificate from your own authority? Put a file into the co
 
 If the SSO is down, everybody who is logged in stays logged in.
 
-## Backup
+## Your own folder
 
-Two things belong together: the database, and the key that opens the secrets in it.
+Without any settings, Docker keeps the files in a volume of its own. If you want them in a normal folder, for example on a big disk, make one and put this into `.env` before the first start:
 
 ```sh
-docker compose exec -T postgres pg_dump -U raff raff > raff.sql
-docker compose cp raff:/data/key - > raff-key.tar
+RAFF_DATA=/srv/raff        # all files
+RAFF_USER=1000:1000         # whom the folder belongs to, see `id`
+RAFF_DATABASE=/srv/raff-db # only if you want it on another disk than Docker. A fast one is best
 ```
 
-And back, into a new and empty Raff. If the second line shows an error, nothing was restored:
+Did you start without it? `docker compose cp raff:/data/. /srv/raff` copies the files there.
+
+## Backup
+
+Use any tool you like. Everything is in [your own folder](#your-own-folder), only the database needs a copy that a program can make while it runs. With [restic](https://restic.net), every night:
+
+```sh
+#!/bin/sh -e
+docker compose exec -T postgres pg_dump -U raff -Fc raff > /srv/raff/database.new
+mv /srv/raff/database.new /srv/raff/database.dump
+restic backup /srv/raff
+```
+
+Raff can stay on, and people can go on working. Two things count:
+
+- First the database, then the files. Raff never changes a file on the disk, and deletes it a week after nobody needs it. So everything that is in the database is also in the copy, if that is done within a week.
+- A copy of the folder `RAFF_DATABASE` is no backup.
+
+And back: put the folder where it was, or anywhere else, and start a Raff with an empty database. If the second line shows an error, nothing was restored:
 
 ```sh
 docker compose up --wait postgres
-docker compose exec -T postgres psql -q -1 -v ON_ERROR_STOP=1 -U raff raff < raff.sql
-docker compose create raff
-docker compose cp - raff:/data < raff-key.tar
+docker compose exec -T postgres pg_restore -U raff -d raff -1 < /srv/raff/database.dump
 docker compose up --wait
+docker compose exec raff raff check   # reads every file again
+```
+
+It also names files that came after the backup. You can delete them, nobody can open them any more.
+
+`raff check` can also run at any other time. By itself, Raff reads every file again once a month, and writes into its log if one is damaged. Such a file comes back from a backup: copy it to where it was.
+
+## Take everything out
+
+On the disk, small files are packed together. This writes everything as normal files and folders, one folder for every person and every shared drive:
+
+```sh
+mkdir export
+docker compose run --rm --user "$(id -u)" --volume ./export:/export raff raff export /export
 ```
 
 ## Update
@@ -116,7 +147,10 @@ All of them are environment variables, and none is needed.
 | --- | --- |
 | `RAFF__DATABASE__URL` | Another Postgres, version 18 or newer. Raff's user has to own the database |
 | `RAFF__HTTP__PROXIES` | How many proxies are in front, 1 if nothing is set. Raff needs it to know who is asking, for the list of devices and to slow down whoever tries many passwords |
-| `RAFF__DATA` | The folder for the key |
+| `RAFF__DATA` | The folder for all files and the key. With Docker see [Your own folder](#your-own-folder) |
+| `RAFF__STORAGE__KEEP_DELETED_DAYS` | So long things stay in the trash, and older versions of a file: 30 if nothing is set |
+| `RAFF__STORAGE__DRIVE_LIMIT_GB` | So much fits into every drive that has no limit of its own |
+| `RAFF__STORAGE__KEEP_FREE_MB` | So much stays free on the disk, 1024 if nothing is set. Before that, uploads stop |
 | `RAFF__SSO__...` | See [Log in with your SSO](#log-in-with-your-sso) |
 
 ## Working on it
