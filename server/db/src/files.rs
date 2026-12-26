@@ -174,3 +174,35 @@ pub async fn put(db: impl PgExecutor<'_>, id: Uuid, folder: Uuid, name: &str) ->
         done => done.map(|_| true),
     }
 }
+
+/// Where the bytes of a file are.
+#[derive(Debug)]
+pub struct Stored {
+    /// In the folder of all files.
+    pub path: String,
+    pub position: i64,
+    pub bytes: i64,
+    pub hash: Vec<u8>,
+}
+
+/// The newest version, or the one that is asked for. Ask [`find`] first whether this person may
+/// open it.
+pub async fn content(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    version: Option<Uuid>,
+) -> Result<Option<Stored>> {
+    query_as!(
+        Stored,
+        "select s.path, c.position, c.bytes, c.hash
+         from nodes n
+         join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id
+         join contents c on c.id = v.content_id
+         join stored_files s on s.id = c.stored_file_id
+         where n.id = $1",
+        id,
+        version
+    )
+    .fetch_optional(db)
+    .await
+}

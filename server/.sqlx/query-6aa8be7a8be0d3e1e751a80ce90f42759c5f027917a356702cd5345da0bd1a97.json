@@ -1,0 +1,65 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select s.path, c.position, c.bytes, c.hash\n         from nodes n\n         join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id\n         join contents c on c.id = v.content_id\n         join stored_files s on s.id = c.stored_file_id\n         where n.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "path",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "stored_files",
+            "name": "path"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "position",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "position"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "6aa8be7a8be0d3e1e751a80ce90f42759c5f027917a356702cd5345da0bd1a97"
+}

@@ -12,6 +12,9 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+http-range-header = "1"
+percent-encoding = "2"
+tokio-util = { version = "0.7", features = ["io"] }
 axkit = "0.2"
 axum-extra = { version = "0.12", default-features = false, features = ["cookie"] }
 raff-core = { version = "0.1.0", path = "../core" }

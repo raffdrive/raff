@@ -7,6 +7,7 @@ mod codes;
 mod description;
 mod devices;
 mod doors;
+mod downloads;
 mod fake_sso;
 mod folders;
 mod login;

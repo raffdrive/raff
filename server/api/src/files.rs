@@ -49,7 +49,7 @@ pub async fn hold_folder(tx: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiR
     }
 }
 
-fn gone() -> ApiError {
+pub fn gone() -> ApiError {
     ApiError::not_found("This does not exist any more, or you may not open it.")
 }
 

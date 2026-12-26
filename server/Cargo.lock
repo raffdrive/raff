@@ -1190,7 +1190,9 @@ dependencies = [
  "raff-db",
  "futures-util",
  "governor",
+ "http-range-header",
  "openidconnect",
+ "percent-encoding",
  "reqwest",
  "rust-embed",
  "serde",
@@ -1198,6 +1200,7 @@ dependencies = [
  "sha2 0.11.3",
  "time",
  "tokio",
+ "tokio-util",
  "totp-rs",
  "tower",
  "tracing",
@@ -1628,6 +1631,12 @@ dependencies = [
  "http-body",
  "pin-project-lite",
 ]
+
+[[package]]
+name = "http-range-header"
+version = "1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b9da4ef94fe6551507165b22e3685e13c3bb5fbcabb64d38615c80b44c85d2be"
 
 [[package]]
 name = "httparse"

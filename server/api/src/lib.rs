@@ -17,6 +17,7 @@ mod admin;
 mod bundles;
 mod codes;
 pub mod device;
+mod downloads;
 pub mod env;
 mod files;
 mod limits;

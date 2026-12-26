@@ -50,6 +50,10 @@ pub async fn count(db: &Db, sql: &'static str) -> i64 {
     sqlx::query_scalar(sql).fetch_one(db).await.unwrap()
 }
 
+pub async fn ids(db: &Db, sql: &'static str) -> Vec<Uuid> {
+    sqlx::query_scalar(sql).fetch_all(db).await.unwrap()
+}
+
 pub async fn id_of(db: &Db, person: &str) -> Uuid {
     let id = sqlx::query_scalar("select id from people where name = $1").bind(person);
     id.fetch_one(db).await.unwrap()
