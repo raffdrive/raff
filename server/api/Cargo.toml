@@ -33,6 +33,7 @@ webauthn-rs-proto = "0.6"
 axkit = { version = "0.2", features = ["check"] }
 base64 = "0.22"
 raff-db = { version = "0.1.0", path = "../db", features = ["testing"] }
+futures-util = { version = "0.3", default-features = false }
 sha2 = "0.11"
 totp-rs = { version = "6", default-features = false, features = ["std"] }
 tower = { version = "0.5", features = ["util"] }

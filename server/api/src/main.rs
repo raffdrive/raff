@@ -6,7 +6,7 @@ use raff_api::device::Proxies;
 use raff_api::env;
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::people::link_for;
-use raff_core::{key, password, vault::Vault};
+use raff_core::{disk::Disk, key, password, vault::Vault};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -16,6 +16,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 struct Config {
     /// The folder for everything that is not in the database.
     data: PathBuf,
+    /// So many megabytes stay free on its disk. Uploads stop before that.
+    keep_free_mb: u64,
     http: Http,
     database: Database,
     sso: env::Sso,
@@ -26,6 +28,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             data: "data".into(),
+            keep_free_mb: 1024,
             http: Http::default(),
             database: Database::default(),
             sso: env::Sso::default(),
@@ -86,12 +89,15 @@ async fn main() -> Result<(), String> {
     config.sso.start(&db).await?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
     let vault = vault.map_err(|e| format!("cannot open the key in {:?}: {e}", config.data))?;
+    let disk = Disk::open(&config.data, config.keep_free_mb * 1024 * 1024);
+    let disk = disk.map_err(|e| format!("cannot use the folder {:?}: {e}", config.data))?;
     let code = SetupCode(key::to_type(2).map_err(|e| e.to_string())?.into());
     if !is_set_up(&db).await.map_err(|e| e.to_string())? {
         tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
     }
     password::is_right(String::new(), None).await; // the first one is slower, so do it now
-    let server = raff_api::server(db, vault, Proxies(config.http.proxies), code, config.sso)?;
+    let server =
+        raff_api::server(db, vault, disk, Proxies(config.http.proxies), code, config.sso)?;
     server.serve(config.http.address).await
 }
 

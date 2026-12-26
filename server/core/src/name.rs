@@ -14,9 +14,22 @@ pub fn checked(name: &str) -> Option<String> {
     is_fine.then_some(name)
 }
 
+/// Another name for a file whose own is taken: "Boat.jpg" becomes "Boat (2).jpg".
+pub fn numbered(name: &str, number: usize) -> String {
+    // A name can begin with a dot, and that is no ending.
+    let (first, ending) = match name.rsplit_once('.') {
+        Some((first, ending)) if !first.is_empty() && ending.len() < 20 => (first, Some(ending)),
+        _ => (name, None),
+    };
+    let ending = ending.map(|ending| format!(".{ending}")).unwrap_or_default();
+    let ending = format!(" ({number}){ending}");
+    let room = first.floor_char_boundary(255_usize.saturating_sub(ending.len()));
+    first.get(..room).unwrap_or(first).to_owned() + &ending
+}
+
 #[cfg(test)]
 mod tests {
-    use super::checked;
+    use super::{checked, numbered};
 
     #[test]
     fn names() {
@@ -27,5 +40,14 @@ mod tests {
         for name in ["", ".", "..", "a/b", "a\0", &"é".repeat(128)] {
             assert_eq!(checked(name), None, "{name:?}");
         }
+    }
+
+    #[test]
+    fn a_number_goes_before_the_ending() {
+        assert_eq!(numbered("Boat.jpg", 2), "Boat (2).jpg");
+        assert_eq!(numbered(".profile", 2), ".profile (2)");
+        assert_eq!(numbered("notes", 10), "notes (10)");
+        let long = numbered(&("é".repeat(125) + ".jpeg"), 2);
+        assert!(long.ends_with("é (2).jpeg") && checked(&long).is_some(), "{long}");
     }
 }

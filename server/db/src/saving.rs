@@ -1,0 +1,283 @@
+//! Saving files. Their bytes are on the disk already. Everything here happens in one transaction,
+//! so a file is there completely or not at all.
+
+use sqlx::{Error, PgExecutor, Result, query, query_as, query_scalar};
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+/// A file on the disk that is still arriving. Nothing uses it yet.
+#[derive(Debug, Clone)]
+pub struct Arriving {
+    pub id: i64,
+    pub path: String,
+}
+
+/// Comes before the file itself, so nothing on the disk is ever unknown. There is a folder for
+/// every day: old ones never change, which makes copies of the disk fast.
+pub async fn begin(db: impl PgExecutor<'_>, ending: &str) -> Result<Arriving> {
+    query_as!(
+        Arriving,
+        "insert into stored_files (path)
+         values (to_char(now() at time zone 'utc', 'YYYY-MM-DD') || '/' || uuidv7() || $1)
+         returning id, path",
+        ending
+    )
+    .fetch_one(db)
+    .await
+}
+
+/// Forgets a file that never became one. Nothing happens if it did.
+pub async fn give_up(db: impl PgExecutor<'_>, arriving: i64) -> Result<bool> {
+    let done = query!("delete from stored_files where id = $1 and saved_at is null", arriving);
+    Ok(done.execute(db).await?.rows_affected() == 1)
+}
+
+/// From now on it counts.
+pub async fn finish(db: impl PgExecutor<'_>, arriving: i64, bytes: i64) -> Result<()> {
+    let done = query!(
+        "update stored_files set saved_at = now(), bytes = $2 where id = $1 and saved_at is null",
+        arriving,
+        bytes
+    );
+    match done.execute(db).await?.rows_affected() {
+        1 => Ok(()),
+        _ => Err(Error::RowNotFound), // it took so long that it was cleaned up
+    }
+}
+
+/// Something that has the name of a new file already.
+#[derive(Debug, Clone)]
+pub struct Existing {
+    /// Which of the asked names it has, counted from 1.
+    pub at: i64,
+    pub id: Uuid,
+    pub is_folder: bool,
+    pub version: Option<Uuid>,
+    /// The fingerprint of its newest version.
+    pub hash: Option<Vec<u8>>,
+}
+
+/// What is there already with these names? Until this transaction ends, nobody else changes it.
+pub async fn existing(
+    db: impl PgExecutor<'_>,
+    folders: &[Uuid],
+    names: &[String],
+) -> Result<Vec<Existing>> {
+    query_as!(
+        Existing,
+        r#"select asked.at as "at!", n.id, n.kind = 'folder' as "is_folder!",
+             n.version_id as version, c.hash as "hash?"
+           from unnest($1::uuid[], $2::text[]) with ordinality asked (folder, name, at)
+           join nodes n on n.parent_id = asked.folder and n.name collate "C" = asked.name
+             and n.trashed_at is null
+           left join versions v on v.id = n.version_id
+           left join contents c on c.id = v.content_id
+           order by n.id
+           for no key update of n"#,
+        folders,
+        names
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// One of the asked folders. Something else can have its name.
+#[derive(Debug)]
+pub struct Folder {
+    /// Which of the asked ones it is, counted from 1.
+    pub at: i64,
+    pub id: Uuid,
+    pub is_folder: bool,
+}
+
+/// Which of these folders are there? Unlike with files, others may use them at the same time.
+pub async fn folders(
+    db: impl PgExecutor<'_>,
+    above: &[Uuid],
+    names: &[String],
+) -> Result<Vec<Folder>> {
+    query_as!(
+        Folder,
+        r#"select asked.at as "at!", n.id, n.kind = 'folder' as "is_folder!"
+           from unnest($1::uuid[], $2::text[]) with ordinality asked (above, name, at)
+           join nodes n on n.parent_id = asked.above and n.name collate "C" = asked.name
+             and n.trashed_at is null"#,
+        above,
+        names
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Makes the folders that are missing.
+pub async fn add_folders(
+    db: impl PgExecutor<'_>,
+    drive: Uuid,
+    person: Uuid,
+    above: &[Uuid],
+    names: &[String],
+) -> Result<Vec<Uuid>> {
+    query_scalar!(
+        "insert into nodes (drive_id, parent_id, kind, name, changed_by)
+         select $1, above, 'folder', name, $2 from unnest($3::uuid[], $4::text[]) new (above, name)
+         on conflict (parent_id, name) where trashed_at is null do nothing
+         returning id",
+        drive,
+        person,
+        above,
+        names
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The bytes of files, as columns: sorted by fingerprint, each only once.
+#[derive(Debug, Default)]
+pub struct Contents {
+    pub hashes: Vec<Vec<u8>>,
+    pub bytes: Vec<i64>,
+    pub positions: Vec<i64>,
+}
+
+#[derive(Debug)]
+pub struct Saved {
+    pub id: i64,
+    pub hash: Vec<u8>,
+    pub bytes: i64,
+    /// The drive did not have it before.
+    pub is_new: bool,
+}
+
+/// What this drive has already is not stored again. Until this transaction ends, nobody deletes any
+/// of them.
+pub async fn add_contents(
+    db: impl PgExecutor<'_>,
+    drive: Uuid,
+    arriving: i64,
+    contents: &Contents,
+) -> Result<Vec<Saved>> {
+    query_as!(
+        Saved,
+        r#"insert into contents (drive_id, stored_file_id, hash, bytes, position)
+           select $1, $2, * from unnest($3::bytea[], $4::bigint[], $5::bigint[])
+           on conflict (drive_id, hash) do update set hash = excluded.hash
+           returning id, hash, bytes, stored_file_id = $2 as "is_new!""#,
+        drive,
+        arriving,
+        &contents.hashes,
+        &contents.bytes,
+        &contents.positions
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Counts used space, in one of 16 places, so that uploads at the same time rarely wait for each
+/// other.
+pub async fn use_space(db: impl PgExecutor<'_>, drive: Uuid, bytes: i64) -> Result<()> {
+    query!(
+        "insert into drive_usage (drive_id, slot, bytes) values ($1, floor(random() * 16), $2)
+         on conflict (drive_id, slot) do update set bytes = drive_usage.bytes + excluded.bytes",
+        drive,
+        bytes
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// Files with their newest version, as columns.
+#[derive(Debug, Default)]
+pub struct Files {
+    pub ids: Vec<Uuid>,
+    /// Only needed for new files.
+    pub folders: Vec<Uuid>,
+    pub names: Vec<String>,
+    pub versions: Vec<Uuid>,
+    /// The fingerprint of its bytes, and their ID as soon as they are saved.
+    pub hashes: Vec<[u8; 32]>,
+    pub contents: Vec<i64>,
+    pub bytes: Vec<i64>,
+    pub changed_at: Vec<Option<OffsetDateTime>>,
+}
+
+/// Adds new files. False if somebody else was faster and took one of the names: then nothing of
+/// this transaction may stay.
+pub async fn add_files(
+    db: impl PgExecutor<'_>,
+    drive: Uuid,
+    person: Uuid,
+    new: &Files,
+) -> Result<bool> {
+    let done = query!(
+        "insert into nodes
+           (drive_id, kind, changed_by, id, parent_id, name, version_id, bytes, changed_at)
+         select $1, 'file', $2, id, folder, name, version, bytes, coalesce(changed_at, now())
+         from unnest($3::uuid[], $4::uuid[], $5::text[], $6::uuid[], $7::bigint[],
+           $8::timestamptz[]) new (id, folder, name, version, bytes, changed_at)
+         on conflict (parent_id, name) where trashed_at is null do nothing",
+        drive,
+        person,
+        &new.ids,
+        &new.folders,
+        &new.names,
+        &new.versions,
+        &new.bytes,
+        &new.changed_at as _
+    );
+    Ok(done.execute(db).await?.rows_affected() == new.ids.len() as u64)
+}
+
+/// Gives files that are there a newer version.
+pub async fn replace(db: impl PgExecutor<'_>, person: Uuid, files: &Files) -> Result<()> {
+    query!(
+        "with old as (
+           update versions set replaced_at = now()
+           where id in (select version_id from nodes where id = any($2))
+         )
+         update nodes n
+         set version_id = new.version, bytes = new.bytes,
+           changed_at = coalesce(new.changed_at, now()), changed_by = $1
+         from unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::timestamptz[])
+           new (id, version, bytes, changed_at)
+         where n.id = new.id",
+        person,
+        &files.ids,
+        &files.versions,
+        &files.bytes,
+        &files.changed_at as _
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// The versions themselves, for new files and for new versions of old ones.
+pub async fn add_versions(db: impl PgExecutor<'_>, person: Uuid, files: &Files) -> Result<()> {
+    query!(
+        "insert into versions (created_by, id, node_id, content_id, changed_at)
+         select $1, version, id, content, coalesce(changed_at, now())
+         from unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::timestamptz[])
+           new (version, id, content, changed_at)",
+        person,
+        &files.versions,
+        &files.ids,
+        &files.contents,
+        &files.changed_at as _
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// Which of these names are taken in this folder?
+pub async fn taken(db: impl PgExecutor<'_>, folder: Uuid, names: &[String]) -> Result<Vec<String>> {
+    query_scalar!(
+        r#"select name from nodes
+           where parent_id = $1 and name collate "C" = any($2) and trashed_at is null"#,
+        folder,
+        names
+    )
+    .fetch_all(db)
+    .await
+}

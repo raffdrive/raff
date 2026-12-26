@@ -35,7 +35,7 @@ async fn the_old_program_works_with_a_newer_database() {
     assert_eq!(settings::get(&db, "still").await.unwrap(), Some("works".to_owned()));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn several_servers_can_start_together() {
     let db = testing::empty().await;
     let starts = (0..8).map(|_| {

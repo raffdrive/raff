@@ -15,7 +15,7 @@ async fn me(browser: &mut Browser) -> Value {
     browser.get("/api/start").await.1["me"]["name"].clone()
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn the_first_person_needs_the_code_and_is_the_only_one() {
     let (raff, _db) = raff().await;
     let mut owner = Browser::new(&raff);
@@ -119,7 +119,7 @@ async fn many_tries_are_slowed_down_but_nobody_else_is_locked_out() {
 }
 
 /// Checking a password takes a moment, and the thief sends theirs right before it changes.
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn a_login_with_the_old_password_does_not_survive_its_change() {
     let (raff, _db) = raff().await;
     let mut sam = owner(&raff).await;
@@ -167,7 +167,7 @@ async fn a_new_password_logs_out_all_other_devices() {
     assert_eq!(status, StatusCode::OK);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn of_two_password_changes_at_once_only_one_works() {
     let (raff, _db) = raff().await;
     let (mut owner, mut thief) = (Browser::new(&raff), Browser::new(&raff));

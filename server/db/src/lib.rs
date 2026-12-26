@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use sqlx::migrate::Migrator;
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 pub use sqlx::{Error, PgConnection, PgExecutor, PgPool as Db};
 
 /// Several changes that happen together or not at all.
@@ -19,6 +19,7 @@ pub mod invitations;
 pub mod login_steps;
 pub mod passkeys;
 pub mod people;
+pub mod saving;
 pub mod sessions;
 pub mod settings;
 pub mod sso;
@@ -28,7 +29,7 @@ pub mod testing;
 /// Opens the database. If Postgres is still starting, it waits. A wrong password or address in the
 /// settings is an error at once.
 pub async fn connect(url: &str) -> Result<Db, Error> {
-    let options: sqlx::postgres::PgConnectOptions = url.parse()?;
+    let options = with_our_settings(url.parse()?);
     loop {
         let pool = PgPoolOptions::new().max_connections(20).acquire_timeout(Duration::from_secs(3));
         match pool.connect_with(options.clone()).await {
@@ -39,6 +40,18 @@ pub async fn connect(url: &str) -> Result<Db, Error> {
             result => return result,
         }
     }
+}
+
+/// Postgres keeps a plan that it made for a small table, also when the table grows fast. Reading all
+/// of it was right then, and is terribly slow later. None of our queries ever needs that.
+fn with_our_settings(options: PgConnectOptions) -> PgConnectOptions {
+    options.options([("enable_seqscan", "off")])
+}
+
+/// Two transactions waited for each other, and Postgres ended this one. It works the next time.
+pub fn is_worth_another_try(error: &Error) -> bool {
+    let code = error.as_database_error().and_then(|error| error.code());
+    matches!(code.as_deref(), Some("40001" | "40P01"))
 }
 
 /// Is the database there right now?

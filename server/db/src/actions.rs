@@ -35,6 +35,7 @@ pub enum What {
     OnlySsoOff,
     AddressChanged,
     FolderAdded,
+    FileSaved,
     Moved,
     Renamed,
 }
@@ -90,6 +91,32 @@ pub async fn add_about(
         node.drive,
         node.id,
         detail
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// Adds one line for each of these files. The detail is only their name.
+pub async fn add_files(
+    db: impl PgExecutor<'_>,
+    who: Who,
+    what: What,
+    drive: Uuid,
+    nodes: &[Uuid],
+    names: &[String],
+) -> Result<()> {
+    query!(
+        "insert into actions (person_id, session_id, ip, action, drive_id, node_id, detail)
+         select $1, $2, $3::text::inet, $4, $5, id, jsonb_build_object('name', name)
+         from unnest($6::uuid[], $7::text[]) file (id, name)",
+        who.person,
+        who.session,
+        who.ip.map(|ip| ip.to_string()),
+        what as _,
+        drive,
+        nodes,
+        names
     )
     .execute(db)
     .await

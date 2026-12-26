@@ -62,7 +62,7 @@ pub async fn allow(db: &Db, who: &str, node: &str, level: i16) {
     testing::run_with(db, allow, node.parse().unwrap(), who, level).await;
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn everybody_has_one_drive() {
     let (mut ida, db) = ida().await;
     let (_, drives) = ida.get("/api/drives").await;

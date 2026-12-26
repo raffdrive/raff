@@ -61,8 +61,6 @@ async fn every_query_goes_straight_to_its_rows() {
     let db = testing::ready().await;
     sqlx::raw_sql(MANY).execute(&db).await.unwrap();
     let mut db = db.acquire().await.unwrap();
-    // Postgres now reads a whole table only if there is no other way.
-    sqlx::query("set enable_seqscan = off").execute(&mut *db).await.unwrap();
 
     // sqlx keeps every query of the program in this folder.
     let queries = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.sqlx")).unwrap();

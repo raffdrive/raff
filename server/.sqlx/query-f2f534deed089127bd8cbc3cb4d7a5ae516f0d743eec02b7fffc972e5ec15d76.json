@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from stored_files where id = $1 and saved_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "f2f534deed089127bd8cbc3cb4d7a5ae516f0d743eec02b7fffc972e5ec15d76"
+}

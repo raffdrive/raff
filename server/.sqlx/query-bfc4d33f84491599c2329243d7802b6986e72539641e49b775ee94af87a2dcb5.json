@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into actions (person_id, session_id, ip, action, drive_id, node_id, detail)\n         select $1, $2, $3::text::inet, $4, $5, id, jsonb_build_object('name', name)\n         from unnest($6::uuid[], $7::text[]) file (id, name)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bfc4d33f84491599c2329243d7802b6986e72539641e49b775ee94af87a2dcb5"
+}

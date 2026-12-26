@@ -1188,6 +1188,7 @@ dependencies = [
  "base64 0.22.1",
  "raff-core",
  "raff-db",
+ "futures-util",
  "governor",
  "openidconnect",
  "reqwest",

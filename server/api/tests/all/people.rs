@@ -32,7 +32,7 @@ async fn is_in(browser: &mut Browser) -> bool {
     browser.get("/api/devices").await.0 == StatusCode::OK
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn a_link_lets_one_person_in_once() {
     let (raff, db) = raff().await;
     let mut owner = owner(&raff).await;
@@ -138,7 +138,7 @@ async fn switched_off_means_out() {
     assert_eq!(owner.send("PUT", &address, change(false)).await.0, StatusCode::CONFLICT);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn using_a_link_while_an_admin_switches_the_person_off() {
     let (raff, db) = raff().await;
     let mut owner = owner(&raff).await;
@@ -159,7 +159,7 @@ async fn using_a_link_while_an_admin_switches_the_person_off() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn there_is_always_an_admin() {
     let (raff, db) = raff().await;
     let mut sam = owner(&raff).await;

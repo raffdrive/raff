@@ -180,7 +180,7 @@ async fn nobody_removes_their_only_way_in() {
     assert_eq!(log_in(&mut phone, &mut finger).await, StatusCode::OK, "it is still there");
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn two_ways_in_that_go_at_the_same_moment() {
     let (raff, db) = raff().await;
     let sam = person(&db, "sam").await;

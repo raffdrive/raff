@@ -6,7 +6,7 @@ use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, Above, DEEPEST, Item, Node};
-use raff_db::{Db, PgExecutor, drives};
+use raff_db::{Db, PgConnection, PgExecutor, drives};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -36,6 +36,19 @@ pub async fn need_folder(
     node.is_folder.then_some(node).ok_or_else(gone)
 }
 
+/// Like [`need_folder`], to add something. It stays where it is until this transaction ends.
+pub async fn hold_folder(tx: &mut PgConnection, me: &LoggedIn, id: Uuid) -> ApiResult<Node> {
+    let mut folder = need_folder(&mut *tx, me, id, Level::Edit).await?;
+    loop {
+        drives::hold(&mut *tx, folder.drive).await?;
+        let now = need_folder(&mut *tx, me, id, Level::Edit).await?;
+        if now.drive == folder.drive {
+            return Ok(now);
+        }
+        folder = now; // it was just moved to another drive
+    }
+}
+
 fn gone() -> ApiError {
     ApiError::not_found("This does not exist any more, or you may not open it.")
 }
@@ -48,8 +61,8 @@ fn taken() -> ApiError {
     ApiError::conflict("There is already something with this name.")
 }
 
-fn too_deep() -> ApiError {
-    ApiError::conflict(format!("Folders can be at most {DEEPEST} levels deep."))
+pub fn too_deep() -> String {
+    format!("Folders can be at most {DEEPEST} levels deep.")
 }
 
 /// All drives I can open, my own one first.
@@ -121,9 +134,9 @@ async fn add_folder(
 ) -> ApiResult<Json<Added>> {
     let name = name::checked(&new.name).ok_or_else(bad_name)?;
     let mut tx = db.begin().await?;
-    let folder = need_folder(&mut *tx, &me, id, Level::Edit).await?;
+    let folder = hold_folder(&mut tx, &me, id).await?;
     if files::depth(&mut *tx, id).await? >= DEEPEST {
-        return Err(too_deep());
+        return Err(ApiError::conflict(too_deep()));
     }
     let person = me.session.person;
     let id = files::add_folder(&mut *tx, &folder, &name, person).await?.ok_or_else(taken)?;
@@ -175,7 +188,7 @@ async fn move_item(
             let (above, below) =
                 (files::depth(&mut *tx, to).await?, files::height(&mut *tx, id).await?);
             if above + 1 + below > DEEPEST {
-                return Err(too_deep());
+                return Err(ApiError::conflict(too_deep()));
             }
         }
     }

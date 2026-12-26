@@ -363,7 +363,7 @@ async fn admins_look_after_it() {
     assert_eq!(sessions::list(&db, ida, ida).await.unwrap().len(), 1);
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn an_sso_changes_while_somebody_is_on_the_way_back() {
     let (raff, _db, sso, mut owner, id) = with_sso().await;
     for (change, problem) in [("newPeople", "NotInvited"), ("isOn", "Refused")] {
@@ -379,7 +379,7 @@ async fn an_sso_changes_while_somebody_is_on_the_way_back() {
     }
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn whoever_is_no_admin_any_more_saves_nothing() {
     let (raff, db, sso, ..) = with_sso().await;
     let ida = person(&db, "ida").await;

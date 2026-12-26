@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into nodes\n           (drive_id, kind, changed_by, id, parent_id, name, version_id, bytes, changed_at)\n         select $1, 'file', $2, id, folder, name, version, bytes, coalesce(changed_at, now())\n         from unnest($3::uuid[], $4::uuid[], $5::text[], $6::uuid[], $7::bigint[],\n           $8::timestamptz[]) new (id, folder, name, version, bytes, changed_at)\n         on conflict (parent_id, name) where trashed_at is null do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "TextArray",
+        "UuidArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a836dd01899374ffe71b8c0f596836f47c888ce7618741418d8bcb2443ce4d19"
+}

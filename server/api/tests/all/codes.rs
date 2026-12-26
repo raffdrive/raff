@@ -96,7 +96,7 @@ async fn a_recovery_code_works_once() {
     assert_eq!((&ways["hasCodes"], &ways["recoveryCodesLeft"]), (&json!(false), &json!(0)));
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn one_password_and_two_recovery_codes_are_one_login() {
     let (raff, db) = raff().await;
     let mut owner = owner(&raff).await;
@@ -119,7 +119,7 @@ async fn one_password_and_two_recovery_codes_are_one_login() {
     assert_eq!(left, 9, "the other code did not help, so it is still good");
 }
 
-#[tokio::test]
+#[tokio::test(flavor = "multi_thread")]
 async fn turning_them_on_while_somebody_logs_in() {
     let (raff, db) = raff().await;
     let mut owner = owner(&raff).await;

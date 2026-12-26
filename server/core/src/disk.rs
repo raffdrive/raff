@@ -24,6 +24,8 @@ const BLOCK: usize = 512;
 #[derive(Clone)]
 pub struct Disk {
     root: PathBuf,
+    /// So many bytes stay free. A full disk would stop the database too.
+    keep_free: u64,
     /// The newest folder that the disk has confirmed. There is one for every day.
     confirmed: Arc<Mutex<PathBuf>>,
 }
@@ -38,19 +40,20 @@ pub struct Content {
 }
 
 impl Disk {
-    pub fn open(data: &Path) -> io::Result<Self> {
+    pub fn open(data: &Path, keep_free: u64) -> io::Result<Self> {
         let root = data.join("files");
         if !root.exists() {
             fs::create_dir(&root)?;
             confirm_names(data)?;
         }
-        Ok(Self { root, confirmed: Arc::default() })
+        Ok(Self { root, keep_free, confirmed: Arc::default() })
     }
 
-    /// How many bytes still fit.
-    pub fn free(&self) -> io::Result<u64> {
+    /// Do so many bytes still fit?
+    pub fn has_room(&self, bytes: u64) -> io::Result<bool> {
         let disk = rustix::fs::statvfs(&self.root)?;
-        Ok(disk.f_bavail.saturating_mul(disk.f_frsize))
+        let free = disk.f_bavail.saturating_mul(disk.f_frsize);
+        Ok(free >= bytes.saturating_add(self.keep_free))
     }
 
     /// Begins a new file. `path` is a folder and a name, such as `2026-12-26/some-name.tar`.
@@ -331,7 +334,7 @@ mod tests {
     fn disk() -> (PathBuf, Disk) {
         let folder = std::env::temp_dir().join(crate::key::new().unwrap());
         fs::create_dir(&folder).unwrap();
-        (folder.clone(), Disk::open(&folder).unwrap())
+        (folder.clone(), Disk::open(&folder, 0).unwrap())
     }
 
     /// Different bytes for every length.
@@ -435,7 +438,9 @@ mod tests {
         disk.remove("day/once").await.unwrap();
         disk.remove("day/once").await.unwrap(); // a second time changes nothing
         assert!(disk.read("day/once", 0, 1).await.is_err());
-        assert!(disk.free().unwrap() > 0);
+        assert!(disk.has_room(1).unwrap());
+        assert!(!disk.has_room(u64::MAX).unwrap());
+        assert!(!Disk::open(&folder, u64::MAX).unwrap().has_room(0).unwrap());
         fs::remove_dir_all(folder).unwrap();
     }
 }

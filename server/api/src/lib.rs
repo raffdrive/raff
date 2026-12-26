@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use axkit::axum::Router;
+use raff_core::disk::Disk;
 use raff_core::vault::Vault;
 use raff_db::Db;
 use tokio::time::sleep;
@@ -13,6 +14,7 @@ use crate::login::SetupCode;
 use crate::oidc::Oidc;
 
 mod admin;
+mod bundles;
 mod codes;
 pub mod device;
 pub mod env;
@@ -22,6 +24,7 @@ pub mod login;
 pub mod oidc;
 mod passkeys;
 pub mod people;
+mod saving;
 mod sso;
 mod step;
 mod web;
@@ -30,6 +33,7 @@ mod web;
 pub fn server(
     db: Db,
     vault: Vault,
+    disk: Disk,
     proxies: Proxies,
     setup_code: SetupCode,
     sso: env::Sso,
@@ -81,6 +85,7 @@ pub fn server(
         .state(setup_code)
         .state(limits)
         .state(vault)
+        .state(disk)
         .state(oidc);
     Ok(server)
 }

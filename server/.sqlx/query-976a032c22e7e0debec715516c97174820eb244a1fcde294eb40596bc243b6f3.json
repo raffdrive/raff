@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select asked.at as \"at!\", n.id, n.kind = 'folder' as \"is_folder!\",\n             n.version_id as version, c.hash as \"hash?\"\n           from unnest($1::uuid[], $2::text[]) with ordinality asked (folder, name, at)\n           join nodes n on n.parent_id = asked.folder and n.name collate \"C\" = asked.name\n             and n.trashed_at is null\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           order by n.id\n           for no key update of n",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "at!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "is_folder!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "version",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "hash?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      true,
+      false
+    ]
+  },
+  "hash": "976a032c22e7e0debec715516c97174820eb244a1fcde294eb40596bc243b6f3"
+}

@@ -71,6 +71,32 @@
         ],
         "type": "object"
       },
+      "Bundle": {
+        "description": "Only for the description of the API.",
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "description": "Then the files themselves, in the same order. This name is not looked at.",
+            "items": {
+              "format": "binary",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "files": {
+            "description": "First the list of all files, as JSON.",
+            "items": {
+              "$ref": "#/components/schemas/NewFile"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "files",
+          "file"
+        ],
+        "type": "object"
+      },
       "Change": {
         "description": "What an admin changes about somebody. What is missing stays as it is, even if another admin\nchanged it a moment ago.",
         "properties": {
@@ -250,6 +276,15 @@
         ],
         "type": "object"
       },
+      "IfExists": {
+        "description": "What happens if a file with this name is there already.",
+        "enum": [
+          "newVersion",
+          "keepBoth",
+          "skip"
+        ],
+        "type": "string"
+      },
       "Invited": {
         "properties": {
           "email": {
@@ -418,6 +453,30 @@
         ],
         "type": "object"
       },
+      "NewFile": {
+        "description": "Bigger files come one by one, see uploads.rs.",
+        "properties": {
+          "changedAt": {
+            "description": "When it was changed on the device it comes from.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ifExists": {
+            "$ref": "#/components/schemas/IfExists"
+          },
+          "path": {
+            "description": "Its name, with folders if it has any: `Trip/Day 1/boat.jpg`. Missing folders are made.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "type": "object"
+      },
       "NewFolder": {
         "properties": {
           "name": {
@@ -506,6 +565,36 @@
         },
         "required": [
           "only"
+        ],
+        "type": "object"
+      },
+      "Outcome": {
+        "description": "What became of one file.",
+        "properties": {
+          "id": {
+            "description": "It is saved, and this is its ID.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The name it has now.",
+            "type": "string"
+          },
+          "problem": {
+            "description": "Why it is not saved.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "problem"
         ],
         "type": "object"
       },
@@ -1735,6 +1824,76 @@
           }
         ],
         "summary": "What is in a folder: folders first, both by name.",
+        "tags": [
+          "folders"
+        ]
+      }
+    },
+    "/api/folders/{id}/files": {
+      "post": {
+        "operationId": "add_files",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Bundle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Outcome"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Saves up to 256 small files, together at most 10 MB. The answer says for each one whether it is\nsaved. Saved means: on the disk, and nothing can take it away any more.",
         "tags": [
           "folders"
         ]

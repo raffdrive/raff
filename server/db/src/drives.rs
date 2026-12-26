@@ -1,7 +1,7 @@
 //! Drives: the personal one of everybody, and shared ones.
 
 use serde::Serialize;
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -75,8 +75,34 @@ async fn add_personal(db: impl PgExecutor<'_>, person: Uuid) -> Result<()> {
     .map(drop)
 }
 
-/// Until this transaction ends, nobody else moves folders in this drive. Two moves at the same time
-/// could put two folders into each other.
+/// Until this transaction ends, the folders of this drive stay where they are. Everybody who adds
+/// something asks for this, all at the same time. Only [`lock`] has to wait for them.
+pub async fn hold(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
+    query!("select pg_advisory_xact_lock_shared(hashtextextended($1::uuid::text, 0))", drive)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
+/// Until this transaction ends, nobody else moves folders in this drive or adds something. Two moves
+/// at the same time could put two folders into each other.
 pub async fn lock(db: impl PgExecutor<'_>, drive: Uuid) -> Result<()> {
-    query!("select from drives where id = $1 for no key update", drive).execute(db).await.map(drop)
+    query!("select pg_advisory_xact_lock(hashtextextended($1::uuid::text, 0))", drive)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
+/// How many bytes still fit into this drive. Nothing means that there is no limit. Uploads at the
+/// same moment can go over it a little, so that they do not have to wait for each other.
+pub async fn room(db: impl PgExecutor<'_>, drive: Uuid) -> Result<Option<i64>> {
+    query_scalar!(
+        r#"select coalesce(d.limit_bytes, (select (value #>> '{}')::bigint from settings
+               where name = 'drive_limit'))
+             - (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = d.id)
+           from drives d where d.id = $1"#,
+        drive
+    )
+    .fetch_one(db)
+    .await
 }

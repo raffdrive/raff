@@ -2,14 +2,14 @@ use std::collections::HashMap;
 use std::net::{IpAddr, SocketAddr};
 
 use axkit::axum::Router;
-use axkit::axum::body::{Body, to_bytes};
+use axkit::axum::body::{Body, Bytes, to_bytes};
 use axkit::axum::extract::ConnectInfo;
-use axkit::axum::http::{Request, StatusCode, header};
+use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
 use raff_api::device::Proxies;
 use raff_api::env::Sso;
 use raff_api::login::SetupCode;
 use raff_api::oidc::Oidc;
-use raff_core::{key, vault::Vault};
+use raff_core::{disk::Disk, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -29,8 +29,13 @@ pub async fn start(db: &Db, sso: &Sso) -> Router {
     sso.start(db).await.unwrap();
     sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
     let code = SetupCode(CODE.into());
-    let raff = raff_api::server(db.clone(), vault, Proxies(1), code, sso.clone());
+    let raff = raff_api::server(db.clone(), vault, disk(), Proxies(1), code, sso.clone());
     raff.unwrap().check_responses().into_router()
+}
+
+/// All tests use the same folder. No two files in it have the same name.
+pub fn disk() -> Disk {
+    Disk::open(env!("CARGO_TARGET_TMPDIR").as_ref(), 0).unwrap()
 }
 
 pub const PASSWORD: &str = "correct horse battery";
@@ -99,6 +104,11 @@ impl Browser {
         browser
     }
 
+    /// The same browser, to do something else at the same time.
+    pub fn again(&self) -> Self {
+        Self { cookies: self.cookies.clone(), ..Self::new(&self.raff) }
+    }
+
     pub fn raff(&self) -> Router {
         self.raff.clone()
     }
@@ -108,6 +118,23 @@ impl Browser {
     }
 
     pub async fn send(&mut self, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
+        let (headers, body) = if body.is_null() {
+            (&[][..], Body::empty())
+        } else {
+            (&[("content-type", "application/json")][..], Body::from(body.to_string()))
+        };
+        let (status, _, body) = self.ask(method, path, headers, body).await;
+        (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+    }
+
+    /// Any request, with any answer.
+    pub async fn ask(
+        &mut self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: Body,
+    ) -> (StatusCode, HeaderMap, Bytes) {
         let cookies: Vec<_> = self.cookies.iter().map(|(k, v)| format!("{k}={v}")).collect();
         let mut request = Request::builder()
             .method(method)
@@ -125,12 +152,9 @@ impl Browser {
         if let Some(ip) = self.forwarded_for {
             request = request.header("x-forwarded-for", ip.as_bytes());
         }
-        let body = if body.is_null() {
-            Body::empty()
-        } else {
-            request = request.header(header::CONTENT_TYPE, "application/json");
-            Body::from(body.to_string())
-        };
+        for (name, value) in headers {
+            request = request.header(*name, *value);
+        }
         let answer = self.raff.clone().oneshot(request.body(body).unwrap()).await.unwrap();
         for line in answer.headers().get_all(header::SET_COOKIE) {
             let line = line.to_str().unwrap();
@@ -145,8 +169,7 @@ impl Browser {
         if let Some(location) = answer.headers().get(header::LOCATION) {
             self.location = location.to_str().unwrap().into();
         }
-        let status = answer.status();
-        let body = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
-        (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+        let (parts, body) = answer.into_parts();
+        (parts.status, parts.headers, to_bytes(body, usize::MAX).await.unwrap())
     }
 }
