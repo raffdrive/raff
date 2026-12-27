@@ -10,12 +10,18 @@ const readByHand: Record<string, string> = { "combine-errors": "MIT" };
 const root = `${import.meta.dir}/..`;
 const problems: string[] = [];
 
+const android = Bun.TOML.parse(await Bun.file(`${root}/android/gradle/libs.versions.toml`).text()) as {
+  libraries: Record<string, { module: string }>;
+  plugins: Record<string, { id: string }>;
+};
 type Crate = { dependencies: { name: string; path?: string }[] };
 const server: { packages: Crate[] } =
   await $`cargo metadata --no-deps --format-version 1 --manifest-path ${root}/server/Cargo.toml`.json();
 const web = await Bun.file(`${root}/web/package.json`).json();
 const used = new Set([
   ...server.packages.flatMap((p) => p.dependencies.filter((d) => !d.path).map((d) => d.name)),
+  ...Object.values(android.libraries).map(({ module }) => module),
+  ...Object.values(android.plugins).map(({ id }) => id),
   ...Object.keys({ ...web.dependencies, ...web.devDependencies }),
 ]);
 const list = await Bun.file(`${root}/LIBRARIES.md`).text();

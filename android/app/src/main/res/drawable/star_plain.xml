@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The star in one colour, for icons that take the colour of the phone, and for messages. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.1"
+        android:scaleY="1.1"
+        android:translateX="27.6"
+        android:translateY="27.6">
+        <path
+            android:fillColor="#fff"
+            android:fillType="evenOdd"
+            android:pathData="M7 7H16.96L24 -0.04L31.04 7H41V16.96L48.04 24L41 31.04V41H31.04L24 48.04L16.96 41H7V31.04L-0.04 24L7 16.96zM24 12.69L20.69 16H16V20.69L12.69 24L16 27.31V32H20.69L24 35.31L27.31 32H32V27.31L35.31 24L32 20.69V16H27.31z" />
+    </group>
+</vector>

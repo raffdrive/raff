@@ -1,0 +1,16 @@
+package app.raffdrive.store
+
+import android.content.Context
+import androidx.room3.Database
+import androidx.room3.Room
+import androidx.room3.RoomDatabase
+import androidx.sqlite.driver.AndroidSQLiteDriver
+
+/** What this phone remembers. Everything the screens show comes from here, so it is there at once. */
+@Database(entities = [Setting::class], version = 1)
+abstract class Store : RoomDatabase() {
+    abstract fun settings(): Settings
+}
+
+fun openStore(context: Context): Store =
+    Room.databaseBuilder<Store>(context, "raff").setDriver(AndroidSQLiteDriver()).build()

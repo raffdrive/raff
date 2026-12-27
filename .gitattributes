@@ -2,3 +2,6 @@
 server/.sqlx/** linguist-generated
 *.lock linguist-generated
 web/openapi.json linguist-generated
+android/gradlew linguist-generated
+android/gradle/wrapper/** linguist-generated
+android/app/schemas/** linguist-generated

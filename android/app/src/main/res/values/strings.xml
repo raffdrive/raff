@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same words as on the website: web/messages/en.json. -->
+<resources>
+    <string name="app" translatable="false">Raff</string>
+    <string name="go_on">Continue</string>
+
+    <string name="server_title">Your Raff server</string>
+    <string name="server_text">Type its address. Then you log in once, in your browser.</string>
+    <string name="server_address">Server address</string>
+    <string name="server_example" translatable="false">files.example.com</string>
+    <string name="server_new">This Raff is not set up yet. Open it in a browser first.</string>
+    <string name="server_unknown">There is no Raff at this address.</string>
+    <string name="server_open">This connection is not encrypted, so others in the same network can read along. Go on only at home.</string>
+    <string name="login_late">That took too long. Try again.</string>
+    <string name="login_no_browser">This phone needs a browser for the login.</string>
+    <string name="logged_out">This phone was logged out. Log in again to go on.</string>
+
+    <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
+    <string name="slow_problem">Raff does not answer. Try again in a moment.</string>
+    <string name="too_old">This app and the server don\'t understand each other. Update the app.</string>
+    <string name="too_many_tries">Too many attempts. Wait a few minutes and try again.</string>
+    <string name="no_room">There is no room left.</string>
+    <string name="server_problem">Something went wrong on the server. Try again in a moment.</string>
+</resources>

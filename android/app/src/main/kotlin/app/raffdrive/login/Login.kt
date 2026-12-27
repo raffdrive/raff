@@ -1,0 +1,126 @@
+package app.raffdrive.login
+
+import android.net.Uri
+import android.os.Build
+import android.util.Base64
+import androidx.core.net.toUri
+import app.raffdrive.api.models.Me
+import app.raffdrive.net.Api
+import app.raffdrive.net.json
+import app.raffdrive.store.Setting
+import app.raffdrive.store.Settings
+import java.security.MessageDigest
+import java.security.SecureRandom
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.serialization.Serializable
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+
+/** Who is logged in, and where. */
+@Serializable
+data class Account(
+    val address: String,
+    /** The key of this phone, locked by [Safe]. Nothing after the server logged this phone out. */
+    val key: String?,
+    val id: String,
+    val name: String,
+    val email: String,
+    /** The top folder of their own drive. */
+    val folder: String,
+    val scansFiles: Boolean = false
+)
+
+sealed interface Who {
+    /** The phone did not say it yet. That takes a few milliseconds. */
+    data object Unknown : Who
+    data object Nobody : Who
+    data class Somebody(val account: Account, val api: Api) : Who
+
+    /** They were logged in until the server said no. What this phone knows and still has to send stays. */
+    data class LoggedOut(val account: Account) : Who
+}
+
+/** What we remember while somebody is in the browser. The phone may close the app in the meantime. */
+@Serializable
+private data class Trip(val address: String, val secret: String)
+
+/**
+ * Logging in, once per phone. It happens in the browser, on our own website, so every way to log in
+ * works there: SSO, passkeys, passwords. See `server/api/src/apps.rs` for the other half.
+ */
+class Login(
+    private val settings: Settings,
+    private val http: OkHttpClient,
+    private val safe: Safe,
+    life: CoroutineScope
+) {
+    val who: StateFlow<Who> = settings.follow(ACCOUNT).distinctUntilChanged()
+        .map { known ->
+            val account = known?.let { json.decodeFromString<Account>(it) }
+            when {
+                account == null -> Who.Nobody
+                account.key == null -> Who.LoggedOut(account)
+                else -> Who.Somebody(account, Api(account.address.toHttpUrl(), http, safe.open(account.key)))
+            }
+        }
+        .stateIn(life, SharingStarted.Eagerly, Who.Unknown)
+
+    suspend fun find(typed: String) = findDoor(http, typed)
+
+    /** The page to open in the browser. */
+    suspend fun leave(door: Door): Uri {
+        val secret = Base64.encodeToString(ByteArray(32).also(SecureRandom()::nextBytes), TEXT)
+        settings.set(Setting(TRIP, json.encodeToString(Trip(door.address.toString(), secret))))
+        val asked = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()), TEXT)
+        return door.address.toString().toUri().buildUpon().appendPath("app")
+            .appendQueryParameter("secret", asked)
+            .appendQueryParameter("phone", phoneName())
+            .build()
+    }
+
+    /** Back from the browser with a code. False if nobody here asked for it. */
+    suspend fun comeBack(from: Uri): Boolean {
+        val code = from.getQueryParameter("code") ?: return false
+        val trip = settings.get(TRIP)?.let { json.decodeFromString<Trip>(it) } ?: return false
+        val address = trip.address.toHttpUrl()
+        val key = Api(address, http).comeIn(code, trip.secret).key
+        settings.forget(TRIP)
+        val start = Api(address, http, key).start()
+        remember(trip.address, key, checkNotNull(start.me), start.scansFiles)
+        return true
+    }
+
+    private suspend fun remember(address: String, key: String, me: Me, scansFiles: Boolean) {
+        val account = Account(address, safe.lock(key), me.id, me.name, me.email, me.folder, scansFiles)
+        settings.set(Setting(ACCOUNT, json.encodeToString(account)))
+    }
+
+    /** The server does not know this phone any more. */
+    suspend fun wasLoggedOut() {
+        val somebody = who.value as? Who.Somebody ?: return
+        settings.set(Setting(ACCOUNT, json.encodeToString(somebody.account.copy(key = null))))
+    }
+
+    /** Works without a network too: then the key is gone here, and the website still lists the phone. */
+    suspend fun logOut() {
+        val somebody = who.value as? Who.Somebody
+        settings.forget(ACCOUNT)
+        runCatching { somebody?.api?.logOut() }
+    }
+
+    private fun phoneName(): String {
+        val maker = Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
+        return if (Build.MODEL.startsWith(maker, ignoreCase = true)) Build.MODEL else "$maker ${Build.MODEL}"
+    }
+
+    private companion object {
+        const val ACCOUNT = "account"
+        const val TRIP = "trip"
+        const val TEXT = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+    }
+}

@@ -9,4 +9,8 @@ web/src/lib/api/
 web/static/pdf/
 web/project.inlang/cache/
 web/test-results/
+android/**/build/
+android/.gradle/
+android/.kotlin/
+android/local.properties
 /AGENTS.local.md

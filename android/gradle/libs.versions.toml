@@ -1,0 +1,47 @@
+# Every library here has a line in LIBRARIES.md.
+[versions]
+agp = "9.5.3"
+kotlin = "2.4.21"
+ksp = "2.3.16"
+openapi = "7.28.0"
+room = "3.0.3"
+sqlite = "2.7.1"
+serialization = "1.13.0"
+ktlint = "1.8.0"
+okhttp = "5.5.1"
+coil = "3.7.0"
+
+[libraries]
+activity = { module = "androidx.activity:activity-compose", version = "1.13.1" }
+browser = { module = "androidx.browser:browser", version = "1.10.0" }
+coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
+compose-bom = { module = "androidx.compose:compose-bom", version = "2026.12.00" }
+icons = { module = "com.composables:icons-lucide-android", version = "2.2.1" }
+junit = { module = "junit:junit", version = "4.13.2" }
+ktlint = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
+lifecycle = { module = "androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.1" }
+material = { module = "androidx.compose.material3:material3" }
+navigation = { module = "androidx.navigation3:navigation3-ui", version = "1.2.2" }
+okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
+okhttp-coroutines = { module = "com.squareup.okhttp3:okhttp-coroutines", version.ref = "okhttp" }
+okhttp-server = { module = "com.squareup.okhttp3:mockwebserver3", version.ref = "okhttp" }
+room = { module = "androidx.room3:room3-runtime", version.ref = "room" }
+room-compiler = { module = "androidx.room3:room3-compiler", version.ref = "room" }
+serialization = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+splash = { module = "androidx.core:core-splashscreen", version = "1.2.0" }
+sqlite = { module = "androidx.sqlite:sqlite-framework", version.ref = "sqlite" }
+test-compose = { module = "androidx.compose.ui:ui-test-junit4" }
+test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
+test-runner = { module = "androidx.test:runner", version = "1.7.0" }
+test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.4.1" }
+
+kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+[plugins]
+android = { id = "com.android.application", version.ref = "agp" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
+openapi = { id = "org.openapi.generator", version.ref = "openapi" }
+room = { id = "androidx.room3", version.ref = "room" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

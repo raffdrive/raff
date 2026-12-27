@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the moment before the app draws by itself. All others are in ui/Look.kt. -->
+<resources>
+    <color name="bar">#1c3f94</color>
+    <color name="paper">#ffffff</color>
+</resources>

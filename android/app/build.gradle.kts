@@ -1,0 +1,135 @@
+import org.openapitools.generator.gradle.plugin.tasks.GenerateTask
+
+plugins {
+    alias(libs.plugins.android)
+    alias(libs.plugins.compose)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.openapi)
+    alias(libs.plugins.room)
+    alias(libs.plugins.serialization)
+}
+
+android {
+    namespace = "app.raffdrive"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    defaultConfig {
+        // For ever: a phone sees another ID as another app. The server knows it too, as the address
+        // that leads back to the app after a login.
+        applicationId = "app.raffdrive"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "0.1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    buildTypes {
+        debug {
+            // Lives next to the real one on the same phone.
+            isDebuggable = true
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // The key is not in this project. Without one the app is built, but no phone takes it.
+            signingConfig = System.getenv("RAFF_KEYSTORE")?.let { file ->
+                signingConfigs.create("release") {
+                    storeFile = File(file)
+                    storePassword = System.getenv("RAFF_KEYSTORE_PASSWORD")
+                    keyAlias = "raff"
+                    keyPassword = System.getenv("RAFF_KEYSTORE_PASSWORD")
+                }
+            }
+        }
+    }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+    lint {
+        warningsAsErrors = true
+        // A new version of a library comes when we choose it, not in the middle of something else.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+    }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+    compilerOptions {
+        allWarningsAsErrors = true
+    }
+}
+
+room3 {
+    schemaDirectory("$projectDir/schemas")
+}
+
+// What the server answers, made from the same description as the website's code. The questions are
+// our own, in Api.kt: the ready-made ones are 15,000 lines more.
+openApiGenerate {
+    generatorName = "kotlin"
+    library = "jvm-okhttp4"
+    inputSpec = rootDir.resolve("../web/openapi.json")
+    packageName = "app.raffdrive.api"
+    skipValidateSpec = true // it wants a sentence for every answer without content
+    generateModelTests = false
+    generateModelDocumentation = false
+    globalProperties = mapOf("models" to "")
+    typeMappings = mapOf("java.util.UUID" to "kotlin.String", "UUID" to "kotlin.String", "file" to "kotlin.String")
+    configOptions = mapOf(
+        "serializationLibrary" to "kotlinx_serialization",
+        "dateLibrary" to "string",
+        "enumPropertyNaming" to "original",
+        "sourceFolder" to ""
+    )
+}
+
+androidComponents.onVariants { variant ->
+    val api = tasks.named<GenerateTask>("openApiGenerate")
+    variant.sources.kotlin?.addGeneratedSourceDirectory(api, GenerateTask::outputDir)
+}
+
+// One style of writing. `./gradlew format` puts it right.
+val ktlint = configurations.create("ktlint")
+for ((name, options) in mapOf("style" to emptyList(), "format" to listOf("--format"))) {
+    tasks.register<JavaExec>(name) {
+        classpath = ktlint
+        mainClass = "com.pinterest.ktlint.Main"
+        args = options + listOf("--log-level=error", "src/**/*.kt", "*.kts")
+    }
+}
+
+dependencies {
+    ktlint(libs.ktlint)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.activity)
+    implementation(libs.browser)
+    implementation(libs.coil)
+    implementation(libs.coil.okhttp)
+    implementation(libs.icons)
+    implementation(libs.lifecycle)
+    implementation(libs.material)
+    implementation(libs.navigation)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.coroutines)
+    implementation(libs.room)
+    implementation(libs.serialization)
+    implementation(libs.splash)
+    implementation(libs.sqlite)
+    ksp(libs.room.compiler)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.okhttp.server)
+
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.test.compose)
+    androidTestImplementation(libs.test.runner)
+    androidTestImplementation(libs.test.uiautomator)
+    debugImplementation(libs.test.manifest)
+}

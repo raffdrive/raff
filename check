@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
-#   ./check server    one part: web, server, libraries, secrets, rules, start, backup or browser
+#   ./check server    one part: web, server, android, libraries, secrets, rules, start, backup, browser
 #   ./check speed     not part of everything: run these two alone, before a phase is reviewed
 #   ./check safety
 #   ./check update    not a check: run it after you changed a query or an address of the API
@@ -41,6 +41,12 @@ web() (
   bun run lint
   bun run build # makes the texts that the types need
   bun run types
+)
+
+# The app. Needs a JDK and the Android SDK, see android/README.md.
+android() (
+  cd android
+  ./gradlew --quiet style lintDebug testDebugUnitTest assembleRelease
 )
 
 # Known security holes, licences, and which part may use what.
@@ -88,7 +94,7 @@ rules() (
   tests/rules.sh
 )
 
-for part in "${@:-web server libraries secrets rules start backup browser}"; do
+for part in "${@:-web server android libraries secrets rules start backup browser}"; do
   for name in $part; do
     echo "== $name"
     "$name"

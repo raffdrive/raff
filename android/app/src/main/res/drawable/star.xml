@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A placeholder until the project has its final name. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="1.1"
+        android:scaleY="1.1"
+        android:translateX="27.6"
+        android:translateY="27.6">
+        <path
+            android:fillColor="#fff"
+            android:pathData="M7 7h34v34H7z" />
+        <path
+            android:fillColor="#fff"
+            android:pathData="M24 -0.04 L48.04 24 L24 48.04 L-0.04 24z" />
+        <path
+            android:fillColor="#f0b429"
+            android:pathData="M16 16h16v16H16z" />
+        <path
+            android:fillColor="#f0b429"
+            android:pathData="M24 12.69 L35.31 24 L24 35.31 L12.69 24z" />
+    </group>
+</vector>

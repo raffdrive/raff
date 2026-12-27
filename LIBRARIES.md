@@ -90,3 +90,40 @@ One more program is in the image, built by us with only what we need (39 MB, wit
 | `@fontsource-variable/readex-pro` | The letters, Latin and Arabic | Shipped with Raff, not loaded from others |
 | `@playwright/test` | Uses the website like a person, in a real browser | Nobody writes this again |
 | `@axe-core/playwright` | Finds what people with a screen reader or weak eyes cannot use | Years of rules |
+
+## Android
+
+What Google makes for Android counts as a part of the phone. Everything else has to be worth it.
+
+| Library | What for | Why not our own |
+| --- | --- | --- |
+| `com.android.application` | Builds the app | The only way |
+| `org.jetbrains.kotlin:kotlin-gradle-plugin` | The language | Google's own choice for Android |
+| `org.jetbrains.kotlin.plugin.compose` | Lets Kotlin read screens | Part of Kotlin |
+| `org.jetbrains.kotlin.plugin.serialization` | Reads and writes JSON without looking into classes while running | Part of Kotlin |
+| `org.jetbrains.kotlinx:kotlinx-serialization-json` | The same, at run time | Made by the people of Kotlin |
+| `org.openapi.generator` | Makes the types of all answers from `web/openapi.json` | No types written twice. The questions are ours: its own are 15,000 lines |
+| `com.google.devtools.ksp` | Lets Room write its code | Room needs it |
+| `androidx.compose:compose-bom` | Versions of Compose that fit together | Part of Compose |
+| `androidx.compose.material3:material3` | Buttons, drawers, dialogs, fields | They behave like the rest of the phone |
+| `androidx.activity:activity-compose` | Shows them in a window | Part of Compose |
+| `androidx.lifecycle:lifecycle-runtime-compose` | Stops asking while nobody looks | Part of Compose |
+| `androidx.navigation3:navigation3-ui` | From screen to screen, and back with a finger | The back gesture of every Android version |
+| `androidx.core:core-splashscreen` | The first moment, the same on every version | Older phones have none |
+| `androidx.browser:browser` | The login in the browser of the phone | Every way to log in works, and no other app can catch the answer |
+| `androidx.room3` | The copy of the list on the phone, checked while building | Google's own, on the phone's SQLite |
+| `androidx.room3:room3-runtime` | The same, at run time | |
+| `androidx.room3:room3-compiler` | Writes that code | |
+| `androidx.sqlite:sqlite-framework` | Uses the SQLite of the phone, instead of bringing one | |
+| `com.squareup.okhttp3:okhttp` | Talks to the server | Nearly every app does it with this one; Android itself did |
+| `com.squareup.okhttp3:okhttp-coroutines` | Waits for the answer without a thread | Same project |
+| `com.squareup.okhttp3:mockwebserver3` | Only in tests: a server that breaks on command | Same project |
+| `io.coil-kt.coil3:coil-compose` | Loads, shrinks and keeps pictures | The usual one for Compose |
+| `io.coil-kt.coil3:coil-network-okhttp` | Lets it use our connection | Same project |
+| `com.composables:icons-lucide-android` | The icons of the website | Only the ones we use reach the phone |
+| `com.pinterest.ktlint:ktlint-cli` | One style of writing | The usual one for Kotlin |
+| `junit:junit` | Runs tests | Everyone uses it |
+| `androidx.test:runner` | Runs them on a phone | |
+| `androidx.compose.ui:ui-test-junit4` | Uses the screens like a person | |
+| `androidx.compose.ui:ui-test-manifest` | An empty window for those tests | |
+| `androidx.test.uiautomator:uiautomator` | Presses what is outside the app | |
