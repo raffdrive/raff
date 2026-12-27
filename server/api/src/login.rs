@@ -125,7 +125,7 @@ async fn start(
     let is_set_up = me.is_some() || is_set_up(&db).await?;
     let jar = if me.is_some() { renew(jar, &client) } else { jar };
     let (sso, only_sso) = (sso::buttons(&db).await?, sso::is_only(&db).await?);
-    let scans_files = scanning.0.is_some();
+    let scans_files = scanning.scanner.is_some();
     Ok((jar, Json(Start { is_set_up, me, sso, only_sso, scans_files })))
 }
 

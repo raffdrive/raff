@@ -113,6 +113,7 @@ The working name must not become part of the look, because it will change. The s
 - **Same kind, same look.** Two login methods, two kinds of settings, two lists: same line, same place for the button. A difference has to mean something.
 - **One main button.** Only one filled blue button per screen. In lists the buttons are only words, because many boxes shout.
 - **At once.** What is known shows at once, and the server is asked behind it. What comes next is loaded before anybody asks. Small changes show right away and go back if the server says no. Only what protects an account waits.
+- **Say what is going on.** Whatever takes more than a moment shows how much is left, how fast it is and how long it still takes. If something waits or did not work, a plain sentence says why, and what helps.
 - **No circles.** Nothing ever turns in a circle. What is missing shows as a skeleton: grey shapes with the size and place of what comes. Nothing blinks, nothing jumps.
 - **Everybody.** Every screen works with a keyboard, a screen reader, letters twice the size, right to left, light and dark.
 
@@ -184,6 +185,12 @@ One switch, top right above the files, with both icons visible and the current o
 - **List:** folders first, then files, with columns for name, state, changed and size.
 - **Tiles:** folders as small equal cards, then files with a large picture. A file without a picture shows its icon.
 - The choice counts for every folder and is remembered on that device. The scroll position and the selection stay.
+
+### Pictures of files
+A photo, a film or a PDF shows itself wherever there is room for it. In a line that is small, so only photos and films do, and everything else keeps its icon. The small picture is there first and becomes sharp in place, without a jump.
+
+### Search
+One field for everything. Names come first, then what is written in files, with a piece of the text around the words. What was found stands out by its weight, not only by colour. If files are still being read, it says so: nobody should think that something is gone.
 
 ### Slim or wide sidebar
 The button is first in the top bar, always in the same spot next to the sidebar.

@@ -1,7 +1,7 @@
 //! What the virus scanner has not seen yet, and what it said.
 
 use serde::Serialize;
-use sqlx::{PgConnection, PgExecutor, Result, query, query_as};
+use sqlx::{PgConnection, PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -33,6 +33,18 @@ pub async fn next(db: impl PgExecutor<'_>, most: i64) -> Result<Vec<OnDisk>> {
         most
     )
     .fetch_all(db)
+    .await
+}
+
+/// So many are waiting for the scanner. After a million, nobody counts any more.
+pub async fn left(db: impl PgExecutor<'_>) -> Result<i64> {
+    query_scalar!(
+        r#"select count(*) as "count!" from (
+             select from contents where scan is null and not is_damaged
+             order by id limit 1000000
+           ) waiting"#
+    )
+    .fetch_one(db)
     .await
 }
 

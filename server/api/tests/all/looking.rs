@@ -51,7 +51,7 @@ async fn lit() -> Lit {
 
 async fn lit_with(cache: PathBuf, looking: Looking) -> Lit {
     let db = testing::ready().await;
-    let raff = start_looking(&db, &Sso::default(), Scanning(None), looking.clone()).await;
+    let raff = start_looking(&db, &Sso::default(), Scanning::with(None), looking.clone()).await;
     let ida = person(&db, "ida").await;
     let mut ida = Browser::logged_in(&raff, &db, ida).await;
     let top = ida.top().await;
@@ -328,6 +328,34 @@ async fn the_search_finds_the_few_among_many() {
     allow(&lit.db, "leo", &few.to_string(), 10).await;
     assert_eq!(names(&leo.with_words("boat").await), ["plan.txt"]);
     assert_eq!(lit.ida.with_words("boat").await.len(), 50);
+}
+
+#[tokio::test]
+async fn an_admin_sees_how_far_it_is() {
+    let mut lit = lit().await;
+    let mut sam = owner(&lit.ida.raff()).await;
+    let task =
+        |tasks: &Value| (tasks["looking"]["left"].clone(), tasks["looking"]["failed"].clone());
+    lit.running.abort();
+    let saved = lit.ida.upload(&lit.top, &[("a.txt", "a"), ("bad.pdf", "%PDF-1.4")]).await;
+    let (_, tasks) = sam.get("/api/admin/tasks").await;
+    assert_eq!(task(&tasks), (json!(2), json!(0)));
+    assert_eq!(tasks["scanning"], Value::Null);
+
+    lit.running = tokio::spawn(lit.looking.clone().run(lit.db.clone(), disk()));
+    lit.looked().await;
+    let (_, tasks) = sam.get("/api/admin/tasks").await;
+    assert_eq!(task(&tasks), (json!(0), json!(1)));
+    let (_, failed) = sam.get("/api/admin/tasks/failed").await;
+    assert_eq!(failed.as_array().unwrap().len(), 1);
+    assert_eq!((&failed[0]["name"], &failed[0]["drive"]), (&json!("bad.pdf"), &json!("ida")));
+    assert!(!failed[0]["why"].as_str().unwrap().is_empty());
+
+    let again = sam.send("POST", "/api/admin/tasks/failed", Value::Null).await;
+    assert_eq!(again.0, StatusCode::NO_CONTENT);
+    lit.looked().await;
+    lit.ida.throw_away(&saved[1]).await;
+    assert_eq!(sam.get("/api/admin/tasks/failed").await.1, json!([]));
 }
 
 #[tokio::test]

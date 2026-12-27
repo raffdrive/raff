@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with failed as (\n           select id from contents where looked = 'failed' order by id limit 1000000\n         ), held as (\n           select id from contents where id = any(array(select id from failed))\n           order by drive_id, hash\n           for update\n         )\n         update contents set looked = null, look_note = null\n         where id = any(array(select id from held))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "5de7ec8e0f83ca7cfbb6aca2eb561c7aef0a514f5dcb5ab3b276f50a9f461860"
+}

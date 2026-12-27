@@ -189,7 +189,7 @@ test("search finds what is written in a file", async ({ browser, isMobile }) => 
     route.fulfill({ json: { files: [], unread: 1234 } }),
   );
   await field.fill("harbour master");
-  await expect(page.getByText("1234 are left")).toBeVisible();
+  await expect(page.getByText("1,234 new files are not read yet")).toBeVisible();
   await page.unroute(/search\/inside/);
   await page.route(/search\/inside/, async (route) => route.fulfill({ status: 500 }));
   await field.fill("harbours");

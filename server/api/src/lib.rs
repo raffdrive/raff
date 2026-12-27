@@ -47,6 +47,7 @@ pub mod scanning;
 mod search;
 mod sso;
 mod step;
+pub mod tasks;
 pub mod trash;
 mod uploads;
 mod visitors;

@@ -17,6 +17,7 @@
   import OnlySso from "./OnlySso.svelte";
   import Sso from "./Sso.svelte";
   import Storage from "./Storage.svelte";
+  import Tasks from "./Tasks.svelte";
 
   const address = createGetAddress();
   const move = createMoveHere();
@@ -81,6 +82,9 @@
 {/if}
 
 <Storage />
+
+<!-- At the end, because it changes all the time. -->
+<Tasks />
 
 {#if open}
   <Sso

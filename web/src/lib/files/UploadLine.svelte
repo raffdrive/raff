@@ -1,5 +1,6 @@
 <script lang="ts">
   import CircleAlert from "@lucide/svelte/icons/circle-alert";
+  import FileX from "@lucide/svelte/icons/file-x";
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
   import X from "@lucide/svelte/icons/x";
@@ -8,6 +9,7 @@
   import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
+  import Row from "#lib/ui/Row.svelte";
   import { size } from "#lib/size.ts";
   import { roughly } from "#lib/when.ts";
   import { uploads } from "./uploads.svelte.ts";
@@ -184,16 +186,17 @@
 {/if}
 
 {#if showsFailed && failed}
-  <Dialog title={m.upload_failed({ count: failed })} onclose={() => (showsFailed = false)}>
-    <ul class="mb-5 grid max-h-72 gap-3 overflow-y-auto overscroll-contain">
+  <Dialog
+    kind="drawer"
+    title={m.upload_failed({ count: failed })}
+    onclose={() => (showsFailed = false)}
+  >
+    <ul>
       {#each uploads.failed.slice(0, 200) as { path, why }, index (index)}
-        <li>
-          <bdi class="font-medium wrap-anywhere">{path}</bdi>
-          <p class="text-mute">{why}</p>
-        </li>
+        <Row icon={FileX} name={path} text={why} />
       {/each}
     </ul>
-    <div class="flex flex-wrap gap-3 *:flex-1">
+    <div class="mt-4 flex flex-wrap gap-3 *:flex-1">
       <Button onclick={() => (showsFailed = false)}>{m.close()}</Button>
       {#if uploads.failed.some(({ upload }) => upload)}
         <Button

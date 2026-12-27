@@ -18,7 +18,7 @@ const TWO: &str = "
 ";
 
 /// Everything that changes both of them.
-const JOBS: [&str; 4] = ["looked", "all again", "damaged", "checked"];
+const JOBS: [&str; 5] = ["looked", "try again", "all again", "damaged", "checked"];
 
 async fn run(job: &str, db: &Db, both: &[i64]) -> Result<(), Error> {
     match job {
@@ -26,6 +26,7 @@ async fn run(job: &str, db: &Db, both: &[i64]) -> Result<(), Error> {
             let seen: Vec<_> = both.iter().map(|&id| Seen { id, ..Seen::default() }).collect();
             looking::done(&mut *db.acquire().await?, &seen).await
         }
+        "try again" => looking::try_again(db).await,
         "all again" => looking::all_again(db).await,
         "damaged" => {
             let on_disk = |&id| OnDisk {

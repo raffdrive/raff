@@ -103,7 +103,7 @@ async fn scanned(db: &Db) {
 #[tokio::test]
 async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
     let fake = fake().await;
-    let scanning = Scanning(Some(Scanner(fake.address)));
+    let scanning = Scanning::with(Some(Scanner(fake.address)));
     let (mut ida, mut leo, top, db) = both(&scanning).await;
     let big = "x".repeat(1_500_000);
     let files = [
@@ -163,7 +163,7 @@ async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
 async fn without_a_scanner_everything_else_goes_on() {
     let fake = fake().await;
     fake.is_there.store(false, Relaxed);
-    let scanning = Scanning(Some(Scanner(fake.address.clone())));
+    let scanning = Scanning::with(Some(Scanner(fake.address.clone())));
     let (mut ida, mut leo, top, db) = both(&scanning).await;
     let scanner = tokio::spawn(scanning.clone().run(db.clone(), disk()));
     let saved = ida.upload(&top, &[("a", "good")]).await;
@@ -179,7 +179,7 @@ async fn without_a_scanner_everything_else_goes_on() {
     scanner.abort();
 
     // Switched off: nobody waits for something that never comes.
-    let raff = start_with(&db, &Sso::default(), Scanning(None)).await;
+    let raff = start_with(&db, &Sso::default(), Scanning::with(None)).await;
     let saved = ida.upload(&top, &[("b", "new")]).await;
     let leo = testing::id_of(&db, "leo").await;
     let mut leo = Browser::logged_in(&raff, &db, leo).await;
@@ -189,7 +189,7 @@ async fn without_a_scanner_everything_else_goes_on() {
 /// The scanner was switched on just now, and the drive is full of files that it never saw.
 #[tokio::test]
 async fn new_files_do_not_wait_for_all_the_old_ones() {
-    let scanning = Scanning(Some(Scanner(fake().await.address)));
+    let scanning = Scanning::with(Some(Scanner(fake().await.address)));
     let (mut ida, mut leo, top, db) = both(&scanning).await;
     let old: Vec<_> = (0..100).map(|n| n.to_string()).collect();
     let old: Vec<_> = old.iter().map(|n| (n.as_str(), n.as_str())).collect();
@@ -211,7 +211,7 @@ async fn new_files_do_not_wait_for_all_the_old_ones() {
 /// That says nothing about a virus. As soon as it is there again, it is scanned.
 #[tokio::test]
 async fn the_disk_lost_a_file_before_the_scan() {
-    let scanning = Scanning(Some(Scanner(fake().await.address)));
+    let scanning = Scanning::with(Some(Scanner(fake().await.address)));
     let (mut ida, mut leo, top, db) = both(&scanning).await;
     let saved = ida.upload(&top, &[("a", "good")]).await;
     let path = testing::texts(&db, "select path from stored_files").await.remove(0);

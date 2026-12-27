@@ -116,6 +116,37 @@ test("the address, and an SSO that does not answer", async ({ page }) => {
   await expect(page.getByText(/localhost:1\b/)).toBeHidden();
 });
 
+test("what Raff does in the background", async ({ page, browser }) => {
+  const { page: ida } = await newPerson(browser);
+  await putFiles(ida, { "torn.pdf": "%PDF-1.7 torn" });
+  const tasks = page.locator("section", { hasText: "Background tasks" });
+  await page.goto("/admin/server");
+  await expect(tasks.getByText("could not be read")).toBeVisible();
+  await checkScreen(page);
+  await tasks.getByRole("button", { name: "Show" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("torn.pdf").first()).toBeVisible();
+  await expect(
+    dialog.getByText("It is damaged, or of a kind that we do not know").first(),
+  ).toBeVisible();
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(dialog).toBeHidden();
+
+  const scanning = { left: 1, done: 0, perMinute: 0, failed: 0, trouble: "It does not answer." };
+  let looking: object = { left: 900, done: 300, perMinute: 60, failed: 0 };
+  await page.route("/api/admin/tasks", (route) => route.fulfill({ json: { scanning, looking } }));
+  await expect(tasks.getByText("1 file left")).toBeVisible();
+  await expect(tasks.getByText("It does not answer.")).toBeVisible();
+  await expect(tasks.getByText("900 files left · 60 per minute · 15 minutes left")).toBeVisible();
+  await expect(tasks.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
+  await checkScreen(page);
+  looking = { left: 900, done: 11, perMinute: 0.2, failed: 0 };
+  await expect(tasks.getByText("less than 1 per minute · 3 days left")).toBeVisible();
+  looking = { left: 900, done: 1, failed: 0 };
+  await expect(tasks.getByText("900 files left · just started")).toBeVisible();
+});
+
 test("groups and shared drives", async ({ page, browser }) => {
   const { page: ida, email } = await newPerson(browser);
   const id = crypto.randomUUID().slice(0, 8);

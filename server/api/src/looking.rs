@@ -17,6 +17,7 @@ use tokio::time::{Instant, sleep, timeout};
 use uuid::Uuid;
 
 use crate::cleaning::{Result, is_intact};
+use crate::tasks::Progress;
 
 /// So many helpers at once, and so many megabytes for each.
 const TOGETHER: usize = 2;
@@ -31,6 +32,7 @@ const A_WHILE: Duration = Duration::from_mins(10);
 #[derive(Clone)]
 pub struct Looking {
     pub cache: Cache,
+    pub progress: Progress,
     helper: Option<Arc<Both>>,
 }
 
@@ -47,7 +49,7 @@ impl Looking {
             let search = Search::new(&helper, &cache.words());
             Arc::new(Both { helper, search, is_alone: RwLock::default() })
         });
-        Self { cache, helper }
+        Self { cache, progress: Progress::default(), helper }
     }
 
     pub fn search(&self) -> Option<&Search> {
@@ -60,20 +62,24 @@ impl Looking {
             tracing::warn!("raff-helper is not installed: no small pictures, no search in files");
             return;
         };
-        let cache = self.cache;
-        let mut work = Work { both, cache, db, disk, is_ready: false, is_careful: false };
+        let (cache, progress) = (self.cache, self.progress);
+        let mut work = Work { both, cache, progress, db, disk, is_ready: false, is_careful: false };
         let mut pause = 1;
         loop {
             match work.all().await {
-                Ok(_) => {
+                Ok(is_everything) => {
+                    if is_everything {
+                        work.progress.rest();
+                    }
                     (work.is_ready, work.is_careful) = (true, false);
                     pause = 1; // asking for new files is cheap
                 }
                 Err(error) => {
                     tracing::error!(%error, "looking inside files stopped, trying again");
+                    let went_on = work.progress.trouble(error.to_string());
                     // Whatever was kept and not saved is looked at again.
                     (work.is_ready, work.is_careful) = (false, true);
-                    pause = (pause * 2).min(300);
+                    pause = if went_on { 2 } else { (pause * 2).min(300) };
                 }
             }
             sleep(Duration::from_secs(pause)).await;
@@ -85,6 +91,7 @@ impl Looking {
 struct Work {
     both: Arc<Both>,
     cache: Cache,
+    progress: Progress,
     db: Db,
     disk: Disk,
     /// The folder is there, and what the index has is what the database says.
@@ -112,8 +119,9 @@ impl Work {
                 // Every time the newest: whoever adds a photo now does not wait for all the old ones.
                 let Some((drive, content)) = looking::next(&self.db, &busy).await? else { break };
                 if !self.cache.has_room()? {
-                    return Err("the disk is full".into());
+                    return Err("There is no room left on the disk for small pictures.".into());
                 }
+                self.progress.begin();
                 busy.push(content.id);
                 running.spawn(self.clone().one(drive, content));
             }
@@ -139,6 +147,7 @@ impl Work {
             }
             if !seen.is_empty() {
                 self.write_down(&seen).await?;
+                self.progress.done(seen.len());
                 busy.retain(|id| seen.iter().all(|seen| seen.id != *id));
                 seen.clear();
             }

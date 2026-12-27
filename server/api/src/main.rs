@@ -178,7 +178,7 @@ async fn main() -> Result<(), String> {
         disk,
         keep: KeepDays(config.storage.keep_deleted_days),
         limit,
-        scanning: Scanning((!scanner.is_empty()).then_some(Scanner(scanner))),
+        scanning: Scanning::with((!scanner.is_empty()).then_some(Scanner(scanner))),
         looking,
     };
     let proxies = Proxies(config.http.proxies);

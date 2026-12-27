@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id, n.name, coalesce(p.name, d.name) as \"drive!\", n.bytes,\n             c.look_note as \"why!\"\n           from (\n             select id, look_note from contents where looked = 'failed' order by id desc limit 200\n           ) c\n           join versions v on v.content_id = c.id\n           join nodes n on n.version_id = v.id and n.trashed_at is null\n           join drives d on d.id = n.drive_id left join people p on p.id = d.person_id\n           order by c.id desc, n.id limit 100",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "drive!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "why!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "look_note"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      false,
+      true
+    ]
+  },
+  "hash": "e609abfd5a3c14294c74e4377bc47dd8e45b336650fba52d03f79bc0e28fef3f"
+}

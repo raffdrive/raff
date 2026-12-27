@@ -16,22 +16,30 @@ use futures_util::{StreamExt, stream};
 use tokio::time::sleep;
 
 use crate::cleaning::{Result, is_intact};
+use crate::tasks::Progress;
 
 /// So many at once.
 const TOGETHER: usize = 4;
 
-/// Switched off if there is no scanner.
-#[derive(Clone)]
-pub struct Scanning(pub Option<Scanner>);
+#[derive(Clone, Default)]
+pub struct Scanning {
+    /// Switched off if there is none.
+    pub scanner: Option<Scanner>,
+    pub progress: Progress,
+}
 
 impl Scanning {
+    pub fn with(scanner: Option<Scanner>) -> Self {
+        Self { scanner, ..Self::default() }
+    }
+
     /// What I uploaded opens at once: it comes from my own device. Everybody else waits for the scan.
     /// What the scanner cannot look into, such as a locked zip, opens too. The app shows a warning.
     pub fn may_open(&self, file: &Stored) -> ApiResult<()> {
         match file.scan {
             Some(Scan::Infected) => Err(ApiError::forbidden("This file has a virus.")),
             Some(Scan::Clean | Scan::NotScannable) => Ok(()),
-            None if file.is_mine || self.0.is_none() => Ok(()),
+            None if file.is_mine || self.scanner.is_none() => Ok(()),
             None => {
                 let text = "This file is not scanned for viruses yet. Try again in a moment.";
                 Err(ApiError::forbidden(text))
@@ -41,16 +49,21 @@ impl Scanning {
 
     /// Scans everything that is not scanned yet, for ever.
     pub async fn run(self, db: Db, disk: Disk) {
-        let Some(scanner) = &self.0 else { return };
+        let Some(scanner) = &self.scanner else { return };
         loop {
-            let pause = match scan_all(scanner, &db, &disk).await {
-                Ok(true) => 1, // asking for new files is cheap
+            let pause = match scan_all(scanner, &self.progress, &db, &disk).await {
+                Ok(true) => {
+                    self.progress.rest();
+                    1 // asking for new files is cheap
+                }
                 Ok(false) => {
                     tracing::warn!(address = scanner.0, "the virus scanner does not answer");
+                    self.progress.trouble(format!("Nothing answers at {}.", scanner.0));
                     5
                 }
                 Err(error) => {
                     tracing::error!(%error, "scanning stopped, trying again");
+                    self.progress.trouble(error.to_string());
                     5
                 }
             };
@@ -60,7 +73,7 @@ impl Scanning {
 }
 
 /// False if the scanner is gone.
-async fn scan_all(scanner: &Scanner, db: &Db, disk: &Disk) -> Result<bool> {
+async fn scan_all(scanner: &Scanner, progress: &Progress, db: &Db, disk: &Disk) -> Result<bool> {
     loop {
         // Only a few, and then the newest again: whoever opens a new file does not wait for all the
         // old ones.
@@ -68,12 +81,14 @@ async fn scan_all(scanner: &Scanner, db: &Db, disk: &Disk) -> Result<bool> {
         if next.is_empty() {
             return Ok(true);
         }
+        progress.begin();
         let scans: Vec<_> = next.iter().map(|it| scan_one(scanner, db, disk, it)).collect();
         let mut scans = stream::iter(scans).buffer_unordered(TOGETHER);
         while let Some(is_there) = scans.next().await {
             if !is_there? {
                 return Ok(false);
             }
+            progress.done(1);
         }
     }
 }

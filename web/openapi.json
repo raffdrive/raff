@@ -455,6 +455,37 @@
         ],
         "type": "object"
       },
+      "Failed": {
+        "description": "A file that could not be read.",
+        "properties": {
+          "bytes": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "drive": {
+            "description": "The name of its shared drive, or of the person whose drive it is in.",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bytes",
+          "drive",
+          "id",
+          "name",
+          "why"
+        ],
+        "type": "object"
+      },
       "Folder": {
         "allOf": [
           {
@@ -1758,6 +1789,79 @@
         "required": [
           "isFixed",
           "limitBytes"
+        ],
+        "type": "object"
+      },
+      "Task": {
+        "properties": {
+          "done": {
+            "description": "So many are done, since nothing was left the last time.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "description": "So many files it could not read.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "left": {
+            "description": "So many files are waiting for it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "perMinute": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "trouble": {
+            "description": "Why nothing goes on right now.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "done",
+          "failed",
+          "left",
+          "perMinute",
+          "trouble"
+        ],
+        "type": "object"
+      },
+      "Tasks": {
+        "properties": {
+          "looking": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Task",
+                "description": "Reads all files for the search, and makes small pictures."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scanning": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Task",
+                "description": "The virus scanner. Nothing if there is none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "looking",
+          "scanning"
         ],
         "type": "object"
       },
@@ -3317,6 +3421,137 @@
         "summary": "How many bytes fit into every drive without a limit of its own.",
         "tags": [
           "storage"
+        ]
+      }
+    },
+    "/api/admin/tasks": {
+      "get": {
+        "operationId": "tasks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tasks"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/admin/tasks/failed": {
+      "get": {
+        "operationId": "failed",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Failed"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The files that could not be read, the newest first, at most 100. They can only be found by their\nname.",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "post": {
+        "operationId": "try_again",
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Reads all of these again. A newer Raff may understand them.",
+        "tags": [
+          "tasks"
         ]
       }
     },

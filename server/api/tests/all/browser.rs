@@ -30,7 +30,7 @@ pub async fn raff() -> (Router, Db) {
 
 /// Starts Raff like the program does, with an SSO from environment variables.
 pub async fn start(db: &Db, sso: &Sso) -> Router {
-    start_with(db, sso, Scanning(None)).await
+    start_with(db, sso, Scanning::with(None)).await
 }
 
 pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {

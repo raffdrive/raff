@@ -37,7 +37,7 @@ export function short(date: string): string {
   return (then.getFullYear() === now.getFullYear() ? dayOfYear : medium).format(then);
 }
 
-const units = ["second", "minute", "hour"].map(
+const units = ["second", "minute", "hour", "day"].map(
   (unit) =>
     new Intl.NumberFormat(locale, {
       style: "unit",
@@ -51,5 +51,6 @@ const units = ["second", "minute", "hour"].map(
 export function roughly(seconds: number): string {
   if (seconds < 55) return units[0]!.format(Math.max(5, Math.ceil(seconds / 5) * 5));
   if (seconds < 90 * 60) return units[1]!.format(Math.max(1, Math.round(seconds / 60)));
-  return units[2]!.format(Math.round(seconds / 3600));
+  if (seconds < 48 * 3600) return units[2]!.format(Math.round(seconds / 3600));
+  return units[3]!.format(Math.round(seconds / 86_400));
 }

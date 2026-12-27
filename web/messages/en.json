@@ -182,7 +182,16 @@
   "search_short_text": "With three letters or more, the search also looks in the middle of names.",
   "search_hint": "Type part of a name, or words from inside a file",
   "inside_files": "Inside files",
-  "inside_unread": "Raff is still reading new files. {count} are left, and can be missing here.",
+  "inside_unread": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "One new file is not read yet, and can be missing here.",
+        "many=other": "{number} new files are not read yet, and can be missing here."
+      }
+    }
+  ],
   "inside_trouble": "The search inside files does not answer.",
   "used_of": "{used} of {limit} used",
   "used_only": "{used} used",
@@ -532,6 +541,42 @@
   "storage": "Storage",
   "storage_limit": "Limit per drive",
   "storage_limit_none": "No limit",
+  "tasks": "Background tasks",
+  "tasks_text": "They work through every new file, and nobody has to wait for them.",
+  "task_scanning": "Virus scanner",
+  "task_scanning_done": "All files are checked",
+  "task_scanning_off": "Not set up. The README says how.",
+  "task_looking": "Search and previews",
+  "task_looking_done": "All files are read",
+  "task_looking_off": "The program raff-helper is missing, so files can only be found by their name.",
+  "task_left": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} file left",
+        "many=other": "{number} files left"
+      }
+    }
+  ],
+  "task_speed": "{count} per minute",
+  "task_slow": "less than 1 per minute",
+  "task_started": "just started",
+  "task_failed": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} file could not be read",
+        "many=other": "{number} files could not be read"
+      }
+    }
+  ],
+  "task_failed_text": "The search only finds their names.",
+  "task_failed_title": "Files that could not be read",
+  "task_failed_more": "These are the newest {shown} of {count}.",
+  "task_failed_none": "They are all in the bin, or older versions.",
+  "show": "Show",
   "storage_limit_text": "Counts for every personal and shared drive without a limit of its own.",
   "storage_limit_gb": "Limit in GB",
   "storage_limit_hint": "Leave empty for no limit.",

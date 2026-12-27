@@ -7,6 +7,7 @@
     name,
     text,
     error,
+    trouble,
     children,
   }: {
     /** Without one it belongs to the line above. */
@@ -15,6 +16,8 @@
     text?: string;
     /** What went wrong with one of its buttons. */
     error?: Error | null;
+    /** Or with what it is about, in words. */
+    trouble?: string | null;
     children?: Snippet;
   } = $props();
 </script>
@@ -35,5 +38,5 @@
       <div class="-me-3 ms-auto flex max-w-full flex-wrap">{@render children()}</div>
     {/if}
   </div>
-  <Trouble {error} />
+  <Trouble {error} text={trouble ?? undefined} />
 </li>

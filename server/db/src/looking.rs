@@ -1,6 +1,8 @@
 //! What a helper has not looked into yet, and what it saw.
 
+use serde::Serialize;
 use sqlx::{PgConnection, PgExecutor, Result, query, query_as, query_scalar};
+use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::Db;
@@ -36,6 +38,68 @@ pub async fn unread(db: impl PgExecutor<'_>, drives: &[Uuid]) -> Result<i64> {
     )
     .fetch_one(db)
     .await
+}
+
+/// So many are waiting in all drives, and so many could not be read. After a million, nobody counts
+/// any more.
+pub async fn left(db: impl PgExecutor<'_>) -> Result<(i64, i64)> {
+    let left = query!(
+        r#"select
+             (select count(*) from (
+               select from contents where looked is null and not is_damaged
+               order by id limit 1000000
+             ) waiting) as "waiting!",
+             (select count(*) from (
+               select from contents where looked = 'failed' order by id limit 1000000
+             ) failed) as "failed!""#
+    );
+    left.fetch_one(db).await.map(|it| (it.waiting, it.failed))
+}
+
+/// A file that could not be read.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct Failed {
+    pub id: Uuid,
+    pub name: String,
+    /// The name of its shared drive, or of the person whose drive it is in.
+    pub drive: String,
+    pub bytes: i64,
+    pub why: String,
+}
+
+/// The newest ones, at most 100. What is in the trash is left out.
+pub async fn failed(db: impl PgExecutor<'_>) -> Result<Vec<Failed>> {
+    query_as!(
+        Failed,
+        r#"select n.id, n.name, coalesce(p.name, d.name) as "drive!", n.bytes,
+             c.look_note as "why!"
+           from (
+             select id, look_note from contents where looked = 'failed' order by id desc limit 200
+           ) c
+           join versions v on v.content_id = c.id
+           join nodes n on n.version_id = v.id and n.trashed_at is null
+           join drives d on d.id = n.drive_id left join people p on p.id = d.person_id
+           order by c.id desc, n.id limit 100"#
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn try_again(db: impl PgExecutor<'_>) -> Result<()> {
+    query!(
+        "with failed as (
+           select id from contents where looked = 'failed' order by id limit 1000000
+         ), held as (
+           select id from contents where id = any(array(select id from failed))
+           order by drive_id, hash
+           for update
+         )
+         update contents set looked = null, look_note = null
+         where id = any(array(select id from held))"
+    )
+    .execute(db)
+    .await
+    .map(drop)
 }
 
 /// What was seen in one content.
