@@ -16,6 +16,8 @@ export interface Upload {
   ifExists: IfExists;
   /** Its own mark, if another file was picked with the same name. */
   twin?: string;
+  /** How much of a big one is there, from 0 to 1, if it was interrupted. */
+  arrived?: number;
 }
 
 /** A file that was picked, with the folders it is in. Nothing if it cannot be read. */
@@ -37,9 +39,22 @@ const LINES = 4;
 /** A bundle should take about so long: then the time left is right, and little is lost if it breaks. */
 const GOOD_TIME = 2000;
 
-/** What one file costs: its bytes, and a little for every file, however small. */
-const costOf = ({ file }: Upload) => file.size + 20_000;
-const sum = (some: Upload[]) => some.reduce((all, upload) => all + costOf(upload), 0);
+/** Several files, or a part of them. */
+interface Load {
+  files: number;
+  bytes: number;
+}
+const NOTHING: Load = { files: 0, bytes: 0 };
+const plus = (one: Load, more: Load, times = 1): Load => ({
+  files: one.files + more.files * times,
+  bytes: one.bytes + more.bytes * times,
+});
+const loadOf = (some: Upload[]): Load => ({
+  files: some.length,
+  bytes: some.reduce((all, { file }) => all + file.size, 0),
+});
+/** How long it takes goes by the bytes, and a little for every file, however small. */
+const costOf = ({ files, bytes }: Load) => bytes + files * 20_000;
 
 /** All uploads of this page. They go on while somebody looks at other folders. */
 class Uploads {
@@ -52,7 +67,14 @@ class Uploads {
   skipped = $state(0);
   failed = $state.raw<Failed[]>([]);
   /** From 0 to 1. */
-  part = $derived.by(() => (this.#cost ? Math.min(this.#arrived / this.#cost, 1) : 0));
+  part = $derived.by(() => {
+    const all = costOf(this.#load);
+    return all ? Math.min(costOf(this.#arrived) / all, 1) : 0;
+  });
+  bytes = $derived.by(() => this.#load.bytes);
+  bytesArrived = $derived.by(() => Math.min(this.#arrived.bytes, this.#load.bytes));
+  /** Bytes in a second. */
+  speed = $state<number>();
   secondsLeft = $state<number>();
   isPaused = $state(false);
   isWaiting = $state(false);
@@ -65,8 +87,10 @@ class Uploads {
   );
   isBusy = $derived(this.all > 0 && !this.isOver);
 
-  #cost = $state(0);
-  #arrived = $state(0);
+  #load = $state.raw(NOTHING);
+  #arrived = $state.raw(NOTHING);
+  /** What this page sent. Something that was there already is not a sign of a fast connection. */
+  #sent = NOTHING;
   #adding = $state(0);
   #small: Upload[] = [];
   #big: Upload[] = [];
@@ -102,7 +126,7 @@ class Uploads {
       return tell({ text: m.upload_empty() });
     }
     keepTwins(uploads);
-    this.#cost += sum(uploads);
+    this.#load = plus(this.#load, loadOf(uploads));
     this.#follow();
 
     const taken: Upload[] = [];
@@ -179,7 +203,7 @@ class Uploads {
     const again = this.same;
     this.same = [];
     this.done -= again.length;
-    this.#arrived -= sum(again);
+    this.#arrived = plus(this.#arrived, loadOf(again), -1);
     this.#follow();
     this.#go(again);
   }
@@ -187,13 +211,14 @@ class Uploads {
   tryAgain() {
     const again = this.failed.flatMap(({ upload }) => upload ?? []);
     this.failed = this.failed.filter(({ upload }) => !upload);
-    this.#cost += sum(again);
+    this.#load = plus(this.#load, loadOf(again));
     this.#follow();
     this.#go(again);
   }
 
   clear() {
-    this.all = this.done = this.skipped = this.#cost = this.#arrived = this.#adding = 0;
+    this.all = this.done = this.skipped = this.#adding = 0;
+    this.#load = this.#arrived = NOTHING;
     this.failed = [];
     this.same = [];
     this.#small = [];
@@ -223,17 +248,18 @@ class Uploads {
     const [{ signal }, cancelled] = [this.#paused, this.#cancelled.signal];
     const bundle = this.#small.length ? this.#take() : this.#big.splice(0, 1);
     const isSmall = bundle[0]!.file.size <= BIG;
-    const [cost, began] = [sum(bundle), performance.now()];
-    let arrived = 0;
-    const onprogress = (part: number) => {
-      this.#arrived += part * cost - arrived;
-      arrived = part * cost;
+    const [load, began] = [loadOf(bundle), performance.now()];
+    let arrived = bundle[0]!.arrived ?? 0;
+    const onprogress = (part: number, wasThere = false) => {
+      this.#arrived = plus(this.#arrived, load, part - arrived);
+      if (!wasThere) this.#sent = plus(this.#sent, load, Math.max(0, part - arrived));
+      arrived = part;
     };
     try {
       const outcomes = await this.#untilItWorks(
         signal,
         () => (isSmall ? sendBundle : sendBig)(bundle, signal, onprogress),
-        () => onprogress(0),
+        () => isSmall && onprogress(0),
         bundle,
       );
       onprogress(1);
@@ -241,7 +267,9 @@ class Uploads {
       this.#sort(bundle, outcomes);
     } catch (error) {
       if (cancelled.aborted) return isSmall ? undefined : void forgetBig(bundle[0]!);
-      onprogress(0);
+      // The server keeps what it has of a big one.
+      if (isSmall) onprogress(0);
+      else bundle[0]!.arrived = arrived;
       if (signal.aborted) (isSmall ? this.#small : this.#big).unshift(...bundle);
       else this.#fail(bundle, error as Error);
     }
@@ -278,7 +306,7 @@ class Uploads {
 
   #finish(uploads: Upload[]) {
     this.done += uploads.length;
-    this.#arrived += sum(uploads);
+    this.#arrived = plus(this.#arrived, loadOf(uploads));
   }
 
   #fail(uploads: Upload[], error: Error) {
@@ -287,7 +315,11 @@ class Uploads {
     const all = isFull ? uploads.concat(this.#small, this.#big) : uploads;
     if (isFull) [this.#small, this.#big] = [[], []];
     const why = error instanceof Unreadable ? m.upload_unreadable() : explain(error);
-    this.#cost -= sum(all);
+    for (const upload of all) {
+      this.#arrived = plus(this.#arrived, loadOf([upload]), -(upload.arrived ?? 0));
+      upload.arrived = 0;
+    }
+    this.#load = plus(this.#load, loadOf(all), -1);
     this.failed = [...this.failed, ...all.map((upload) => ({ path: upload.path, upload, why }))];
   }
 
@@ -325,11 +357,11 @@ class Uploads {
     void askNow();
   }
 
-  /** Counts how long it still takes, and keeps the screen of a phone on. */
+  /** Counts how fast it is and how long it still takes, and keeps the screen of a phone on. */
   #follow(isOn = true) {
     if (!isOn) {
       clearInterval(this.#clock);
-      this.#clock = this.secondsLeft = undefined;
+      this.#clock = this.speed = this.secondsLeft = undefined;
       void this.#screen?.release();
       this.#screen = undefined;
       return;
@@ -339,17 +371,22 @@ class Uploads {
       (screen) => (this.#screen = screen),
       () => undefined,
     );
-    let last = this.#arrived;
-    let speed = 0;
-    let seconds = 0;
+    let last = this.#sent;
+    let speed = NOTHING;
+    // The first second only fills the memory of this device, and says nothing about the connection.
+    let seconds = -1;
     this.#clock = setInterval(() => {
-      const now = Math.max(0, this.#arrived - last);
-      last = this.#arrived;
-      if (this.isPaused || this.isWaiting) return void (this.secondsLeft = undefined);
+      const now = plus(this.#sent, last, -1);
+      last = this.#sent;
+      this.speed = this.secondsLeft = undefined;
+      if (this.isPaused || this.isWaiting) return;
       seconds += 1;
-      speed += (now - speed) / Math.min(seconds, 10);
-      const left = (this.#cost - this.#arrived) / speed;
-      this.secondsLeft = seconds > 2 && Number.isFinite(left) ? left : undefined;
+      if (!seconds) return;
+      speed = plus(speed, plus(now, speed, -1), 1 / Math.min(seconds, 10));
+      if (seconds < 3) return;
+      const left = costOf(plus(this.#load, this.#arrived, -1)) / costOf(speed);
+      this.speed = speed.bytes;
+      this.secondsLeft = Number.isFinite(left) ? left : undefined;
     }, 1000);
   }
 }

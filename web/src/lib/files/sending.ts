@@ -8,7 +8,7 @@ const SILENCE = 60_000;
 /** The server confirms so much at once. Smaller pieces are slower, most of all on a disk that turns. */
 const PIECE = 64 * 1024 * 1024;
 
-type Progress = (part: number) => void;
+type Progress = (part: number, wasThere?: boolean) => void;
 const isDead = () => new Error("the connection is dead");
 
 /** Small files together. Not with `fetch`, because that cannot say how far it is. */
@@ -66,10 +66,13 @@ async function inPieces(upload: Upload, on: Partial<UploadOptions> = {}) {
 export async function sendBig([upload]: Upload[], signal: AbortSignal, onprogress: Progress) {
   let settle: { resolve: (outcomes: Outcome[]) => void; reject: (error: Error) => void };
   const outcome = new Promise<Outcome[]>((resolve, reject) => (settle = { resolve, reject }));
+  let isFirst = true;
   const { sending } = await inPieces(upload!, {
     onProgress(sent, total) {
       watch.again();
-      onprogress((sent / total) * 0.99);
+      // Before it sends anything, it says how much the server has from the last time.
+      onprogress((sent / total) * 0.99, isFirst);
+      isFirst = false;
     },
     onError(error) {
       const answer = "originalResponse" in error ? error.originalResponse : null;

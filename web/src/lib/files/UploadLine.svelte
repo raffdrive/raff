@@ -8,6 +8,7 @@
   import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
+  import { size } from "#lib/size.ts";
   import { roughly } from "#lib/when.ts";
   import { uploads } from "./uploads.svelte.ts";
 
@@ -39,6 +40,11 @@
     return secondsLeft === undefined ? "" : m.upload_left({ time: roughly(secondsLeft) });
   });
 
+  const sizes = $derived.by(() => {
+    const { bytes, bytesArrived } = uploads;
+    return bytes ? m.upload_size({ arrived: size(bytesArrived), all: size(bytes) }) : "";
+  });
+
   // Nothing to do and nothing to read any more: it goes away by itself.
   $effect(() => {
     if (!uploads.isOver || failed) return;
@@ -65,20 +71,35 @@
     aria-label={m.upload()}
     class="border-t border-line bg-paper px-4 pt-1 pb-3.5 transition-opacity tablet:px-8 starting:opacity-0"
   >
-    <div class="flex min-h-11 items-center gap-x-1">
-      <p class="min-w-0 flex-1 truncate font-semibold" role={uploads.isOver ? "status" : undefined}>
-        {text}
-      </p>
+    <div class="flex min-h-11 flex-wrap items-center gap-x-1">
+      <div class="min-w-0 flex-1">
+        <div class="flex gap-x-2">
+          <p
+            class="min-w-0 flex-1 truncate font-semibold"
+            role={uploads.isOver ? "status" : undefined}
+          >
+            {text}
+          </p>
+          <p class="min-w-0 truncate text-mute">{more}</p>
+        </div>
+        {#if !uploads.isOver}
+          <div class="flex h-lh justify-between gap-x-2 text-small whitespace-nowrap text-mute">
+            <p class="min-w-0 truncate">{sizes}</p>
+            {#if uploads.speed !== undefined}
+              <p>{m.upload_speed({ size: size(uploads.speed) })}</p>
+            {/if}
+          </div>
+        {/if}
+      </div>
       {#if failed}
-        <Button look="plainDanger" onclick={() => (showsFailed = true)}>
-          <CircleAlert size={18} strokeWidth={1.75} aria-hidden="true" />
-          <span class="max-tablet:sr-only">{m.upload_failed({ count: failed })}</span>
-          <span class="tablet:hidden" aria-hidden="true">
-            {m.upload_failed_short({ count: failed })}
-          </span>
-        </Button>
+        <!-- The phone has no room beside it. -->
+        <div class="max-tablet:order-last max-tablet:-ms-3 max-tablet:basis-full">
+          <Button look="plainDanger" onclick={() => (showsFailed = true)}>
+            <CircleAlert size={18} strokeWidth={1.75} aria-hidden="true" />
+            {m.upload_failed({ count: failed })}
+          </Button>
+        </div>
       {/if}
-      <p class="min-w-0 truncate px-1 text-mute">{more}</p>
       {#if uploads.isOver && same === uploads.all}
         <Button look="plain" onclick={() => uploads.sendSame()}>{m.upload_same_anyway()}</Button>
       {/if}
@@ -98,7 +119,7 @@
       role="progressbar"
       aria-label={m.upload()}
       aria-valuenow={Math.floor(part * 100)}
-      aria-valuetext={text}
+      aria-valuetext={uploads.isOver ? text : [text, sizes].filter(Boolean).join(", ")}
       class="flex h-2.5 gap-0.75 overflow-hidden"
     >
       {#each { length: count }, index}

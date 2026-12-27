@@ -34,6 +34,7 @@ export async function slowNetwork(bytesPerSecond: number) {
       for (const socket of open) socket.destroy();
     },
     comesBack: () => (isBroken = false),
+    becomes: (speed: number) => (bytesPerSecond = speed),
     [Symbol.dispose]() {
       this.breaks();
       network.close();

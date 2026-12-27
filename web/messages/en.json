@@ -471,10 +471,11 @@
       }
     }
   ],
-  "upload_failed_short": "{count} failed",
   "upload_offline": "Offline",
   "upload_paused": "Paused",
   "upload_left": "{time} left",
+  "upload_size": "{arrived} of {all}",
+  "upload_speed": "{size}/s",
   "upload_pause": "Pause upload",
   "upload_go_on": "Continue upload",
   "upload_stop": "Cancel upload",

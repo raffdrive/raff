@@ -120,6 +120,7 @@ test("without a connection it waits, and goes on by itself", async ({ browser },
   network.breaks();
   await expect(page.getByText("Offline", { exact: true })).toBeVisible();
   await expect(page.getByText("Raff goes on by itself")).toBeVisible();
+  expect(await progress(page)(), "what is there still counts").toBeGreaterThan(30);
   await checkScreen(page);
   // By now it tries again only every few seconds.
   const next = page.waitForRequest((request) => request.method() === "PATCH", { timeout: 15_000 });
@@ -128,6 +129,7 @@ test("without a connection it waits, and goes on by itself", async ({ browser },
   expect(Number(offset), "not from the beginning").toBeGreaterThan(1e6);
   await page.getByRole("button", { name: "Pause upload" }).click();
   await expect(page.getByText("Paused")).toBeVisible();
+  expect(await progress(page)(), "what is there still counts").toBeGreaterThan(10);
   await page.getByRole("button", { name: "Continue upload" }).click();
   await expect(page.getByText("1 file uploaded")).toBeVisible({ timeout: 15_000 });
 
@@ -169,6 +171,27 @@ test("after closing the page, only what is missing", async ({ browser }, info) =
   expect(offset, "the big one goes on too").toBeGreaterThan(1e6);
   await line(page, "Many").getByRole("link").click();
   await expect(page.getByRole("grid")).toHaveAttribute("aria-rowcount", "401");
+});
+
+test("how much, how fast and how long", async ({ browser }, info) => {
+  const { page: before } = await newPerson(browser);
+  using network = await slowNetwork(8e6);
+  await before.goto(network.url);
+  const device = await onDevice(info, { "Film.bin": randomBytes(24_000_000) });
+  await upload(before, "Upload files", join(device, "Film.bin"));
+  await expect.poll(progress(before)).toBeGreaterThan(60);
+  await before.close();
+
+  const page = await before.context().newPage();
+  await page.goto(network.url);
+  network.becomes(1.5e6);
+  await upload(page, "Upload files", join(device, "Film.bin"));
+  await expect(page.getByText(/^\d+(\.\d+)? MB of 24 MB$/)).toBeVisible();
+  const speed = await page.getByText(/^[\d.]+ [kM]B\/s$/).textContent();
+  expect(speed).toContain("MB/s");
+  expect(parseFloat(speed!), "without what was there already").toBeLessThan(4);
+  await expect(page.getByText(/seconds left$/)).toBeVisible();
+  await checkScreen(page);
 });
 
 test("a file that is gone, and no room left", async ({ browser }, info) => {
