@@ -114,6 +114,7 @@ dependencies {
     implementation(libs.coil)
     implementation(libs.coil.gif)
     implementation(libs.coil.okhttp)
+    implementation(libs.exif)
     implementation(libs.icons)
     implementation(libs.lifecycle)
     implementation(libs.material)

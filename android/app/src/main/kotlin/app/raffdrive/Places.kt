@@ -53,6 +53,7 @@ import app.raffdrive.ui.NoticeLine
 import app.raffdrive.ui.OfflineLine
 import app.raffdrive.ui.SideBar
 import app.raffdrive.ui.Tab
+import app.raffdrive.ui.under
 import app.raffdrive.uploads.UploadLine
 import app.raffdrive.view.Viewer
 import kotlinx.coroutines.flow.getAndUpdate
@@ -138,7 +139,8 @@ fun Places(who: Who.Somebody) {
 
     val isWide = LocalWindowInfo.current.containerDpSize.width >= 600.dp
     val isOffline by raff.files.isOffline.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxSize().background(Look.colours.paper)) {
+    val viewing by raff.viewing.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxSize().background(Look.colours.paper).under(viewing != null)) {
         if (isWide) SideBar(tabs)
         Column(Modifier.weight(1f)) {
             Box(Modifier.weight(1f)) {
@@ -177,7 +179,6 @@ fun Places(who: Who.Somebody) {
         }
     }
     // Over everything, so the list below stays where it is. It goes away softly, with what it showed.
-    val viewing by raff.viewing.collectAsStateWithLifecycle()
     AnimatedContent(viewing, transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }) {
         if (it != null) Viewer(it) { raff.viewing.value = null }
     }

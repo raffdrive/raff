@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -212,3 +213,9 @@ fun Switch(isOn: Boolean) {
         )
     }
 }
+
+/** What something else covers is not there for screen readers either. */
+fun Modifier.under(isCovered: Boolean) = if (isCovered) clearAndSetSemantics {} else this
+
+/** Covers what is below it also for fingers. */
+fun Modifier.cover() = pointerInput(Unit) {}

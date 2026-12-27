@@ -45,6 +45,9 @@ object Icons {
     val openWith = R.drawable.lucide_ic_external_link
     val edit = R.drawable.lucide_ic_crop
     val again = R.drawable.lucide_ic_rotate_ccw
+    val turnLeft = R.drawable.lucide_ic_rotate_ccw_square
+    val turnRight = R.drawable.lucide_ic_rotate_cw_square
+    val mirror = R.drawable.lucide_ic_flip_horizontal_2
     val whole = R.drawable.lucide_ic_maximize
     val small = R.drawable.lucide_ic_minimize
     val drive = R.drawable.lucide_ic_hard_drive

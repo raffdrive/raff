@@ -26,6 +26,7 @@ class WholeAppTest {
 
     @Before fun start() {
         server.logIn()
+        phone.executeShellCommand("cmd statusbar collapse")
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -84,6 +85,28 @@ class WholeAppTest {
         see(By.text("These are only words."))
         phone.pressBack()
         see(By.text("5 words.txt"))
+        see(By.text(name))
+    }
+
+    @Test fun editsAPicture() {
+        val name = own("Edit")
+        server.file(server.folder(name), "boat.jpg", picture(Color.RED))
+        press(name)
+        press("boat.jpg")
+        press("Edit")
+        press("1200 × 900")
+        press("600 × 450")
+        see(By.desc("Rotate right")).click()
+        press("450 × 600")
+        press("450 × 600") // it is chosen already
+        phone.waitForIdle()
+        // The corner above, on the left, goes a bit to the middle.
+        val all = see(By.desc("boat.jpg")).visibleBounds
+        phone.drag(all.left + 4, all.top + 4, all.left + all.width() / 3, all.top + all.height() / 3, 20)
+        press("Save")
+        press("Undo")
+        see(By.text("Edit"))
+        phone.pressBack()
         see(By.text(name))
     }
 

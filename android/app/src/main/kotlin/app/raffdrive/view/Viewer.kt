@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -89,11 +90,13 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mosaic
 import app.raffdrive.ui.NoticeLine
 import app.raffdrive.ui.explain
+import app.raffdrive.ui.under
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The files that somebody goes through, in the order in which they saw them. */
@@ -116,6 +119,9 @@ class Frame(private val scope: CoroutineScope, private val raff: Raff) {
 
     /** Something about the page that is open, next to the size of the file. */
     var note by mutableStateOf<String?>(null)
+
+    /** The picture that somebody changes right now. */
+    var editing by mutableStateOf<Entry?>(null)
 
     /** How far a file is on its way to this phone, for another app. */
     var bringing by mutableStateOf<Float?>(null)
@@ -187,11 +193,11 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
     Box(Modifier.fillMaxSize().background(Look.colours.night)) {
         HorizontalPager(
             pager,
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().under(frame.editing != null),
             // The pictures before and after this one are there before somebody asks for them.
             beyondViewportPageCount = 1,
             pageSpacing = 16.dp,
-            userScrollEnabled = frame.canSwipe,
+            userScrollEnabled = frame.canSwipe && frame.editing == null,
             key = { files[it].id }
         ) { page ->
             val file = files.getOrNull(page) ?: return@HorizontalPager
@@ -200,13 +206,26 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
                 Page(item ?: file, frame, page == pager.settledPage, page == viewing.first, room)
             }
         }
-        Bar(frame.hasBars, Modifier.align(Alignment.TopCenter)) {
+        Bar(frame.hasBars, Modifier.align(Alignment.TopCenter).under(frame.editing != null)) {
             Column(Modifier.onSizeChanged { above = it.height }) { Above(now ?: here, frame, onClose) }
         }
-        Bar(frame.hasBars, Modifier.align(Alignment.BottomCenter)) {
+        Bar(frame.hasBars, Modifier.align(Alignment.BottomCenter).under(frame.editing != null)) {
             Column(Modifier.onSizeChanged { below = it.height }) { Below(now ?: here, frame) }
         }
-        NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter).padding(room))
+        frame.editing?.let { picture ->
+            EditPhoto(picture) { became ->
+                frame.editing = null
+                if (became == null || became == picture.id) return@EditPhoto
+                // It could only be saved beside the old one, so that is the next one now.
+                scope.launch {
+                    val new = raff.files.item(became).first() ?: return@launch
+                    files.add(pager.settledPage + 1, new)
+                    pager.scrollToPage(pager.settledPage + 1)
+                }
+            }
+        }
+        val below = if (frame.editing != null) PaddingValues(bottom = 72.dp) else room
+        NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(below))
     }
 }
 
@@ -289,6 +308,7 @@ private fun Below(item: Entry, frame: Frame) {
         val part = frame.bringing
         if (part != null) Mosaic(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), isOnDark = true) { part }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            if (canEdit(item)) Action(Icons.edit, stringResource(R.string.edit)) { frame.editing = item }
             if (item.scan != Scan.infected) {
                 Action(Icons.openWith, stringResource(R.string.open_with)) { frame.openWith(context, item) }
             }

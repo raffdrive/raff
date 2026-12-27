@@ -19,6 +19,7 @@ coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
 coil-gif = { module = "io.coil-kt.coil3:coil-gif", version.ref = "coil" }
 coil-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 compose-bom = { module = "androidx.compose:compose-bom", version = "2026.12.00" }
+exif = { module = "androidx.exifinterface:exifinterface", version = "1.4.2" }
 icons = { module = "com.composables:icons-lucide-android", version = "2.2.1" }
 junit = { module = "junit:junit", version = "4.13.2" }
 ktlint = { module = "com.pinterest.ktlint:ktlint-cli", version.ref = "ktlint" }
