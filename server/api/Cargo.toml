@@ -41,6 +41,7 @@ webauthn-rs-proto = "0.6"
 axkit = { version = "0.2", features = ["check"] }
 raff-db = { version = "0.1.0", path = "../db", features = ["testing"] }
 sha2 = "0.11"
+tempfile = "3"
 totp-rs = { version = "6", default-features = false, features = ["std"] }
 tower = { version = "0.5", features = ["util"] }
 webauthn-authenticator-rs = { version = "0.6", default-features = false, features = ["softpasskey"] }

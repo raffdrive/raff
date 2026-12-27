@@ -59,7 +59,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `tracing` | Logs | axkit is built on it |
 | `rust-embed` | The website inside the program | 50 fiddly lines of build script |
 
-One more program is in the image, built by us with only what we need (14 MB): `ffmpeg`, for photos of iPhones and a moment of a film. Every one of these formats took its makers years.
+One more program is in the image, built by us with only what we need (39 MB, with `ffprobe`): `ffmpeg`, for photos of iPhones, a moment of a film, and films that a browser cannot play as they are. Every one of these formats took its makers years. In it is `x264`, still the best at making films that play everywhere. That makes this one program GPL, and Raff only starts it.
 
 ## Web
 

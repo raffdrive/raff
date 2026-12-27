@@ -4406,6 +4406,94 @@
         ]
       }
     },
+    "/api/files/{id}/film": {
+      "get": {
+        "operationId": "play_film",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "An older version.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The second where it begins.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "Convert everything, also what most browsers know. For one that had trouble with it.",
+            "in": "query",
+            "name": "convert",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Plays a film or a song in a form that every browser knows, from any moment on: H.264 and AAC in\nsmall pieces of MP4. For what a browser cannot play as it is. `Content-Type` says what is in it, and\n`Raff-Seconds` how long the whole film is. All times in it are one second later than in the film.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
     "/api/files/{id}/picture": {
       "get": {
         "operationId": "picture",
@@ -5995,6 +6083,88 @@
           }
         },
         "summary": "Downloads a file that a public link opens. See `/api/files/{id}/content`.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/film": {
+      "get": {
+        "operationId": "visit_film",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The second where it begins.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "Convert everything, also what most browsers know. For one that had trouble with it.",
+            "in": "query",
+            "name": "convert",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Plays a film or a song that a public link opens. See `/api/files/{id}/film`.",
         "tags": [
           "links"
         ]

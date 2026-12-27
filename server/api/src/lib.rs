@@ -11,6 +11,7 @@ use tokio::time::sleep;
 use crate::cleaning::{Cleaner, Wake};
 use crate::device::Proxies;
 use crate::drives::FixedLimit;
+use crate::films::{Films, Player};
 use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::looking::Looking;
@@ -33,6 +34,7 @@ mod edits;
 pub mod env;
 pub mod export;
 mod files;
+mod films;
 mod groups;
 pub mod import;
 mod keeps;
@@ -142,6 +144,7 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .state(Player { disk: disk.clone(), looking: looking.clone(), films: Films::default() })
         .state(db)
         .state(sso)
         .state(proxies)

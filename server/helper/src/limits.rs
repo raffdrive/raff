@@ -13,17 +13,14 @@ use rustix::process::{Resource, Rlimit, setpriority_process, setrlimit};
 use crate::Result;
 
 const MEGABYTE: u64 = 1024 * 1024;
-/// Of work, not of waiting.
-const MOST_SECONDS: u64 = 20;
 
 /// For reading one file: from now on this process, and every one it starts, has nothing but what is
 /// open already.
-pub fn only_what_is_open(megabytes: u64) -> Result<()> {
-    set(&[
-        (Resource::Data, megabytes * MEGABYTE),
-        (Resource::Cpu, MOST_SECONDS),
-        (Resource::Fsize, 0),
-    ])?;
+pub fn only_what_is_open(megabytes: u64, seconds: Option<u64>) -> Result<()> {
+    set(&[(Resource::Data, megabytes * MEGABYTE), (Resource::Fsize, 0)])?;
+    if let Some(seconds) = seconds {
+        set(&[(Resource::Cpu, seconds)])?;
+    }
     // Programs that came with the system may run, with their libraries: ffmpeg is one.
     let programs = ["/usr", "/lib", "/lib64", "/etc/ld.so.cache"].map(Path::new);
     lock(&programs, AccessFs::from_read(ABI::V6))
@@ -76,7 +73,7 @@ mod tests {
     #[test]
     fn nothing_else_can_be_reached() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        only_what_is_open(100).unwrap();
+        only_what_is_open(100, Some(20)).unwrap();
 
         assert!(fs::read("/proc/self/environ").is_err());
         assert!(fs::read("/etc/hostname").is_err());

@@ -5,6 +5,7 @@ use axkit::axum::Router;
 use axkit::axum::body::{Body, Bytes, to_bytes};
 use axkit::axum::extract::ConnectInfo;
 use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
+use axkit::axum::response::Response;
 use raff_api::Storage;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
@@ -151,6 +152,18 @@ impl Browser {
         headers: &[(&str, &str)],
         body: Body,
     ) -> (StatusCode, HeaderMap, Bytes) {
+        let (parts, body) = self.unread(method, path, headers, body).await.into_parts();
+        (parts.status, parts.headers, to_bytes(body, usize::MAX).await.unwrap())
+    }
+
+    /// The same, but nobody has read the answer yet.
+    pub async fn unread(
+        &mut self,
+        method: &str,
+        path: &str,
+        headers: &[(&str, &str)],
+        body: Body,
+    ) -> Response {
         let cookies: Vec<_> = self.cookies.iter().map(|(k, v)| format!("{k}={v}")).collect();
         let mut request = Request::builder()
             .method(method)
@@ -185,7 +198,6 @@ impl Browser {
         if let Some(location) = answer.headers().get(header::LOCATION) {
             self.location = location.to_str().unwrap().into();
         }
-        let (parts, body) = answer.into_parts();
-        (parts.status, parts.headers, to_bytes(body, usize::MAX).await.unwrap())
+        answer
     }
 }

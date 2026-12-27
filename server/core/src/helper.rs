@@ -5,12 +5,13 @@ use std::fs::File;
 use std::io::{self, ErrorKind::NotConnected};
 use std::os::unix::process::ExitStatusExt;
 use std::path::PathBuf;
-use std::process::Stdio;
+use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
 use rustix::process::Signal;
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, ChildStdout, Command};
 use tokio::sync::Mutex;
@@ -39,6 +40,20 @@ pub struct Inside {
     pub needs_more: bool,
 }
 
+/// How a film or a song can be played. It gets all of this back when somebody wants to see it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Film {
+    /// Some do not say how long they are.
+    pub seconds: Option<f64>,
+    pub has_picture: bool,
+    pub has_sound: bool,
+    /// The picture only has to be passed on. Everything else is a lot of work.
+    pub is_copied: bool,
+    #[serde(flatten)]
+    how: Map<String, Value>,
+}
+
 impl Helper {
     /// Nothing if it is not installed. Everything else works without it.
     pub fn find() -> Option<Self> {
@@ -52,7 +67,6 @@ impl Helper {
         Self(program)
     }
 
-    /// It gets nothing but the open file, and where its own programs are.
     fn command(&self, job: &str) -> Command {
         let mut helper = Command::new(&self.0);
         helper.arg(job).env_clear().kill_on_drop(true);
@@ -62,21 +76,18 @@ impl Helper {
         helper
     }
 
+    /// It gets nothing but the open file, and where its own programs are.
+    fn give(&self, job: &str, file: File, megabytes: u32, more: &[&str]) -> io::Result<Child> {
+        let mut helper = self.command(job);
+        helper.arg(megabytes.to_string()).args(more).stdin(file);
+        helper.stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+    }
+
     /// An error means that it could not even start.
     pub async fn look(&self, file: File, megabytes: u32) -> io::Result<Inside> {
-        let mut helper = self.command("read");
-        helper.arg(megabytes.to_string()).stdin(file).stdout(Stdio::piped()).stderr(Stdio::null());
-        let mut helper = helper.spawn()?;
-        let mut answer = Vec::new();
-        let read = async {
-            let Some(out) = &mut helper.stdout else { return Ok(0) };
-            out.take(MOST).read_to_end(&mut answer).await
-        };
-        let is_in_time = matches!(timeout(PATIENCE, read).await, Ok(Ok(_)));
-        helper.start_kill()?; // if it says too much
-        let used_all_its_time = helper.wait().await?.signal() == Some(Signal::XCPU.as_raw());
+        let (answer, ended) = listen(self.give("read", file, megabytes, &[])?).await?;
         let mut inside = understand(&answer);
-        if !is_in_time || used_all_its_time {
+        if ended.is_none_or(|status| status.signal() == Some(Signal::XCPU.as_raw())) {
             (inside.problem, inside.needs_more) = (Some("It takes too long.".into()), false);
         }
         Ok(inside)
@@ -84,15 +95,38 @@ impl Helper {
 
     /// Changes a picture, and says nothing but the new one. That only counts if it ends well.
     pub fn edit(&self, picture: File, megabytes: u32, how: &str) -> io::Result<Child> {
-        let mut helper = self.command("edit");
-        helper.args([&megabytes.to_string(), how]);
-        helper.stdin(picture).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+        self.give("edit", picture, megabytes, &[how])
+    }
+
+    /// Nothing if it cannot be played.
+    pub async fn film(&self, file: File, megabytes: u32) -> io::Result<Option<Film>> {
+        let (answer, _) = listen(self.give("film", file, megabytes, &[])?).await?;
+        Ok(serde_json::from_slice(&answer).ok())
+    }
+
+    /// Plays it from this second on, in pieces that every browser takes one after the other.
+    pub fn play(&self, file: File, megabytes: u32, from: f64, film: &Film) -> io::Result<Child> {
+        let film = serde_json::to_string(film)?;
+        self.give("play", file, megabytes, &[&from.to_string(), &film])
     }
 
     /// One that stays, and answers every line with one line.
     pub fn talk(&self, job: &'static str, folder: PathBuf, patience: Duration) -> Talk {
         Talk { helper: self.clone(), job, folder, patience, with: Mutex::default() }
     }
+}
+
+/// All that it says, and how it ended. Nothing if it took too long.
+async fn listen(mut helper: Child) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
+    let mut answer = Vec::new();
+    let read = async {
+        let Some(out) = &mut helper.stdout else { return Ok(0) };
+        out.take(MOST).read_to_end(&mut answer).await
+    };
+    let is_in_time = matches!(timeout(PATIENCE, read).await, Ok(Ok(_)));
+    helper.start_kill()?; // if it says too much
+    let status = helper.wait().await?;
+    Ok((answer, is_in_time.then_some(status)))
 }
 
 /// Every part is a letter, a length in four bytes, and so many bytes. The last one says whether

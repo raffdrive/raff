@@ -14,6 +14,7 @@ mod downloads;
 mod edits;
 mod export;
 mod fake_sso;
+mod films;
 mod folders;
 mod import;
 mod links;

@@ -38,9 +38,9 @@ fn kind(name: &str) -> String {
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-struct Which {
+pub struct Which {
     /// An older version.
-    version: Option<Uuid>,
+    pub version: Option<Uuid>,
 }
 
 /// Downloads a file. With the `Range` header only a part of it, so a download that broke off goes on

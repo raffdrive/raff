@@ -22,6 +22,7 @@ use uuid::Uuid;
 use crate::device::Client;
 use crate::downloads::send;
 use crate::files::{Listing, Part, listing};
+use crate::films::{Moment, Player};
 use crate::limits::Limits;
 use crate::login::busy;
 use crate::scanning::Scanning;
@@ -219,4 +220,28 @@ async fn visit_file(
     let content = files::content(&db, Uuid::nil(), file.id, None, 0).await?.ok_or_else(gone)?;
     scanning.may_open(&content)?;
     send(&disk, &file.name, &content, &headers).await
+}
+
+/// Plays a film or a song that a public link opens. See `/api/files/{id}/film`.
+#[get(
+    "/api/links/{link}/files/{id}/film",
+    timeout = none,
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Moment),
+    responses(
+        (status = 200, content_type = "video/mp4", body = Vec<u8>),
+        (status = "4XX", body = ApiError),
+        (status = "5XX", body = ApiError),
+    )
+)]
+async fn visit_film(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    State(scanning): State<Scanning>,
+    visitor: Visitor,
+    Query(moment): Query<Moment>,
+) -> ApiResult<Response> {
+    let file = visitor.asked(&db).await?;
+    let content = files::content(&db, Uuid::nil(), file.id, None, 0).await?.ok_or_else(gone)?;
+    scanning.may_open(&content)?;
+    player.play(&file.name, &content, &moment).await
 }

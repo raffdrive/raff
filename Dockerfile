@@ -5,11 +5,11 @@ RUN bun install --frozen-lockfile
 COPY web ./
 RUN bun --bun run build
 
-# Only what a small picture needs: it reads the photos of phones and all usual films, and writes one
-# picture. No network, no other formats.
+# It makes small pictures of photos and films, and turns every usual film and song into one that every
+# browser plays. No network, and it writes nothing else.
 FROM debian:trixie-slim AS ffmpeg
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc libc6-dev make meson nasm pkg-config xz-utils
+    g++ libc6-dev libx264-dev libzimg-dev make meson nasm pkg-config xz-utils
 WORKDIR /build
 ADD --checksum=sha256:bf6e056c1260cd0de03bacc41a49c738809750c7c3544ec2629070dc512562b7 https://downloads.videolan.org/pub/videolan/dav1d/1.6.0/dav1d-1.6.0.tar.xz ./
 RUN tar xf dav1d-*.tar.xz && cd dav1d-1.6.0 && \
@@ -19,15 +19,25 @@ RUN tar xf dav1d-*.tar.xz && cd dav1d-1.6.0 && \
 ADD --checksum=sha256:8155bdaf6640bfcec206d543a152832d1737a225eb64edf7d9e4f912f0f04bac https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz ./
 RUN tar xf ffmpeg-*.tar.xz && cd ffmpeg-8.1.4 && \
     ./configure --disable-everything --disable-autodetect --disable-network --disable-debug \
-      --disable-doc --disable-ffprobe --disable-ffplay \
-      --enable-libdav1d --pkg-config-flags=--static --extra-ldexeflags=-static \
-      --enable-protocol=fd,pipe --enable-encoder=ppm --enable-muxer=image2pipe \
-      --enable-demuxer=mov,matroska,avi,mpegts,mpegps,flv,asf,ogg,mp3,flac,image_psd_pipe \
-      --enable-parser=h264,hevc,av1,vp8,vp9,mpeg4video,mpegvideo,mjpeg,h263,vc1 \
+      --disable-doc --disable-ffplay --enable-gpl \
+      --enable-libdav1d --enable-libx264 --enable-libzimg \
+      --pkg-config-flags=--static --extra-ldexeflags=-static --extra-libs=-lm \
+      --enable-protocol=fd,pipe --enable-encoder=ppm,libx264,aac --enable-muxer=image2pipe,mp4 \
+      --enable-demuxer=mov,matroska,avi,mpegts,mpegps,mpegvideo,flv,asf,ogg,dv,mxf,image_psd_pipe \
+      --enable-demuxer=mp3,flac,wav,aac,ac3,eac3,dts,amr,aiff,caf,ape,wv \
+      --enable-parser=h264,hevc,av1,vp8,vp9,mpeg4video,mpegvideo,mjpeg,h263,vc1,dvd_nav \
+      --enable-parser=aac,aac_latm,ac3,dca,flac,mlp,mpegaudio,opus,vorbis \
       --enable-decoder=h264,hevc,libdav1d,vp8,vp9,mpeg4,mpeg1video,mpeg2video,mjpeg,h263,png,psd \
-      --enable-decoder=msmpeg4v2,msmpeg4v3,wmv1,wmv2,wmv3,vc1,theora,flv,prores,dnxhd \
-      --enable-filter=scale,format,xstack,crop,transpose,hflip,vflip,rotate,null,copy,setpts && \
-    make -j"$(nproc)" && strip ffmpeg
+      --enable-decoder=msmpeg4v2,msmpeg4v3,wmv1,wmv2,wmv3,vc1,theora,flv,vp6,vp6f,prores,dnxhd \
+      --enable-decoder=dvvideo,svq1,svq3,cinepak,qtrle,rawvideo,ffv1,huffyuv \
+      --enable-decoder=aac,aac_latm,ac3,eac3,dca,truehd,mlp,mp2,mp3,vorbis,opus,flac,alac,ape \
+      --enable-decoder=wavpack,wmav1,wmav2,wmapro,wmalossless,amrnb,amrwb,adpcm_ms,adpcm_ima_wav \
+      --enable-decoder=adpcm_ima_qt,adpcm_swf,nellymoser,pcm_alaw,pcm_mulaw,pcm_u8,pcm_s8 \
+      --enable-decoder=pcm_s16le,pcm_s16be,pcm_s24le,pcm_s24be,pcm_s32le,pcm_s32be,pcm_f32le \
+      --enable-decoder=pcm_f32be,pcm_bluray,pcm_dvd --enable-bsf=extract_extradata \
+      --enable-filter=scale,format,xstack,crop,transpose,hflip,vflip,rotate,null,copy,setpts \
+      --enable-filter=bwdif,zscale,tonemap,aresample,aformat,anull && \
+    make -j"$(nproc)" && strip ffmpeg ffprobe
 
 FROM rust:1.99.0-slim-trixie AS server
 WORKDIR /raff
@@ -43,7 +53,7 @@ RUN mkdir /data
 
 # Nothing but our programs: no shell, no package manager, not root.
 FROM gcr.io/distroless/cc-debian13:nonroot
-COPY --from=ffmpeg /build/ffmpeg-8.1.4/ffmpeg /usr/local/bin/
+COPY --from=ffmpeg /build/ffmpeg-8.1.4/ffmpeg /build/ffmpeg-8.1.4/ffprobe /usr/local/bin/
 COPY --from=server /usr/local/bin/raff /usr/local/bin/raff-helper /usr/local/bin/
 COPY --from=server --chown=nonroot:nonroot /data /data
 ENV RAFF__DATA=/data
