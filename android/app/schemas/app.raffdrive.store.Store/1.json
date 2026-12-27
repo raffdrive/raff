@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "f03eb97a9170dadfc8cbcaa76e631713",
+    "identityHash": "eb70494143a2abeab24cee4c141838b4",
     "entities": [
       {
         "tableName": "settings",
@@ -255,7 +255,7 @@
       },
       {
         "tableName": "uploads",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `batch` TEXT NOT NULL, `uri` TEXT NOT NULL, `folder` TEXT NOT NULL, `path` TEXT NOT NULL, `isFolder` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `changedAt` INTEGER, `ifExists` TEXT NOT NULL, `step` TEXT NOT NULL, `address` TEXT, `arrived` INTEGER NOT NULL, `why` TEXT)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `batch` TEXT NOT NULL, `uri` TEXT NOT NULL, `folder` TEXT NOT NULL, `path` TEXT NOT NULL, `isFolder` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, `changedAt` INTEGER, `ifExists` TEXT NOT NULL, `step` TEXT NOT NULL, `address` TEXT, `arrived` INTEGER NOT NULL, `why` TEXT, `isOwn` INTEGER NOT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -331,6 +331,12 @@
             "fieldPath": "why",
             "columnName": "why",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "isOwn",
+            "columnName": "isOwn",
+            "affinity": "INTEGER",
+            "notNull": true
           }
         ],
         "primaryKey": {
@@ -483,7 +489,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f03eb97a9170dadfc8cbcaa76e631713')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'eb70494143a2abeab24cee4c141838b4')"
     ]
   }
 }

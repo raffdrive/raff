@@ -17,6 +17,7 @@ import app.raffdrive.store.Step
 import app.raffdrive.store.StepCount
 import app.raffdrive.store.Store
 import app.raffdrive.store.Upload
+import java.io.File
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
@@ -118,8 +119,17 @@ class Uploads(
         source.walk(tree).chunked(200).forEach { some -> put(some.map { upload(folder, it) }) }
     }
 
-    /** Something that is a file already, and that nobody else touches. */
-    suspend fun addOwn(folder: String, files: List<Upload>) = put(files.map { it.copy(batch = batch, folder = folder) })
+    /** What another app wrote is the new version of the file with this name. Nobody is asked. */
+    suspend fun addOwn(folder: String, file: File) = reading {
+        turn.withLock {
+            val old = waiting.older(batch, folder, file.name)
+            waiting.forget(old)
+            source.forget(waiting.needed(), old.map { it.uri })
+        }
+        val size = file.length()
+        val it = Upload(0, batch, "${file.toUri()}", folder, file.name, false, size, file.lastModified())
+        put(listOf(it.copy(step = Step.Ready, isOwn = true)))
+    }
 
     private fun upload(folder: String, it: Picked, ifExists: IfExists = IfExists.newVersion) = Upload(
         batch = batch,
@@ -192,8 +202,9 @@ class Uploads(
 
     suspend fun clear() {
         stop()
+        val gone = waiting.all(batch)
         waiting.clear(batch)
-        source.forget(waiting.needed())
+        source.forget(waiting.needed(), gone)
         going.update { Going(reading = it.reading, isPaused = it.isPaused) }
     }
 
@@ -260,9 +271,9 @@ class Uploads(
             onItsWay.clear()
             going.update { it.copy(speed = null, secondsLeft = null, isWaiting = false) }
         }
+        source.forget(waiting.needed(), waiting.over())
         if (batch == Batch.Photos) waiting.clearDone(batch)
         count()
-        source.forget(waiting.needed())
         onNews()
         return true
     }
@@ -300,7 +311,7 @@ class Uploads(
         val small = waiting.next(batch, Step.Ready, 0, BIG, max(1, (MOST_FILES * fill).toInt()))
         if (small.isNotEmpty()) {
             var bytes = 0L
-            val bundle = small.takeWhile {
+            val bundle = small.distinctBy { it.path }.takeWhile {
                 bytes += it.bytes
                 bytes <= MOST_BYTES * fill || bytes == it.bytes
             }

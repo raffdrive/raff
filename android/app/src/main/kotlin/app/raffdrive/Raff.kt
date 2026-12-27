@@ -26,6 +26,7 @@ import app.raffdrive.login.Safe
 import app.raffdrive.login.Who
 import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
+import app.raffdrive.phone.FilesApp
 import app.raffdrive.photos.AutoUpload
 import app.raffdrive.settings.Lock
 import app.raffdrive.store.Batch
@@ -115,6 +116,7 @@ class Raff(private val context: Context) {
 
     init {
         SingletonImageLoader.setSafe { pictureLoader(it, asMe) }
+        life.launch { FilesApp.follow(this@Raff, context) }
         life.launch {
             login.who.collectLatest {
                 if (it !is Who.Somebody) return@collectLatest

@@ -88,6 +88,9 @@ class Server(private val raff: Raff) {
     fun folder(name: String, inside: String = top()) =
         runBlocking { web.post<Added, _>("folders/$inside/folders", NewFolder(name)).id }.also { made += it }
 
+    suspend fun contentOf(file: String): String =
+        web.send(web.request(web.at("files/$file/content")).build()) { it.body.string() }
+
     fun clean() = runBlocking { for (id in made) runCatching { web.delete<Unit>("items/$id") } }
 
     fun file(folder: String, name: String, bytes: ByteArray): String = runBlocking {

@@ -3,8 +3,10 @@ package app.raffdrive.files
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
@@ -65,8 +67,8 @@ fun AddButton(folder: String, modifier: Modifier = Modifier) {
         // So the phone can say how far it is while they use another app. It works without that too.
         if (Build.VERSION.SDK_INT >= 33) allowNotes.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
-    val files = rememberLauncherForActivityResult(OpenMultipleDocuments(), ::add)
-    val tree = rememberLauncherForActivityResult(OpenDocumentTree()) { uri ->
+    val files = rememberLauncherForActivityResult(OthersFiles(), ::add)
+    val tree = rememberLauncherForActivityResult(OthersFolder()) { uri ->
         if (uri != null) raff.life.launch { raff.uploads.addTree(folder, uri) }
     }
     val camera = rememberLauncherForActivityResult(TakePicture()) { isTaken ->
@@ -121,4 +123,15 @@ private fun forPhoto(context: Context): Pair<File, Uri> {
     val now = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss").format(LocalDateTime.now())
     val file = context.raff.source.place("IMG_$now.jpg")
     return file to FileProvider.getUriForFile(context, "${context.packageName}.outbox", file)
+}
+
+/** Without our own files, which are in the list of the phone too. */
+private fun Intent.withoutUs() = putExtra(DocumentsContract.EXTRA_EXCLUDE_SELF, true)
+
+private class OthersFiles : OpenMultipleDocuments() {
+    override fun createIntent(context: Context, input: Array<String>) = super.createIntent(context, input).withoutUs()
+}
+
+private class OthersFolder : OpenDocumentTree() {
+    override fun createIntent(context: Context, input: Uri?) = super.createIntent(context, input).withoutUs()
 }

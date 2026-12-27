@@ -1,6 +1,7 @@
 package app.raffdrive.store
 
 import androidx.room3.Dao
+import androidx.room3.Delete
 import androidx.room3.Entity
 import androidx.room3.Index
 import androidx.room3.Insert
@@ -47,7 +48,9 @@ data class Upload(
     /** So many bytes of a big one are there for sure. */
     val arrived: Long = 0,
     /** Why it did not work. */
-    val why: String? = null
+    val why: String? = null,
+    /** Another app wrote it. It may write the same file again before this is there, and then the order counts. */
+    val isOwn: Boolean = false
 )
 
 data class StepCount(val step: Step, val files: Int, val bytes: Long, val arrived: Long)
@@ -68,9 +71,10 @@ interface Waiting {
 
     /** The next ones, all for the same folder. */
     @Query(
-        "select * from uploads where batch = :batch and step = :step and bytes between :least and :most and folder = " +
-            "(select folder from uploads where batch = :batch and step = :step and bytes between :least and :most " +
-            "order by id limit 1) order by id limit :count"
+        "with free as (select * from uploads it where batch = :batch and step = :step " +
+            "and bytes between :least and :most and (not isOwn or not exists (select 1 from uploads old " +
+            "where old.batch = :batch and old.step = 'Sending' and old.folder = it.folder and old.path = it.path))) " +
+            "select * from free where folder = (select folder from free order by id limit 1) order by id limit :count"
     )
     suspend fun next(batch: Batch, step: Step, least: Long, most: Long, count: Int): List<Upload>
 
@@ -82,6 +86,22 @@ interface Waiting {
 
     @Query("select uri from uploads where step not in ('Done', 'Same', 'Skipped')")
     suspend fun needed(): List<String>
+
+    @Query("select uri from uploads where step in ('Done', 'Same', 'Skipped')")
+    suspend fun over(): List<String>
+
+    /** A newer one of the same file is here, so these need not go any more. */
+    @Query(
+        "select * from uploads where batch = :batch and isOwn and folder = :folder and path = :path " +
+            "and step in ('Ready', 'Failed')"
+    )
+    suspend fun older(batch: Batch, folder: String, path: String): List<Upload>
+
+    @Delete
+    suspend fun forget(uploads: List<Upload>)
+
+    @Query("select uri from uploads where batch = :batch")
+    suspend fun all(batch: Batch): List<String>
 
     /** Never more than [Entries.MANY] at once. */
     @Query("update uploads set step = :step, why = :why where id in (:ids)")

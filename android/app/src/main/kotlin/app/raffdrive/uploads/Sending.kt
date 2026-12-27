@@ -3,6 +3,7 @@ package app.raffdrive.uploads
 import android.util.Base64
 import androidx.core.net.toUri
 import app.raffdrive.api.models.Compared
+import app.raffdrive.api.models.IfExists
 import app.raffdrive.api.models.NewFile
 import app.raffdrive.api.models.OnDevice
 import app.raffdrive.api.models.Outcome
@@ -79,6 +80,14 @@ class Sending(api: Api, private val source: Source) {
         for (it in some) body.addFormDataPart("file", "file", Bytes(source, it, 0, it.bytes, onSent))
         val request = api.request(api.at("folders/${some.first().folder}/files")).post(body.build()).build()
         return Api.read(api.send(request) { it.body.string() })
+    }
+
+    /** A new file with nothing in it yet, and maybe another name if there is one with this name. */
+    suspend fun begin(folder: String, name: String): Outcome {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("files", json.encodeToString(listOf(NewFile(name, ifExists = IfExists.keepBoth))))
+            .addFormDataPart("file", "file", ByteArray(0).toRequestBody(KIND)).build()
+        return api.ask<List<Outcome>>("POST", "folders/$folder/files", body).single()
     }
 
     /**

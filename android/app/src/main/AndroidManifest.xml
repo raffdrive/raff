@@ -82,6 +82,18 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/outbox" />
         </provider>
+
+        <!-- Raff in the Files app, and wherever another app opens or saves a file. Only the phone itself can ask it. -->
+        <provider
+            android:name=".phone.FilesApp"
+            android:authorities="${applicationId}.files"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
     </application>
 
     <!-- To find the browser for the login. -->

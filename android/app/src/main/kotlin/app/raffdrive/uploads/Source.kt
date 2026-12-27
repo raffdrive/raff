@@ -101,8 +101,11 @@ class Source(private val context: Context) {
         return runCatching { resolver.takePersistableUriPermission(uri, READ) }.isSuccess
     }
 
-    /** What nobody waits for any more goes: our copies, and what we may read. */
-    fun forget(needed: Collection<String>) {
+    /**
+     * What nobody waits for any more goes: our copies, and what we may read. Another app can still be
+     * writing into the other ones, so they get a day.
+     */
+    fun forget(needed: Collection<String>, gone: Collection<String>) {
         val still = needed.toSet()
         val trees = still.mapNotNull { treeOf(it.toUri()) }.toSet()
         for (kept in resolver.persistedUriPermissions) {
@@ -110,8 +113,12 @@ class Source(private val context: Context) {
                 runCatching { resolver.releasePersistableUriPermission(kept.uri, READ) }
             }
         }
-        outbox.listFiles()?.forEach { folder ->
-            if (folder.listFiles()?.none { "${it.toUri()}" in still } != false) folder.deleteRecursively()
+        val over = gone.toSet() - still
+        val yesterday = System.currentTimeMillis() - 24 * 60 * 60 * 1000
+        for (folder in outbox.listFiles().orEmpty()) {
+            val inside = folder.listFiles().orEmpty().map { "${it.toUri()}" }
+            val isOld = folder.lastModified() < yesterday && inside.none { it in still }
+            if (isOld || inside.any { it in over }) folder.deleteRecursively()
         }
     }
 

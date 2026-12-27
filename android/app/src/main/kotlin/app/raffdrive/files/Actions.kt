@@ -43,6 +43,15 @@ class Actions(
         files.change(listOf(item), { new }) { place(it.id, NewPlace(name = name)) }.trouble?.let { throw it }
     }
 
+    /** Throws too. For other apps, which say it in their own way. */
+    suspend fun moveNow(item: Entry, to: String) {
+        files.change(listOf(item), { it.copy(folder = to) }) { place(it.id, NewPlace(to)) }.trouble?.let { throw it }
+    }
+
+    suspend fun removeNow(item: Entry) {
+        files.change(listOf(item), { null }) { api().delete<Unit>("items/${it.id}") }.trouble?.let { throw it }
+    }
+
     /** What worked. If something did not, a line says why. */
     private suspend fun change(items: List<Entry>, now: (Entry) -> Entry?, send: suspend (Entry) -> Unit) =
         files.change(items, now, send).run {

@@ -92,7 +92,7 @@ class Files(
     private val stamps = MutableStateFlow(mapOf<String, Long>())
 
     /** Says something whenever this phone learned something new. */
-    val news: Flow<Any> = stamps
+    val news: Flow<Map<String, Long>> = stamps
 
     /** What somebody did a moment ago, until the server says it too. Nothing means that it is gone. */
     private val soon = MutableStateFlow(mapOf<String, Entry?>())
@@ -107,9 +107,21 @@ class Files(
     val isOffline = offline.asStateFlow()
 
     /** My own drive and the shared ones. */
-    val drives = settings.follow(DRIVES).distinctUntilChanged()
-        .map { it?.let<String, List<Drive>>(json::decodeFromString) ?: emptyList() }
+    val drives = settings.follow(DRIVES).distinctUntilChanged().map(::readDrives)
         .stateIn(life, SharingStarted.Eagerly, emptyList())
+
+    /** The same for work that begins together with the app. Everybody has at least one, so nothing means offline. */
+    suspend fun drivesOnceKnown(): List<Drive> {
+        if (settings.get(DRIVES) == null) {
+            try {
+                loadDrives()
+            } catch (_: IOException) {
+            }
+        }
+        return readDrives(settings.get(DRIVES))
+    }
+
+    private fun readDrives(known: String?): List<Drive> = known?.let(json::decodeFromString) ?: emptyList()
 
     /** What is known without looking anywhere. */
     fun shown(id: String): Listing? = shown[id]
@@ -121,6 +133,12 @@ class Files(
     fun item(id: String): Flow<Entry?> = combine(stamps, soon) { _, soon ->
         if (id in soon) soon[id] else entries.these(listOf(id)).firstOrNull()
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    /** What this phone knows of a folder or a list right now. */
+    suspend fun asItIs(id: String): Listing? {
+        val list = Lists.entries.find { it.id == id }
+        return if (list == null) read(id, soon.value) else readList(list, soon.value)
+    }
 
     fun list(which: Lists): Flow<Listing?> = follow(which.id) { readList(which, it) }
 
@@ -285,14 +303,16 @@ class Files(
         return all
     }
 
-    private suspend fun isKnown(id: String) = entries.known(id)?.let { it.isWhole && it.askedAt > 0 } == true
+    /** All of it, and nobody said that it is old. */
+    suspend fun isKnown(id: String) = entries.known(id)?.let { it.isWhole && it.askedAt > 0 } == true
 
-    /** The folders from the top of a drive down to this one, as far as this phone knows them. The top has no name. */
+    /** The folders from the top of a drive down to this one, as far as this phone knows them. My own top has no name. */
     suspend fun wayTo(folder: String?): List<Pair<String, String>> {
         val way = ArrayDeque<Pair<String, String>>()
+        val drives = drivesOnceKnown()
         var id = folder
         while (id != null && way.size < DEEPEST) {
-            val drive = drives.value.find { it.folder == id }
+            val drive = drives.find { it.folder == id }
             if (drive != null) {
                 way.addFirst(id to drive.name)
                 break
@@ -347,7 +367,11 @@ class Files(
                 if (error.status in GONE) forget(setOf(id))
                 throw error
             }
-            if (begin == null) begin = part.changes
+            if (begin == null) {
+                begin = part.changes
+                // The first folder on this phone: from here on it wants to know what changes.
+                if (settings.get(PLACE) == null) settings.set(Setting(PLACE, begin))
+            }
             after = part.next
             seen += part.items.map { it.id }
             val now = if (after == null) System.currentTimeMillis() else 0
@@ -360,7 +384,7 @@ class Files(
             touch(setOf(id))
         } while (after != null && !isOnlyBeginning)
         // Something changed while the parts came. Some of them can be older than that.
-        if (settings.get(PLACE) != before) asking.withLock { catchUp(begin, false) }
+        if (settings.get(PLACE) != (before ?: begin)) asking.withLock { catchUp(begin, false) }
     }
 
     /** As long as somebody looks at the app. What others change shows by itself. */
