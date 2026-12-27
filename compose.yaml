@@ -23,7 +23,7 @@ services:
     depends_on: [postgres]
     init: true # takes away what is left of a helper that died
     restart: unless-stopped
-    mem_limit: 512m
+    mem_limit: 2g # 512m is enough without films. The more there is, the more people can watch at once
     ulimits: { nofile: 65536 } # one for every open connection
     read_only: true
     cap_drop: [ALL]

@@ -50,6 +50,8 @@ pub struct Film {
     pub has_sound: bool,
     /// The picture only has to be passed on. Everything else is a lot of work.
     pub is_copied: bool,
+    /// So much memory it needs, about.
+    pub megabytes: u32,
     #[serde(flatten)]
     how: Map<String, Value>,
 }

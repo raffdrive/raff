@@ -2,6 +2,7 @@
 
 use std::fs;
 use std::process::Command;
+use std::thread::available_parallelism;
 use std::time::Duration;
 
 use axkit::axum::body::Body;
@@ -120,4 +121,22 @@ async fn it_stops_when_nobody_watches() {
         }
     };
     timeout(Duration::from_secs(5), ended).await.unwrap();
+}
+
+/// Somebody who has enough for the next minute, or who stopped the film, keeps nobody else waiting.
+#[tokio::test]
+async fn many_films_at_once() {
+    let mut lit = lit().await;
+    lit.ida.upload_bytes(&lit.top.clone(), "long.avi", &film("120")).await;
+    let item = lit.item("long.avi").await;
+    lit.looked().await;
+    let path = format!("/api/files/{}/film", item["id"].as_str().unwrap());
+    let at_once = (available_parallelism().unwrap().get() / 4).max(2);
+    let mut open = Vec::new();
+    for _ in 0..at_once + 2 {
+        let one = lit.ida.unread("GET", &path, &[], Body::empty());
+        let answer = timeout(Duration::from_secs(10), one).await.unwrap();
+        assert_eq!(answer.status(), StatusCode::OK);
+        open.push(answer);
+    }
 }

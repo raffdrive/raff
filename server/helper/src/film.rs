@@ -23,6 +23,8 @@ pub struct Film {
     has_sound: bool,
     /// Every browser knows this kind of picture. Then the server only has to pass it on.
     is_copied: bool,
+    /// So much memory it needs, about.
+    megabytes: u32,
     /// What else has to happen to the picture.
     filter: String,
     /// So many seconds before a moment somebody has to begin to read, to have its picture.
@@ -48,6 +50,8 @@ struct Stream {
     codec_type: String,
     codec_name: String,
     pix_fmt: String,
+    width: u32,
+    height: u32,
     field_order: Option<String>,
     color_transfer: Option<String>,
     color_primaries: Option<String>,
@@ -63,8 +67,9 @@ struct Disposition {
 }
 
 fn probe(file: &File) -> Result<Probed> {
-    let wanted = "format=format_name,duration:stream=codec_type,codec_name,pix_fmt,field_order,\
-                  color_transfer,color_primaries,color_space:stream_disposition=attached_pic";
+    let wanted = "format=format_name,duration:stream=codec_type,codec_name,pix_fmt,width,\
+                  height,field_order,color_transfer,color_primaries,color_space:\
+                  stream_disposition=attached_pic";
     let mut ffprobe = Command::new("ffprobe");
     ffprobe.args(["-v", "error", "-show_entries", wanted, "-of", "json", "-fd", "0", "fd:"]);
     let answer = ffprobe.stdin(again(file)?.try_clone()?).output()?;
@@ -81,11 +86,13 @@ impl Probed {
 pub fn look(file: &File, mut out: impl Write) -> Result<()> {
     let probed = probe(file)?;
     let (picture, Probed { streams, format }) = (probed.picture(), &probed);
+    let is_copied = picture.is_none_or(|picture| picture.is_known(&format.format_name));
     let film = Film {
         seconds: format.duration.as_deref().and_then(|it| it.parse().ok()),
         has_picture: picture.is_some(),
         has_sound: streams.iter().any(|it| it.codec_type == "audio"),
-        is_copied: picture.is_none_or(|picture| picture.is_known(&format.format_name)),
+        is_copied,
+        megabytes: if is_copied { 100 } else { picture.map_or(100, Stream::megabytes) },
         filter: picture.map(Stream::filter).unwrap_or_default(),
         // These have no list of their pictures, and most pictures only say what changed since the one
         // before.
@@ -109,6 +116,11 @@ impl Stream {
         let is_whole = self.field_order.as_deref().is_none_or(|it| it == "progressive");
         let is_usual = matches!(self.pix_fmt.as_str(), "yuv420p" | "yuvj420p");
         self.codec_name == "h264" && is_clear && is_whole && is_usual
+    }
+
+    /// Measured with many kinds: 150 for a DVD and 850 in 4K.
+    fn megabytes(&self) -> u32 {
+        150 + self.width.saturating_mul(self.height) / 11_000
     }
 
     fn filter(&self) -> String {
