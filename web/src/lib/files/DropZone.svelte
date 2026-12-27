@@ -7,11 +7,13 @@
   let { folder, name }: { folder?: string; name: string } = $props();
 
   let over = $state<{ id: string; name: string }>();
-  let leaving: ReturnType<typeof setTimeout> | undefined;
+  /** What the mouse came to last. If it leaves exactly that, it leaves the page. */
+  let last: EventTarget | null;
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files");
 
   /** The folder below the mouse, or else the open one. */
   function target(event: DragEvent) {
+    if (document.querySelector("dialog[open]")) return undefined;
     const box = (event.target as Element).closest?.<HTMLElement>("[data-folder]");
     if (box) return { id: box.dataset.folder!, name: box.dataset.name! };
     return folder ? { id: folder, name } : undefined;
@@ -21,10 +23,7 @@
   function ondragover(event: DragEvent) {
     if (!hasFiles(event)) return;
     event.preventDefault();
-    // It says so again and again as long as the mouse is here, and nothing when it leaves.
-    clearTimeout(leaving);
-    leaving = setTimeout(() => (over = undefined), 250);
-    const next = document.querySelector("dialog[open]") ? undefined : target(event);
+    const next = target(event);
     event.dataTransfer!.dropEffect = next ? "copy" : "none";
     if (next?.id !== over?.id) over = next;
   }
@@ -32,12 +31,23 @@
   function ondrop(event: DragEvent) {
     if (!hasFiles(event)) return;
     event.preventDefault();
-    if (over) void uploads.add(over.id, dropped(event.dataTransfer!));
+    const to = target(event);
+    if (to) void uploads.add(to.id, dropped(event.dataTransfer!));
     over = undefined;
   }
+
+  const ondragenter = (event: DragEvent) => (last = event.target);
+  const ondragleave = (event: DragEvent) => event.target === last && (over = undefined);
 </script>
 
-<svelte:window {ondragover} {ondrop} />
+<!-- A mouse that moves by itself pulls nothing any more, however that ended. -->
+<svelte:window
+  {ondragenter}
+  {ondragover}
+  {ondragleave}
+  {ondrop}
+  onpointermove={() => (over = undefined)}
+/>
 
 {#if over}
   <div

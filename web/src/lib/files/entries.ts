@@ -28,6 +28,8 @@ export type About = "shared" | "recent" | "links";
 export interface Place {
   about?: About;
   at: At;
+  /** The file or folder that is open already. */
+  opened?: string;
   /** For lines that do not say it themselves. */
   level?: Level;
   source: Source;
@@ -62,7 +64,7 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
   const question = (what: Question) => () => ask(what, items);
   return [
     [
-      ...when(isOne, {
+      ...when(isOne && item.id !== place.opened, {
         icon: item.isFolder ? FolderOpen : Eye,
         text: m.open(),
         run: () => open(item),

@@ -151,11 +151,7 @@
   }
 
   const showMenu = ({ currentTarget: at }: { currentTarget: Element }) => {
-    if (!item) return;
-    const own = entriesFor([item], place).map((group) =>
-      group.filter(({ text }) => text !== m.open()),
-    );
-    menu.now = { at, title: item.name, entries: own };
+    if (item) menu.now = { at, title: item.name, entries: entriesFor([item], place) };
   };
   function open(dialog: HTMLDialogElement) {
     dialog.showModal();

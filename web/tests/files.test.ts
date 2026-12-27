@@ -267,6 +267,13 @@ test("everything from the keyboard", async ({ browser, isMobile }) => {
   await expect(line(page, "Idea.txt"), "the ending stays").toBeVisible();
   await expect(page.getByRole("grid"), "where the keyboard was").toBeFocused();
 
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Idea.txt" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("grid"), "it goes on from there").toBeFocused();
+  await expect(line(page, "Idea.txt")).toHaveAttribute("aria-selected", "true");
+
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await expect(line(page, "Sea.txt")).toBeVisible();
@@ -314,6 +321,104 @@ test("with the mouse: select, pull into a folder, right click", async ({ browser
   await checkScreen(page);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("beside the list only what is selected", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "there is no room for it");
+  const page = await withFiles(browser);
+  const nextTo = { position: { x: 400, y: 20 } };
+  const panel = page.getByRole("complementary");
+  const list = page.getByRole("grid");
+  await expect(panel).toHaveCount(0);
+  const wide = (await list.boundingBox())!.width;
+  await line(page, "Budget.txt").click(nextTo);
+  await expect(panel.getByText("Budget.txt")).toBeVisible();
+  expect((await list.boundingBox())!.width).toBeLessThan(wide - 300);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  expect((await list.boundingBox())!.width).toBe(wide);
+
+  // What was selected in another folder is nothing here, and the way back begins without it.
+  await line(page, "Photos").click(nextTo);
+  await line(page, "Photos").getByRole("link").click();
+  await expect(line(page, "Sea.txt")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await line(page, "Sea.txt").click(nextTo);
+  await expect(panel.getByText("Sea.txt")).toBeVisible();
+  await page.goBack();
+  await expect(line(page, "Budget.txt")).toBeVisible();
+  await expect(panel).toHaveCount(0);
+
+  // It goes away while it is selected: somebody else deleted it.
+  await line(page, "Budget.txt").click(nextTo);
+  await page.request.delete(`/api/items/${await line(page, "Budget.txt").getAttribute("data-id")}`);
+  await expect(line(page, "Budget.txt")).toHaveCount(0);
+  await expect(panel).toHaveCount(0);
+  await expect(line(page, "Plan.txt")).toBeVisible();
+});
+
+test("a tile opens with two clicks, also if it moves away in between", async ({
+  browser,
+  isMobile,
+}) => {
+  test.skip(isMobile, "there a tap opens it");
+  const { page } = await newPerson(browser);
+  const many = Array.from({ length: 60 }, (_, n) => [`${100 + n}.txt`, `text ${n}`]);
+  await putFiles(page, Object.fromEntries(many));
+  await page.reload();
+  await page.getByRole("button", { name: "Show as tiles" }).click();
+  const panel = page.getByRole("complementary");
+  const name = await page.getByRole("row").nth(21).getByRole("link").getAttribute("aria-label");
+  const tile = line(page, name!);
+  await tile.evaluate((it) => it.scrollIntoView({ block: "center" }));
+  const heightOf = async () => (await tile.boundingBox())!.y;
+  const before = (await tile.boundingBox())!;
+  const middle = [before.x + before.width / 2, before.y + 40] as const;
+
+  // With the panel beside them there are fewer in a row, so nearly all of them move.
+  await page.mouse.click(...middle);
+  await expect(panel.getByText(name!)).toBeVisible();
+  expect((await tile.boundingBox())!.x, "it moved").not.toBeCloseTo(before.x, 0);
+  expect(await heightOf(), "but not up or down").toBeCloseTo(before.y, 0);
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await expect(page.getByRole("dialog", { name: name! }), "slowly").toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("grid")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  await expect.poll(heightOf).toBeCloseTo(before.y, 0);
+
+  await page.mouse.dblclick(...middle);
+  await expect(page.getByRole("dialog", { name: name! }), "quickly").toBeVisible();
+});
+
+test("everything about the open folder", async ({ browser }) => {
+  const page = await withFiles(browser);
+  const dialog = page.getByRole("dialog");
+  await expect(page.getByRole("button", { name: /^More options for My files/ })).toHaveCount(0);
+  await line(page, "Photos").getByRole("link").click();
+  await expect(line(page, "Sea.txt")).toBeVisible();
+  const more = (name: string) => page.getByRole("button", { name: `More options for ${name}` });
+  await checkScreen(page);
+  await more("Photos").click();
+  await expect(page.getByRole("menuitem", { name: "Open", exact: true })).toHaveCount(0);
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await dialog.getByLabel("Name").fill("Pictures");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(page.getByRole("heading", { name: "Pictures" })).toBeVisible();
+  await more("Pictures").click();
+  await page.getByRole("menuitem", { name: "Details" }).click();
+  await expect(dialog.getByText("Who has access")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await more("Pictures").click();
+  await page.getByRole("menuitem", { name: "Move to bin" }).click();
+  await expect(line(page, "Budget.txt"), "the folder above").toBeVisible();
+  await expect(line(page, "Pictures")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(line(page, "Pictures")).toBeVisible();
 });
 
 test("with a finger: a tap opens, staying selects", async ({ browser, isMobile }) => {

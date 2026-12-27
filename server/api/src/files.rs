@@ -10,6 +10,7 @@ use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, Above, After, DEEPEST, Item, Node};
+use raff_db::lists::{self, Found};
 use raff_db::moving::{self, Moved};
 use raff_db::{Db, PgConnection, PgExecutor, Tx, drives, keeps};
 use serde::de::DeserializeOwned;
@@ -238,6 +239,8 @@ struct Folder {
     drive: Uuid,
     /// Everything that changes from now on comes after this place, see `/api/changes`.
     changes: String,
+    /// The folder itself, like a list shows it. The top folder of a drive is in none.
+    itself: Option<Found>,
     #[serde(flatten)]
     listing: Listing,
 }
@@ -254,8 +257,12 @@ async fn open_folder(
     let changes = changes::end(&db).await?.to_string(); // before the list, so nothing is missed
     let person = me.session.person;
     let way = files::way_to(&db, person, id).await?;
+    let itself = match folder.parent {
+        Some(_) => lists::some(&db, person, &[id]).await?.pop(),
+        None => None,
+    };
     let listing = listing(&db, person, &folder, way, &part).await?;
-    Ok(Json(Folder { drive: folder.drive, changes, listing }))
+    Ok(Json(Folder { drive: folder.drive, changes, itself, listing }))
 }
 
 #[derive(Deserialize, ToSchema)]

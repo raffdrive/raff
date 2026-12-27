@@ -67,8 +67,33 @@ test("files and folders dropped onto the page", async ({ browser, isMobile }, in
     await mouse.send("Input.dispatchDragEvent", { type: "dragEnter", ...all });
     await mouse.send("Input.dispatchDragEvent", { type: "dragOver", ...all });
     await expect(page.getByText(hint)).toBeVisible();
+    // Whoever holds the mouse still, thinks. Some browsers say nothing at all in that time.
+    await page.waitForTimeout(1500);
+    await expect(page.getByText(hint)).toBeVisible();
     await mouse.send("Input.dispatchDragEvent", { type: "drop", ...all });
   };
+  // It goes away with the mouse, and nothing is dropped.
+  const away = {
+    x: x + 300,
+    y: y + 20,
+    data: { items: [], files: [], dragOperationsMask: 1 },
+  };
+  const files = {
+    ...away,
+    data: { ...away.data, files: [join(device, "Trip")] },
+  };
+  for (const type of ["dragEnter", "dragOver"] as const)
+    await mouse.send("Input.dispatchDragEvent", { type, ...files });
+  await expect(page.getByText("Drop to upload to Holidays")).toBeVisible();
+  await page.evaluate(
+    (at) => {
+      const last = document.elementFromPoint(at.x, at.y)!;
+      last.dispatchEvent(new DragEvent("dragleave", { bubbles: true }));
+    },
+    { x: x + 300, y: y + 20 },
+  );
+  await expect(page.getByText("Drop to upload to Holidays")).toHaveCount(0);
+
   await drop({ x: x + 300, y: y + 20 }, ["Trip"], "Drop to upload to Holidays");
   await expect(page.getByText("2 files uploaded")).toBeVisible();
 

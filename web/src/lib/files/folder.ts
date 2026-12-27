@@ -5,6 +5,7 @@ import {
 } from "@tanstack/svelte-query";
 import {
   type Drive,
+  type Folder,
   type Found,
   getSearchInsideQueryKey,
   type Inside,
@@ -24,6 +25,8 @@ import { beginAt } from "./live.svelte.ts";
 const FIRST = 200;
 const MORE = 1000;
 
+/** A folder. What a visitor gets says nothing about the folder itself. */
+type Known = Listing & Partial<Pick<Folder, "itself">>;
 /** `gone` are lines that an earlier part still had. */
 type Part = { items: { id: string }[]; next?: string | null; gone?: string[] };
 type Which = { after?: string; most: number };
@@ -68,7 +71,7 @@ const inParts = <T extends Part>(
   structuralSharing: false as const,
 });
 
-async function openAndFollow(id: string, ...rest: [Which, RequestInit]): Promise<Listing> {
+async function openAndFollow(id: string, ...rest: [Which, RequestInit]): Promise<Known> {
   const folder = await openFolder(id, ...rest);
   beginAt(folder.changes);
   return folder;
@@ -81,12 +84,12 @@ async function openAndFollow(id: string, ...rest: [Which, RequestInit]): Promise
 export const folderOf = (id: string, link?: string) =>
   ({
     queryKey: ["folder", id, link] as readonly unknown[],
-    ...inParts<Listing>(
+    ...inParts<Known>(
       (...which) => (link ? visitFolder(link, id, ...which) : openAndFollow(id, ...which)),
       id,
     ),
     staleTime: 60_000,
-  }) satisfies FetchQueryOptions<Listing>;
+  }) satisfies FetchQueryOptions<Known>;
 
 /** The recycle bin of a drive. */
 export const trashOf = (drive: string) =>
@@ -106,7 +109,7 @@ export const again = (query: { state: { data?: unknown } }) => {
 };
 
 const folders = () => client.getQueryCache().findAll({ queryKey: ["folder"] });
-const listing = ({ state }: { state: QueryState }) => state.data as Listing | undefined;
+const listing = ({ state }: { state: QueryState }) => state.data as Known | undefined;
 
 /** Lists of files that are no folder. Which lines belong to them, only the server knows. */
 export const isList = ([key]: readonly unknown[]) =>
@@ -138,8 +141,11 @@ export function patch(changed: Iterable<string>, items: Found[]) {
     const here = items.filter(({ folder }) => folder?.id === query.queryKey[1]);
     const others = known.items.filter(({ id }) => !ids.has(id));
     const isAbove = known.way.some(({ id }) => ids.has(id));
-    if (here.length || others.length < known.items.length)
-      client.setQueryData(query.queryKey, { ...known, items: [...others, ...here] });
+    if (here.length || others.length < known.items.length || isAbove) {
+      const way = known.way.map(({ id, name }) => ({ id, name: now.get(id)?.name ?? name }));
+      const itself = known.itself && { ...known.itself, ...now.get(known.itself.id) };
+      client.setQueryData(query.queryKey, { ...known, way, itself, items: [...others, ...here] });
+    }
     if (isAbove) void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
   }
 }

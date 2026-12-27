@@ -20,12 +20,11 @@
   const hasFolder = $derived(picked.items.some(({ isFolder }) => isFolder));
   const bytes = $derived(picked.items.reduce((sum, item) => sum + item.bytes, 0));
   /** On the phone only what is needed most. Everything else is in the menu. */
-  const [first, second, last] = $derived(entries);
-  const quick = $derived([
-    first?.at(-1),
-    second?.find((entry) => entry.text === m.move()),
-    last?.[0],
-  ]);
+  const quick = $derived(
+    entries
+      .flat()
+      .filter((entry) => [m.download(), m.move(), m.remove_file()].some((it) => it === entry.text)),
+  );
   const onBar = "outline-offset-[-3px] outline-current hover:bg-current/10";
 </script>
 
@@ -61,10 +60,8 @@
   >
     <IconButton icon={X} label={m.unselect()} class={onBar} onclick={() => picked.clear()} />
     <p role="status" class="min-w-0 flex-1 truncate font-semibold">{text}</p>
-    {#each quick as entry (entry)}
-      {#if entry}
-        <IconButton icon={entry.icon} label={entry.text} class={onBar} onclick={entry.run} />
-      {/if}
+    {#each quick as { icon, text, run } (text)}
+      <IconButton {icon} label={text} class={onBar} onclick={run} />
     {/each}
     <IconButton
       icon={EllipsisVertical}

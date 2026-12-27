@@ -13,16 +13,7 @@
   import FileIcon from "./FileIcon.svelte";
   import Picture from "./Picture.svelte";
 
-  let {
-    item,
-    place,
-    isOpen = false,
-  }: {
-    item: Line;
-    place: Place;
-    /** It is the folder that is open already. */
-    isOpen?: boolean;
-  } = $props();
+  let { item, place }: { item: Line; place: Place } = $props();
 
   const home = $derived(place.homeOf(item));
   const level = $derived(item.level ?? place.level);
@@ -90,7 +81,7 @@
     <h2 class="min-w-0 text-subtitle font-semibold wrap-anywhere"><bdi>{item.name}</bdi></h2>
   </div>
   <div class="mt-4 flex flex-wrap gap-2">
-    {#if !isOpen}
+    {#if item.id !== place.opened}
       <span class="grid flex-1"><Button onclick={() => place.open(item)}>{m.open()}</Button></span>
     {/if}
     {#if mayShare}
@@ -110,14 +101,12 @@
     </Button>
   </div>
   <dl class="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
-    {#if !isOpen}
-      {@render fact(
-        m.changed(),
-        item.changedBy
-          ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
-          : exactly(item.changedAt),
-      )}
-    {/if}
+    {@render fact(
+      m.changed(),
+      item.changedBy
+        ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
+        : exactly(item.changedAt),
+    )}
     {#if !item.isFolder}{@render fact(m.size(), size(item.bytes))}{/if}
     {#if home}{@render fact(m.place(), home)}{/if}
     {#if !item.isFolder && !place.isVisitor}

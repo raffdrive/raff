@@ -1,16 +1,18 @@
 <script lang="ts">
+  import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import { createQuery } from "@tanstack/svelte-query";
   import type { Snippet } from "svelte";
+  import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { createMyDrives } from "#lib/api/index.ts";
+  import { createMyDrives, type Found } from "#lib/api/index.ts";
+  import { type Entry, menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
+  import IconButton from "#lib/ui/IconButton.svelte";
   import Title from "#lib/ui/Title.svelte";
-  import type { Line } from "./actions.ts";
-  import Details from "./Details.svelte";
   import { uploadEntries } from "./adding.svelte.ts";
   import Empty, { isNo } from "./Empty.svelte";
-  import { may, type Place } from "./entries.ts";
+  import { entriesFor, may, type Place } from "./entries.ts";
   import Files from "./Files.svelte";
   import { type Crumb, folderOf, guess, nameOfTop } from "./folder.ts";
   import SearchLink from "./SearchLink.svelte";
@@ -48,11 +50,18 @@
     return isMine ? above : [{ href: "/shared", name: m.shared() }, ...above];
   });
 
-  /** The open folder itself, for the panel beside the list. */
-  const itself = $derived.by(() => {
-    if (way.length < 2 || !known) return undefined;
-    return { id, name: way.at(-1)!.name, isFolder: true, level: known.level } as Line;
-  });
+  /** The same menu as for its line in the folder above. */
+  function showMenu(at: Element, itself: Found, place: Place) {
+    const entries = entriesFor([itself], place).map((group) =>
+      group.map((entry) => (entry.isDanger ? { ...entry, run: () => leave(entry) } : entry)),
+    );
+    menu.now = { at, title: itself.name, entries };
+  }
+  /** Nobody stays in a folder that is deleted. */
+  function leave({ run }: Entry) {
+    void goto(crumbs.at(-1)?.href ?? "/");
+    run?.();
+  }
 </script>
 
 <Files
@@ -62,9 +71,19 @@
   level={known?.level}
   isWhole={!known?.next}
 >
-  {#snippet head()}
+  {#snippet head(place: Place)}
     <Title text={name ?? (folder.error ? m.files() : undefined)} way={crumbs}>
       {#if button}{@render button()}{:else}<SearchLink />{/if}
+      {#if known?.itself}
+        {const itself = $derived(known.itself)}
+        <IconButton
+          icon={EllipsisVertical}
+          label={m.more({ name: itself.name })}
+          aria-haspopup="menu"
+          class="max-tablet:-me-3 max-tablet:outline-offset-[-3px] max-tablet:outline-bar-ink tablet:hover:bg-soft"
+          onclick={({ currentTarget }) => showMenu(currentTarget, itself, place)}
+        />
+      {/if}
       <span class="max-tablet:hidden"><ViewSwitch /></span>
     </Title>
     {@render below?.()}
@@ -91,13 +110,6 @@
       <Empty title={m.folder_gone()} error={folder.error} again={folder.refetch}>
         {m.folder_gone_text()}
       </Empty>
-    {/if}
-  {/snippet}
-  {#snippet beside(place: Place)}
-    {#if itself}
-      <Details item={itself} {place} isOpen />
-    {:else if known?.items.length}
-      <p class="p-6 text-mute">{m.select_hint()}</p>
     {/if}
   {/snippet}
 </Files>

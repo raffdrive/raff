@@ -63,3 +63,31 @@ test("two people and one folder, both looking at it", async ({ browser }) => {
   await goTo(leo, "Shared");
   await expect(leo.getByText("Nothing shared with you yet")).toBeVisible();
 });
+
+test("who may only look can select too", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "the same bar, but a finger is harder to play");
+  const [{ page: ida }, { page: leo, email }] = [
+    await newPerson(browser),
+    await newPerson(browser),
+  ];
+  await putFiles(ida, {
+    "Trip/Plan.txt": "to the sea",
+    "Trip/Tickets.txt": "two",
+  });
+  await ida.reload();
+  await share(ida, "Trip", email, "Can view");
+  await goTo(leo, "Shared");
+  await line(leo, "Trip").getByRole("link").click();
+  const nextTo = { position: { x: 400, y: 20 } };
+  for (const width of [1280, 900]) {
+    await leo.setViewportSize({ width, height: 800 });
+    await line(leo, "Plan.txt").click(nextTo);
+    await line(leo, "Tickets.txt").click({
+      ...nextTo,
+      modifiers: ["ControlOrMeta"],
+    });
+    await expect(leo.getByText("2 selected").filter({ visible: true })).toBeVisible();
+    await checkScreen(leo);
+    await leo.keyboard.press("Escape");
+  }
+});

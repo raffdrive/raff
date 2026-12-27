@@ -115,6 +115,7 @@ The working name must not become part of the look, because it will change. The s
 - **At once.** What is known shows at once, and the server is asked behind it. What comes next is loaded before anybody asks. Small changes show right away and go back if the server says no. Only what protects an account waits.
 - **Say what is going on.** Whatever takes more than a moment shows how much is left, how fast it is and how long it still takes. If something waits or did not work, a plain sentence says why, and what helps.
 - **No circles.** Nothing ever turns in a circle. What is missing shows as a skeleton: grey shapes with the size and place of what comes. Nothing blinks, nothing jumps.
+- **Only what is of use now.** A panel, a column or a hint without anything to say is not there, and the list gets its room.
 - **Everybody.** Every screen works with a keyboard, a screen reader, letters twice the size, right to left, light and dark.
 
 ## Colors
@@ -161,11 +162,11 @@ With large letters rows grow in height, buttons go below, and text is never cut 
 |---|---|---|
 | Phone, under 600px | Bottom bar with 4 places at most | Full screen |
 | 600 to 1099px | Slim | Opens over the list |
-| 1100px and up | Slim or wide, the user chooses | Beside the list, 380px |
+| 1100px and up | Slim or wide, the user chooses | Beside the list, 380px, only while something is selected |
 
 - The phone has the blue bar at the top, 56px, with the title of the screen. It stays there while scrolling. The bottom bar is paper with a line above, 56px, and only the icon of the current place has a small pill behind it.
 - The gesture line and the camera belong to the phone. Bars reach there only with their colour, never with something to read or press.
-- List rows are 46px on the web and 66px on the phone. Tiles are at least 170px wide, and as many fit in a row as there is room for.
+- List rows are 46px on the web and 66px on the phone. Tiles of files are at least 170px wide, those of folders 220px, and as many fit in a row as there is room for.
 - Everything you can press is at least 44px on the web and 48dp on Android.
 - Quick access is only on the start page: one row, four things at most, and it folds away.
 - Right-to-left languages mirror the whole layout. File names keep their own direction.

@@ -200,6 +200,12 @@ async fn only_whoever_may_can_open_or_change_it() {
     let (_, folder) = leo.get(&format!("/api/folders/{day}")).await;
     assert_eq!(names(&folder["way"]), ["Trip", "Day 1"], "not what is above it");
     assert_eq!(folder["level"], "view");
+    let itself = &folder["itself"];
+    assert_eq!((&itself["name"], &itself["folder"]["id"]), (&json!("Day 1"), &json!(trip)));
+    let (_, folder) = leo.get(&format!("/api/folders/{trip}")).await;
+    assert_eq!(folder["itself"]["folder"], Value::Null, "nobody tells him where it is");
+    let (_, folder) = ida.get(&format!("/api/folders/{top}")).await;
+    assert_eq!(folder["itself"], Value::Null, "all of a drive is not a folder in a list");
     assert_eq!(leo.names(&top).await, ["404"]);
     assert_eq!(leo.change(&day, json!({ "name": "x" })).await, StatusCode::FORBIDDEN);
     assert_eq!(leo.cannot_add(&trip, "x").await, StatusCode::FORBIDDEN);

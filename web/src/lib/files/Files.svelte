@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, type Snippet } from "svelte";
-  import { goto } from "$app/navigation";
+  import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createMyDrives, type Level } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
@@ -35,7 +35,6 @@
     head,
     empty,
     foot,
-    beside,
   }: {
     /** What this list is, for a screen reader. */
     name: string;
@@ -59,13 +58,11 @@
     /** The search is still looking inside files. */
     isLooking?: boolean;
     /** The title, and whatever else stands above the list. */
-    head: Snippet;
+    head: Snippet<[Place]>;
     /** Instead of a list without lines. */
     empty: Snippet;
     /** Below the list. */
     foot?: Snippet;
-    /** What stands beside the list as long as nothing is selected. */
-    beside?: Snippet<[Place]>;
   } = $props();
 
   const first = $derived(
@@ -76,18 +73,19 @@
   const isList = $derived(choices.view === "list");
 
   let width = $state(0);
-  // At least 170 wide, and on the phone always two beside each other.
-  const columns = $derived(Math.max(2, Math.floor((width + 10) / 180)));
+  // On the phone always two beside each other. The name of a folder stands next to its icon, so it
+  // needs more room than a file.
+  const fits = (tile: number) => Math.max(2, Math.floor((width + 10) / (tile + 10)));
 
   /** What stands below each other, each with its own kind of lines. */
   const blocks = $derived.by(() => {
     const folders = first.filter((item) => item.isFolder);
     const others = first.filter((item) => !item.isFolder);
     const list = { lines: first, isRows: true, across: 1, height: "var(--row)", title: "", isOld };
-    const tile = { isRows: false, across: columns, isOld };
+    const tile = { isRows: false, isOld };
     const tiles = [
-      { ...tile, lines: folders, height: "3.625rem", title: m.folders() },
-      { ...tile, lines: others, height: "13rem", title: m.files() },
+      { ...tile, lines: folders, across: fits(220), height: "3.625rem", title: m.folders() },
+      { ...tile, lines: others, across: fits(170), height: "13rem", title: m.files() },
     ];
     const text = {
       ...list,
@@ -104,18 +102,29 @@
 
   // svelte-ignore state_referenced_locally (it asks again each time)
   const picked = new Picked(() => all);
-  // Another folder begins without a selection.
+  // Another folder begins without a selection. A file that opens on top of it changes nothing.
+  const list = $derived(at ?? page.url.pathname);
   $effect(() => {
-    void [at, page.url.pathname];
+    void list;
     picked.clear();
     picked.active = undefined;
   });
   const active = $derived(all.findIndex(({ id }) => id === picked.active));
 
+  // It makes the list narrower. Whoever opens a file with two clicks does not want to see that.
+  let hasPanel = $state(false);
+  const isAny = $derived(picked.items.length > 0);
+  $effect(() => {
+    const change = setTimeout(() => (hasPanel = isAny), isAny ? 300 : 0);
+    return () => clearTimeout(change);
+  });
+
   let question = $state.raw<{ what: Question; items: Line[] }>();
+  const opened = $derived(page.url.searchParams.get("open"));
   const place: Place = $derived({
     about,
     at,
+    opened: opened ?? at,
     level,
     source,
     isVisitor,
@@ -144,7 +153,12 @@
   function open(item: Line) {
     void goto(hrefOf(item), item.isFolder ? {} : { reset: false, state: { isOnTop: true } });
   }
-  const opened = $derived(page.url.searchParams.get("open"));
+  // After a file is closed, the arrow keys go on where they were.
+  let grid = $state<HTMLElement>();
+  afterNavigate(({ from, to }) => {
+    const [before, now] = [from, to].map((it) => it?.url.searchParams.has("open"));
+    if (before && !now) grid?.focus({ preventScroll: true });
+  });
 
   /** What an action is about: everything selected, if this line is a part of it. */
   const withOthers = (item: Line) => (picked.ids.has(item.id) ? picked.items : [item]);
@@ -165,6 +179,8 @@
   let isFinger = false;
   let staying: ReturnType<typeof setTimeout> | undefined;
   let hasStayed = false;
+  /** With the second click the panel can be there, and another line under the mouse. */
+  let clicked: Line | undefined;
 
   function onpointerdown(event: PointerEvent) {
     isFinger = event.pointerType === "touch";
@@ -180,12 +196,14 @@
   const leave = () => clearTimeout(staying);
 
   function onclick(event: MouseEvent) {
-    const item = lineOf(event);
+    const isSecond = event.detail > 1 && !isFinger;
+    const item = isSecond ? clicked : lineOf(event);
+    clicked = item;
     const button = isOn(event, "menu");
     if (!item) return;
     if (hasStayed) return event.preventDefault();
     if (button) return showMenu(item, button);
-    if (isOn(event, "pick") || (isFinger && picked.ids.size)) {
+    if (isOn(event, "pick") || (isFinger && isAny)) {
       event.preventDefault();
       return event.shiftKey ? picked.until(item.id) : picked.toggle(item.id);
     }
@@ -293,7 +311,7 @@
     if (targets[key]) goTo(targets[key](), shiftKey);
     else if (isCommand && key.toLowerCase() === "a") picked.all();
     else if (isCommand) return;
-    else if (key === "Escape" && picked.ids.size) picked.clear();
+    else if (key === "Escape" && isAny) picked.clear();
     else if (key === " " && item) picked.toggle(item.id);
     else if (key === "Enter" && item) open(item);
     else if (key === "F2" && mayEdit && picked.items.length === 1)
@@ -358,7 +376,7 @@
   };
 </script>
 
-<svelte:document {ondragover} {ondrop} {ondragend} />
+<svelte:document {ondragover} {ondrop} {ondragend} onclick={unselect} />
 
 {#snippet line(item: Line, index: number, isRow: boolean)}
   {const isPicked = $derived(picked.ids.has(item.id))}
@@ -390,26 +408,25 @@
   </div>
 {/snippet}
 
-<!-- The panel beside the list only comes if the list keeps enough room. On a phone it never does, and
-     there the bar for what is selected belongs to the whole screen. -->
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions (from the
-     keyboard it is Escape) -->
-<div class="tablet:@container/files" onclick={unselect}>
+<!-- The panel comes with a selection, and only if the list keeps enough room. On a phone it never
+     does, and there the bar for what is selected belongs to the whole screen. -->
+<div class="tablet:@container/files">
   <div class="flex items-start gap-7">
     <div bind:clientWidth={width} class="min-w-0 flex-1 tablet:@container">
-      {@render head()}
+      {@render head(place)}
       {#if !items}
         <Shapes />
       {:else if !all.length && !isLooking}
         {@render empty()}
       {:else}
         <Head {keepsOrder} {place}>
-          {#if picked.ids.size}<PickedBar {picked} {place} />{/if}
+          {#if isAny}<PickedBar {picked} {place} />{/if}
         </Head>
       {/if}
       {#if items && all.length}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (the whole list is one stop for the keyboard) -->
         <div
+          bind:this={grid}
           role="grid"
           tabindex="0"
           aria-label={name}
@@ -420,8 +437,7 @@
           onfocus={() => active < 0 && (picked.active = all[0]?.id)}
           {onclick}
           ondblclick={(event) => {
-            const item = lineOf(event);
-            if (item && !isOn(event, "menu") && !isOn(event, "pick")) open(item);
+            if (clicked && !isOn(event, "menu") && !isOn(event, "pick")) open(clicked);
           }}
           {onkeydown}
           {oncontextmenu}
@@ -449,7 +465,13 @@
                 title === m.files() && "-mx-2",
               ]}
             >
-              <Virtual bind:this={lists[number]} items={lines} columns={across} {height}>
+              <Virtual
+                bind:this={lists[number]}
+                items={lines}
+                columns={across}
+                {height}
+                stays={active - from}
+              >
                 {#snippet children(item, index)}
                   {@render line(item, from + index, isRows)}
                 {/snippet}
@@ -464,22 +486,18 @@
       {@render foot?.()}
     </div>
 
-    <aside
-      aria-label={m.details()}
-      class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] w-95 shrink-0 overflow-y-auto rounded-panel bg-panel @min-[60rem]/files:block"
-    >
-      {#if picked.items.length === 1}
-        <Details item={picked.items[0]!} {place} />
-      {:else if picked.items.length}
-        <PickedBar {picked} {place} isPanel />
-      {:else}
-        {#if beside}
-          {@render beside(place)}
-        {:else if all.length}
-          <p class="p-6 text-mute">{isVisitor ? m.visit_select_hint() : m.select_hint()}</p>
+    {#if hasPanel && isAny}
+      <aside
+        aria-label={m.details()}
+        class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] w-95 shrink-0 overflow-y-auto rounded-panel bg-panel transition-[opacity,translate] @min-[60rem]/files:block starting:translate-x-6 starting:opacity-0 rtl:starting:-translate-x-6"
+      >
+        {#if picked.items.length === 1}
+          <Details item={picked.items[0]!} {place} />
+        {:else}
+          <PickedBar {picked} {place} isPanel />
         {/if}
-      {/if}
-    </aside>
+      </aside>
+    {/if}
   </div>
 </div>
 

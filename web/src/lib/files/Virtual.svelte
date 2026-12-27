@@ -1,16 +1,19 @@
 <script lang="ts" generics="T extends { id: string }">
-  import type { Snippet } from "svelte";
+  import { type Snippet, untrack } from "svelte";
 
   let {
     items,
     columns = 1,
     height,
+    stays = -1,
     children,
   }: {
     items: T[];
     columns?: number;
     /** Of one line, with the space below it. All are the same. In rem, so it grows with the letters. */
     height: string;
+    /** Which one stays where it is on the screen if the number of columns changes. */
+    stays?: number;
     children: Snippet<[T, number]>;
   } = $props();
 
@@ -31,9 +34,31 @@
     first = Math.max(0, Math.floor((-top - more) / row / STEP) * STEP);
     end = Math.max(STEP, Math.ceil((innerHeight - top + more) / row / STEP) * STEP);
   }
+  /** Where this one is on the screen, also if it is not drawn. */
+  function placeOf(index: number, across: number) {
+    const { top, height: whole } = box.getBoundingClientRect();
+    return top + Math.floor(index / across) * (whole / Math.ceil(items.length / across));
+  }
+  // svelte-ignore state_referenced_locally (as it was before the last change)
+  let drawn = columns;
+  let place = -1;
+  $effect.pre(() => {
+    if (columns === drawn) return;
+    const index = untrack(() => stays);
+    place = items[index] ? placeOf(index, drawn) : -1;
+  });
   // Something above it may have changed its place too.
   $effect(() => {
-    void [rows, columns];
+    void rows;
+    if (columns !== drawn && place >= 0 && place < innerHeight)
+      scrollBy(
+        0,
+        placeOf(
+          untrack(() => stays),
+          columns,
+        ) - place,
+      );
+    drawn = columns;
     look();
   });
 

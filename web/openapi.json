@@ -500,11 +500,23 @@
               "drive": {
                 "format": "uuid",
                 "type": "string"
+              },
+              "itself": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/Found",
+                    "description": "The folder itself, like a list shows it. The top folder of a drive is in none."
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             },
             "required": [
               "changes",
-              "drive"
+              "drive",
+              "itself"
             ],
             "type": "object"
           }

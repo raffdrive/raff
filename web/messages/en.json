@@ -239,8 +239,6 @@
     }
   ],
   "unselect": "Clear selection",
-  "select_hint": "Select a file to see what it is and who can open it.",
-  "visit_select_hint": "Select a file to see more about it.",
   "by": "by {name}",
   "when_by": "{when} by {name}",
   "more": "More options for {name}",
