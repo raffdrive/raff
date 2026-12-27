@@ -190,6 +190,12 @@ One switch, top right above the files, with both icons visible and the current o
 ### Pictures of files
 A photo, a film or a PDF shows itself wherever there is room for it. In a line that is small, so only photos and films do, and everything else keeps its icon. The small picture is there first and becomes sharp in place, without a jump.
 
+### An open file
+The file has the whole screen, and a bar above it has what one can do with it.
+- It is as big as there is room for. Buttons, `+` `-` `0`, Ctrl with the wheel, two fingers and two taps make it bigger, and what is under the mouse or between the fingers stays there.
+- Swipes and arrow keys go to the next file. When this one is wider than the screen, they move it instead.
+- Every kind of file opens in here that can be shown at all, whatever its name says. If one cannot, a sentence says why, with a button to download it.
+
 ### Search
 One field for everything. Names come first, then what is written in files, with a piece of the text around the words. What was found stands out by its weight, not only by colour. If files are still being read, it says so: nobody should think that something is gone.
 

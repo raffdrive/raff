@@ -101,6 +101,138 @@ test("a file opens as what it is, whatever its name says", async ({ browser }) =
   await expect(dialog.getByText("No letter at all")).toBeVisible();
 });
 
+/** How big a picture or a page is on the screen, and where one place of it is. */
+const boxOf = async (page: Page, what: string) =>
+  (await page.getByRole("dialog").locator(what).first().boundingBox())!;
+
+test("a picture gets bigger and smaller", async ({ browser, isMobile }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "1.png": picture, "2.png": picture });
+  await page.reload();
+  await line(page, "1.png").getByRole("link").click();
+  const dialog = page.getByRole("dialog");
+  const image = 'img[alt="1.png"]';
+  await expect(dialog.locator(image)).toHaveJSProperty("complete", true);
+  const width = async () => (await boxOf(page, image)).width;
+  const small = await width();
+  const times = (zoom: number) =>
+    expect.poll(async () => (await width()) / small).toBeCloseTo(zoom, 3);
+
+  await page.keyboard.press("+");
+  await times(1.25);
+  await page.keyboard.press("0");
+  await times(1);
+
+  // The wheel makes bigger what is under the mouse, and that stays where it is.
+  const { x, y, height } = await boxOf(page, image);
+  const part = isMobile ? { x: 0.25, y: 0.5 } : { x: 0.5, y: 0.25 };
+  const at = { x: x + small * part.x, y: y + height * part.y };
+  if (!isMobile) {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.wheel(0, -120);
+    await page.mouse.wheel(0, -120);
+    await times(1.5625);
+    await page.keyboard.press("0");
+    await times(1);
+  }
+  const press = () =>
+    isMobile ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y, { delay: 5 });
+  await press();
+  await press();
+  await times(2.5);
+  const now = await boxOf(page, image);
+  expect((at.x - now.x) / now.width, "what was pressed is still there").toBeCloseTo(part.x, 1);
+  expect((at.y - now.y) / now.height).toBeCloseTo(part.y, 1);
+
+  if (!isMobile) {
+    await page.mouse.down();
+    await page.mouse.move(at.x - 50, at.y - 30, { steps: 3 });
+    await page.mouse.up();
+    const pulled = await boxOf(page, image);
+    const moved = Math.hypot(pulled.x - now.x + 50, pulled.y - now.y + 30);
+    expect(moved, "it goes with the mouse").toBeLessThan(2);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await boxOf(page, image)).x).toBeLessThan(pulled.x);
+    await checkScreen(page);
+    await dialog.getByRole("button", { name: "Zoom out" }).click();
+    await times(2);
+    await dialog.getByTitle("Fit to screen").click();
+    await times(1);
+  }
+  await next(page, "2.png");
+  await expect(dialog.getByText("100 %")).toBeAttached();
+});
+
+test("a long PDF: pages, zoom and search", async ({ browser, isMobile }) => {
+  const { page } = await newPerson(browser);
+  const words = Array.from({ length: 40 }, (_, n) =>
+    n % 13 === 5 ? "a whale" : `number ${n + 1}`,
+  );
+  await putFiles(page, { "book.pdf": pdf(words) });
+  await page.reload();
+  await line(page, "book.pdf").getByRole("link").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("Page 1 of 40")).toBeVisible();
+  await expect(dialog.getByText("number 1", { exact: true })).toBeVisible();
+  const { width } = await boxOf(page, ".page");
+  const times = (zoom: number) =>
+    expect.poll(async () => (await boxOf(page, ".page")).width / width).toBeCloseTo(zoom, 1);
+
+  // Selecting words first, because a page that is drawn again loses the keyboard.
+  await dialog.getByText("number 1", { exact: true }).dblclick();
+  await page.keyboard.press("+");
+  await page.keyboard.press("+");
+  await times(1.5625);
+  await page.keyboard.press("0");
+  await times(1);
+  if (!isMobile) {
+    await page.mouse.move(400, 400);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -120);
+    await page.keyboard.up("Control");
+    await times(1.25);
+    await page.mouse.wheel(0, 3000);
+    await expect(dialog.getByText("Page 1 of 40"), "alone it scrolls").toHaveCount(0);
+    await times(1.25);
+  }
+
+  await dialog.getByRole("button", { name: "Search in this file" }).click();
+  const field = dialog.getByRole("searchbox");
+  const says = dialog.getByRole("search").getByRole("status");
+  await expect(field).toBeFocused();
+  await page.keyboard.type("whale");
+  await expect(says).toHaveText("1 of 3");
+  await expect(dialog.getByText("Page 6 of 40")).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(says).toHaveText("2 of 3");
+  await expect(dialog.getByText("Page 19 of 40")).toBeVisible();
+  await page.keyboard.press("Shift+Enter");
+  await expect(says).toHaveText("1 of 3");
+  await checkScreen(page);
+  await field.fill("shark");
+  await expect(says).toHaveText("No matches");
+  await page.keyboard.press("Escape");
+  await expect(field).toHaveCount(0);
+  await expect(dialog, "only the search is closed").toBeVisible();
+});
+
+test("a PDF with a password", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "locked.pdf": readFileSync("tests/files/locked.pdf") });
+  await page.reload();
+  await line(page, "locked.pdf").getByRole("link").click();
+  const dialog = page.getByRole("dialog");
+  const field = dialog.getByLabel("Password", { exact: true });
+  await expect(field).toBeFocused();
+  await checkScreen(page);
+  await field.fill("wrong");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await field.fill("open sesame");
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByText("Behind the lock")).toBeVisible();
+});
+
 test("back closes it, and the list stands where it was", async ({ browser }) => {
   const { page } = await newPerson(browser);
   const many = Array.from({ length: 150 }, (_, n) => [`${1000 + n}.txt`, `${n}`]);

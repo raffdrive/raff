@@ -3,8 +3,11 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import Download from "@lucide/svelte/icons/download";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import Search from "@lucide/svelte/icons/search";
   import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
   import X from "@lucide/svelte/icons/x";
+  import ZoomIn from "@lucide/svelte/icons/zoom-in";
+  import ZoomOut from "@lucide/svelte/icons/zoom-out";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getRecentQueryKey, opened } from "#lib/api/index.ts";
@@ -19,10 +22,12 @@
   import { download, type Line } from "./actions.ts";
   import { entriesFor, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
-  import { isDrawn, isShown, kindOf } from "./kinds.ts";
+  import { isShown, kindOf } from "./kinds.ts";
+  import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
   import TextFile from "./TextFile.svelte";
+  import { Zoom } from "./zoom.svelte.ts";
 
   let {
     id,
@@ -91,19 +96,10 @@
     }
   });
 
-  /** Whose large picture is not there. Then the file itself has to do. */
-  let lost = $state<string>();
-  /** Whose picture is there. Until then the small one is in its place. */
-  let drawn = $state<string>();
-  const large = $derived(item && lost !== id ? largeOf(item, place.source) : src);
-  const small = $derived(item && smallOf(item, place.source));
-  /** How wide the picture is, if its height is 1. The small one already knows it. */
-  let form = $state.raw<{ id: string; ratio: number }>();
-  const ratio = $derived(form?.id === id ? form.ratio : undefined);
-  function measure({ currentTarget }: Event) {
-    const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement;
-    if (!ratio) form = { id, ratio: naturalWidth / naturalHeight || 1 };
-  }
+  const zoom = new Zoom();
+  /** Which page of it somebody reads. */
+  let reads = $state.raw<{ id: string; number: number; count: number }>();
+  let isSearching = $state(false);
 
   /**
    * Some browsers turn a circle on a film until it is loaded, so its buttons come together with it.
@@ -125,13 +121,22 @@
     problem = { id: failed, text };
   }
 
+  let dialog: HTMLDialogElement;
   function onkeydown(event: KeyboardEvent) {
-    // A video or a text that has the keyboard uses these itself.
-    if ((event.target as Element).closest("video, audio, [role=menu]")) return;
+    const target = event.target as Element;
+    // Nothing has the keyboard any more when a page of a PDF is drawn again.
+    if (target !== document.body && !dialog.contains(target)) return;
+    // A video or a field that has the keyboard uses these itself.
+    if (target.closest("video, audio, input, [role=menu]")) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.key.startsWith("Arrow") && zoom.hasArrows(target)) return;
     const forward = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
     const back = forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
     if (event.key === forward) goBy(1);
     else if (event.key === back) goBy(-1);
+    else if (event.key === "+" || event.key === "=") zoom.in();
+    else if (event.key === "-") zoom.out();
+    else if (event.key === "0") zoom.fit();
   }
 
   let touch: { x: number; y: number } | undefined;
@@ -139,7 +144,7 @@
   function ontouchstart(event: TouchEvent) {
     const [finger] = event.touches;
     // Two fingers make it bigger, and then one finger moves the picture.
-    const isOne = fingers(event) === 1 && (visualViewport?.scale ?? 1) < 1.05;
+    const isOne = fingers(event) === 1 && (visualViewport?.scale ?? 1) < 1.05 && zoom.now === 1;
     touch = isOne && finger ? { x: finger.clientX, y: finger.clientY } : undefined;
   }
   function ontouchend(event: TouchEvent) {
@@ -153,7 +158,8 @@
   const showMenu = ({ currentTarget: at }: { currentTarget: Element }) => {
     if (item) menu.now = { at, title: item.name, entries: entriesFor([item], place) };
   };
-  function open(dialog: HTMLDialogElement) {
+  function open(box: HTMLDialogElement) {
+    dialog = box;
     dialog.showModal();
     dialog.focus(); // so the arrow keys work at once, and no button looks pressed
   }
@@ -173,6 +179,12 @@
   </button>
 {/snippet}
 
+<svelte:window {onkeydown} />
+
+{#snippet tool(icon: typeof X, label: string, onclick: () => void)}
+  <IconButton {icon} size={20} {label} class="hover:bg-soft" {onclick} />
+{/snippet}
+
 <dialog
   {@attach open}
   aria-label={item?.name}
@@ -180,27 +192,40 @@
     event.preventDefault();
     close();
   }}
-  {onkeydown}
   tabindex="-1"
   class="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col bg-panel text-ink transition-opacity starting:opacity-0"
 >
   <div
-    class="flex min-h-[calc(3.5rem+var(--safe-top))] items-center gap-1 bg-paper px-2 pt-(--safe-top) tablet:min-h-19 tablet:px-4"
+    class="flex min-h-[calc(3.5rem+var(--safe-top))] flex-wrap items-center gap-x-1 bg-paper px-2 pt-(--safe-top) tablet:min-h-19 tablet:px-4"
   >
     <IconButton icon={X} size={21} label={m.close()} class="hover:bg-soft" onclick={close} />
     {#if item}
       <span class="w-7 shrink-0"><FileIcon {...item} /></span>
       <div class="ms-2 min-w-0 flex-1">
         <h2 class="truncate text-name font-semibold"><bdi>{item.name}</bdi></h2>
-        <p class="truncate text-small text-mute">{size(item.bytes)}</p>
+        <p class="truncate text-small text-mute">
+          {size(item.bytes)}{#if reads?.id === id}, {m.pdf_page(reads)}{/if}
+        </p>
       </div>
-      <IconButton
-        icon={Download}
-        size={20}
-        label={m.download()}
-        class="hover:bg-soft"
-        onclick={() => download([item], place.source)}
-      />
+      {#if zoom.isOn}
+        <!-- Fingers do this without buttons. -->
+        <div class="flex items-center max-tablet:hidden">
+          {@render tool(ZoomOut, m.zoom_out(), zoom.out)}
+          <button
+            type="button"
+            title={m.zoom_fit()}
+            onclick={zoom.fit}
+            class="h-11.5 w-15 rounded-control text-mute hover:bg-soft hover:text-ink"
+          >
+            {m.zoom_percent({ percent: Math.round(zoom.now * 100) })}
+          </button>
+          {@render tool(ZoomIn, m.zoom_in(), zoom.in)}
+        </div>
+      {/if}
+      {#if kind === "pdf" && zoom.isOn}
+        {@render tool(Search, m.pdf_search(), () => (isSearching = !isSearching))}
+      {/if}
+      {@render tool(Download, m.download(), () => download([item], place.source))}
       <IconButton
         icon={EllipsisVertical}
         size={20}
@@ -218,7 +243,7 @@
     </p>
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (a swipe, with buttons and keys for the same) -->
-  <div class="relative min-h-0 flex-1 pb-(--safe-bottom)" {ontouchstart} {ontouchend}>
+  <div class="relative flex min-h-0 flex-1 flex-col pb-(--safe-bottom)" {ontouchstart} {ontouchend}>
     {#if index > 0}{@render arrow(-1, ChevronLeft, m.previous(), "start-4")}{/if}
     {#if index >= 0 && index < files.length - 1}
       {@render arrow(1, ChevronRight, m.next(), "end-4")}
@@ -247,7 +272,7 @@
         <!-- svelte-ignore a11y_media_has_caption (it is somebody's own video) -->
         <video
           {src}
-          poster={item.hasLarge ? large : undefined}
+          poster={item.hasLarge ? largeOf(item, place.source) : undefined}
           {@attach showButtons}
           preload="metadata"
           playsinline
@@ -266,38 +291,19 @@
         </div>
       {:else if kind === "pdf"}
         {#await import("./Pdf.svelte") then { default: Pdf }}
-          <Pdf {src} first={small} onfail={fail} />
+          <Pdf
+            {src}
+            first={smallOf(item, place.source)}
+            {zoom}
+            bind:isSearching
+            onpage={(number, count) => (reads = { id, number, count })}
+            onfail={fail}
+          />
         {/await}
       {:else if kind === "text"}
         <TextFile {src} bytes={item.bytes} onfail={fail} />
       {:else}
-        <!-- As big as there is room, and white behind it, because many drawings are black on nothing. -->
-        <div class="@container-size grid size-full place-items-center p-2">
-          <div
-            style:--ratio={ratio ?? 4 / 3}
-            class={[
-              "relative aspect-(--ratio) w-[min(100cqw,100cqh*var(--ratio))]",
-              ratio && "bg-white",
-            ]}
-          >
-            {#if !ratio}
-              <Skeleton><span class="bone absolute inset-0"></span></Skeleton>
-            {/if}
-            {#if small && drawn !== id}
-              <img src={small} alt="" class="absolute inset-0 size-full" onload={measure} />
-            {/if}
-            <img
-              src={large}
-              alt={item.name}
-              class="absolute inset-0 size-full"
-              onload={(event) => {
-                measure(event);
-                drawn = id;
-              }}
-              onerror={() => (large !== src && isDrawn(item) ? (lost = id) : fail())}
-            />
-          </div>
-        </div>
+        <Photo {item} source={place.source} {zoom} onfail={fail} />
       {/if}
     {/key}
   </div>

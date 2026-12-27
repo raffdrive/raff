@@ -1,0 +1,27 @@
+/* What the library brings for the pages of a PDF, and how they look here. It comes with the first
+   one that somebody opens. */
+@import "pdfjs-dist/web/pdf_viewer.css" layer(components);
+
+@layer components {
+  .pdfViewer {
+    --page-margin: 0 auto 0.75rem;
+    --page-border: 0;
+    padding-block: 0.75rem;
+    & .page {
+      box-shadow: var(--shadow-float);
+      &::after {
+        display: none !important;
+        background: none !important; /* a circle that turns */
+      }
+    }
+    & .textLayer {
+      & ::selection {
+        background: rgb(28 63 148 / 0.25);
+      }
+      & .highlight {
+        --highlight-bg-color: rgb(240 180 41 / 0.45);
+        --highlight-selected-bg-color: rgb(28 63 148 / 0.4);
+      }
+    }
+  }
+}

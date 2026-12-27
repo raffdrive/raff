@@ -11,6 +11,7 @@
   import { type About, entriesFor, may, type Place, type Question } from "./entries.ts";
   import { nameOfTop, sorted } from "./folder.ts";
   import Head from "./Head.svelte";
+  import { kindOf } from "./kinds.ts";
   import { Picked } from "./picked.svelte.ts";
   import PickedBar from "./PickedBar.svelte";
   import Row from "./Row.svelte";
@@ -71,6 +72,12 @@
   const all = $derived([...first, ...inside]);
   const files = $derived(all.filter((item) => !item.isFolder));
   const isList = $derived(choices.view === "list");
+
+  // Showing a PDF takes a lot of code. It is there before somebody opens the first one.
+  const hasPdf = $derived(files.some((file) => kindOf(file) === "pdf"));
+  $effect(() => {
+    if (hasPdf) void import("./Pdf.svelte");
+  });
 
   let width = $state(0);
   // On the phone always two beside each other. The name of a folder stands next to its icon, so it

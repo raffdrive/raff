@@ -72,40 +72,6 @@
 @utility place {
   @apply flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-small outline-offset-[-3px] aria-[current=page]:font-semibold max-tablet:aria-[current=page]:text-ink tablet:h-15.5 tablet:flex-none tablet:gap-1 tablet:outline-bar-ink tablet:hover:bg-bar-ink/10 tablet:aria-[current=page]:bg-bar-on tablet:aria-[current=page]:text-bar-on-ink tablet:aria-[current=page]:outline-bar-on-ink desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body;
 }
-/* The words over the picture of a page of a PDF, see Pdf.svelte. The library places each of them. */
-@utility pdf-text {
-  position: absolute;
-  inset: 0;
-  overflow: clip;
-  line-height: 1;
-  forced-color-adjust: none;
-  --min-font-size: 1;
-  --min-font-size-inv: calc(1 / var(--min-font-size));
-  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
-  & :is(span, br) {
-    position: absolute;
-    color: transparent;
-    white-space: pre;
-    cursor: text;
-    transform-origin: 0% 0%;
-  }
-  & > :not(.markedContent),
-  & .markedContent span:not(.markedContent) {
-    --font-height: 0;
-    --scale-x: 1;
-    --rotate: 0deg;
-    font-size: calc(var(--text-scale-factor) * var(--font-height));
-    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
-  }
-  & .markedContent {
-    display: contents;
-  }
-  & ::selection {
-    background: rgb(28 63 148 / 0.25);
-    color: transparent;
-  }
-}
-
 /* The grey shape of something that is still on its way. */
 @utility bone {
   display: block;
@@ -152,12 +118,6 @@
     --bar: 4.75rem;
     --places: 0px;
   }
-  :root[data-colours="light"] {
-    color-scheme: light;
-  }
-  :root[data-colours="dark"] {
-    color-scheme: dark;
-  }
   @media (width < 600px) {
     :root {
       --text-title: calc(21rem / 16);
@@ -196,5 +156,15 @@
       transition-duration: 0s !important;
       animation-duration: 0s !important;
     }
+  }
+}
+
+/* Here and not above, because a library says the same for everybody. */
+@layer components {
+  :root[data-colours="light"] {
+    color-scheme: light;
+  }
+  :root[data-colours="dark"] {
+    color-scheme: dark;
   }
 }
