@@ -129,7 +129,7 @@
     return () => clearTimeout(change);
   });
 
-  let question = $state.raw<{ what: Question; items: Line[] }>();
+  let question = $state.raw<{ what: Question; items: Line[]; other?: Place }>();
   const opened = $derived(page.url.searchParams.get("open"));
   const place: Place = $derived({
     about,
@@ -141,7 +141,7 @@
     hrefOf,
     homeOf,
     open,
-    ask: (what, these) => (question = { what, items: these }),
+    ask: (what, these, other) => (question = { what, items: these, other }),
   });
 
   const drives = createMyDrives(() => ({ query: { enabled: at === undefined && !isVisitor } }));
@@ -524,9 +524,9 @@
 {/if}
 {#if question}
   {#key question}
-    {const { what, items } = $derived(question)}
+    {const { what, items, other } = $derived(question)}
     {#await bring(what) then { default: Question }}
-      <Question {items} {place} onclose={() => (question = undefined)} />
+      <Question {items} place={other ?? place} onclose={() => (question = undefined)} />
     {/await}
   {/key}
 {/if}

@@ -19,7 +19,7 @@
   import { askNow } from "#lib/files/live.svelte.ts";
   import Shapes from "#lib/files/Shapes.svelte";
   import Virtual from "#lib/files/Virtual.svelte";
-  import { menu } from "#lib/menu.svelte.ts";
+  import { type Menu, menu, whereOf } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { size } from "#lib/size.ts";
@@ -64,7 +64,7 @@
     }
   }
 
-  function showMenu(item: TrashItem, at: Element) {
+  function showMenu(item: TrashItem, at: Menu["at"]) {
     const back = { icon: RotateCcw, text: m.restore(), run: () => void restore(item) };
     const end = { icon: Trash, text: m.delete(), isDanger: true, run: () => (ending = item) };
     menu.now = { at, title: item.name, entries: [[back], mayEnd ? [end] : []] };
@@ -129,6 +129,10 @@
           )}
           <div
             role="listitem"
+            oncontextmenu={(event) => {
+              event.preventDefault();
+              showMenu(item, whereOf(event));
+            }}
             class="relative flex items-center gap-3.5 after:absolute after:start-11.5 after:end-0 after:bottom-0 after:h-px after:bg-line max-tablet:after:start-14"
           >
             <span class="w-8 shrink-0 max-tablet:w-10.5"><FileIcon {...item} /></span>

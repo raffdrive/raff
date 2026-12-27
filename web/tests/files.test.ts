@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { type Browser, expect, test } from "@playwright/test";
+import { type Browser, expect, type Locator, test } from "@playwright/test";
 import { areRead, checkScreen, choose, goTo, line, newPerson, putFiles } from "./screens.ts";
 
 /** Somebody new, with a few files and a folder. */
@@ -340,6 +340,42 @@ test("with the mouse: select, pull into a folder, right click", async ({ browser
   await checkScreen(page);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu")).toHaveCount(0);
+});
+
+test("the same menu on quick access and in the bin", async ({ browser, isMobile }) => {
+  const page = await withFiles(browser);
+  /** With a mouse the right button. A finger that stays sends the same event on Android. */
+  const askFor = (it: Locator) =>
+    isMobile
+      ? it.getByText(/txt/).first().dispatchEvent("contextmenu")
+      : it.click({ button: "right" });
+  await line(page, "Photos").getByRole("link").click();
+  const isKnown = page.waitForResponse(/\/opened$/);
+  await line(page, "Sea.txt").getByRole("link").click();
+  await isKnown;
+  await page.goto("/");
+  const quick = page.getByRole("region", { name: "Quick access" }).getByRole("listitem");
+  await askFor(quick);
+  await expect(page.getByRole("menuitem", { name: "Versions" })).toBeVisible();
+  await checkScreen(page);
+  await page.getByRole("menuitem", { name: "Rename" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Lake.txt");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await expect(quick).toContainText("Lake.txt");
+  await expect(page.getByRole("row"), "it stays in its own folder").toHaveCount(4);
+  await askFor(quick);
+  await page.getByRole("menuitem", { name: "Open" }).click();
+  await expect(page.getByRole("dialog", { name: "Lake.txt" })).toBeVisible();
+  await page.goBack();
+  await askFor(quick);
+  await page.getByRole("menuitem", { name: "Move to bin" }).click();
+  await expect(quick).toHaveCount(0);
+
+  await goTo(page, "Bin");
+  await askFor(page.getByRole("listitem").filter({ hasText: "Lake.txt" }));
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(page.getByText("The bin is empty")).toBeVisible();
 });
 
 test("beside the list only what is selected", async ({ browser, isMobile }) => {

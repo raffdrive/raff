@@ -1,12 +1,16 @@
 <script lang="ts">
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import { goto } from "$app/navigation";
-  import { createRecent } from "#lib/api/index.ts";
+  import { createRecent, type Found } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
+  import { menu, whereOf } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import { mine } from "./actions.ts";
+  import { entriesFor, type Place } from "./entries.ts";
   import Picture from "./Picture.svelte";
+
+  let { place }: { place: Place } = $props();
 
   const recent = createRecent();
   const some = $derived(recent.data?.slice(0, 4));
@@ -18,10 +22,25 @@
     if (some) localStorage.setItem(MEMORY, String(some.length > 0));
   });
 
-  function open(event: MouseEvent, id: string) {
+  // These files are in many folders, and not in the one that is open below.
+  const here: Place = $derived({
+    ...place,
+    at: undefined,
+    level: undefined,
+    hrefOf: ({ id }) => `/recent?open=${id}`,
+    homeOf: ({ folder }) => folder?.name || m.my_files(),
+    open: (item) => void goto(here.hrefOf(item), { state: { isOnTop: true } }),
+    ask: (what, items) => place.ask(what, items, here),
+  });
+
+  function onclick(event: MouseEvent, item: Found) {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
-    void goto(`/recent?open=${id}`, { state: { isOnTop: true } });
+    here.open(item);
+  }
+  function oncontextmenu(event: MouseEvent, item: Found) {
+    event.preventDefault();
+    menu.now = { at: whereOf(event), title: item.name, entries: entriesFor([item], here) };
   }
 </script>
 
@@ -53,9 +72,10 @@
             {#each some as item (item.id)}
               <li>
                 <a
-                  href="/recent?open={item.id}"
+                  href={here.hrefOf(item)}
                   data-sveltekit-preload-data="off"
-                  onclick={(event) => open(event, item.id)}
+                  onclick={(event) => onclick(event, item)}
+                  oncontextmenu={(event) => oncontextmenu(event, item)}
                   class="flex h-17 items-center gap-3 rounded-panel bg-panel px-3 outline-offset-[-3px] hover:bg-soft"
                 >
                   <span class="w-9 shrink-0">
@@ -64,7 +84,7 @@
                   <span class="min-w-0">
                     <bdi class="block truncate font-medium">{item.name}</bdi>
                     <bdi class="block truncate text-small text-mute">
-                      {item.folder?.name || m.my_files()}
+                      {here.homeOf(item)}
                     </bdi>
                   </span>
                 </a>

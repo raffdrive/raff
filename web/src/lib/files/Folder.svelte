@@ -27,7 +27,7 @@
     /** In the bar at the top of the phone, instead of the one for searching. */
     button?: Snippet;
     /** Between the title and the list. */
-    below?: Snippet;
+    below?: Snippet<[Place]>;
   } = $props();
 
   const folder = createQuery(() => folderOf(id));
@@ -86,7 +86,7 @@
       {/if}
       <span class="max-tablet:hidden"><ViewSwitch /></span>
     </Title>
-    {@render below?.()}
+    {@render below?.(place)}
   {/snippet}
   {#snippet empty()}
     {#if known && may(known.level, "edit")}

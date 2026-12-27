@@ -40,7 +40,8 @@ export interface Place {
   /** The name of the folder it is in, in a list where that is not the open one. */
   homeOf: (item: Line) => string | undefined;
   open: (item: Line) => void;
-  ask: (question: Question, items: Line[]) => void;
+  /** With the place of these items, if it is another one than that of the list. */
+  ask: (question: Question, items: Line[], place?: Place) => void;
 }
 
 /** Neither a person nor a group may open it, but whoever has the public link. */

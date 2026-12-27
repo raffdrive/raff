@@ -1,5 +1,6 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
+  import type { Place } from "#lib/files/entries.ts";
   import Folder from "#lib/files/Folder.svelte";
   import QuickAccess from "#lib/files/QuickAccess.svelte";
   import { m } from "#lib/paraglide/messages.js";
@@ -18,7 +19,7 @@
       <Badge name={data.me.name} />
     </a>
   {/snippet}
-  {#snippet below()}
+  {#snippet below(place: Place)}
     <a
       href="/search"
       class="-mx-4 -mt-6 mb-4 block bg-bar px-4 pt-0.5 pb-4 outline-offset-[-3px] outline-bar-ink tablet:hidden"
@@ -28,6 +29,6 @@
         {m.search()}
       </span>
     </a>
-    <QuickAccess />
+    <QuickAccess {place} />
   {/snippet}
 </Folder>

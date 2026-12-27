@@ -25,3 +25,7 @@ class Open {
   now = $state.raw<Menu>();
 }
 export const menu = new Open();
+
+/** For a right click: where the mouse is. From the keyboard or a finger that stays: at the thing itself. */
+export const whereOf = ({ button, clientX: x, clientY: y, currentTarget }: MouseEvent) =>
+  button === 2 ? { x, y } : (currentTarget as Element);
