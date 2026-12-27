@@ -2,9 +2,10 @@
 //! file it was given, some memory and some seconds.
 
 use std::fs;
+use std::path::Path;
 
 use landlock::{
-    ABI, Access, AccessFs, AccessNet, Ruleset, RulesetAttr, RulesetCreatedAttr, Scope,
+    ABI, Access, AccessFs, AccessNet, BitFlags, Ruleset, RulesetAttr, RulesetCreatedAttr, Scope,
     path_beneath_rules,
 };
 use rustix::process::{Resource, Rlimit, setpriority_process, setrlimit};
@@ -15,34 +16,53 @@ const MEGABYTE: u64 = 1024 * 1024;
 /// Of work, not of waiting.
 const MOST_SECONDS: u64 = 20;
 
-/// From now on this process, and every one it starts, has nothing but what is open already.
+/// For reading one file: from now on this process, and every one it starts, has nothing but what is
+/// open already.
 pub fn only_what_is_open(megabytes: u64) -> Result<()> {
-    // If the machine has no memory left, this one goes first and not the server. A few old systems
-    // do not have it.
-    let _ = fs::write("/proc/self/oom_score_adj", "1000");
-    setpriority_process(None, 19)?; // whoever opens a folder goes first
-    let limits = [
+    set(&[
         (Resource::Data, megabytes * MEGABYTE),
         (Resource::Cpu, MOST_SECONDS),
         (Resource::Fsize, 0),
-        (Resource::Core, 0),
-    ];
-    for (resource, most) in limits {
-        setrlimit(resource, Rlimit { current: Some(most), maximum: Some(most) })?;
-    }
-    // No files, no network, no signals to others, as far as this Linux knows how to forbid it.
+    ])?;
     // Programs that came with the system may run, with their libraries: ffmpeg is one.
-    let abi = ABI::V6;
-    let programs = ["/usr", "/lib", "/lib64", "/etc/ld.so.cache"];
-    let programs = path_beneath_rules(programs, AccessFs::from_read(abi));
+    let programs = ["/usr", "/lib", "/lib64", "/etc/ld.so.cache"].map(Path::new);
+    lock(&programs, AccessFs::from_read(ABI::V6))
+}
+
+/// For searching, which goes on for months.
+pub fn only_this_folder(folder: &Path, megabytes: u64) -> Result<()> {
+    set(&[(Resource::Data, megabytes * MEGABYTE)])?;
+    lock(&[folder], AccessFs::from_all(ABI::V6) & !AccessFs::Execute)
+}
+
+fn set(limits: &[(Resource, u64)]) -> Result<()> {
+    // If the machine has no memory left, this one goes first and not the server. A few old systems
+    // do not have it.
+    let _ = fs::write("/proc/self/oom_score_adj", "1000");
+    for (resource, most) in limits.iter().chain(&[(Resource::Core, 0)]) {
+        // One second later it is killed by force. Until then, whoever started it is told why.
+        let last = most + u64::from(matches!(resource, Resource::Cpu));
+        setrlimit(*resource, Rlimit { current: Some(*most), maximum: Some(last) })?;
+    }
+    Ok(())
+}
+
+/// No other files, no connections (only UDP is left), no signals to others, as far as this Linux
+/// knows how to forbid it.
+fn lock(folders: &[&Path], may: BitFlags<AccessFs>) -> Result<()> {
     Ruleset::default()
-        .handle_access(AccessFs::from_all(abi))?
-        .handle_access(AccessNet::from_all(abi))?
-        .scope(Scope::from_all(abi))?
+        .handle_access(AccessFs::from_all(ABI::V6))?
+        .handle_access(AccessNet::from_all(ABI::V6))?
+        .scope(Scope::from_all(ABI::V6))?
         .create()?
-        .add_rules(programs)?
+        .add_rules(path_beneath_rules(folders, may))?
         .restrict_self()?;
     Ok(())
+}
+
+/// Whoever opens a folder goes first.
+pub fn not_in_a_hurry() -> Result<()> {
+    Ok(setpriority_process(None, 19)?)
 }
 
 #[cfg(test)]

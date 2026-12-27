@@ -1,0 +1,259 @@
+//! Keeps the words of a few files and looks for them, as the server does: with two programs.
+#![allow(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test may fail")]
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::Path;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::thread::sleep;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use tempfile::TempDir;
+
+struct Helper {
+    program: Child,
+    to: Option<ChildStdin>,
+    from: BufReader<ChildStdout>,
+}
+
+impl Helper {
+    fn start(job: &str, folder: &Path) -> Self {
+        let mut program = Command::new(env!("CARGO_BIN_EXE_raff-helper"))
+            .arg(job)
+            .arg(folder)
+            .env_clear()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let to = program.stdin.take();
+        let from = BufReader::new(program.stdout.take().unwrap());
+        Self { program, to, from }
+    }
+
+    fn ask(&mut self, question: &Value) -> Value {
+        writeln!(self.to.as_ref().unwrap(), "{question}").unwrap();
+        let mut answer = String::new();
+        self.from.read_line(&mut answer).unwrap();
+        serde_json::from_str(&answer).unwrap()
+    }
+
+    fn add(&mut self, key: &str, drive: &str, text: &str) {
+        self.ask(&json!({ "add": { "key": key, "drive": drive, "text": text } }));
+    }
+
+    fn find(&mut self, words: &str) -> Value {
+        self.find_in(words, &["mine"])
+    }
+
+    fn find_in(&mut self, words: &str, drives: &[&str]) -> Value {
+        let find = json!({ "words": words, "drives": drives, "skip": 0, "most": 10 });
+        self.ask(&json!({ "find": find }))["found"].take()
+    }
+
+    fn show(&mut self, words: &str, key: &str) -> Value {
+        self.ask(&json!({ "show": { "words": words, "keys": [key] } }))["shown"][0].take()
+    }
+
+    /// Ends it like the server does when it stops.
+    fn end(mut self) {
+        self.to = None;
+        assert!(self.program.wait().unwrap().success());
+    }
+}
+
+fn some_files() -> (TempDir, Helper, Helper) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut index = Helper::start("index", folder.path());
+    index.add("lease", "mine", "The lease of the garden house ends in March. Rent is due monthly.");
+    index.add(
+        "notes",
+        "mine",
+        "Monthly notes. In March the house needs paint, in April the garden.",
+    );
+    index.add("ajar", "mine", "عقد الإيجار للبيت في شهر آذار");
+    index.add("daigaku", "mine", "私は東京大学で勉強しています");
+    index.add("secret", "theirs", "Their lease is much cheaper.");
+    index.ask(&json!("save"));
+    let find = Helper::start("find", folder.path());
+    (folder, index, find)
+}
+
+#[test]
+fn finds_all_words_in_my_drives() {
+    let (_folder, _index, mut find) = some_files();
+    assert_eq!(find.find("lease"), json!(["lease"]));
+    assert_eq!(find.find_in("lease", &["mine", "theirs"]).as_array().unwrap().len(), 2);
+    assert_eq!(find.find_in("lease", &[]), json!([]));
+    for both in ["march garden", "GARD"] {
+        let mut found: Vec<_> =
+            find.find(both).as_array().unwrap().iter().map(Value::to_string).collect();
+        found.sort();
+        assert_eq!(found, [r#""lease""#, r#""notes""#], "{both}");
+    }
+    assert_eq!(find.find("ارض ايجار"), json!([]));
+    assert_eq!(find.find("إيجار"), json!(["ajar"]));
+    assert_eq!(find.find("東京"), json!(["daigaku"]));
+    assert_eq!(find.find("京東"), json!([])); // the other way round is another word
+    assert_eq!(find.find(" ?! "), json!([]));
+}
+
+#[test]
+fn words_in_quotes_stand_side_by_side() {
+    let (_folder, _index, mut find) = some_files();
+    assert_eq!(find.find("\"garden house\""), json!(["lease"]));
+    assert_eq!(find.find("\"garden hou\""), json!([]));
+    assert_eq!(find.find("garden-hou"), json!(["lease"]));
+}
+
+#[test]
+fn one_typo_is_forgiven() {
+    let (_folder, _index, mut find) = some_files();
+    let mut typos = |words| {
+        let find_it =
+            json!({ "words": words, "drives": ["mine"], "skip": 0, "most": 9, "typos": true });
+        find.ask(&json!({ "find": find_it }))["found"].take()
+    };
+    assert_eq!(typos("gardne paint"), json!(["notes"]));
+    assert_eq!(typos("lxa"), json!([])); // too short to guess
+
+    assert_eq!(find.find("gardne"), json!([])); // only if somebody asks for it
+}
+
+/// A log or a table can be very long, and many of them have the same words.
+#[test]
+fn many_long_texts_fit_into_its_memory() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut index = Helper::start("index", folder.path());
+    let long = format!("boat{}", " ".repeat(2 * 1024 * 1024 - 4));
+    (0..110).for_each(|n| index.add(&n.to_string(), "mine", &long));
+    index.ask(&json!("save"));
+    let mut find = Helper::start("find", folder.path());
+    let all = json!({ "words": "boat", "drives": ["mine"], "skip": 0, "most": 200 });
+    let found = find.ask(&json!({ "find": all }))["found"].take();
+    assert_eq!(found.as_array().unwrap().len(), 110);
+    let shown = find.ask(&json!({ "show": { "words": "boat", "keys": found } }));
+    assert_eq!(shown["shown"].as_array().unwrap().len(), 110);
+}
+
+/// Nobody makes all others wait with a whole book as a question.
+#[test]
+fn only_the_first_words_count() {
+    let (_folder, _index, mut find) = some_files();
+    let long = format!("{}cheese", "garden ".repeat(20));
+    assert_eq!(find.find("garden cheese"), json!([]));
+    assert_eq!(find.find(&long).as_array().unwrap().len(), 2);
+    assert_eq!(find.find(&format!("\"{long}\"")), json!([]));
+}
+
+#[test]
+fn shows_what_is_written_around_the_words() {
+    let (_folder, mut index, mut find) = some_files();
+    let shown = find.show("house gard", "lease");
+    assert_eq!(
+        shown,
+        json!([
+            "The lease of the ",
+            "garden",
+            " ",
+            "house",
+            " ends in March. Rent is due monthly."
+        ])
+    );
+    assert_eq!(find.show("lease", "nothing"), json!([]));
+
+    let long = format!("{} Zebra, at last. {}", "word ".repeat(500), "more ".repeat(500));
+    index.add("long", "mine", &long);
+    index.ask(&json!("save"));
+    let shown = find.show("zebra", "long");
+    let all = shown.as_array().unwrap();
+    assert_eq!((all.len(), &all[1]), (3, &json!("Zebra")));
+    assert!(all[0].as_str().unwrap().starts_with("…word"), "{shown}");
+    assert!(all[2].as_str().unwrap().ends_with("more…"), "{shown}");
+    let letters: usize = all.iter().map(|piece| piece.as_str().unwrap().chars().count()).sum();
+    assert!((100..170).contains(&letters), "{letters}");
+}
+
+#[test]
+fn a_file_is_replaced_and_removed() {
+    let (_folder, mut index, mut find) = some_files();
+    index.add("notes", "mine", "Nothing about paint any more, only cheese.");
+    assert_eq!(find.find("april"), json!(["notes"])); // not saved yet
+    index.ask(&json!({ "remove": { "keys": ["lease", "never there"] } }));
+    index.ask(&json!("save"));
+    assert_eq!(find.find("april"), json!([]));
+    assert_eq!(find.find("cheese"), json!(["notes"]));
+    assert_eq!(find.find("garden"), json!([]));
+}
+
+#[test]
+fn a_new_one_waits_until_the_one_before_is_done() {
+    let (folder, mut before, mut find) = some_files();
+    let name = before.ask(&json!("name"));
+    let mut index = Helper::start("index", folder.path());
+    writeln!(index.to.as_ref().unwrap(), "\"name\"").unwrap();
+    before.add("late", "mine", "The last one.");
+    before.end();
+    assert_eq!(index.ask(&json!("name")), name);
+    index.add("later", "mine", "One more.");
+    index.ask(&json!("save"));
+    assert_eq!(find.find("last"), json!(["late"]));
+}
+
+/// What looks damaged can be a folder in which the one before still writes.
+#[test]
+fn nobody_deletes_anything_before_the_one_before_is_done() {
+    let (folder, before, _find) = some_files();
+    let meta = folder.path().join("meta.json");
+    std::fs::rename(&meta, folder.path().join("away")).unwrap();
+    let files = || std::fs::read_dir(folder.path()).unwrap().count();
+    let there = files();
+    let mut index = Helper::start("index", folder.path());
+    sleep(Duration::from_millis(300));
+    assert!(files() >= there && !meta.exists());
+    before.end();
+    index.ask(&json!("name"));
+    assert!(meta.exists());
+}
+
+/// Whoever asks in the first moment is not told that something is broken.
+#[test]
+fn before_the_first_file_there_is_nothing() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut find = Helper::start("find", folder.path());
+    assert_eq!((find.find("house"), find.show("house", "a")), (json!([]), json!([])));
+    let mut index = Helper::start("index", folder.path());
+    index.add("a", "mine", "A house.");
+    index.ask(&json!("save"));
+    assert_eq!(find.find("house"), json!(["a"]));
+}
+
+/// The name says whether it is still the same index.
+#[test]
+fn a_damaged_index_becomes_a_new_and_empty_one() {
+    let (folder, mut index, find) = some_files();
+    let name = index.ask(&json!("name"));
+    index.end();
+    find.end();
+    let mut index = Helper::start("index", folder.path());
+    assert_eq!(index.ask(&json!("name")), name);
+    index.program.kill().unwrap();
+    index.program.wait().unwrap();
+
+    // Sometimes a disk loses one file, sometimes it has only half of it.
+    let files = std::fs::read_dir(folder.path()).unwrap().map(|file| file.unwrap().path());
+    let words = files.filter(|path| path.extension().is_some_and(|ending| ending == "term"));
+    words.for_each(|path| std::fs::remove_file(path).unwrap());
+    let mut index = Helper::start("index", folder.path());
+    let second = index.ask(&json!("name"));
+    assert_ne!(second, name);
+    index.end();
+    std::fs::write(folder.path().join("meta.json"), "{ half of").unwrap();
+    let mut index = Helper::start("index", folder.path());
+    assert_ne!(index.ask(&json!("name")), second);
+    let mut find = Helper::start("find", folder.path());
+    assert_eq!(find.find("house"), json!([]));
+    index.add("again", "mine", "The house is back.");
+    index.ask(&json!("save"));
+    assert_eq!(find.find("house"), json!(["again"]));
+}

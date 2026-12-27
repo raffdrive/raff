@@ -26,13 +26,14 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `moxcms` | The colours of phones on every screen | Already inside `image` |
 | `webp` | Writes them small | Google's own code; the ones written in Rust only write big files |
 | `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
+| `tantivy` | Finds words in all files | Years of work, as fast as the big ones, and it is a library, not one more server to run |
 | `quick-xml` | Reads the XML of LibreOffice and books | Already inside |
 | `chardetng` | In which alphabet an old text file is written | Firefox asks it too |
 | `encoding_rs` | Reads that alphabet | Part of Firefox, already inside |
 | `landlock` | The helper that opens files cannot reach anything else | The only way to ask Linux for it without unsafe code |
 | `tar` | The headers inside a tar file | Every tar program must be able to read them |
 | `rustix` | How much room is left on the disk, and how much memory the helper may take | Rust itself cannot say it, and asking the system needs unsafe code |
-| `icu_normalizer` | One way to write "é" in a file name | The rules of Unicode, from its own makers; already inside |
+| `icu_normalizer` | One way to write "é" in a file name, and none at all when searching | The rules of Unicode, from its own makers; already inside |
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
 | `mime_guess` | Tells the browser that a file is a picture or a video, by its ending | A long list; already inside |
 | `crc32fast` | The checksums in a zip | Uses what the processor has for it; already inside |
