@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -37,10 +38,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,7 +93,9 @@ import app.raffdrive.ui.asWritten
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.under
 import java.io.IOException
+import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -131,7 +136,8 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     SystemBars(frame.hasBars)
 
-    val here = files.getOrNull(pager.settledPage) ?: return
+    val open = openOf(pager)
+    val here = files.getOrNull(open.coerceAtMost(files.lastIndex)) ?: return
     LaunchedEffect(here.id) {
         frame.note = null
         frame.canSwipe = true
@@ -163,7 +169,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
             val file = files.getOrNull(page) ?: return@HorizontalPager
             val item by remember(file.id) { raff.files.item(file.id) }.collectAsStateWithLifecycle(file)
             Box(Modifier.fillMaxSize()) {
-                Page(item ?: file, frame, page == pager.settledPage, page == viewing.first, room)
+                Page(item ?: file, frame, file.id == here.id, page == viewing.first, room)
             }
         }
         Bar(frame.hasBars, Modifier.align(Alignment.TopCenter).under(frame.editing != null)) {
@@ -179,14 +185,29 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
                 // It could only be saved beside the old one, so that is the next one now.
                 scope.launch {
                     val new = raff.files.item(became).first() ?: return@launch
-                    files.add(pager.settledPage + 1, new)
-                    pager.scrollToPage(pager.settledPage + 1)
+                    val place = files.indexOfFirst { it.id == picture.id } + 1
+                    files.add(place, new)
+                    pager.scrollToPage(place)
                 }
             }
         }
         val below = if (frame.editing != null) PaddingValues(bottom = 72.dp) else room
         NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(below))
     }
+}
+
+/**
+ * The page that nearly fills the screen. The pager has a "settled" page of its own, but that one already changes when
+ * a finger lets go halfway, and then it may still slide back: the wrong name was there, and the wrong file was loading.
+ */
+@Composable
+private fun openOf(pager: PagerState): Int {
+    var open by remember(pager) { mutableIntStateOf(pager.currentPage) }
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage.takeIf { abs(pager.currentPageOffsetFraction) < 0.1f } }
+            .filterNotNull().collect { open = it }
+    }
+    return open
 }
 
 /** White on dark as long as this is open, and gone together with our own bars. */

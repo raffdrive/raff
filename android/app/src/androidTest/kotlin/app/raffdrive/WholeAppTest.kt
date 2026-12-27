@@ -191,7 +191,9 @@ class WholeAppTest {
         see(By.text("2 moved to Old"))
         press("Undo")
         press("three.txt")
+        see(By.text("Keep on this phone"))
         press(By.desc("Back"))
+        gone("Keep on this phone")
 
         more("three.txt")
         press("Move to bin")
