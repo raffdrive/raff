@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 
 /** A photo or film that was taken care of already, so it never goes twice, even if somebody moves it on the server. */
 @Entity(tableName = "photos")
-data class Photo(@PrimaryKey val uri: String, val changedAt: Long)
+data class Photo(@PrimaryKey val uri: String, val changedAt: Long, val bytes: Long)
 
 @Dao
 interface Photos {

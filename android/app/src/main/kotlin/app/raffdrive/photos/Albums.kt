@@ -49,7 +49,8 @@ class Gallery(private val context: Context) {
             Images.ImageColumns.DATE_TAKEN,
             Images.ImageColumns.BUCKET_ID,
             Images.ImageColumns.BUCKET_DISPLAY_NAME,
-            MediaColumns.DATA
+            MediaColumns.DATA,
+            MediaColumns.DATE_ADDED
         )
         val all = ArrayList<Found>()
         context.contentResolver.query(from, asked, null, null, null)?.use { row ->
@@ -61,7 +62,8 @@ class Gallery(private val context: Context) {
                     uri = ContentUris.withAppendedId(from, row.getLong(0)),
                     name = row.getString(1) ?: continue,
                     bytes = bytes,
-                    changedAt = row.getLong(3) * 1000,
+                    // Some apps on old phones do not say the first one.
+                    changedAt = (row.getLong(3).takeIf { it > 0 } ?: row.getLong(8)) * 1000,
                     takenAt = row.getLong(4).takeIf { it > 0 },
                     album = album
                 )

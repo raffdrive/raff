@@ -103,13 +103,17 @@ class AutoUpload(
         val account = account() ?: return
         if (!choice.isOn || !maySee()) return
         val albums = choice.albums ?: gallery.albums().filter(Album::isCamera).map(Album::id).toSet()
-        val done = known.all().associate { it.uri to it.changedAt }
-        val new = gallery.shots().filter { it.album in albums && done["${it.uri}"] != it.changedAt }
+        val done = known.all().associateBy { it.uri }
+        // With another date alone it is still the same: phones correct dates, and other apps move photos.
+        val new = gallery.shots().filter {
+            val before = done["${it.uri}"]
+            it.album in albums && (before == null || (before.changedAt != it.changedAt && before.bytes != it.bytes))
+        }
         for (some in new.chunked(200)) {
             // Both or none of them: then none is forgotten and none goes twice, whatever happens now.
             store.withWriteTransaction {
                 store.waiting().add(some.map { toUpload(it, account.folder) })
-                known.add(some.map { Photo("${it.uri}", it.changedAt) })
+                known.add(some.map { Photo("${it.uri}", it.changedAt, it.bytes) })
             }
         }
         uploads.tryAgain()

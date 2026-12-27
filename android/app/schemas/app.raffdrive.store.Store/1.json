@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "5870ebe84227fa14898a9503e0030604",
+    "identityHash": "f03eb97a9170dadfc8cbcaa76e631713",
     "entities": [
       {
         "tableName": "settings",
@@ -354,7 +354,7 @@
       },
       {
         "tableName": "photos",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uri` TEXT NOT NULL, `changedAt` INTEGER NOT NULL, PRIMARY KEY(`uri`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`uri` TEXT NOT NULL, `changedAt` INTEGER NOT NULL, `bytes` INTEGER NOT NULL, PRIMARY KEY(`uri`))",
         "fields": [
           {
             "fieldPath": "uri",
@@ -365,6 +365,12 @@
           {
             "fieldPath": "changedAt",
             "columnName": "changedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bytes",
+            "columnName": "bytes",
             "affinity": "INTEGER",
             "notNull": true
           }
@@ -477,7 +483,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5870ebe84227fa14898a9503e0030604')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'f03eb97a9170dadfc8cbcaa76e631713')"
     ]
   }
 }

@@ -23,6 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -126,6 +127,36 @@ class AutoUploadTest {
         photos.change { it.copy(isOn = true) }
         untilDone()
         assertEquals(emptyList<String>(), saved())
+    }
+
+    @Test fun anotherDateAloneIsNoOtherPhoto() = runBlocking {
+        take("raff-test-1.jpg")
+        photos.change { it.copy(isOn = true) }
+        untilDone()
+        val first = saved()
+        delay(1100)
+        write(taken[0], 100)
+        photos.look()
+        untilDone()
+        assertEquals(first, saved())
+
+        // Somebody changed what is in it.
+        delay(1100)
+        write(taken[0], 150)
+        photos.look()
+        untilDone()
+        assertEquals(first + first, saved())
+    }
+
+    private fun write(uri: Uri, bytes: Int) {
+        context.contentResolver.openOutputStream(uri, "wt")!!.use { it.write(ByteArray(bytes)) }
+        if (Build.VERSION.SDK_INT >= 29) return
+        // There, the phone only looks at it again when somebody says so.
+        val about = ContentValues().apply {
+            put(MediaColumns.SIZE, bytes)
+            put(MediaColumns.DATE_MODIFIED, System.currentTimeMillis() / 1000)
+        }
+        context.contentResolver.update(uri, about, null, null)
     }
 
     @Test fun onlyTheChosenAlbums() = runBlocking {
