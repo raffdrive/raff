@@ -14,6 +14,7 @@
   import { getRecentQueryKey, opened } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
   import { menu } from "#lib/menu.svelte.ts";
+  import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Notice from "#lib/ui/Notice.svelte";
@@ -76,6 +77,8 @@
   $effect(() => {
     if (index >= 0) before = index;
     else if (shown) {
+      if (editing) tell({ text: m.file_gone() });
+      editing = undefined;
       const next = files[before] ?? files[before - 1];
       if (next) void goto(hrefOf(next), { replace: true, reset: false, state: page.state });
       else close();
@@ -102,7 +105,9 @@
   /** Which page of it somebody reads. */
   let reads = $state.raw<{ id: string; number: number; count: number }>();
   let isSearching = $state(false);
-  let isEditing = $state(false);
+  /** The picture that somebody changes right now. */
+  let editing = $state<string>();
+  const isEditing = $derived(editing === id);
   const mayEdit = $derived(
     !!item &&
       !isBlocked &&
@@ -111,10 +116,10 @@
       may(item.level ?? place.level, "edit"),
   );
   $effect(() => {
-    if (mayEdit) void import("./EditPhoto.svelte");
+    if (mayEdit) import("./EditPhoto.svelte").catch(() => undefined);
   });
   function endEdit(became?: string) {
-    isEditing = false;
+    editing = problem = undefined; // maybe it arrived meanwhile
     const next = became !== id && files.find((file) => file.id === became);
     if (next) void goto(hrefOf(next), { replace: true, reset: false, state: page.state });
     dialog.focus();
@@ -134,6 +139,14 @@
     const text = answer ? (reason?.message ?? m.problem_server()) : m.problem_no_answer();
     problem = { id: failed, text };
   }
+
+  /** A part of Raff itself may not arrive either. */
+  const bring = <T>(part: Promise<T>) =>
+    part.catch(() => {
+      editing = undefined;
+      void fail(m.problem_no_answer(), true);
+      return new Promise<never>(() => undefined);
+    });
 
   function tryAgain() {
     problem = undefined;
@@ -233,7 +246,7 @@
   class="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col bg-panel text-ink transition-opacity starting:opacity-0"
 >
   {#if isEditing && item}
-    {#await import("./EditPhoto.svelte") then { default: EditPhoto }}
+    {#await bring(import("./EditPhoto.svelte")) then { default: EditPhoto }}
       <EditPhoto {item} source={place.source} onclose={endEdit} />
     {/await}
   {/if}
@@ -269,7 +282,7 @@
         {@render tool(Search, m.pdf_search(), () => (isSearching = !isSearching))}
       {/if}
       {#if mayEdit}
-        {@render tool(CropIcon, m.edit_picture(), () => (isEditing = true))}
+        {@render tool(CropIcon, m.edit_picture(), () => (editing = id))}
       {/if}
       {@render tool(Download, m.download(), () => download([item], place.source))}
       <IconButton
@@ -322,7 +335,7 @@
           {/if}
         </div>
       {:else if kind === "video" || kind === "sound"}
-        {#await import("./Player.svelte")}
+        {#await bring(import("./Player.svelte"))}
           <div class={["absolute inset-0", kind === "video" && "bg-night"]}></div>
         {:then { default: Player }}
           <Player
@@ -335,7 +348,7 @@
           />
         {/await}
       {:else if kind === "pdf"}
-        {#await import("./Pdf.svelte") then { default: Pdf }}
+        {#await bring(import("./Pdf.svelte")) then { default: Pdf }}
           <Pdf
             {src}
             first={smallOf(item, place.source)}

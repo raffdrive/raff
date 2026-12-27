@@ -44,6 +44,14 @@ const look = (page: Page, name: string) =>
       return [width, height, at(5), at(height - 5)];
     });
 
+/** How wide it is on the screen, if its height is 10. */
+const shape = (page: Page, name: string) =>
+  page
+    .getByRole("dialog")
+    .getByRole("img", { name, exact: true })
+    .first()
+    .evaluate((image) => Math.round((image.clientWidth / image.clientHeight) * 10));
+
 test("the part that stays goes with the picture", () => {
   const crop = { left: 0.1, top: 0.2, right: 0.5, bottom: 0.9 };
   const round = (one: typeof crop) =>
@@ -76,6 +84,7 @@ test("a picture is turned, cut and made smaller, and comes back", async ({ brows
   await line(page, "flag.png").getByRole("link").click();
   const dialog = page.getByRole("dialog");
   expect((await look(page, "flag.png")).slice(0, 2)).toEqual([400, 200]);
+  expect(await shape(page, "flag.png")).toBe(20);
 
   const edit = dialog.getByRole("button", { name: "Edit picture" });
   await edit.click();
@@ -109,9 +118,74 @@ test("a picture is turned, cut and made smaller, and comes back", async ({ brows
   await expect(edit).toBeVisible();
   await expect(save).toHaveCount(0);
   await expect.poll(() => look(page, "flag.png")).toEqual([100, 60, "blue", "blue"]);
+  expect(await shape(page, "flag.png"), "shown in its new shape").toBe(17);
 
   await dialog.getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => (await look(page, "flag.png"))[0]).toBe(400);
+  expect(await shape(page, "flag.png")).toBe(20);
+});
+
+test("whoever leaves while it is saved goes on with something else", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  // Everything that gives up after a while does so a hundred times earlier.
+  await page.addInitScript(() => {
+    const after = AbortSignal.timeout.bind(AbortSignal);
+    AbortSignal.timeout = (milliseconds) => after(milliseconds / 100);
+  });
+  await putFiles(page, { "a.png": picture(), "b.png": picture() });
+  await page.reload();
+  const dialog = page.getByRole("dialog");
+  const editor = dialog.getByRole("group", { name: "Edit picture" });
+  const press = (name: string) => dialog.getByRole("button", { name, exact: true }).click();
+  const { promise, resolve: goOn } = Promise.withResolvers<void>();
+  await page.route(/\/edit$/, (route) => promise.then(() => route.continue()));
+  await line(page, "a.png").getByRole("link").click();
+  await press("Edit picture");
+  await expect(editor, "the keyboard is in it").toBeFocused();
+  await press("Rotate right");
+  await press("Save");
+  const off = dialog.locator("[inert]").getByRole("button", { name: "Rotate right" });
+  await expect(off, "nothing can change any more").toBeVisible();
+  await page.waitForTimeout(500); // a hundred times as long, and it would be over
+  await expect(editor).toBeVisible();
+  await editor.getByRole("button", { name: "Close" }).click();
+  await expect(dialog.getByText("still being saved")).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await press("Edit picture");
+  goOn();
+  await expect(dialog.getByRole("button", { name: "Undo" })).toBeVisible();
+  await expect(dialog).toHaveAccessibleName("b.png");
+  await expect(editor, "nobody is called back").toBeVisible();
+
+  // Somebody else deletes it. Then nobody changes the next one by mistake.
+  const open = new URL(page.url()).searchParams.get("open");
+  await page.request.delete(`/api/items/${open}`);
+  await expect(dialog).toHaveAccessibleName("a.png");
+  await expect(editor).toHaveCount(0);
+  await expect(dialog.getByText("not here any more")).toBeVisible();
+});
+
+test("a picture that does not arrive can be asked for again", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "flag.png": picture() });
+  await page.reload();
+  const { promise, resolve: fail } = Promise.withResolvers<void>();
+  await page.route(/\/content/, (route) => promise.then(() => route.abort()));
+  await line(page, "flag.png").getByRole("link").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Edit picture" }).click();
+  const editor = dialog.getByRole("group", { name: "Edit picture" });
+  await expect(editor.getByRole("status", { name: "Loading" })).toBeAttached();
+  const { y } = (await editor.getByLabel("Width").boundingBox())!;
+  fail();
+  await expect(editor.getByRole("alert")).toHaveText(/did not arrive/);
+  await page.unroute(/\/content/);
+  await editor.getByRole("button", { name: "Try again" }).click();
+  await expect(editor.getByLabel("Width")).toHaveValue("400");
+  expect((await editor.getByLabel("Width").boundingBox())!.y, "nothing moved").toBe(y);
+  await editor.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog.getByText("Can't reach Raff")).toHaveCount(0);
+  await expect.poll(() => shape(page, "flag.png")).toBe(20);
 });
 
 test("flipped and turned as it was shown, and Escape changes nothing", async ({ browser }) => {
@@ -134,6 +208,11 @@ test("flipped and turned as it was shown, and Escape changes nothing", async ({ 
   await press("Rotate right");
   await page.keyboard.press("ArrowRight");
   await expect(dialog, "the arrows do not leave").toHaveAccessibleName("flag.png");
+  const message = "Many pictures are changed right now.";
+  const once = { times: 1 };
+  await page.route(/\/edit$/, (it) => it.fulfill({ status: 503, json: { message } }), once);
+  await press("Save");
+  await expect(dialog.getByRole("alert")).toHaveText(message);
   await press("Save");
   await expect.poll(() => look(page, "flag.png")).toEqual([200, 400, "blue", "red"]);
 });
@@ -155,8 +234,13 @@ test("what no browser can show gets a new picture beside it", async ({ browser }
     await expect(edit).toHaveCount(0);
     await page.keyboard.press("Escape");
   }
+  const itself = `${await line(page, "phone.heic").getAttribute("data-id")}/content`;
+  const asked: string[] = [];
+  page.on("request", (it) => it.url().includes(itself) && asked.push(it.url()));
   await line(page, "phone.heic").getByRole("link").click();
   await edit.click();
+  await expect(dialog.getByRole("button", { name: "Top left corner" })).toBeVisible();
+  expect(asked, "no browser can do anything with the file itself").toEqual([]);
   await dialog.getByRole("button", { name: "Rotate left" }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog).toHaveAccessibleName("phone.jpg");

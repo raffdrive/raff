@@ -3,11 +3,13 @@
   import RotateLeft from "@lucide/svelte/icons/rotate-ccw";
   import RotateRight from "@lucide/svelte/icons/rotate-cw";
   import X from "@lucide/svelte/icons/x";
+  import { onDestroy } from "svelte";
   import { createEditPicture, restoreVersion } from "#lib/api/index.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
+  import Skeleton from "#lib/ui/Skeleton.svelte";
   import type { Line, Source } from "./actions.ts";
   import { ALL, type Handle, mirrored, pull, turned } from "./crop.ts";
   import { isDrawn } from "./kinds.ts";
@@ -27,7 +29,7 @@
 
   // Once it is saved, the list has the new one. Until this closes, it still shows the changes.
   // svelte-ignore state_referenced_locally
-  const [item, src, original] = [
+  const [item, large, original] = [
     now,
     largeOf(now, source),
     isDrawn(now) ? source.file(now.id, now.version) : undefined,
@@ -43,15 +45,21 @@
   /** How big the picture is that somebody sees here, and how big it really is. */
   let seen = $state.raw({ width: 4, height: 3 });
   let isThere = $state(false);
+  /** The large picture may be missing. Then the file itself has to do, if a browser can draw it. */
+  let src = $state(large);
+  let isBroken = $state(false);
   let full = $state.raw<typeof seen>();
   const sizeOf = ({ naturalWidth, naturalHeight }: HTMLImageElement) => ({
     width: naturalWidth || 1,
     height: naturalHeight || 1,
   });
-  if (original) {
+  function begin() {
+    [src, isBroken] = [large, false];
+    if (!original) return;
     const file = Object.assign(new Image(), { src: original });
     file.addEventListener("load", () => (full = sizeOf(file)));
   }
+  begin();
   const ratio = $derived(isSideways ? seen.height / seen.width : seen.width / seen.height);
   /** What is left of it, in real pixels. */
   const part = $derived.by(() => {
@@ -70,7 +78,6 @@
     [isMirrored, turns, crop] = [!isMirrored, (4 - turns) % 4, mirrored(crop)];
   }
 
-  let paper: HTMLElement;
   let held: { handle: Handle; from: typeof crop; x: number; y: number } | undefined;
   function onpointerdown(event: PointerEvent) {
     const frame = event.currentTarget as HTMLElement;
@@ -79,9 +86,10 @@
     frame.setPointerCapture(event.pointerId);
     held = { handle: handle as Handle, from: crop, x: event.clientX, y: event.clientY };
   }
-  function onpointermove({ clientX, clientY }: PointerEvent) {
+  function onpointermove({ clientX, clientY, currentTarget }: PointerEvent) {
     if (!held) return;
-    const { width, height } = paper.getBoundingClientRect();
+    const all = (currentTarget as HTMLElement).parentElement!;
+    const { width, height } = all.getBoundingClientRect();
     const { handle, from, x, y } = held;
     crop = pull(from, handle, (clientX - x) / width, (clientY - y) / height);
   }
@@ -118,9 +126,21 @@
   const isCut = $derived(crop !== ALL && Object.values(crop).some((edge) => edge % 1 !== 0));
   const isChanged = $derived(isMirrored || turns > 0 || isCut || scale < 1);
 
+  /** Whoever leaves meanwhile is not called back, and only hears what became of it. */
+  let isOpen = true;
   const save = createEditPicture(() => ({
-    mutation: { meta: { isAboutFiles: true }, onSuccess: ({ id }) => finish(id) },
+    mutation: {
+      meta: { isAboutFiles: true },
+      onSuccess: ({ id }) => finish(id),
+      onError: (error) => tell({ error }),
+    },
+    // As long as the server takes at most: a large picture, or one that waits for others.
+    request: { patience: 300_000 },
   }));
+  onDestroy(() => {
+    if (isOpen && save.isPending) tell({ text: m.edit_saving() });
+    isOpen = false;
+  });
   function send() {
     const { left, top, right, bottom } = crop;
     save.mutate({
@@ -137,7 +157,7 @@
   async function finish(id: string) {
     await askNow();
     const isSame = id === item.id;
-    if (isSame) {
+    if (isSame && isOpen) {
       // The new one is there before this closes, so nothing blinks.
       const file = Object.assign(new Image(), { src: source.file(id, now.version) });
       await file.decode().catch(() => undefined);
@@ -148,22 +168,21 @@
       text: isSame ? m.edit_saved() : m.edit_saved_beside(),
       action: isSame ? { text: m.undo(), run: () => void back() } : undefined,
     });
-    onclose(id);
+    if (isOpen) onclose(id);
+    isOpen = false;
   }
-  $effect(() => {
-    if (save.error) tell({ error: save.error });
-  });
 </script>
 
-{#snippet side(label: string, value: number, now: number)}
+{#snippet side(label: string, value: number)}
   <input
     type="number"
     aria-label={label}
     min="1"
     max={Math.round(value)}
-    value={now}
+    disabled={!part}
+    value={part ? pixels(value) : ""}
     onchange={(event) => {
-      const wanted = event.currentTarget.valueAsNumber || now;
+      const wanted = event.currentTarget.valueAsNumber || pixels(value);
       scale = Math.min(1, Math.max(1, wanted) / value);
       event.currentTarget.value = String(pixels(value));
     }}
@@ -171,15 +190,64 @@
   />
 {/snippet}
 
+<!-- What goes away is dark. The frame lies on top, because its corners reach over the edge. -->
+{#snippet frame(isShade: boolean)}
+  <div class={["absolute inset-0", isShade && "overflow-hidden"]}>
+    <!-- svelte-ignore a11y_no_static_element_interactions (its corners have the keyboard) -->
+    <div
+      style:left="{crop.left * 100}%"
+      style:top="{crop.top * 100}%"
+      style:width="{(crop.right - crop.left) * 100}%"
+      style:height="{(crop.bottom - crop.top) * 100}%"
+      class={[
+        "absolute",
+        isShade
+          ? "shadow-[0_0_0_100vmax_rgb(10_13_20/0.65)]"
+          : "cursor-move touch-none outline-2 outline-white",
+      ]}
+      data-handle=""
+      onpointerdown={isShade ? undefined : onpointerdown}
+      {onpointermove}
+      onpointerup={letGo}
+      onpointercancel={letGo}
+    >
+      {#if !isShade}
+        {#each edges as [handle, place] (handle)}
+          <div data-handle={handle} class={["absolute", place]}></div>
+        {/each}
+        {#each corners as [handle, place, label] (handle)}
+          <button
+            type="button"
+            data-handle={handle}
+            aria-label={label()}
+            onkeydown={(event) => onkeydown(event, handle)}
+            class={[
+              "absolute grid size-11 -translate-1/2 place-items-center rounded-full outline-white",
+              "before:pointer-events-none before:size-4 before:rounded-full before:bg-white before:shadow-float",
+              place,
+            ]}
+          ></button>
+        {/each}
+      {/if}
+    </div>
+  </div>
+{/snippet}
+
 <!-- Over the viewer, which has the new picture already when this goes away. -->
-<div class="absolute inset-0 z-10 flex flex-col">
+<div
+  role="group"
+  aria-label={m.edit_picture()}
+  tabindex="-1"
+  class="absolute inset-0 z-10 flex flex-col outline-none"
+  {@attach (box) => box.focus()}
+>
   <div
     class="flex min-h-[calc(3.5rem+var(--safe-top))] items-center gap-1 bg-paper px-2 pt-(--safe-top) tablet:min-h-19 tablet:px-4"
   >
     <IconButton
       icon={X}
       size={21}
-      label={m.cancel()}
+      label={save.isPending ? m.close() : m.cancel()}
       class="hover:bg-soft"
       onclick={() => onclose()}
     />
@@ -189,87 +257,62 @@
     </Button>
   </div>
 
-  <div class="min-h-0 flex-1 overflow-hidden bg-night p-6">
-    <div class="@container-size grid size-full">
+  <div inert={save.isPending} class="min-h-0 flex-1 overflow-hidden bg-night p-6">
+    {#if isBroken}
       <div
-        bind:this={paper}
-        style:--ratio={ratio}
-        class={[
-          "@container-size relative m-auto aspect-(--ratio) w-[min(100cqw,100cqh*var(--ratio))]",
-          !isThere && "invisible",
-        ]}
+        role="alert"
+        class="grid h-full place-content-center justify-items-center gap-4 text-center text-white"
       >
-        <img
-          {src}
-          alt={item.name}
-          draggable="false"
-          class="absolute top-1/2 left-1/2 max-w-none -translate-1/2 bg-white"
-          style:width={isSideways ? "100cqh" : "100cqw"}
-          style:height={isSideways ? "100cqw" : "100cqh"}
-          style:rotate="{turns * 90}deg"
-          style:scale="{isMirrored ? -1 : 1} 1"
-          onload={({ currentTarget }) => {
-            seen = sizeOf(currentTarget as HTMLImageElement);
-            isThere = true;
-          }}
-        />
-        <!-- What goes away is dark. The frame lies on top, because its corners reach over the edge. -->
-        {#each [true, false] as isShade (isShade)}
-          <div class={["absolute inset-0", isShade && "overflow-hidden"]}>
-            <!-- svelte-ignore a11y_no_static_element_interactions (its corners have the keyboard) -->
-            <div
-              style:left="{crop.left * 100}%"
-              style:top="{crop.top * 100}%"
-              style:width="{(crop.right - crop.left) * 100}%"
-              style:height="{(crop.bottom - crop.top) * 100}%"
-              class={[
-                "absolute",
-                isShade
-                  ? "shadow-[0_0_0_100vmax_rgb(10_13_20/0.65)]"
-                  : "cursor-move touch-none outline-2 outline-white",
-              ]}
-              data-handle=""
-              onpointerdown={isShade ? undefined : onpointerdown}
-              {onpointermove}
-              onpointerup={letGo}
-              onpointercancel={letGo}
-            >
-              {#if !isShade}
-                {#each edges as [handle, place] (handle)}
-                  <div data-handle={handle} class={["absolute", place]}></div>
-                {/each}
-                {#each corners as [handle, place, label] (handle)}
-                  <button
-                    type="button"
-                    data-handle={handle}
-                    aria-label={label()}
-                    onkeydown={(event) => onkeydown(event, handle)}
-                    class={[
-                      "absolute grid size-11 -translate-1/2 place-items-center rounded-full outline-white",
-                      "before:pointer-events-none before:size-4 before:rounded-full before:bg-white before:shadow-float",
-                      place,
-                    ]}
-                  ></button>
-                {/each}
-              {/if}
-            </div>
-          </div>
-        {/each}
+        <p>{m.edit_not_there()}</p>
+        <Button look="main" onclick={begin}>{m.try_again()}</Button>
       </div>
-    </div>
+    {:else}
+      <div class="@container-size grid size-full">
+        <div
+          style:--ratio={ratio}
+          class="@container-size relative m-auto aspect-(--ratio) w-[min(100cqw,100cqh*var(--ratio))]"
+        >
+          <img
+            {src}
+            alt={item.name}
+            draggable="false"
+            class={[
+              "absolute top-1/2 left-1/2 max-w-none -translate-1/2 bg-white",
+              !isThere && "invisible",
+            ]}
+            style:width={isSideways ? "100cqh" : "100cqw"}
+            style:height={isSideways ? "100cqw" : "100cqh"}
+            style:rotate="{turns * 90}deg"
+            style:scale="{isMirrored ? -1 : 1} 1"
+            onload={({ currentTarget }) => {
+              seen = sizeOf(currentTarget as HTMLImageElement);
+              isThere = true;
+            }}
+            onerror={() => (original && src !== original ? (src = original) : (isBroken = true))}
+          />
+          {#if isThere}
+            {@render frame(true)}
+            {@render frame(false)}
+          {:else}
+            <Skeleton><span class="bone absolute inset-0 bg-white/15!"></span></Skeleton>
+          {/if}
+        </div>
+      </div>
+    {/if}
   </div>
 
   <div
-    class="flex flex-wrap items-center justify-center gap-x-1 bg-paper px-2 pt-1.5 pb-[calc(0.375rem+var(--safe-bottom))]"
+    inert={save.isPending}
+    class="flex flex-wrap items-center justify-center gap-x-1 bg-paper px-2 pt-1.5 pb-[calc(0.375rem+var(--safe-bottom))] transition-opacity inert:opacity-45"
   >
     <IconButton icon={RotateLeft} size={21} label={m.rotate_left()} onclick={() => turn(3)} />
     <IconButton icon={RotateRight} size={21} label={m.rotate_right()} onclick={() => turn(1)} />
     <IconButton icon={Flip} size={21} label={m.mirror()} onclick={mirror} />
-    {#if part}
+    {#if original}
       <div dir="ltr" class="ms-3 flex items-center gap-2 text-mute">
-        {@render side(m.width(), part.width, pixels(part.width))}
+        {@render side(m.width(), part?.width ?? 1)}
         ×
-        {@render side(m.height(), part.height, pixels(part.height))}
+        {@render side(m.height(), part?.height ?? 1)}
         <span class="max-tablet:hidden">{m.pixels()}</span>
       </div>
     {/if}

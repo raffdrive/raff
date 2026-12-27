@@ -405,6 +405,8 @@
   "pdf_locked": "This file is locked with a password",
   "pdf_wrong_password": "This password is wrong.",
   "edit_picture": "Edit picture",
+  "edit_not_there": "The picture did not arrive.",
+  "edit_saving": "Your picture is still being saved.",
   "edit_saved": "Saved",
   "edit_saved_beside": "Saved as a new picture",
   "rotate_left": "Rotate left",

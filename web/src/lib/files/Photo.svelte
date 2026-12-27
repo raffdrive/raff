@@ -22,9 +22,12 @@
 
   /** How wide the picture is, if its height is 1. The small one already knows it. */
   let ratio = $state<number>();
+  /** Somebody may turn or cut it. Until the new one is there, the old one stays as it was. */
+  let measured: typeof item.version;
   function measure({ currentTarget }: Event) {
+    if (ratio && measured === item.version) return;
     const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement;
-    ratio ??= naturalWidth / naturalHeight || 1;
+    [ratio, measured] = [naturalWidth / naturalHeight || 1, item.version];
   }
 
   let paper: HTMLElement;

@@ -49,10 +49,12 @@ export function kindOf({ name, fileKind }: Named): Kind {
   return isBetter ? (kinds.get(ending) ?? fileKind ?? "other") : fileKind;
 }
 
-/** What every browser can draw by itself. */
-export const isDrawn = (file: Named) =>
-  file.fileKind === "picture" ||
-  /^(jpe?g|png|gif|webp|avif|svg|bmp|ico)$/.test(endingOf(file.name));
+/** What every browser can draw by itself. Without an ending that we know, it may try. */
+export const isDrawn = ({ name, fileKind }: Named) => {
+  const ending = endingOf(name);
+  const isKnown = /^(jpe?g|png|gif|webp|avif|svg|bmp|ico)$/.test(ending);
+  return isKnown || (fileKind === "picture" && !kinds.has(ending));
+};
 
 /** As small as an icon, a page is only white. */
 export const isPage = (file: Named) => kindOf(file) === "pdf";
