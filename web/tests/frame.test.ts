@@ -144,10 +144,16 @@ test("a drawer follows the finger", async ({ page, isMobile }) => {
   const { y } = (await title.boundingBox())!;
   expect(await pull(60)).toBeGreaterThan(30);
   await expect.poll(async () => (await title.boundingBox())!.y, "it springs back").toBe(y);
+  const drawer = await page.getByRole("dialog").elementHandle();
   await pull(300);
   await expect(title).toHaveCount(0);
+  // The browser may say that it moved when it is already gone.
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  await drawer!.dispatchEvent("scroll");
   await more.click();
   await expect(title).toBeInViewport();
+  expect(errors).toEqual([]);
 });
 
 test("the side bar switch is remembered, and does not move away", async ({ page, isMobile }) => {

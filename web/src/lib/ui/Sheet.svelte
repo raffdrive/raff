@@ -53,6 +53,7 @@
 
   // Pulling the drawer is scrolling: at the end all of it is there, and at the beginning nothing.
   function onscroll() {
+    if (!box) return; // one more can come when it is already gone
     const part = sheet.scrollTop / box.offsetHeight;
     sheet.style.setProperty("--part", `${part}`);
     if (part < 0.01 && !isLeaving) onclose();
