@@ -51,8 +51,8 @@ stopped "A query that reads a whole table" "is read completely by" "source tests
 
 add api sqlx
 stopped "SQL outside db/" "sqlx" "cd server && cargo deny check bans"
-add core libvips
-stopped "Reading files outside the helper" "libvips" "cd server && cargo deny check bans"
+add core pdf_oxide
+stopped "Reading files outside the helper" "pdf_oxide" "cd server && cargo deny check bans"
 add core time@=0.1.43
 stopped "A Rust library with a known hole" "RUSTSEC-2020-0071" "cd server && cargo deny check advisories"
 add core mp3lame-sys

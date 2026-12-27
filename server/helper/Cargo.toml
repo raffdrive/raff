@@ -10,3 +10,18 @@ path = "src/main.rs"
 
 [lints]
 workspace = true
+
+[dependencies]
+chardetng = "1"
+encoding_rs = "0.8"
+landlock = "0.4"
+office_oxide = "0.1"
+pdf_oxide = { version = "0.3", default-features = false, features = ["legacy-crypto"] }
+quick-xml = "0.43"
+rustix = { version = "1", features = ["process"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+encoding_rs = "0.8"
+tempfile = "3"
+zip = { version = "9", default-features = false, features = ["deflate"] }

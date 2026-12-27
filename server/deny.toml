@@ -20,9 +20,8 @@ deny = [
   # SQL lives in db/ only.
   { crate = "sqlx", wrappers = ["raff-db"] },
   # Only the helper reads what is inside a file.
-  { crate = "libvips", wrappers = ["raff-helper"] },
-  { crate = "tantivy", wrappers = ["raff-helper"] },
-  { crate = "xberg", wrappers = ["raff-helper"] },
+  { crate = "office_oxide", wrappers = ["raff-helper", "pdf_oxide"] },
+  { crate = "pdf_oxide", wrappers = ["raff-helper"] },
 ]
 
 [licenses]

@@ -18,13 +18,20 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `utoipa` | Describes the API, so the website's code for it is made by a program | axkit is built on it |
 | `getrandom` | Random keys from the system | Never write this yourself |
 | `sha2` | Fingerprints of keys | Never write this yourself |
+| `pdf_oxide` | The words in a PDF | Thousands of ways to write a PDF. In our test of 1,134 files it found the most words, and it is small |
+| `office_oxide` | The words in Word, Excel and PowerPoint, also from before 2007 | The same people; the old formats have no other good reader |
+| `quick-xml` | Reads the XML of LibreOffice and books | Already inside |
+| `chardetng` | In which alphabet an old text file is written | Firefox asks it too |
+| `encoding_rs` | Reads that alphabet | Part of Firefox, already inside |
+| `landlock` | The helper that opens files cannot reach anything else | The only way to ask Linux for it without unsafe code |
 | `tar` | The headers inside a tar file | Every tar program must be able to read them |
-| `rustix` | How much room is left on the disk | Rust itself cannot say it, and asking the system needs unsafe code |
+| `rustix` | How much room is left on the disk, and how much memory the helper may take | Rust itself cannot say it, and asking the system needs unsafe code |
 | `icu_normalizer` | One way to write "é" in a file name | The rules of Unicode, from its own makers; already inside |
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
 | `mime_guess` | Tells the browser that a file is a picture or a video, by its ending | A long list; already inside |
 | `crc32fast` | The checksums in a zip | Uses what the processor has for it; already inside |
-| `zip` | Only in tests: reads the zips we write. For writing it keeps every name in memory | Somebody else must be able to read them |
+| `zip` | Opens documents, most of them are a zip. The zips we write are our own code: `zip` keeps every name in memory | Broken zips are an old trick to attack |
+| `tempfile` | Only in tests: a file without a name | Small, made for this |
 | `percent-encoding` | Any file name in the header of a download | Already inside |
 | `tokio-util` | Sends a file piece by piece | Part of tokio |
 | `futures-util` | Waits for the next piece of an upload | Already inside |
