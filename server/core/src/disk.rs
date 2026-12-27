@@ -54,9 +54,7 @@ impl Disk {
 
     /// Do so many bytes still fit?
     pub fn has_room(&self, bytes: u64) -> io::Result<bool> {
-        let disk = rustix::fs::statvfs(&self.root)?;
-        let free = disk.f_bavail.saturating_mul(disk.f_frsize);
-        Ok(free >= bytes.saturating_add(self.keep_free))
+        has_room(&self.root, bytes.saturating_add(self.keep_free))
     }
 
     /// Begins a new file. `path` is a folder and a name, such as `2026-12-26/some-name.tar`.
@@ -85,10 +83,10 @@ impl Disk {
         let writer = Writer::new(file, bytes, None)?;
         let file = writer.file.clone();
         blocking(move || {
-            if file.metadata()?.len() < bytes {
+            if file.0.metadata()?.len() < bytes {
                 return Err(io::ErrorKind::UnexpectedEof.into());
             }
-            file.set_len(bytes)
+            file.0.set_len(bytes)
         })
         .await?;
         Ok(writer)
@@ -107,6 +105,28 @@ impl Disk {
             file.seek(SeekFrom::Start(from)).map(|_| file)
         };
         Ok(tokio::fs::File::from_std(blocking(open).await?).take(bytes))
+    }
+
+    /// A file of its own for somebody we do not trust: this content, and nothing else that is stored
+    /// next to it. What is in a tar file is copied into memory for that; it is never big.
+    pub async fn alone(&self, path: &str, from: u64, bytes: u64) -> io::Result<File> {
+        let path = self.root.join(path);
+        blocking(move || {
+            let mut file = File::open(path)?;
+            if file.metadata()?.len() < from + bytes {
+                return Err(io::ErrorKind::UnexpectedEof.into());
+            }
+            if from == 0 {
+                return Ok(file);
+            }
+            file.seek(SeekFrom::Start(from))?;
+            let memory = rustix::fs::memfd_create("one file", rustix::fs::MemfdFlags::CLOEXEC)?;
+            let mut alone = File::from(memory);
+            io::copy(&mut file.take(bytes), &mut alone)?;
+            alone.rewind()?;
+            Ok(alone)
+        })
+        .await
     }
 
     /// An empty file without a name, for a moment. It goes away by itself, also after a crash.
@@ -201,7 +221,7 @@ impl Disk {
 
 /// Writes one file. While it is open, nobody else can write to the same one.
 pub struct Writer {
-    file: Arc<File>,
+    file: Arc<Mine>,
     /// The folder it is in, until the disk has confirmed the name too.
     folder: Option<PathBuf>,
     /// So many bytes are with the system already.
@@ -212,6 +232,16 @@ pub struct Writer {
     is_broken: bool,
 }
 
+/// A file that nobody else may write to. A program that starts right now has a copy of it for a
+/// moment, so closing it is not enough to let the next one in.
+struct Mine(File);
+
+impl Drop for Mine {
+    fn drop(&mut self) {
+        let _ = self.0.unlock();
+    }
+}
+
 impl Writer {
     fn new(file: File, written: u64, folder: Option<PathBuf>) -> io::Result<Self> {
         match file.try_lock() {
@@ -219,7 +249,8 @@ impl Writer {
             Err(TryLockError::WouldBlock) => return Err(io::ErrorKind::WouldBlock.into()),
             Err(TryLockError::Error(error)) => return Err(error),
         }
-        Ok(Self { file: Arc::new(file), folder, written, waiting: Vec::new(), is_broken: false })
+        let file = Arc::new(Mine(file));
+        Ok(Self { file, folder, written, waiting: Vec::new(), is_broken: false })
     }
 
     /// How long the file is now.
@@ -252,7 +283,7 @@ impl Writer {
             }
             None => {
                 let file = self.file.clone();
-                self.work(move || file.write_all_at(&bytes, at)).await
+                self.work(move || file.0.write_all_at(&bytes, at)).await
             }
         }
     }
@@ -262,7 +293,7 @@ impl Writer {
             (self.file.clone(), self.written, std::mem::take(&mut self.waiting));
         self.written += bytes.len() as u64;
         let write = move || {
-            file.write_all_at(&bytes, at)?;
+            file.0.write_all_at(&bytes, at)?;
             let mut bytes = bytes;
             bytes.clear(); // its memory is used again
             Ok(bytes)
@@ -288,7 +319,7 @@ impl Writer {
         self.hand_over().await?;
         let (file, folder) = (self.file.clone(), self.folder.take());
         let confirm = move || {
-            file.sync_all()?;
+            file.0.sync_all()?;
             folder.map_or(Ok(()), |folder| confirm_names(&folder))
         };
         self.work(confirm).await
@@ -399,6 +430,22 @@ impl Fingerprint {
     }
 }
 
+/// For the person who set up this server.
+pub fn cannot_use(folder: &Path, error: &io::Error) -> String {
+    let why = match error.kind() {
+        io::ErrorKind::PermissionDenied => {
+            ". It has to belong to the user RAFF_USER, see the README"
+        }
+        _ => "",
+    };
+    format!("cannot use the folder {folder:?}: {error}{why}")
+}
+
+pub(crate) fn has_room(folder: &Path, bytes: u64) -> io::Result<bool> {
+    let disk = rustix::fs::statvfs(folder)?;
+    Ok(disk.f_bavail.saturating_mul(disk.f_frsize) >= bytes)
+}
+
 /// Asks the disk to confirm the names in a folder. Without it a new file can be gone after a power
 /// cut, even if its bytes are safe.
 fn confirm_names(folder: &Path) -> io::Result<()> {
@@ -406,7 +453,7 @@ fn confirm_names(folder: &Path) -> io::Result<()> {
 }
 
 /// Disks are slow, so nobody else may have to wait for them.
-async fn blocking<T: Send + 'static>(
+pub(crate) async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> io::Result<T> + Send + 'static,
 ) -> io::Result<T> {
     spawn_blocking(work).await.map_err(io::Error::other)?
@@ -499,6 +546,22 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_file_of_its_own_has_nothing_of_the_others() {
+        let (folder, disk) = disk();
+        fs::write(folder.join("files/two"), b"onetwo").unwrap();
+        let mut two = disk.alone("two", 3, 3).await.unwrap();
+        two.rewind().unwrap();
+        assert_eq!(io::read_to_string(two).unwrap(), "two");
+        assert_eq!(io::read_to_string(disk.alone("two", 0, 6).await.unwrap()).unwrap(), "onetwo");
+        // The disk lost the end of it.
+        for (from, bytes) in [(3, 4), (0, 7), (9, 1)] {
+            let error = disk.alone("two", from, bytes).await.unwrap_err();
+            assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
+        }
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[tokio::test]
     async fn a_big_file_goes_on_after_a_crash() {
         let (folder, disk) = disk();
         let file = some(5 * PIECE);
@@ -514,6 +577,7 @@ mod tests {
         writer.confirm().await.unwrap();
         let busy = disk.go_on("day/big", 7).await.err().unwrap();
         assert_eq!(busy.kind(), io::ErrorKind::WouldBlock, "two at the same time");
+        let _copy = writer.file.0.try_clone().unwrap(); // like a program that starts right now
         drop(writer);
 
         let mut writer = disk.go_on("day/big", first.len() as u64).await.unwrap();
