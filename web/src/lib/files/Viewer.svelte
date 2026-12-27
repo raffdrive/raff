@@ -119,19 +119,9 @@
     dialog.focus();
   }
 
-  /**
-   * Some browsers turn a circle on a film until it is loaded, so its buttons come together with it.
-   * An iPhone loads nothing before somebody presses one of them.
-   */
-  function showButtons(film: HTMLVideoElement) {
-    const show = () => (film.controls = true);
-    film.addEventListener("loadeddata", show);
-    const late = setTimeout(show, navigator.vendor.startsWith("Apple") ? 0 : 4000);
-    return () => clearTimeout(late);
-  }
-
-  async function fail() {
+  async function fail(why?: string, isBusy = false) {
     const failed = id;
+    if (why) return void (problem = { id: failed, text: why, isFile: !isBusy });
     const answer = await fetch(src, { headers: { range: "bytes=0-0" } }).catch(() => undefined);
     if (answer?.ok) return void (problem = { id: failed, text: m.preview_broken(), isFile: true });
     const reason = await answer?.json().catch(() => undefined);
@@ -145,8 +135,8 @@
     const target = event.target as Element;
     // Nothing has the keyboard any more when a page of a PDF is drawn again.
     if (target !== document.body && !dialog.contains(target)) return;
-    // A video or a field that has the keyboard uses these itself.
-    if (target.closest("video, audio, input, [role=menu]")) return;
+    // Whoever has the keyboard may use these for something else.
+    if (event.defaultPrevented || target.closest("input, [role=menu], [role=slider]")) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.key.startsWith("Arrow") && zoom.hasArrows(target)) return;
     const forward = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
@@ -164,11 +154,14 @@
     const [finger] = event.touches;
     // Two fingers make it bigger, and then one finger moves the picture.
     const isOne = fingers(event) === 1 && (visualViewport?.scale ?? 1) < 1.05 && zoom.now === 1;
-    touch = isOne && finger ? { x: finger.clientX, y: finger.clientY } : undefined;
+    // In a film, a finger also pulls the time.
+    const isBusy =
+      document.fullscreenElement || (event.target as Element).closest("media-time-slider");
+    touch = isOne && finger && !isBusy ? { x: finger.clientX, y: finger.clientY } : undefined;
   }
   function ontouchend(event: TouchEvent) {
     const [finger] = event.changedTouches;
-    if (!touch || !finger || kind === "video") return;
+    if (!touch || !finger) return;
     const [x, y] = [finger.clientX - touch.x, Math.abs(finger.clientY - touch.y)];
     const side = document.documentElement.dir === "rtl" ? 1 : -1;
     if (Math.abs(x) > 60 && y < 50) goBy(Math.sign(x) * side);
@@ -190,7 +183,9 @@
     aria-label={label}
     onclick={() => goBy(steps)}
     class={[
-      "absolute top-1/2 z-1 grid size-12 -translate-y-1/2 place-items-center rounded-control bg-paper text-ink shadow-float hover:bg-soft max-tablet:hidden rtl:-scale-x-100",
+      "absolute top-1/2 z-1 grid size-12 -translate-y-1/2 place-items-center rounded-control bg-paper text-ink shadow-float transition-opacity hover:bg-soft max-tablet:hidden rtl:-scale-x-100",
+      // Nothing is on top of a film while somebody only watches it.
+      "group-has-[media-controls-content:not([data-visible])]/stage:not-focus-visible:not-hover:opacity-0",
       side,
     ]}
   >
@@ -199,6 +194,17 @@
 {/snippet}
 
 <svelte:window {onkeydown} />
+
+{#snippet cover()}
+  {#if item}
+    <Picture
+      {item}
+      source={place.source}
+      icon="w-20"
+      class="aspect-square w-60 max-w-full rounded-card object-cover"
+    />
+  {/if}
+{/snippet}
 
 {#snippet tool(icon: typeof X, label: string, onclick: () => void)}
   <IconButton {icon} size={20} {label} class="hover:bg-soft" {onclick} />
@@ -274,7 +280,7 @@
   <!-- svelte-ignore a11y_no_static_element_interactions (a swipe, with buttons and keys for the same) -->
   <div
     inert={isEditing}
-    class="relative flex min-h-0 flex-1 flex-col pb-(--safe-bottom)"
+    class="group/stage relative flex min-h-0 flex-1 flex-col pb-(--safe-bottom)"
     {ontouchstart}
     {ontouchend}
   >
@@ -300,29 +306,22 @@
               <Download size={18} strokeWidth={1.75} aria-hidden="true" />
               {m.download()}
             </Button>
+          {:else if now}
+            <Button look="main" onclick={() => (problem = undefined)}>{m.try_again()}</Button>
           {/if}
         </div>
-      {:else if kind === "video"}
-        <!-- svelte-ignore a11y_media_has_caption (it is somebody's own video) -->
-        <video
-          {src}
-          poster={item.hasLarge ? largeOf(item, place.source) : undefined}
-          {@attach showButtons}
-          preload="metadata"
-          playsinline
-          class="absolute inset-0 size-full bg-night"
-          onerror={fail}
-        ></video>
-      {:else if kind === "sound"}
-        <div class="grid h-full place-content-center justify-items-center gap-6 p-6">
-          <Picture
-            {item}
-            source={place.source}
-            icon="w-20"
-            class="aspect-square w-60 rounded-card object-cover"
+      {:else if kind === "video" || kind === "sound"}
+        {#await import("./Player.svelte")}
+          <div class={["absolute inset-0", kind === "video" && "bg-night"]}></div>
+        {:then { default: Player }}
+          <Player
+            original={src}
+            converted={(from, all) => place.source.film(id, item.version, from, all)}
+            poster={item.hasLarge ? largeOf(item, place.source) : undefined}
+            cover={kind === "sound" ? cover : undefined}
+            onfail={fail}
           />
-          <audio {src} controls class="w-[min(26rem,80vw)]" onerror={fail}></audio>
-        </div>
+        {/await}
       {:else if kind === "pdf"}
         {#await import("./Pdf.svelte") then { default: Pdf }}
           <Pdf

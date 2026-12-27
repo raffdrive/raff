@@ -79,6 +79,7 @@ One more program is in the image, built by us with only what we need (39 MB, wit
 | `orval` | Makes the code that talks to our API from its description | No types written twice |
 | `tus-js-client` | Sends big files in pieces and goes on after a break | The other half of the server's open tus standard, made by its authors |
 | `pdfjs-dist` | Shows PDFs. Loaded only when somebody opens one | Firefox shows its PDFs with it |
+| `@videojs/html` | The buttons of a film: time, sound, speed, full screen, keys, fingers. Loaded only when somebody opens one | Video.js, made since 2010. `media-chrome` is as small, but has no double tap and tells screen readers less |
 | `uqr` | Draws the QR code for an authenticator app | The rules of QR codes; without any library of its own |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
 | `@tailwindcss/vite` | Lets Vite read it | Part of Tailwind |

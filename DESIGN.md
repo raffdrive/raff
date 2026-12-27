@@ -197,6 +197,7 @@ The file has the whole screen, and a bar above it has what one can do with it.
 - It is as big as there is room for. Buttons, `+` `-` `0`, Ctrl with the wheel, two fingers and two taps make it bigger, and what is under the mouse or between the fingers stays there.
 - Swipes and arrow keys go to the next file. When this one is wider than the screen, they move it instead.
 - A picture can be turned, flipped, cut and made smaller. The file gets a new version, so there is always a way back.
+- A film has the buttons that everybody knows from films: press it to stop, twice for full screen, on a phone twice at the side for 10 seconds. While somebody watches, they go away. While it loads, they stay and the line breathes.
 - Every kind of file opens in here that can be shown at all, whatever its name says. If one cannot, a sentence says why, with a button to download it.
 
 ### Search

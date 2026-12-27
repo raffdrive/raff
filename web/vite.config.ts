@@ -17,11 +17,13 @@ export default defineConfig({
     sveltekit({
       adapter: adapter({ fallback: "200.html" }),
       // The browser runs and loads only what comes from Raff itself. Svelte writes some styles
-      // straight into the page, so those stay allowed. Scripts in the page do not.
+      // straight into the page, so those stay allowed. Scripts in the page do not. A film comes in
+      // pieces that are put together here (blob).
       csp: {
         directives: {
           "default-src": ["self"],
           "style-src": ["self", "unsafe-inline"],
+          "media-src": ["self", "blob:"],
           "base-uri": ["self"],
           "form-action": ["self"],
         },

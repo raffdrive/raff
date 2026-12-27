@@ -177,12 +177,16 @@ export function download(items: Line[], source: Source) {
 export interface Source {
   /** With its version, the browser never shows the picture that was there before. */
   file: (id: string, version?: string | null) => string;
+  /** A film or a song, converted, from this second on. */
+  film: (id: string, version: string | null | undefined, from: number, all: boolean) => string;
   /** What is in it. The same address always has the same picture, so the browser keeps it. */
   picture: (item: Line, isLarge?: boolean) => string;
   zip: string;
 }
 export const sourceAt = (at: string): Source => ({
   file: (id, version) => `${at}/files/${id}/content` + (version ? `?version=${version}` : ""),
+  film: (id, version, from, all) =>
+    `${at}/files/${id}/film?from=${from}&convert=${all}` + (version ? `&version=${version}` : ""),
   picture: ({ id, version }, isLarge = false) =>
     `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
   zip: `${at}/zip`,

@@ -73,10 +73,11 @@
   const files = $derived(all.filter((item) => !item.isFolder));
   const isList = $derived(choices.view === "list");
 
-  // Showing a PDF takes a lot of code. It is there before somebody opens the first one.
-  const hasPdf = $derived(files.some((file) => kindOf(file) === "pdf"));
+  // Showing some files takes a lot of code. It is there before somebody opens the first one.
+  const kinds = $derived(new Set(files.map(kindOf)));
   $effect(() => {
-    if (hasPdf) void import("./Pdf.svelte");
+    if (kinds.has("pdf")) void import("./Pdf.svelte");
+    if (kinds.has("video") || kinds.has("sound")) void import("./Player.svelte");
   });
 
   let width = $state(0);

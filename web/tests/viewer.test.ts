@@ -363,5 +363,5 @@ test("nothing turns while a film or a picture is on its way", async ({ browser }
   // The buttons of the browser bring its turning circle with them.
   await expect(dialog.locator("video")).toHaveJSProperty("controls", false);
   answer.resolve();
-  await expect(dialog.getByText(/can’t be shown here/)).toBeVisible();
+  await expect(dialog.getByText("This file is damaged")).toBeVisible();
 });
