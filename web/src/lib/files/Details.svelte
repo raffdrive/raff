@@ -11,7 +11,7 @@
   import { download, type Line } from "./actions.ts";
   import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
-  import { isDrawn } from "./kinds.ts";
+  import Picture from "./Picture.svelte";
 
   let {
     item,
@@ -65,10 +65,6 @@
             ? m.check_waiting()
             : "",
   );
-  let broken = $state<string>();
-  const hasPicture = $derived(
-    broken !== item.id && isDrawn(item.name) && item.bytes < 10e6 && item.scan !== "infected",
-  );
 </script>
 
 {#snippet fact(name: string, value: string)}
@@ -81,16 +77,12 @@
     <div
       class="mb-4 grid h-57.5 place-items-center overflow-hidden rounded-card border border-line bg-paper"
     >
-      {#if hasPicture}
-        <img
-          src={place.source.file(item.id)}
-          alt=""
-          class="size-full object-contain"
-          onerror={() => (broken = item.id)}
-        />
-      {:else}
-        <span class="w-20"><FileIcon {...item} /></span>
-      {/if}
+      <Picture
+        {item}
+        source={place.source}
+        icon="w-20"
+        class="max-h-full max-w-full data-waits:size-full"
+      />
     </div>
   {/if}
   <div class="flex items-center gap-3">

@@ -175,6 +175,14 @@ export function download(items: Line[], source: Source) {
 /** Where the bytes come from: from the files of a person, or through a public link. */
 export interface Source {
   file: (id: string) => string;
+  /** What is in it. The same address always has the same picture, so the browser keeps it. */
+  picture: (item: Line, isLarge?: boolean) => string;
   zip: string;
 }
-export const mine: Source = { file: (id) => `/api/files/${id}/content`, zip: "/api/zip" };
+export const sourceAt = (at: string): Source => ({
+  file: (id) => `${at}/files/${id}/content`,
+  picture: ({ id, version }, isLarge = false) =>
+    `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
+  zip: `${at}/zip`,
+});
+export const mine = sourceAt("/api");

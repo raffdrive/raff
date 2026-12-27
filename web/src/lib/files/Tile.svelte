@@ -1,24 +1,17 @@
 <script lang="ts">
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
-  import { page } from "$app/state";
   import { m } from "#lib/paraglide/messages.js";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
   import { dateOf, type Place } from "./entries.ts";
-  import FileIcon from "./FileIcon.svelte";
-  import { isDrawn } from "./kinds.ts";
+  import { isPage } from "./kinds.ts";
   import Mark from "./Mark.svelte";
   import Name from "./Name.svelte";
+  import Picture from "./Picture.svelte";
   import State from "./State.svelte";
 
   let { item, isPicked, place }: { item: Line; isPicked: boolean; place: Place } = $props();
-
-  /** Until the server makes small pictures, only what is small already. */
-  const SMALL = 2_000_000;
-  const isReady = $derived(item.scan ? item.scan !== "infected" : !page.data.scansFiles);
-  let isBroken = $state(false);
-  const hasPicture = $derived(!isBroken && isReady && item.bytes <= SMALL && isDrawn(item.name));
 </script>
 
 {#snippet more()}
@@ -45,21 +38,18 @@
 {:else}
   <span role="gridcell" class="flex h-full w-full min-w-0 flex-col p-2">
     <span
-      class="relative grid h-31.5 shrink-0 place-items-center overflow-hidden rounded-control bg-panel"
+      class="relative grid h-31.5 shrink-0 grid-rows-1 place-items-center overflow-hidden rounded-control bg-panel"
     >
-      {#if hasPicture}
-        <img
-          src={place.source.file(item.id)}
-          alt=""
-          loading="lazy"
-          decoding="async"
-          draggable="false"
-          class="size-full object-cover"
-          onerror={() => (isBroken = true)}
-        />
-      {:else}
-        <span class="w-14"><FileIcon {...item} /></span>
-      {/if}
+      <!-- The title of a page is at the top. -->
+      <Picture
+        {item}
+        source={place.source}
+        icon="w-14"
+        class={[
+          "size-full rounded-control border border-line object-cover",
+          isPage(item.name) && "object-top",
+        ]}
+      />
     </span>
     <span class="flex min-w-0 flex-1 items-center gap-2">
       <span class="w-6.5 shrink-0"><Mark {item} {isPicked} /></span>

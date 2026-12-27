@@ -29,7 +29,7 @@
 
 <!-- One line of the list. On the phone everything about it is below its name. -->
 <span role="gridcell" class="w-8 shrink-0 max-tablet:w-10.5">
-  <Mark {item} {isPicked} />
+  <Mark {item} {isPicked} source={place.source} />
 </span>
 <span role="gridcell" class="min-w-0 flex-1">
   <Name {item} {place} />

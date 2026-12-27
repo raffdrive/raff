@@ -20,6 +20,8 @@
   import { entriesFor, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import { isDrawn, isShown, kindOf } from "./kinds.ts";
+  import Picture from "./Picture.svelte";
+  import { largeOf, smallOf } from "./pictures.ts";
   import TextFile from "./TextFile.svelte";
 
   let {
@@ -84,10 +86,35 @@
   // The pictures before and after this one are there before somebody asks for them.
   $effect(() => {
     for (const next of [files[index + 1], files[index - 1]]) {
-      if (next && isDrawn(next.name) && next.bytes < 10e6 && next.scan !== "infected")
-        new Image().src = place.source.file(next.id);
+      const large = next && (next.hasLarge || next.bytes < 10e6) && largeOf(next, place.source);
+      if (large) new Image().src = large;
     }
   });
+
+  /** Whose large picture is not there. Then the file itself has to do. */
+  let lost = $state<string>();
+  /** Whose picture is there. Until then the small one is in its place. */
+  let drawn = $state<string>();
+  const large = $derived(item && lost !== id ? largeOf(item, place.source) : src);
+  const small = $derived(item && smallOf(item, place.source));
+  /** How wide the picture is, if its height is 1. The small one already knows it. */
+  let form = $state.raw<{ id: string; ratio: number }>();
+  const ratio = $derived(form?.id === id ? form.ratio : undefined);
+  function measure({ currentTarget }: Event) {
+    const { naturalWidth, naturalHeight } = currentTarget as HTMLImageElement;
+    if (!ratio) form = { id, ratio: naturalWidth / naturalHeight || 1 };
+  }
+
+  /**
+   * Some browsers turn a circle on a film until it is loaded, so its buttons come together with it.
+   * An iPhone loads nothing before somebody presses one of them.
+   */
+  function showButtons(film: HTMLVideoElement) {
+    const show = () => (film.controls = true);
+    film.addEventListener("loadeddata", show);
+    const late = setTimeout(show, navigator.vendor.startsWith("Apple") ? 0 : 4000);
+    return () => clearTimeout(late);
+  }
 
   async function fail() {
     const failed = id;
@@ -207,7 +234,7 @@
         </div>
       {:else if !item}
         <p class="grid h-full place-content-center p-6 text-center text-mute">{m.file_gone()}</p>
-      {:else if isBlocked || !isShown(item.name)}
+      {:else if isBlocked || !isShown(item)}
         <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
           <span class="w-20"><FileIcon {...item} /></span>
           <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
@@ -220,31 +247,61 @@
             </Button>
           {/if}
         </div>
-      {:else if kind === "picture"}
-        <img
-          {src}
-          alt={item.name}
-          class="absolute inset-0 size-full object-contain p-2"
-          onerror={fail}
-        />
       {:else if kind === "video"}
         <!-- svelte-ignore a11y_media_has_caption (it is somebody's own video) -->
         <video
           {src}
-          controls
+          poster={item.hasLarge ? large : undefined}
+          {@attach showButtons}
+          preload="metadata"
           playsinline
           class="absolute inset-0 size-full bg-night"
           onerror={fail}
         ></video>
       {:else if kind === "sound"}
         <div class="grid h-full place-content-center justify-items-center gap-6 p-6">
-          <span class="w-20"><FileIcon {...item} /></span>
+          <Picture
+            {item}
+            source={place.source}
+            icon="w-20"
+            class="aspect-square w-60 rounded-card object-cover"
+          />
           <audio {src} controls class="w-[min(26rem,80vw)]" onerror={fail}></audio>
         </div>
       {:else if kind === "pdf"}
-        {#await import("./Pdf.svelte") then { default: Pdf }}<Pdf {src} onfail={fail} />{/await}
-      {:else}
+        {#await import("./Pdf.svelte") then { default: Pdf }}
+          <Pdf {src} first={small} onfail={fail} />
+        {/await}
+      {:else if kind === "text"}
         <TextFile {src} bytes={item.bytes} onfail={fail} />
+      {:else}
+        <!-- As big as there is room, and white behind it, because many drawings are black on nothing. -->
+        <div class="@container-size grid size-full place-items-center p-2">
+          <div
+            style:--ratio={ratio ?? 4 / 3}
+            class={[
+              "relative aspect-(--ratio) w-[min(100cqw,100cqh*var(--ratio))]",
+              ratio && "bg-white",
+            ]}
+          >
+            {#if !ratio}
+              <Skeleton><span class="bone absolute inset-0"></span></Skeleton>
+            {/if}
+            {#if small && drawn !== id}
+              <img src={small} alt="" class="absolute inset-0 size-full" onload={measure} />
+            {/if}
+            <img
+              src={large}
+              alt={item.name}
+              class="absolute inset-0 size-full"
+              onload={(event) => {
+                measure(event);
+                drawn = id;
+              }}
+              onerror={() => (large !== src && isDrawn(item.name) ? (lost = id) : fail())}
+            />
+          </div>
+        </div>
       {/if}
     {/key}
   </div>

@@ -40,8 +40,12 @@ export const kindOf = (name: string): Kind =>
 export const isDrawn = (name: string) =>
   /^\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)$/i.test(split(name)[1]);
 
+/** As small as an icon, a page is only white. */
+export const isPage = (name: string) => kindOf(name) === "pdf";
+
+/** Drawn with lines. The server makes no pictures of these, and the browser needs none. */
+export const isDrawing = (name: string) => /^\.(svg|ico)$/i.test(split(name)[1]);
+
 /** What opens here. Everything else can only be downloaded. */
-export const isShown = (name: string) => {
-  const kind = kindOf(name);
-  return kind === "picture" ? isDrawn(name) : /^(video|sound|pdf|text)$/.test(kind);
-};
+export const isShown = ({ name, hasLarge }: { name: string; hasLarge: boolean }) =>
+  hasLarge || isDrawn(name) || /^(video|sound|pdf|text)$/.test(kindOf(name));

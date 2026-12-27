@@ -5,7 +5,8 @@
   import { choices } from "#lib/choices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Skeleton from "#lib/ui/Skeleton.svelte";
-  import FileIcon from "./FileIcon.svelte";
+  import { mine } from "./actions.ts";
+  import Picture from "./Picture.svelte";
 
   const recent = createRecent();
   const some = $derived(recent.data?.slice(0, 4));
@@ -57,7 +58,9 @@
                   onclick={(event) => open(event, item.id)}
                   class="flex h-17 items-center gap-3 rounded-panel bg-panel px-3 outline-offset-[-3px] hover:bg-soft"
                 >
-                  <span class="w-9 shrink-0"><FileIcon {...item} /></span>
+                  <span class="w-9 shrink-0">
+                    <Picture {item} source={mine} />
+                  </span>
                   <span class="min-w-0">
                     <bdi class="block truncate font-medium">{item.name}</bdi>
                     <bdi class="block truncate text-small text-mute">

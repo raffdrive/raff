@@ -1,13 +1,23 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
-  import type { Item } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import type { Line, Source } from "./actions.ts";
   import FileIcon from "./FileIcon.svelte";
+  import Picture from "./Picture.svelte";
 
-  let { item, isPicked }: { item: Item; isPicked: boolean } = $props();
+  let {
+    item,
+    isPicked,
+    source,
+  }: {
+    item: Line;
+    isPicked: boolean;
+    /** With it, a photo shows itself. */
+    source?: Source;
+  } = $props();
 </script>
 
-<!-- The icon of a file. It is also where you select it, like in a mail app. -->
+<!-- The icon of a file, or a photo itself. It is also where you select it, like in a mail app. -->
 <button
   type="button"
   role="checkbox"
@@ -22,7 +32,11 @@
       <Check size={20} strokeWidth={2.5} aria-hidden="true" />
     </span>
   {:else}
-    <FileIcon {...item} />
+    {#if source}
+      <Picture {item} {source} />
+    {:else}
+      <FileIcon {...item} />
+    {/if}
     <span
       class="absolute inset-0 hidden place-items-center rounded-icon border-2 border-accent bg-paper text-accent group-hover/mark:grid"
     >

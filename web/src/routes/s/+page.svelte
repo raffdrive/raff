@@ -5,10 +5,10 @@
   import { page } from "$app/state";
   import { createOpenLink, openLink } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
-  import { download, type Line, type Source } from "#lib/files/actions.ts";
+  import { download, type Line, sourceAt } from "#lib/files/actions.ts";
   import Empty, { isNo } from "#lib/files/Empty.svelte";
   import type { Place } from "#lib/files/entries.ts";
-  import FileIcon from "#lib/files/FileIcon.svelte";
+  import Picture from "#lib/files/Picture.svelte";
   import Files from "#lib/files/Files.svelte";
   import { again, folderOf } from "#lib/files/folder.ts";
   import { isShown } from "#lib/files/kinds.ts";
@@ -44,10 +44,7 @@
 
   const id = $derived(visit.data?.id ?? undefined);
   const item = $derived(visit.data?.item as Line | undefined);
-  const source: Source = $derived({
-    file: (file) => `/api/links/${id}/files/${file}/content`,
-    zip: `/api/links/${id}/zip`,
-  });
+  const source = $derived(sourceAt(`/api/links/${id}`));
 
   const at = $derived(page.url.searchParams.get("folder") ?? item?.id ?? "");
   const folder = createQuery(() => ({
@@ -74,7 +71,7 @@
   const open = (file: Line) => void goto(hrefOf("open", file.id), { reset: false });
   let shown: string | undefined;
   $effect(() => {
-    if (!item || item.isFolder || shown === item.id || !isShown(item.name)) return;
+    if (!item || item.isFolder || shown === item.id || !isShown(item)) return;
     shown = item.id;
     void goto(hrefOf("open", item.id), { replace: true, reset: false });
   });
@@ -130,7 +127,12 @@
     {:else if item && !item.isFolder}
       <Title text={m.visit_title()} />
       <div class="mt-[12dvh] grid justify-items-center gap-1 text-center">
-        <span class="mb-4 w-20"><FileIcon {...item} /></span>
+        <Picture
+          {item}
+          {source}
+          icon="mb-4 w-20"
+          class="mb-4 h-60 max-w-full rounded-card border border-line object-cover data-waits:w-60"
+        />
         <h2 class="max-w-[40ch] text-subtitle font-semibold wrap-anywhere">
           <bdi>{item.name}</bdi>
         </h2>
@@ -138,7 +140,7 @@
           {m.visit_from_size({ size: size(item.bytes), name: visit.data?.createdBy ?? "" })}
         </p>
         <div class="mt-5 flex flex-wrap justify-center gap-3">
-          {#if isShown(item.name)}<Button onclick={() => open(item)}>{m.open()}</Button>{/if}
+          {#if isShown(item)}<Button onclick={() => open(item)}>{m.open()}</Button>{/if}
           <Button look="main" onclick={() => download([item], source)}>
             <Download size={18} strokeWidth={1.75} aria-hidden="true" />
             {m.download()}

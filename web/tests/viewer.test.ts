@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
 import { checkScreen, goTo, line, newPerson, putFiles } from "./screens.ts";
@@ -147,4 +148,51 @@ test("through what was opened last, and a picture that is broken", async ({ brow
   await expect(dialog.getByRole("alert")).toContainText("It may be damaged");
   await expect(dialog.getByRole("button", { name: "Download" })).toHaveCount(2);
   await checkScreen(page);
+});
+
+test("a photo shows itself, also one that no browser can open", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    "phone.heic": readFileSync("../server/helper/tests/files/phone.heic"),
+    "letter.pdf": readFileSync("../server/helper/tests/files/letter.pdf"),
+  });
+  await page.reload();
+  // It comes by itself, a moment after the file.
+  const small = line(page, "phone.heic").locator("img");
+  await expect(small).toHaveJSProperty("complete", true);
+  await expect(line(page, "letter.pdf").locator("img"), "a page is too small here").toHaveCount(0);
+
+  await line(page, "phone.heic").getByRole("link").click();
+  const large = page.getByRole("dialog").getByRole("img", { name: "phone.heic" });
+  await expect(large).toHaveAttribute("src", /large=true/);
+  await expect(large).toHaveJSProperty("complete", true);
+  expect(await large.evaluate((it: HTMLImageElement) => it.naturalWidth)).toBe(64);
+  await expect(page.getByRole("dialog").getByRole("img"), "only one is left").toHaveCount(1);
+  await checkScreen(page);
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "Show as tiles" }).click();
+  const page1 = line(page, "letter.pdf").locator("img");
+  await expect(page1).toHaveJSProperty("complete", true);
+  expect((await page1.boundingBox())!.height, "all of it is in its tile").toBeLessThan(130);
+  await checkScreen(page);
+});
+
+test("nothing turns while a film or a picture is on its way", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "1.png": picture, "2.mp4": "on its way" });
+  await page.reload();
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/files\//, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await line(page, "1.png").getByRole("link").click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator(".bone")).toBeVisible();
+  await next(page, "2.mp4");
+  // The buttons of the browser bring its turning circle with them.
+  await expect(dialog.locator("video")).toHaveJSProperty("controls", false);
+  answer.resolve();
+  await expect(dialog.getByText(/can’t be shown here/)).toBeVisible();
 });

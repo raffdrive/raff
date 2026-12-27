@@ -11,7 +11,16 @@
   import { m } from "#lib/paraglide/messages.js";
   import Skeleton from "#lib/ui/Skeleton.svelte";
 
-  let { src, onfail }: { src: string; onfail: () => void } = $props();
+  let {
+    src,
+    first,
+    onfail,
+  }: {
+    src: string;
+    /** A small picture of the first page, until it is drawn. */
+    first?: string;
+    onfail: () => void;
+  } = $props();
 
   GlobalWorkerOptions.workerSrc = worker;
   // svelte-ignore state_referenced_locally (another file is another viewer)
@@ -100,10 +109,13 @@
         <section
           aria-label={m.pdf_page({ number, count: pages.length })}
           style:aspect-ratio={ratio}
-          class="relative overflow-hidden bg-white shadow-float"
+          style:background-image={number === 1 && first ? `url("${first}")` : undefined}
+          class="relative overflow-hidden bg-white bg-cover shadow-float"
           {@attach draw(number)}
         ></section>
       {/each}
+    {:else if first}
+      <img src={first} alt="" class="w-full bg-white shadow-float" />
     {:else}
       <Skeleton><span class="bone aspect-[1/1.414] rounded-none!"></span></Skeleton>
     {/if}
