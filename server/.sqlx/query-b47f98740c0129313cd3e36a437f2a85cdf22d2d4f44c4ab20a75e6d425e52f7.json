@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"count!\" from (\n             select from contents\n             where looked is null and not is_damaged and drive_id = any($1) limit 10000\n           ) waiting",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "b47f98740c0129313cd3e36a437f2a85cdf22d2d4f44c4ab20a75e6d425e52f7"
+}

@@ -544,6 +544,28 @@
         ],
         "description": "A file or folder outside of its folder."
       },
+      "FoundInside": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Found"
+          },
+          {
+            "properties": {
+              "text": {
+                "description": "What is written around the words. Every second piece is one of them.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "text"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Give": {
         "properties": {
           "group": {
@@ -624,6 +646,26 @@
           "skip"
         ],
         "type": "string"
+      },
+      "Inside": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FoundInside"
+            },
+            "type": "array"
+          },
+          "unread": {
+            "description": "So many files in the same drives are not read yet, and can be missing here.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "files",
+          "unread"
+        ],
+        "type": "object"
       },
       "Invited": {
         "properties": {
@@ -6265,7 +6307,7 @@
         "operationId": "search",
         "parameters": [
           {
-            "description": "Any parts of the name, in any order.",
+            "description": "Any words, in any order.",
             "in": "query",
             "name": "text",
             "required": true,
@@ -6314,7 +6356,64 @@
             "device": []
           }
         ],
-        "summary": "Finds files and folders by their name, in everything that I can open, at most 100.",
+        "summary": "Files and folders with all these parts of words in their name, in everything that I can open, at\nmost 100.",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/inside": {
+      "get": {
+        "operationId": "search_inside",
+        "parameters": [
+          {
+            "description": "Any words, in any order.",
+            "in": "query",
+            "name": "text",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Inside"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Files with all these words in their text, the best ones first, at most 50. The last letters of a\nword may be missing, and words in quotes stand side by side.",
         "tags": [
           "search"
         ]

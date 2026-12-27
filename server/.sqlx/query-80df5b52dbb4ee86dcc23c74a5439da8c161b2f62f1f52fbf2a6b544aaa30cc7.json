@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select distinct n.drive_id from (\n           select node_id from access where person_id = $1\n           union all\n           select a.node_id from group_members m join access a using (group_id)\n           where m.person_id = $1\n         ) mine join nodes n on n.id = mine.node_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "drive_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "drive_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "80df5b52dbb4ee86dcc23c74a5439da8c161b2f62f1f52fbf2a6b544aaa30cc7"
+}

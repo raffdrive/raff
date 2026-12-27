@@ -250,6 +250,86 @@ async fn a_picture_is_as_private_as_its_file() {
     assert_eq!(stranger.picture_at(&at, &letter, "").await.0, StatusCode::NOT_FOUND);
 }
 
+impl Browser {
+    /// Which files have these words, and what is written around them.
+    async fn with_words(&mut self, words: &str) -> Vec<(String, String)> {
+        let words = words.replace(' ', "+");
+        let (status, found) = self.get(&format!("/api/search/inside?text={words}")).await;
+        assert_eq!((status, &found["unread"]), (StatusCode::OK, &json!(0)));
+        let files = found["files"].as_array().unwrap().iter();
+        let text = |file: &Value| {
+            let pieces = file["text"].as_array().unwrap().iter().map(|text| text.as_str().unwrap());
+            pieces
+                .enumerate()
+                .map(|(n, s)| if n % 2 == 1 { format!("[{s}]") } else { s.into() })
+                .collect()
+        };
+        files.map(|file| (file["name"].as_str().unwrap().to_owned(), text(file))).collect()
+    }
+}
+
+fn names(found: &[(String, String)]) -> Vec<&str> {
+    found.iter().map(|(name, _)| &**name).collect()
+}
+
+#[tokio::test]
+async fn the_search_shows_only_files_that_i_may_open() {
+    let mut lit = lit().await;
+    let files = [
+        ("Trip/plan.txt", "We take the boat to the lighthouse, and the boat takes us back."),
+        ("Trip/copy.txt", "We take the boat to the lighthouse, and the boat takes us back."),
+        ("secret.txt", "The boat was never paid."),
+        ("letter.pdf", LETTER),
+        ("Caf\u{e9}.txt", "Caf\u{e9} au lait"),
+    ];
+    let saved = lit.ida.upload(&lit.top, &files).await;
+    lit.looked().await;
+    let ida = &mut lit.ida;
+    let found = ida.with_words("boat light").await;
+    let text = "We take the [boat] to the [lighthouse], and the [boat] takes us back.";
+    assert_eq!(found[0].1, text);
+    assert_eq!(names(&found).len(), 2, "both copies");
+    assert_eq!(ida.with_words("boat").await.len(), 3);
+    assert_eq!(names(&ida.with_words("lease").await), ["letter.pdf"]);
+    assert_eq!(names(&ida.with_words("CAFE").await), ["Caf\u{e9}.txt"]);
+    for nothing in ["", "b", "+", "%00", "%22", "nowhere", "boat nowhere"] {
+        assert_eq!(ida.with_words(nothing).await, []);
+    }
+
+    let leo = person(&lit.db, "leo").await;
+    let mut leo = Browser::logged_in(&ida.raff(), &lit.db, leo).await;
+    assert_eq!(leo.with_words("boat").await, []);
+    let trip = testing::ids(&lit.db, "select id from nodes where name = 'Trip'").await[0];
+    allow(&lit.db, "leo", &trip.to_string(), 10).await;
+    assert_eq!(leo.with_words("boat").await.len(), 2);
+    ida.throw_away(&saved[0]).await;
+    assert_eq!(names(&leo.with_words("boat").await), ["copy.txt"]);
+
+    // Only the newest text counts.
+    ida.upload(&lit.top, &[("Trip/copy.txt", "We stay at home.")]).await;
+    lit.looked().await;
+    assert_eq!(leo.with_words("boat").await, []);
+    assert_eq!(names(&leo.with_words("home").await), ["copy.txt"]);
+}
+
+/// Leo may open one small folder in a drive with very many files that fit better.
+#[tokio::test]
+async fn the_search_finds_the_few_among_many() {
+    let mut lit = lit().await;
+    let many: Vec<_> = (0..600).map(|n| (format!("{n}"), format!("boat {n}"))).collect();
+    let mut files: Vec<_> = many.iter().map(|(name, text)| (&**name, &**text)).collect();
+    let text = format!("boat {}", "and many other words ".repeat(50));
+    files.push(("Few/plan.txt", &text));
+    lit.ida.upload(&lit.top, &files).await;
+    lit.looked().await;
+    let leo = person(&lit.db, "leo").await;
+    let mut leo = Browser::logged_in(&lit.ida.raff(), &lit.db, leo).await;
+    let few = testing::ids(&lit.db, "select id from nodes where name = 'Few'").await[0];
+    allow(&lit.db, "leo", &few.to_string(), 10).await;
+    assert_eq!(names(&leo.with_words("boat").await), ["plan.txt"]);
+    assert_eq!(lit.ida.with_words("boat").await.len(), 50);
+}
+
 #[tokio::test]
 async fn what_is_gone_leaves_nothing_behind() {
     let mut lit = lit().await;

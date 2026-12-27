@@ -1,16 +1,19 @@
-//! Lists that are not a folder: shared with me, starred, opened last, and the search.
+//! Lists that are not a folder: shared with me, starred, and opened last.
 
 use axkit::prelude::*;
 use raff_db::access::Level;
 use raff_db::lists::{self, Found};
 use raff_db::{Db, Error};
-use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
 use crate::files::need;
 
-async fn all(db: &Db, me: &LoggedIn, ids: Result<Vec<Uuid>, Error>) -> ApiResult<Json<Vec<Found>>> {
+pub(crate) async fn all(
+    db: &Db,
+    me: &LoggedIn,
+    ids: Result<Vec<Uuid>, Error>,
+) -> ApiResult<Json<Vec<Found>>> {
     Ok(Json(lists::some(db, me.session.person, &ids?).await?))
 }
 
@@ -36,25 +39,6 @@ async fn recent(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<Found>
 #[get("/api/links")]
 async fn linked(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<Found>>> {
     all(&db, &me, lists::linked(&db, me.session.person).await).await
-}
-
-#[derive(Deserialize, IntoParams)]
-#[into_params(parameter_in = Query)]
-struct Words {
-    /// Any parts of the name, in any order.
-    text: String,
-}
-
-/// Finds files and folders by their name, in everything that I can open, at most 100.
-#[get("/api/search")]
-async fn search(
-    State(db): State<Db>,
-    me: LoggedIn,
-    Query(Words { text }): Query<Words>,
-) -> ApiResult<Json<Vec<Found>>> {
-    // No name can have this letter, and Postgres refuses it.
-    let text = raff_core::name::normal(&text).replace('\0', " ");
-    all(&db, &me, lists::search(&db, me.session.person, text.trim()).await).await
 }
 
 #[put("/api/items/{id}/star")]

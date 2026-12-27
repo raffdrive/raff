@@ -25,6 +25,19 @@ pub async fn next(db: impl PgExecutor<'_>, busy: &[i64]) -> Result<Option<(Uuid,
     }))
 }
 
+/// So many files in these drives are still waiting for it. After 10,000 nobody counts any more.
+pub async fn unread(db: impl PgExecutor<'_>, drives: &[Uuid]) -> Result<i64> {
+    query_scalar!(
+        r#"select count(*) as "count!" from (
+             select from contents
+             where looked is null and not is_damaged and drive_id = any($1) limit 10000
+           ) waiting"#,
+        drives
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// What was seen in one content.
 #[derive(Debug, Clone, Default)]
 pub struct Seen {

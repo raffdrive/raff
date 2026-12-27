@@ -44,6 +44,7 @@ pub mod people;
 mod pictures;
 mod saving;
 pub mod scanning;
+mod search;
 mod sso;
 mod step;
 pub mod trash;

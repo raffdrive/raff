@@ -260,3 +260,46 @@ pub async fn search(db: impl PgExecutor<'_>, person: Uuid, text: &str) -> Result
     .fetch_all(db)
     .await
 }
+
+/// Every drive in which this person can open something.
+pub async fn drives_with(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Uuid>> {
+    query_scalar!(
+        "select distinct n.drive_id from (
+           select node_id from access where person_id = $1
+           union all
+           select a.node_id from group_members m join access a using (group_id)
+           where m.person_id = $1
+         ) mine join nodes n on n.id = mine.node_id",
+        person
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// The files with these contents that this person may open, in the same order, each with its key. A
+/// key is what the search calls a content: "drive-hash".
+pub async fn with_contents(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    keys: &[String],
+    most: usize,
+) -> Result<Vec<(Uuid, String)>> {
+    let found = query!(
+        r#"select id as "id!", key as "key!" from (
+             select n.id, asked.key
+             from unnest($2::text[]) with ordinality asked (key, at)
+             join contents c on c.drive_id = left(asked.key, 36)::uuid
+               and c.hash = decode(substr(asked.key, 38), 'hex')
+             join versions v on v.content_id = c.id
+             join nodes n on n.version_id = v.id
+             where n.trashed_at is null
+             order by asked.at, n.changed_at desc, n.id offset 0
+           ) best
+           where access_of($1, id) is not null
+           limit $3"#,
+        person,
+        keys,
+        i64::try_from(most).unwrap_or(i64::MAX)
+    );
+    Ok(found.fetch_all(db).await?.into_iter().map(|it| (it.id, it.key)).collect())
+}
