@@ -63,6 +63,7 @@ echo "ok  Postgres was killed, Raff stayed up and found it again"
 
 started=$(date +%s%N)
 compose kill raff 2>/dev/null
+compose wait raff >/dev/null 2>&1 || true # Docker does not start what it believes is still running
 compose start raff 2>/dev/null
 address=$(compose port raff 8480)
 until_status /readyz 200

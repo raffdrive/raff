@@ -57,9 +57,10 @@ fn lock(folders: &[&Path], may: BitFlags<AccessFs>) -> Result<()> {
     Ok(())
 }
 
-/// Whoever opens a folder goes first.
+/// Whoever opens a folder goes first. But not every other program too: with 19, the last place, a
+/// server that is busy with something else read half as many files.
 pub fn not_in_a_hurry() -> Result<()> {
-    Ok(setpriority_process(None, 19)?)
+    Ok(setpriority_process(None, 10)?)
 }
 
 #[cfg(test)]
