@@ -17,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -43,17 +42,16 @@ import app.raffdrive.ui.LineIcon
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Skeleton
-import app.raffdrive.ui.explain
-import java.io.IOException
+import app.raffdrive.ui.Trouble
+import app.raffdrive.ui.rememberDoing
 import java.time.Instant
-import kotlinx.coroutines.launch
 
 /** What was in this file before. Any of it can come back, as the newest one. */
 @Composable
 fun Versions(item: Entry, onClose: () -> Unit) {
     val raff = LocalContext.current.raff
     val words = LocalWords.current
-    val scope = rememberCoroutineScope()
+    val doing = rememberDoing()
     val answer = remember(item.id) { raff.answers.versions(item.id) }
     LaunchedEffect(answer, item.version) { answer.load() }
     var restoring by remember { mutableStateOf<String?>(null) }
@@ -63,6 +61,7 @@ fun Versions(item: Entry, onClose: () -> Unit) {
             if (answer.trouble != null) Again(answer) else Skeleton { Column { repeat(2) { RowBones(it) } } }
             return@Drawer
         }
+        Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
         for (one in versions) {
             val date = words.exactly(Instant.parse(one.createdAt).toEpochMilli())
             val name = if (one.isNewest) stringResource(R.string.version_now) else date
@@ -77,13 +76,11 @@ fun Versions(item: Entry, onClose: () -> Unit) {
                     ) {
                         if (restoring != null) return@Button
                         restoring = one.id
-                        scope.launch {
+                        doing.start {
                             try {
                                 raff.login.api.ask<Unit>("POST", "files/${item.id}/versions/${one.id}/restore")
-                                raff.files.askNow()
+                                quietly { raff.files.askNow() }
                                 answer.load()
-                            } catch (error: IOException) {
-                                raff.notices.tell(raff.resources.explain(error))
                             } finally {
                                 restoring = null
                             }

@@ -12,14 +12,11 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -27,8 +24,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.raffdrive.R
-import java.io.IOException
-import kotlinx.coroutines.launch
 
 /** Where somebody types or decides something. A press next to it does nothing. */
 @Composable
@@ -63,32 +58,19 @@ fun Dialog(
 /** One name, for something new or something that is there. `save` may take a moment and may fail. */
 @Composable
 fun NameDialog(title: String, yes: String, name: String, onClose: () -> Unit, save: suspend (String) -> Unit) {
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
+    val doing = rememberDoing()
     // Whoever renames a photo keeps its ending.
     val end = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
     val text = rememberTextFieldState(name, TextRange(0, end))
     val focus = remember { FocusRequester() }
-    var trouble by remember { mutableStateOf<String?>(null) }
-    var isBusy by remember { mutableStateOf(false) }
     val typed = text.text.toString().trim()
 
     fun go() {
-        if (typed.isEmpty() || isBusy) return
+        if (typed.isEmpty() || doing.isBusy) return
         if (typed == name) return onClose()
-        isBusy = true
-        scope.launch {
-            try {
-                save(typed)
-                onClose()
-            } catch (error: IOException) {
-                trouble = resources.explain(error)
-            } finally {
-                isBusy = false
-            }
-        }
+        doing.start(onClose) { save(typed) }
     }
-    Dialog(title, onClose, yes, ::go, isBusy = isBusy, isEnabled = typed.isNotEmpty()) {
+    Dialog(title, onClose, yes, ::go, isBusy = doing.isBusy, isEnabled = typed.isNotEmpty()) {
         Field(
             stringResource(R.string.name),
             text,
@@ -96,7 +78,7 @@ fun NameDialog(title: String, yes: String, name: String, onClose: () -> Unit, sa
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             onDone = ::go
         )
-        Trouble(trouble)
+        Trouble(doing.trouble)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

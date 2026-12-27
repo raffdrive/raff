@@ -55,7 +55,7 @@ import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.WordButton
 import app.raffdrive.ui.cover
 import app.raffdrive.ui.explain
-import java.io.IOException
+import app.raffdrive.ui.rememberDoing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -73,24 +73,22 @@ val levels = mapOf(
 @Composable
 fun Share(item: Entry, onClose: () -> Unit) {
     val raff = LocalContext.current.raff
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     val access = remember(item.id) { raff.answers.access(item.id) }
     LaunchedEffect(access) { access.load() }
-    var trouble by remember { mutableStateOf<String?>(null) }
+    val doing = rememberDoing()
 
     /** Shows it at once, and then the server hears of it. */
     fun change(now: (List<Access>) -> List<Access>, send: suspend () -> Unit) {
         access.now = access.now?.let(now)
-        scope.launch {
-            trouble = try {
+        doing.start {
+            try {
                 send()
-                null
-            } catch (error: IOException) {
-                resources.explain(error)
+            } finally {
+                raff.life.launch {
+                    access.load()
+                    quietly { raff.files.askNow() }
+                }
             }
-            access.load()
-            quietly { raff.files.askNow() }
         }
     }
     val api = raff.login.api
@@ -119,7 +117,7 @@ fun Share(item: Entry, onClose: () -> Unit) {
                 )
                 change({ it + new }) { give(Give(level, new.group, new.person)) }
             }
-            Trouble(trouble, Modifier.padding(16.dp, 8.dp))
+            Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
             Section(stringResource(R.string.seen_by), Modifier.padding(horizontal = 16.dp))
             Seen(access, { line, level ->
                 change({ all -> all.map { if (it.id == line.id) line.copy(level = level) else it } }) {

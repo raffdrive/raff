@@ -19,6 +19,8 @@ import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import coil3.request.ImageRequest
 import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
@@ -40,6 +42,13 @@ fun PhotoPage(item: Entry, frame: Frame, isHere: Boolean) {
             .listener(onError = { _, result -> trouble = result.throwable }).build()
     }
     if (isHere) {
+        // Whoever makes it nearly as small as it was wants all of it back, and then the next file.
+        LaunchedEffect(zoom) {
+            snapshotFlow { zoom.zoomFraction ?: 0f }.collectLatest {
+                delay(200)
+                if (it > 0 && it < 0.04f) zoom.resetZoom()
+            }
+        }
         LaunchedEffect(zoom) { snapshotFlow { (zoom.zoomFraction ?: 0f) < 0.02f }.collect { frame.canSwipe = it } }
     } else {
         LaunchedEffect(Unit) { zoom.resetZoom(SnapSpec()) }

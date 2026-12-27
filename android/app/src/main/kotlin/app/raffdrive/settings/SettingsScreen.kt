@@ -18,7 +18,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -52,8 +51,8 @@ import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.TopBar
-import app.raffdrive.ui.explain
-import java.io.IOException
+import app.raffdrive.ui.Trouble
+import app.raffdrive.ui.rememberDoing
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -172,19 +171,17 @@ private fun LockRow() {
 private fun Devices() {
     val raff = LocalContext.current.raff
     val answer = remember { raff.answers.devices() }
-    val scope = rememberCoroutineScope()
+    val doing = rememberDoing()
     var ending by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(answer) { answer.load() }
 
     fun end(which: String, path: String) {
         if (ending != null) return
         ending = which
-        scope.launch {
+        doing.start {
             try {
                 raff.login.api.delete<Unit>(path)
                 answer.load()
-            } catch (error: IOException) {
-                raff.notices.tell(raff.resources.explain(error))
             } finally {
                 ending = null
             }
@@ -195,6 +192,7 @@ private fun Devices() {
     } else {
         Skeleton { Column { repeat(2) { RowBones(it) } } }
     }
+    Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
     for (one in devices.sortedByDescending { it.current }) {
         DeviceRow(one, ending == one.id) { end(one.id, "devices/${one.id}") }
     }

@@ -25,7 +25,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -51,8 +50,7 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
-import app.raffdrive.ui.explain
-import java.io.IOException
+import app.raffdrive.ui.rememberDoing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -71,30 +69,19 @@ private enum class Rule { Password, End }
 fun PublicLink(item: Entry) {
     val context = LocalContext.current
     val raff = context.raff
-    val resources = raff.resources
     val words = LocalWords.current
-    val scope = rememberCoroutineScope()
     val answer = remember(item.id) { raff.answers.link(item.id) }
     LaunchedEffect(answer) { answer.load() }
-    var isBusy by remember { mutableStateOf(false) }
-    var trouble by remember { mutableStateOf<String?>(null) }
+    val doing = rememberDoing()
     var asked by remember { mutableStateOf<Rule?>(null) }
     var isTyping by remember { mutableStateOf<Rule?>(null) }
     val path = "items/${item.id}/link"
 
-    fun change(send: suspend () -> Link?) {
-        if (isBusy) return
-        isBusy = true
-        scope.launch {
-            trouble = try {
-                answer.now = LinkNow(send())
-                raff.answers.access(item.id).load()
-                quietly { raff.files.askNow() }
-                null
-            } catch (error: IOException) {
-                resources.explain(error)
-            }
-            isBusy = false
+    fun change(send: suspend () -> Link?) = doing.start {
+        answer.now = LinkNow(send())
+        raff.life.launch {
+            raff.answers.access(item.id).load()
+            quietly { raff.files.askNow() }
         }
     }
 
@@ -121,7 +108,7 @@ fun PublicLink(item: Entry) {
             return@Column Skeleton { Bone(Modifier.fillMaxWidth().height(48.dp), Look.control) }
         }
         if (link == null) {
-            Button(stringResource(R.string.public_link_make), isBusy = isBusy) { save(emptyMap()) }
+            Button(stringResource(R.string.public_link_make), isBusy = doing.isBusy) { save(emptyMap()) }
         } else {
             Text(
                 link.address,
@@ -139,7 +126,7 @@ fun PublicLink(item: Entry) {
             }
             if (link.isOver) Trouble(stringResource(R.string.link_over))
         }
-        Trouble(trouble)
+        Trouble(doing.trouble)
     }
     if (link == null) return
 
@@ -158,7 +145,7 @@ fun PublicLink(item: Entry) {
         stringResource(R.string.public_link_remove),
         Modifier.padding(4.dp, 8.dp),
         ButtonLook.PlainDanger,
-        isBusy
+        doing.isBusy
     ) {
         change {
             raff.login.api.delete<Unit>(path)

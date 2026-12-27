@@ -1,11 +1,7 @@
 package app.raffdrive.view
 
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.annotation.DrawableRes
@@ -64,7 +60,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -77,7 +72,6 @@ import app.raffdrive.files.Asked
 import app.raffdrive.files.FileIcon
 import app.raffdrive.files.Kind
 import app.raffdrive.files.Question
-import app.raffdrive.files.endingOf
 import app.raffdrive.files.may
 import app.raffdrive.files.what
 import app.raffdrive.files.wholePictureOf
@@ -95,10 +89,7 @@ import app.raffdrive.ui.NoticeLine
 import app.raffdrive.ui.asWritten
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.under
-import java.io.File
 import java.io.IOException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

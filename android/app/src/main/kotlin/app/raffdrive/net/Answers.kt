@@ -20,8 +20,14 @@ class Answer<T : Any>(private val ask: suspend () -> T) {
     var trouble by mutableStateOf<IOException?>(null)
         private set
 
+    /** If somebody changes it while the server answers, that answer is already old, so it asks again. */
     suspend fun load() = try {
-        now = ask()
+        do {
+            val before = now
+            val new = ask()
+            val isOld = now !== before
+            if (!isOld) now = new
+        } while (isOld)
         trouble = null
     } catch (error: IOException) {
         trouble = error

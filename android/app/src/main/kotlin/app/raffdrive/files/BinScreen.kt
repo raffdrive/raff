@@ -50,6 +50,7 @@ import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.WordButton
 import app.raffdrive.ui.explain
+import app.raffdrive.ui.rememberDoing
 import java.io.IOException
 import java.time.Instant
 import kotlinx.coroutines.flow.first
@@ -218,24 +219,9 @@ private suspend fun Raff.bringBack(answer: Answer<Trash>, item: TrashItem) {
 /** For what nobody can take back. */
 @Composable
 fun Confirm(title: String, text: String, yes: String, onClose: () -> Unit, act: suspend () -> Unit) {
-    val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
-    var isBusy by remember { mutableStateOf(false) }
-    var trouble by remember { mutableStateOf<String?>(null) }
-    Dialog(title, onClose, yes, {
-        isBusy = true
-        scope.launch {
-            try {
-                act()
-                onClose()
-            } catch (error: IOException) {
-                trouble = resources.explain(error)
-            } finally {
-                isBusy = false
-            }
-        }
-    }, ButtonLook.Danger, isBusy) {
+    val doing = rememberDoing()
+    Dialog(title, onClose, yes, { doing.start(onClose, act) }, ButtonLook.Danger, doing.isBusy) {
         Text(text, color = Look.colours.mute, style = Look.body)
-        Trouble(trouble)
+        Trouble(doing.trouble)
     }
 }

@@ -241,6 +241,7 @@ private suspend fun PointerInputScope.twoFingers(zoom: Zoom, top: Float) = await
     zoom.stop()
     val speed = VelocityTracker()
     var moved = Offset.Zero
+    var middle = Offset.Zero
     var isMine = false
     do {
         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -250,16 +251,23 @@ private suspend fun PointerInputScope.twoFingers(zoom: Zoom, top: Float) = await
         moved += pan
         if (fingers > 1 || moved.getDistance() > viewConfiguration.touchSlop) isMine = true
         if (!isMine) continue
-        if (fingers > 1) zoom.change(event.calculateZoom(), event.calculateCentroid(), top)
+        if (fingers > 1) {
+            middle = event.calculateCentroid()
+            zoom.change(event.calculateZoom(), middle, top)
+        }
         zoom.move(pan)
-        if (fingers ==
-            1
-        ) {
+        if (fingers == 1) {
             event.changes.first { it.pressed }.let(speed::addPointerInputChange)
         } else {
             speed.resetTracking()
         }
         event.changes.forEach { if (it.positionChanged()) it.consume() }
     } while (event.changes.any { it.pressed })
-    if (isMine && zoom.scale > 1.01f) speed.calculateVelocity().let { zoom.glide(Offset(it.x, it.y)) }
+    if (!isMine) return@awaitEachGesture
+    when {
+        // Whoever makes it nearly as small as it was wants all of it back, and then the next file.
+        zoom.scale in 1.001f..1.2f -> zoom.jump(1f, middle, top)
+
+        zoom.scale > 1f -> speed.calculateVelocity().let { zoom.glide(Offset(it.x, it.y)) }
+    }
 }

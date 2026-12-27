@@ -69,14 +69,20 @@ class WholeAppTest {
         says("Keep on this phone")
 
         val middle = phone.displayWidth / 2 to phone.displayHeight / 2
-        fun photo() = see(By.desc("1 red.jpg"))
-        photo().pinchOpen(0.8f)
+        // The first time, the picture itself may still be on its way.
+        repeat(2) {
+            press(By.desc("1 red.jpg")) { pinchOpen(0.5f) }
+            phone.waitForIdle()
+        }
         // It is bigger now, so the finger moves the picture and not to the next file.
         phone.swipe(middle.first + 200, middle.second, middle.first - 100, middle.second, 20)
         see(By.text("1 red.jpg"))
         // Fingers that start on the bars do not reach the picture. And once is not always enough.
-        repeat(2) {
-            photo().apply { setGestureMarginPercentage(0.25f) }.pinchClose(0.9f)
+        repeat(3) {
+            press(By.desc("1 red.jpg")) {
+                setGestureMarginPercentage(0.25f)
+                pinchClose(0.9f)
+            }
             phone.waitForIdle()
         }
         next("2 blue.jpg")
@@ -91,7 +97,10 @@ class WholeAppTest {
         repeat(6) { phone.swipe(middle.first, middle.second + 500, middle.first + 60, middle.second - 500, 8) }
         says("Page [2-7] of 7")
         repeat(2) {
-            press(By.desc(Pattern.compile("Page [2-7] of 7"))) { pinchClose(0.9f) }
+            press(By.desc(Pattern.compile("Page [2-7] of 7"))) {
+                setGestureMarginPercentage(0.25f)
+                pinchClose(0.9f)
+            }
             phone.waitForIdle()
         }
         next("4 broken.pdf")

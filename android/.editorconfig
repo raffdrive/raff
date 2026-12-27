@@ -10,3 +10,4 @@ ktlint_standard_function-signature = disabled
 ktlint_standard_function-expression-body = disabled
 ktlint_standard_property-naming = disabled
 ktlint_standard_filename = disabled
+ktlint_standard_no-unused-imports = enabled

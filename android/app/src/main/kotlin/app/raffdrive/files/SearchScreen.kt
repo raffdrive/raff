@@ -37,7 +37,6 @@ import app.raffdrive.ui.SearchBar
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.explain
-import app.raffdrive.view.view
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
