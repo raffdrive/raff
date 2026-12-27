@@ -220,6 +220,25 @@ test("what the search finds later does not move the rest away", async ({ browser
   await expect(names).toHaveText([...all.slice(1), all[0]!], { timeout: 8000 });
 });
 
+test("whichever answer of the search comes first", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "owl.txt": "a bird", "birds.txt": "an owl" });
+  await areRead(page);
+  for (const late of [/api\/search\?/, /search\/inside/]) {
+    const answer = Promise.withResolvers<void>();
+    await page.route(late, (route) => answer.promise.then(() => route.continue()));
+    const [first] = await Promise.all([
+      page.waitForResponse((it) => it.url().includes("/api/search") && !late.test(it.url())),
+      page.goto("/search?text=owl"),
+    ]);
+    await first.finished();
+    answer.resolve();
+    await expect(line(page, "owl.txt")).toBeVisible();
+    await expect(line(page, "birds.txt")).toBeVisible();
+    await page.unroute(late);
+  }
+});
+
 test("as tiles or as a list, in any order", async ({ browser, isMobile }) => {
   const page = await withFiles(browser);
   const links = page.getByRole("row").getByRole("link");

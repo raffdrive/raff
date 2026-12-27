@@ -1,3 +1,8 @@
 [profile.default]
 fail-fast = false
 slow-timeout = { period = "20s", terminate-after = 2 } # a test that hangs has failed
+
+# These read films, photos and long texts, and one of them alone keeps several cores busy.
+[[profile.default.overrides]]
+filter = 'test(/^films::/) | (package(raff-helper) & (binary(reads) | binary(films) | binary(searches)))'
+threads-required = 2

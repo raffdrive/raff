@@ -1,3 +1,4 @@
+import { tick } from "svelte";
 import { whatChanged } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { client } from "#lib/client.ts";
@@ -39,7 +40,7 @@ async function ask() {
       else if (news.changes.length) {
         const changed = news.changes.map(({ item }) => item);
         patch(changed, news.items);
-        askListsAgain();
+        void askListsAgain();
       }
     }
     if (live.isOffline) void client.refetchQueries({ type: "active", stale: true });
@@ -57,7 +58,9 @@ async function ask() {
 }
 
 /** What is starred, shared, found or deleted, how full a drive is, and who may open what. */
-export function askListsAgain() {
+export async function askListsAgain() {
+  // First whatever is about a deleted file leaves the screen. Otherwise it asks about nothing.
+  await tick();
   const details = /^(trash|\/api\/(drives|items|files|search))/;
   void client.invalidateQueries({
     predicate: ({ queryKey }) => isList(queryKey) || details.test(String(queryKey[0])),

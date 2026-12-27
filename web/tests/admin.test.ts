@@ -190,6 +190,22 @@ test("groups and shared drives", async ({ page, browser }) => {
   await expect(line(ida, "Logo.txt")).toBeVisible();
 });
 
+test("a group is deleted while it is open", async ({ page }) => {
+  const name = `Band ${crypto.randomUUID().slice(0, 8)}`;
+  const dialog = page.getByRole("dialog");
+  await page.goto("/admin/groups");
+  await page.getByRole("button", { name: "New group" }).click();
+  await dialog.getByLabel("Name").fill(name);
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog.getByText("Nobody is in this group yet")).toBeVisible();
+  await dialog.getByRole("button", { name: "Delete group" }).click();
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Delete group" }).last().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "New group" })).toBeVisible();
+});
+
 test("a limit for one drive, and a legal hold", async ({ page, browser }) => {
   const { page: ida, email } = await newPerson(browser);
   await putFiles(ida, { "Proof.txt": "important" });

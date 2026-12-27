@@ -36,6 +36,9 @@ export const client: QueryClient = new QueryClient({
       staleTime: 5_000,
       // What somebody saw in the last hour is there at once, and is asked again behind it.
       gcTime: 3_600_000,
+      // Otherwise it tells a screen only about what that screen has read before. What it reads for
+      // the first time after an answer is then still what was true before the answer, for ever.
+      notifyOnChangeProps: "all",
       // The server said no: asking again changes nothing. No answer: maybe the next one works. But
       // whoever waited 20 seconds for nothing should hear about it now, not after a minute.
       retryDelay: 500,

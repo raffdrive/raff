@@ -73,7 +73,7 @@ async function show({ items, at, now, before, send }: Change) {
       back.filter(({ id }) => ids.includes(id)),
     );
   }
-  askListsAgain();
+  void askListsAgain();
   await askNow();
   const done = items.filter((item) => !failed.some(({ one }) => one === item));
   return { done, error: failed[0]?.error };
