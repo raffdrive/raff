@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id\n               and p.starred_at is not null) as \"is_starred!\"\n           from items i\n           where i.parent_id = $1\n             and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)\n           order by i.kind = 'file', i.name collate by_name, i.id\n           limit $5",
+  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id\n               and p.starred_at is not null) as \"is_starred!\",\n             i.version_id as version, i.has_small as \"has_small!\", i.has_large as \"has_large!\"\n           from items i\n           where i.parent_id = $1\n             and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)\n           order by i.kind = 'file', i.name collate by_name, i.id\n           limit $5",
   "describe": {
     "columns": [
       {
@@ -102,6 +102,39 @@
         "name": "is_starred!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "version",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "items",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "has_small!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "items",
+            "name": "has_small"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "has_large!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "items",
+            "name": "has_large"
+          }
+        }
       }
     ],
     "parameters": {
@@ -124,8 +157,11 @@
       true,
       true,
       true,
-      null
+      null,
+      true,
+      true,
+      true
     ]
   },
-  "hash": "c179b0f52adb48fd7b63d372658bcd1d35e470d55d17a9e92b25fdfdbae10254"
+  "hash": "32d59e974be8ec41c772c46e78071195a46e11ea4b47b09066b44e7860599d77"
 }

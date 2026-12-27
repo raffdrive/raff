@@ -4,6 +4,16 @@ use serde::{Serialize, de::DeserializeOwned};
 use sqlx::types::Json;
 use sqlx::{PgExecutor, Result, query, query_scalar};
 
+/// A name for this database. After a restore from a backup it has another one.
+pub async fn database(db: impl PgExecutor<'_>) -> Result<String> {
+    query_scalar!(
+        r#"select system_identifier || '-' || oid as "name!"
+           from pg_control_system(), pg_database where datname = current_database()"#
+    )
+    .fetch_one(db)
+    .await
+}
+
 /// The value of one setting. Nothing if it was never set.
 pub async fn get<T: DeserializeOwned>(db: impl PgExecutor<'_>, name: &str) -> Result<Option<T>> {
     let value = query_scalar!("select value from settings where name = $1", name);

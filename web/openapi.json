@@ -659,8 +659,16 @@
               "null"
             ]
           },
+          "hasLarge": {
+            "description": "There is one for the whole screen, because the file itself is big or no browser shows it.",
+            "type": "boolean"
+          },
           "hasLink": {
             "description": "It has a public link.",
+            "type": "boolean"
+          },
+          "hasSmall": {
+            "description": "There is a picture of what is in it, for a list.",
             "type": "boolean"
           },
           "id": {
@@ -692,19 +700,30 @@
             "description": "So many people and groups can open it because of a line right here, and not above.",
             "format": "int64",
             "type": "integer"
+          },
+          "version": {
+            "description": "Of a file: the newest one.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "bytes",
           "changedAt",
           "changedBy",
+          "hasLarge",
           "hasLink",
+          "hasSmall",
           "id",
           "isFolder",
           "isStarred",
           "name",
           "scan",
-          "sharedWith"
+          "sharedWith",
+          "version"
         ],
         "type": "object"
       },
@@ -3807,6 +3826,84 @@
         ]
       }
     },
+    "/api/files/{id}/picture": {
+      "get": {
+        "operationId": "picture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The one for the whole screen, and not the one for a list.",
+            "in": "query",
+            "name": "large",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Which version of the file. A version never changes, so the browser keeps its picture and\nnever asks again.",
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "A picture of what is in a file, as WebP. An item says whether there is one.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
     "/api/files/{id}/versions": {
       "get": {
         "operationId": "show_versions",
@@ -5248,6 +5345,88 @@
           }
         },
         "summary": "Downloads a file that a public link opens. See `/api/files/{id}/content`.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/picture": {
+      "get": {
+        "operationId": "visit_picture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The one for the whole screen, and not the one for a list.",
+            "in": "query",
+            "name": "large",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Which version of the file. A version never changes, so the browser keeps its picture and\nnever asks again.",
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "image/webp": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "The same for a file that a public link opens.",
         "tags": [
           "links"
         ]

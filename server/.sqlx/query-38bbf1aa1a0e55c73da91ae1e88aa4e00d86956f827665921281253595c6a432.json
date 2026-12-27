@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update contents set looked = null, has_small = false, has_large = false\n         where id = $1 and looked is not null and case when $2 then has_large else has_small end",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "38bbf1aa1a0e55c73da91ae1e88aa4e00d86956f827665921281253595c6a432"
+}

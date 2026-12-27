@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with held as (\n           select c.id from contents c join unnest($1::bigint[], $2::bigint[]) lost (id, stored)\n             on c.id = lost.id and c.stored_file_id = lost.stored -- or it is somewhere else by now\n           order by c.drive_id, c.hash\n           for update of c\n         )\n         update contents set is_damaged = true where id = any(array(select id from held))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2a97a7f2dcb0be78421eb834428a78a959b82f6b054193383f12d85c22d95995"
+}

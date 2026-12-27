@@ -17,6 +17,7 @@ mod folders;
 mod links;
 mod lists;
 mod login;
+mod looking;
 mod moving;
 mod only_sso;
 mod passkeys;

@@ -34,7 +34,7 @@ fn gone() -> ApiError {
 
 /// A stranger who opened a link with its key, and with its password if it has one. The key itself
 /// comes only once, so it is in no address and in no log.
-struct Visitor {
+pub(crate) struct Visitor {
     /// `{link}` in the address.
     link: Working,
     /// `{id}` in the address: which file or folder they ask for. Without it: what the link opens.
@@ -69,7 +69,7 @@ impl Visitor {
     }
 
     /// Only what the link opens, and what is in it.
-    async fn asked(&self, db: &Db) -> ApiResult<Node> {
+    pub(crate) async fn asked(&self, db: &Db) -> ApiResult<Node> {
         files::find_inside(db, self.link.item, self.asked).await?.ok_or_else(gone)
     }
 }

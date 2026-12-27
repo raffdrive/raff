@@ -79,8 +79,10 @@ async fn move_contents(db: &mut PgConnection, files: &[Uuid], from: Uuid, to: Uu
     // If the other drive has the same bytes already, those stay. Only not if the disk lost them.
     let new = query!(
         r#"insert into contents as c
-             (drive_id, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at)
-           select $2, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at
+             (drive_id, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at,
+              has_small, has_large)
+           select $2, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at,
+             has_small, has_large
            from contents where id = any($1)
            on conflict (drive_id, hash) do update set is_damaged = false,
              stored_file_id = excluded.stored_file_id, position = excluded.position

@@ -10,10 +10,11 @@ use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
 use raff_api::env::Sso;
 use raff_api::login::SetupCode;
+use raff_api::looking::Looking;
 use raff_api::oidc::Oidc;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
-use raff_core::{disk::Disk, key, vault::Vault};
+use raff_core::{cache::Cache, disk::Disk, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -33,12 +34,17 @@ pub async fn start(db: &Db, sso: &Sso) -> Router {
 }
 
 pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
+    let looking = Looking::new(Cache::new("/no-cache".into(), 0), None);
+    start_looking(db, sso, scanning, looking).await
+}
+
+pub async fn start_looking(db: &Db, sso: &Sso, scanning: Scanning, looking: Looking) -> Router {
     let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
     sso.start(db).await.unwrap();
     sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
     let code = SetupCode(CODE.into());
     let limit = FixedLimit(None);
-    let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning };
+    let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning, looking };
     let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, sso.clone());
     raff.unwrap().check_responses().into_router()
 }

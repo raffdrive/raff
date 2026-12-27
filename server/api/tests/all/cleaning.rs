@@ -23,7 +23,7 @@ pub async fn clean(db: &Db) {
     all_good(db).await;
 }
 
-async fn later(db: &Db) {
+pub async fn later(db: &Db) {
     for older in [
         "update nodes set trashed_at = trashed_at - interval '31 days' where trashed_at > '-infinity'",
         "update versions set replaced_at = replaced_at - interval '31 days'",

@@ -277,8 +277,14 @@ fn cookie(name: &'static str, key: String, lasts: time::Duration) -> Cookie<'sta
 
 /// Logs this device out. Works without a login too, so an old cookie always goes away.
 #[post("/api/logout")]
-async fn logout(State(db): State<Db>, client: Client, jar: CookieJar) -> ApiResult<CookieJar> {
-    let Some(old) = jar.get(client.cookie()) else { return Ok(jar) };
+async fn logout(
+    State(db): State<Db>,
+    client: Client,
+    jar: CookieJar,
+) -> ApiResult<([(&'static str, &'static str); 1], CookieJar)> {
+    // Whoever uses this browser next does not find the pictures in it.
+    let clear = [("clear-site-data", "\"cache\"")];
+    let Some(old) = jar.get(client.cookie()) else { return Ok((clear, jar)) };
     let mut tx = db.begin().await?;
     if let Some((person, session)) =
         sessions::end_key(&mut *tx, &key::fingerprint(old.value())).await?
@@ -288,7 +294,7 @@ async fn logout(State(db): State<Db>, client: Client, jar: CookieJar) -> ApiResu
         actions::add(&mut *tx, who, actions::What::Logout, json!({})).await?;
     }
     tx.commit().await?;
-    Ok(jar.remove(cookie(client.cookie(), String::new(), DAY)))
+    Ok((clear, jar.remove(cookie(client.cookie(), String::new(), DAY))))
 }
 
 /// My devices, last used first.

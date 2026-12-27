@@ -53,7 +53,8 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
                 exists (select from group_members m where m.person_id = $1 and m.group_id = a.group_id))
               order by a.created_at desc limit 1) as shared_by,
              l.password_hash is not null as "has_password!", l.expires_at as "expires_at?",
-             l.id is not null as "is_mine!"
+             l.id is not null as "is_mine!", i.version_id as version, i.has_small as "has_small!",
+             i.has_large as "has_large!"
            from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)
                  group by id) asked
            join items i on i.id = asked.id
@@ -78,6 +79,9 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
             shared_with: it.shared_with,
             has_link: it.has_link,
             is_starred: it.is_starred,
+            version: it.version,
+            has_small: it.has_small,
+            has_large: it.has_large,
         },
         drive: it.drive,
         level: it.level.into(),

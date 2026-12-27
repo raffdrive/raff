@@ -1,10 +1,32 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.path, c.position, c.bytes, c.hash, c.scan as \"scan: Scan\",\n             v.created_by is not distinct from $3 as \"is_mine!\"\n           from nodes n\n           join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id\n             and (v.replaced_at is null or v.replaced_at > now() - make_interval(days => $4))\n           join contents c on c.id = v.content_id\n           join stored_files s on s.id = c.stored_file_id\n           where n.id = $1",
+  "query": "select n.id, c.id as content, s.path, c.position, c.bytes, c.hash,\n             c.scan as \"scan: Scan\", v.created_by is not distinct from $2 as \"is_mine!\"\n           from nodes n\n           join versions v on v.id = n.version_id\n           join contents c on c.id = v.content_id\n           join stored_files s on s.id = c.stored_file_id\n           where n.id = any($1)",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "content",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "path",
         "type_info": "Text",
         "origin": {
@@ -15,7 +37,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 3,
         "name": "position",
         "type_info": "Int8",
         "origin": {
@@ -26,7 +48,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 4,
         "name": "bytes",
         "type_info": "Int8",
         "origin": {
@@ -37,7 +59,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 5,
         "name": "hash",
         "type_info": "Bytea",
         "origin": {
@@ -48,7 +70,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 6,
         "name": "scan: Scan",
         "type_info": "Text",
         "origin": {
@@ -59,7 +81,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
         "name": "is_mine!",
         "type_info": "Bool",
         "origin": "Expression"
@@ -67,13 +89,13 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Uuid",
-        "Int4"
+        "UuidArray",
+        "Uuid"
       ]
     },
     "nullable": [
+      false,
+      false,
       false,
       false,
       false,
@@ -82,5 +104,5 @@
       null
     ]
   },
-  "hash": "d35c0299fdaad0ffbffcaa4d3f88c80d46e0cc169238c8322e0899e4537a82ae"
+  "hash": "a9b5eb6d7d1a57422d55d7e19fc42357cacf6a90d7aebe03cb4267594e277618"
 }

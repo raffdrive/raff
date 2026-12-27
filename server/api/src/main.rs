@@ -1,4 +1,3 @@
-use std::io::{self, ErrorKind};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 
@@ -8,11 +7,14 @@ use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
 use raff_api::export::Export;
 use raff_api::login::{SetupCode, is_set_up};
+use raff_api::looking::Looking;
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
 use raff_api::{Storage, env};
-use raff_core::{disk::Disk, key, password, scanner::Scanner, vault::Vault};
+use raff_core::cache::Cache;
+use raff_core::disk::{Disk, cannot_use};
+use raff_core::{helper::Helper, key, password, scanner::Scanner, vault::Vault};
 use raff_db::cleaning;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -23,6 +25,9 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 struct Config {
     /// The folder for everything that is not in the database.
     data: PathBuf,
+    /// The folder for small pictures and the search. Raff can make all of it again, so it needs no
+    /// backup. Best on a fast disk. Without one: `cache` in the folder above.
+    cache: Option<PathBuf>,
     storage: StorageConfig,
     scanner: ScannerConfig,
     http: Http,
@@ -35,6 +40,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             data: "data".into(),
+            cache: None,
             storage: StorageConfig::default(),
             scanner: ScannerConfig::default(),
             http: Http::default(),
@@ -46,19 +52,17 @@ impl Default for Config {
 }
 
 impl Config {
-    fn disk(&self) -> Result<Disk, String> {
-        let disk = Disk::open(&self.data, self.storage.keep_free_mb * 1024 * 1024);
-        disk.map_err(|e| self.cannot_use(&e))
+    fn keep_free(&self) -> u64 {
+        self.storage.keep_free_mb * 1024 * 1024
     }
 
-    fn cannot_use(&self, error: &io::Error) -> String {
-        let why = match error.kind() {
-            ErrorKind::PermissionDenied => {
-                "It has to belong to the user RAFF_USER, see the README"
-            }
-            _ => "",
-        };
-        format!("cannot use the folder {:?}: {error}. {why}", self.data)
+    fn disk(&self) -> Result<Disk, String> {
+        Disk::open(&self.data, self.keep_free()).map_err(|e| cannot_use(&self.data, &e))
+    }
+
+    fn looking(&self) -> Looking {
+        let folder = self.cache.clone().unwrap_or_else(|| self.data.join("cache"));
+        Looking::new(Cache::new(folder, self.keep_free()), Helper::find())
     }
 }
 
@@ -155,8 +159,9 @@ async fn main() -> Result<(), String> {
     let limit = FixedLimit(limit);
     limit.start(&db).await?;
     let vault = std::fs::create_dir_all(&config.data).and_then(|()| Vault::open(&config.data));
-    let vault = vault.map_err(|e| config.cannot_use(&e))?;
+    let vault = vault.map_err(|e| cannot_use(&config.data, &e))?;
     let disk = config.disk()?;
+    let looking = config.looking();
     // After a restore, or if a disk is not there. Better no Raff at all than an empty one.
     let newest = cleaning::newest(&db).await.map_err(|e| e.to_string())?;
     if !newest.is_empty() && !newest.iter().any(|path| disk.has(path)) {
@@ -174,6 +179,7 @@ async fn main() -> Result<(), String> {
         keep: KeepDays(config.storage.keep_deleted_days),
         limit,
         scanning: Scanning((!scanner.is_empty()).then_some(Scanner(scanner))),
+        looking,
     };
     let proxies = Proxies(config.http.proxies);
     let server = raff_api::server(db, vault, storage, proxies, code, config.sso)?;

@@ -13,6 +13,7 @@ use crate::device::Proxies;
 use crate::drives::FixedLimit;
 use crate::limits::Limits;
 use crate::login::SetupCode;
+use crate::looking::Looking;
 use crate::oidc::Oidc;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
@@ -36,9 +37,11 @@ mod limits;
 mod links;
 mod lists;
 pub mod login;
+pub mod looking;
 pub mod oidc;
 mod passkeys;
 pub mod people;
+mod pictures;
 mod saving;
 pub mod scanning;
 mod sso;
@@ -55,13 +58,14 @@ pub struct Storage {
     pub keep: KeepDays,
     pub limit: FixedLimit,
     pub scanning: Scanning,
+    pub looking: Looking,
 }
 
 /// Everything Raff answers to.
 pub fn server(
     db: Db,
     vault: Vault,
-    Storage { disk, keep, limit, scanning }: Storage,
+    Storage { disk, keep, limit, scanning, looking }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
     sso: env::Sso,
@@ -116,6 +120,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("looking", {
+            let (looking, db, disk) = (looking.clone(), db.clone(), disk.clone());
+            |stop| async move {
+                stop.run_until_cancelled(looking.run(db, disk)).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
         .task("sso", {
             let (db, oidc, sso) = (db.clone(), oidc.clone(), sso.clone());
             |stop| async move {
@@ -135,6 +147,7 @@ pub fn server(
         .state(limit)
         .state(wake)
         .state(scanning)
+        .state(looking)
         .state(uploads::Running::default())
         .state(bundles::Places::default())
         .state(oidc);

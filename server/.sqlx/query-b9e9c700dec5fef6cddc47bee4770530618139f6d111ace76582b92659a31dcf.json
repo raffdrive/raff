@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with done as (\n             update contents c\n             set looked = case when seen.note is null then 'done' else 'failed' end,\n               look_note = seen.note, has_small = seen.small, has_large = seen.large\n             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[])\n               seen (id, small, large, note)\n             where c.id = seen.id\n             returning c.id, new.has_small and not old.has_small as is_new\n           )\n           select n.drive_id, array_agg(n.id) as \"nodes!\"\n           from done join versions v on v.content_id = done.id join nodes n on n.version_id = v.id\n           where done.is_new\n           group by n.drive_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "drive_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "drive_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "nodes!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "BoolArray",
+        "BoolArray",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "b9e9c700dec5fef6cddc47bee4770530618139f6d111ace76582b92659a31dcf"
+}

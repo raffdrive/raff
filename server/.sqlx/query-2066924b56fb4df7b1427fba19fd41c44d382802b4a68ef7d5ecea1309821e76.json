@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select system_identifier || '-' || oid as \"name!\"\n           from pg_control_system(), pg_database where datname = current_database()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "2066924b56fb4df7b1427fba19fd41c44d382802b4a68ef7d5ecea1309821e76"
+}

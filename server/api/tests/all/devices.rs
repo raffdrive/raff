@@ -1,5 +1,6 @@
 use std::net::IpAddr;
 
+use axkit::axum::body::Body;
 use axkit::axum::http::StatusCode;
 use raff_db::testing::run;
 use serde_json::{Value, json};
@@ -58,7 +59,8 @@ async fn logging_out() {
 
     // The old cookie is worthless afterwards, even if somebody kept a copy.
     let copy = laptop.cookies.clone();
-    laptop.send("POST", "/api/logout", Value::Null).await;
+    let (_, headers, _) = laptop.ask("POST", "/api/logout", &[], Body::empty()).await;
+    assert_eq!(headers["clear-site-data"], "\"cache\"");
     assert!(laptop.cookies.is_empty());
     laptop.cookies = copy;
     assert!(!is_in(&mut laptop).await);

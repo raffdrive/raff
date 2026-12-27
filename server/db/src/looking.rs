@@ -1,0 +1,130 @@
+//! What a helper has not looked into yet, and what it saw.
+
+use sqlx::{PgConnection, PgExecutor, Result, query, query_as, query_scalar};
+use uuid::Uuid;
+
+use crate::Db;
+use crate::changes::{self, Kind};
+use crate::cleaning::{self, OnDisk};
+
+/// The newest one that nobody is busy with, and its drive: somebody has the folder open right now.
+pub async fn next(db: impl PgExecutor<'_>, busy: &[i64]) -> Result<Option<(Uuid, OnDisk)>> {
+    let next = query!(
+        "select c.drive_id, c.id, s.id as stored, s.path, c.hash, c.bytes, c.position
+         from contents c join stored_files s on s.id = c.stored_file_id
+         where c.id = any(array(
+           select id from contents where looked is null and not is_damaged
+           order by id desc limit 1 + cardinality($1::bigint[])
+         )) and c.id <> all($1)
+         order by c.id desc limit 1",
+        busy
+    );
+    Ok(next.fetch_optional(db).await?.map(|it| {
+        let (id, stored, path, hash) = (it.id, it.stored, it.path, it.hash);
+        (it.drive_id, OnDisk { id, stored, path, hash, bytes: it.bytes, position: it.position })
+    }))
+}
+
+/// What was seen in one content.
+#[derive(Debug, Clone, Default)]
+pub struct Seen {
+    pub id: i64,
+    pub has_small: bool,
+    pub has_large: bool,
+    /// What went wrong. Nobody tries it again by itself.
+    pub note: Option<String>,
+}
+
+/// Writes it down, and tells everybody who has one of these files open if it has a picture now.
+pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
+    let ids: Vec<_> = seen.iter().map(|seen| seen.id).collect();
+    let small: Vec<_> = seen.iter().map(|seen| seen.has_small).collect();
+    let large: Vec<_> = seen.iter().map(|seen| seen.has_large).collect();
+    let notes: Vec<_> = seen.iter().map(|seen| seen.note.clone()).collect();
+    cleaning::hold(&mut *db, &ids).await?;
+    let drives = query!(
+        r#"with done as (
+             update contents c
+             set looked = case when seen.note is null then 'done' else 'failed' end,
+               look_note = seen.note, has_small = seen.small, has_large = seen.large
+             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[])
+               seen (id, small, large, note)
+             where c.id = seen.id
+             returning c.id, new.has_small and not old.has_small as is_new
+           )
+           select n.drive_id, array_agg(n.id) as "nodes!"
+           from done join versions v on v.content_id = done.id join nodes n on n.version_id = v.id
+           where done.is_new
+           group by n.drive_id"#,
+        &ids,
+        &small,
+        &large,
+        &notes as _
+    );
+    for drive in drives.fetch_all(&mut *db).await? {
+        changes::add(&mut *db, drive.drive_id, &drive.nodes, Kind::Saved).await?;
+    }
+    Ok(())
+}
+
+/// Its picture is gone from the disk. If it never had one, nothing happens.
+pub async fn picture_again(db: impl PgExecutor<'_>, content: i64, is_large: bool) -> Result<()> {
+    query!(
+        "update contents set looked = null, has_small = false, has_large = false
+         where id = $1 and looked is not null and case when $2 then has_large else has_small end",
+        content,
+        is_large
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// All words are gone. Some at a time, so nobody has to wait for this.
+pub async fn all_again(db: &Db) -> Result<()> {
+    let mut last = Some(0);
+    while let Some(after) = last {
+        let again = query_scalar!(
+            "with part as (select id from contents where id > $1 order by id limit 5000), held as (
+               select id from contents where id = any(array(select id from part))
+               order by drive_id, hash
+               for update
+             ), again as (
+               update contents set looked = null where id = any(array(select id from held))
+             )
+             select max(id) from part",
+            after
+        );
+        last = again.fetch_one(db).await?;
+    }
+    Ok(())
+}
+
+/// A content that is gone.
+#[derive(Debug)]
+pub struct Forgotten {
+    pub id: i64,
+    pub drive: Uuid,
+    pub hash: Vec<u8>,
+    /// Somebody uploaded it again, so its words stay.
+    pub is_back: bool,
+    /// Another drive has it too, so its pictures stay.
+    pub is_elsewhere: bool,
+}
+
+pub async fn forgotten(db: impl PgExecutor<'_>) -> Result<Vec<Forgotten>> {
+    query_as!(
+        Forgotten,
+        r#"select f.id, f.drive_id as drive, f.hash,
+             exists (select from contents c where c.hash = f.hash and c.drive_id = f.drive_id)
+               as "is_back!",
+             exists (select from contents c where c.hash = f.hash) as "is_elsewhere!"
+           from forgotten_contents f order by f.id limit 500"#
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn cleaned(db: impl PgExecutor<'_>, ids: &[i64]) -> Result<()> {
+    query!("delete from forgotten_contents where id = any($1)", ids).execute(db).await.map(drop)
+}

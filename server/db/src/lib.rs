@@ -22,6 +22,7 @@ pub mod keeps;
 pub mod links;
 pub mod lists;
 pub mod login_steps;
+pub mod looking;
 pub mod moving;
 pub mod passkeys;
 pub mod people;

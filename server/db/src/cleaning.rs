@@ -98,17 +98,29 @@ pub async fn old_versions(db: &mut PgConnection, days: i32) -> Result<bool> {
     Ok(some)
 }
 
+/// Until this transaction ends, nobody else changes these contents. Whoever changes several holds all
+/// of them first, always in this order. Otherwise two can wait for each other.
+pub(crate) async fn hold(db: impl PgExecutor<'_>, contents: &[i64]) -> Result<()> {
+    query!("select from contents where id = any($1) order by drive_id, hash for update", contents)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
 /// Some versions are gone. Which bytes does nobody need any more?
 pub(crate) async fn forget_contents(db: &mut PgConnection, contents: Vec<i64>) -> Result<()> {
     // Somebody may be saving the same bytes right now. This waits for them, and the next statement
     // sees what they did. Whoever comes after this waits too, and then saves the bytes again.
-    query!("select from contents where id = any($1) order by drive_id, hash for update", &contents)
-        .execute(&mut *db)
-        .await?;
+    hold(&mut *db, &contents).await?;
     let gone = query!(
-        "delete from contents c
-         where id = any($1) and not exists (select from versions v where v.content_id = c.id)
-         returning drive_id, bytes, stored_file_id",
+        "with gone as (
+           delete from contents c
+           where id = any($1) and not exists (select from versions v where v.content_id = c.id)
+           returning drive_id, hash, bytes, stored_file_id
+         ), forgotten as (
+           insert into forgotten_contents (drive_id, hash) select drive_id, hash from gone
+         )
+         select drive_id, bytes, stored_file_id from gone",
         &contents
     );
     let gone = gone.fetch_all(&mut *db).await?;
@@ -250,9 +262,7 @@ pub async fn moved(
     moved: &[(i64, i64)],
 ) -> Result<bool> {
     let (ids, positions): (Vec<_>, Vec<_>) = moved.iter().copied().unzip();
-    query!("select from contents where id = any($1) order by drive_id, hash for update", &ids)
-        .execute(&mut *db)
-        .await?;
+    hold(&mut *db, &ids).await?;
     let done = query!(
         "update contents c set stored_file_id = $1, position = new.position
          from unnest($2::bigint[], $3::bigint[]) new (id, position)
@@ -275,9 +285,13 @@ pub async fn moved(
 pub async fn damaged(db: impl PgExecutor<'_>, contents: &[&OnDisk]) -> Result<()> {
     let (ids, stored): (Vec<_>, Vec<_>) = contents.iter().map(|it| (it.id, it.stored)).unzip();
     query!(
-        "update contents c set is_damaged = true
-         from unnest($1::bigint[], $2::bigint[]) lost (id, stored)
-         where c.id = lost.id and c.stored_file_id = lost.stored", // or it is somewhere else by now
+        "with held as (
+           select c.id from contents c join unnest($1::bigint[], $2::bigint[]) lost (id, stored)
+             on c.id = lost.id and c.stored_file_id = lost.stored -- or it is somewhere else by now
+           order by c.drive_id, c.hash
+           for update of c
+         )
+         update contents set is_damaged = true where id = any(array(select id from held))",
         &ids,
         &stored
     )
@@ -324,9 +338,12 @@ pub async fn next_to_check(db: impl PgExecutor<'_>) -> Result<Vec<OnDisk>> {
 /// All of this file on the disk was read again, and these contents in it are damaged.
 pub async fn checked(db: impl PgExecutor<'_>, stored: i64, damaged: &[i64]) -> Result<()> {
     query!(
-        "with checked as (update stored_files set checked_at = now() where id = $1)
-         update contents set is_damaged = id = any($2)
-         where stored_file_id = $1 and is_damaged <> (id = any($2))",
+        "with checked as (update stored_files set checked_at = now() where id = $1), held as (
+           select id from contents where stored_file_id = $1 and is_damaged <> (id = any($2))
+           order by drive_id, hash
+           for update
+         )
+         update contents set is_damaged = id = any($2) where id = any(array(select id from held))",
         stored,
         damaged
     )

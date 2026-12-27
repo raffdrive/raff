@@ -47,6 +47,12 @@ pub struct Item {
     pub has_link: bool,
     /// By the person who asks.
     pub is_starred: bool,
+    /// Of a file: the newest one.
+    pub version: Option<Uuid>,
+    /// There is a picture of what is in it, for a list.
+    pub has_small: bool,
+    /// There is one for the whole screen, because the file itself is big or no browser shows it.
+    pub has_large: bool,
 }
 
 /// One of the folders above.
@@ -170,7 +176,8 @@ pub async fn list(
              i.bytes as "bytes!", i.changed_at as "changed_at!", i.changed_by, i.scan as "scan: Scan",
              i.shared_with as "shared_with!", i.has_link as "has_link!",
              exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id
-               and p.starred_at is not null) as "is_starred!"
+               and p.starred_at is not null) as "is_starred!",
+             i.version_id as version, i.has_small as "has_small!", i.has_large as "has_large!"
            from items i
            where i.parent_id = $1
              and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)
@@ -258,6 +265,8 @@ pub async fn put(db: impl PgExecutor<'_>, id: Uuid, folder: Uuid, name: &str) ->
 /// Where the bytes of a file are.
 #[derive(Debug)]
 pub struct Stored {
+    /// Of the content.
+    pub id: i64,
     /// In the folder of all files.
     pub path: String,
     pub position: i64,
@@ -280,7 +289,7 @@ pub async fn content(
 ) -> Result<Option<Stored>> {
     query_as!(
         Stored,
-        r#"select s.path, c.position, c.bytes, c.hash, c.scan as "scan: Scan",
+        r#"select c.id, s.path, c.position, c.bytes, c.hash, c.scan as "scan: Scan",
              v.created_by is not distinct from $3 as "is_mine!"
            from nodes n
            join versions v on v.id = coalesce($2, n.version_id) and v.node_id = n.id
@@ -305,8 +314,8 @@ pub async fn contents(
     ids: &[Uuid],
 ) -> Result<HashMap<Uuid, Stored>> {
     let found = query!(
-        r#"select n.id, s.path, c.position, c.bytes, c.hash, c.scan as "scan: Scan",
-             v.created_by is not distinct from $2 as "is_mine!"
+        r#"select n.id, c.id as content, s.path, c.position, c.bytes, c.hash,
+             c.scan as "scan: Scan", v.created_by is not distinct from $2 as "is_mine!"
            from nodes n
            join versions v on v.id = n.version_id
            join contents c on c.id = v.content_id
@@ -317,6 +326,7 @@ pub async fn contents(
     );
     let found = found.fetch_all(db).await?.into_iter().map(|it| {
         let stored = Stored {
+            id: it.content,
             path: it.path,
             position: it.position,
             bytes: it.bytes,
