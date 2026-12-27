@@ -9,6 +9,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -33,6 +35,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.raffdrive.files.ChooseFolder
 import app.raffdrive.files.FolderScreen
 import app.raffdrive.files.ListScreen
 import app.raffdrive.files.Lists
@@ -41,9 +44,12 @@ import app.raffdrive.login.Who
 import app.raffdrive.ui.BottomBar
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.NoticeLine
 import app.raffdrive.ui.OfflineLine
 import app.raffdrive.ui.SideBar
 import app.raffdrive.ui.Tab
+import app.raffdrive.uploads.UploadLine
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
@@ -125,35 +131,49 @@ fun Places(who: Who.Somebody) {
     Row(Modifier.fillMaxSize().background(Look.colours.paper)) {
         if (isWide) SideBar(tabs)
         Column(Modifier.weight(1f)) {
-            NavDisplay(
-                // Back from any other main place leads to the files first, and then out.
-                if (ways.here == 0) entries[0] else entries[0] + entries[ways.here],
-                Modifier.weight(1f),
-                transitionSpec = {
-                    val isTab = targetState.key.toString() in rootKeys
-                    if (isTab) {
-                        none
-                    } else {
-                        slideInHorizontally(quick()) { it / 6 } + fadeIn(quick()) togetherWith
-                            fadeOut(quick())
-                    }
-                },
-                popTransitionSpec = {
-                    val isTab = initialState.key.toString() in rootKeys
-                    if (isTab) {
-                        none
-                    } else {
-                        fadeIn(quick()) togetherWith
-                            slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
-                    }
-                },
-                predictivePopTransitionSpec = {
-                    fadeIn(quick()) togetherWith slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
-                },
-                onBack = ways::back
-            )
+            Box(Modifier.weight(1f)) {
+                NavDisplay(
+                    // Back from any other main place leads to the files first, and then out.
+                    if (ways.here == 0) entries[0] else entries[0] + entries[ways.here],
+                    transitionSpec = {
+                        val isTab = targetState.key.toString() in rootKeys
+                        if (isTab) {
+                            none
+                        } else {
+                            slideInHorizontally(quick()) { it / 6 } + fadeIn(quick()) togetherWith
+                                fadeOut(quick())
+                        }
+                    },
+                    popTransitionSpec = {
+                        val isTab = initialState.key.toString() in rootKeys
+                        if (isTab) {
+                            none
+                        } else {
+                            fadeIn(quick()) togetherWith
+                                slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
+                        }
+                    },
+                    predictivePopTransitionSpec = {
+                        fadeIn(quick()) togetherWith slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
+                    },
+                    onBack = ways::back
+                )
+                NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
+            }
             if (isOffline) OfflineLine(isLast = isWide)
+            UploadLine(isLast = isWide)
             if (!isWide) BottomBar(tabs)
+        }
+    }
+    val shared by raff.shared.collectAsStateWithLifecycle()
+    if (shared.isNotEmpty()) {
+        ChooseFolder(
+            stringResource(R.string.upload_to),
+            stringResource(R.string.upload_here),
+            { raff.shared.value = emptyList() }
+        ) { folder, _ ->
+            val uris = raff.shared.getAndUpdate { emptyList() }
+            raff.life.launch { raff.uploads.add(folder, uris, isBorrowed = true) }
         }
     }
 }

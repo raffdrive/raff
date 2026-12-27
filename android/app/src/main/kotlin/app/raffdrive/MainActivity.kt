@@ -1,5 +1,6 @@
 package app.raffdrive
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.graphics.Color
 import android.net.ConnectivityManager
@@ -16,6 +17,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,13 +66,18 @@ class MainActivity : ComponentActivity() {
     private suspend fun followFiles() {
         val connectivity = getSystemService(ConnectivityManager::class.java)
         val watch = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) = raff.files.lookAgain()
+            override fun onAvailable(network: Network) {
+                raff.files.lookAgain()
+                raff.uploads.lookAgain()
+            }
             override fun onLost(network: Network) = raff.files.lookAgain()
         }
         connectivity.registerDefaultNetworkCallback(watch)
+        raff.isSeen = true
         try {
             raff.login.who.collectLatest { if (it is Who.Somebody) raff.files.follow() }
         } finally {
+            raff.isSeen = false
             connectivity.unregisterNetworkCallback(watch)
         }
     }
@@ -83,6 +90,18 @@ class MainActivity : ComponentActivity() {
     private fun open(intent: Intent) {
         // Browsers without the newer way give the code to whoever opens such an address.
         intent.data?.takeIf { it.scheme == SCHEME }?.let(::comeBack)
+        val stream = Intent.EXTRA_STREAM
+        val shared = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, stream, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE -> IntentCompat.getParcelableArrayListExtra(intent, stream, Uri::class.java)
+            else -> null
+        }
+        // Another app must not send us our own files, such as the key of this phone.
+        val others = shared?.filter {
+            it.scheme == ContentResolver.SCHEME_CONTENT &&
+                it.authority?.startsWith(packageName) == false
+        }
+        if (!others.isNullOrEmpty()) raff.shared.value = others
     }
 
     /** The page belongs to this app: no other one can catch what comes back from it, if the browser is new enough. */

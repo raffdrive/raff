@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -92,6 +93,8 @@ fun FileList(
     modifier: Modifier = Modifier,
     list: Lists? = null,
     trouble: String? = null,
+    /** Above the lines, instead of how they are sorted. */
+    heading: (@Composable RowScope.() -> Unit)? = null,
     above: LazyGridScope.() -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
@@ -99,6 +102,7 @@ fun FileList(
     val grid = rememberLazyGridState()
     var isRefreshing by remember { mutableStateOf(false) }
     val lines = listing?.lines
+    val hasHead = heading == null
 
     // Folders that somebody can see now, they may open next.
     val folders = remember(lines) { lines.orEmpty().filter { it.item.isFolder }.map { it.item.id }.toSet() }
@@ -149,6 +153,11 @@ fun FileList(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 above()
+                if (heading != null) {
+                    whole("heading") {
+                        Row(Modifier.fillMaxWidth(), Arrangement.Start, Alignment.CenterVertically, heading)
+                    }
+                }
                 when {
                     lines == null && trouble != null -> whole("trouble") {
                         Nothing(trouble, null, isTrouble = true) {
@@ -161,7 +170,7 @@ fun FileList(
                     lines.isEmpty() && listing.isWhole -> whole("empty") { empty() }
 
                     else -> {
-                        whole("head") { Head(choices, isSorted = list == null || list == Lists.Shared) }
+                        if (hasHead) whole("head") { Head(choices, isSorted = list == null || list == Lists.Shared) }
                         val first = lines.indexOfFirst { !it.item.isFolder }.let { if (it < 0) lines.size else it }
                         these(lines.subList(0, first), choices.isTiles, list, doing)
                         // Files begin on a line of their own.

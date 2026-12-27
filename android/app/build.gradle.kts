@@ -122,6 +122,7 @@ dependencies {
     implementation(libs.serialization)
     implementation(libs.splash)
     implementation(libs.sqlite)
+    implementation(libs.work)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)

@@ -28,6 +28,17 @@ object Icons {
     val newest = R.drawable.lucide_ic_clock_arrow_down
     val oldest = R.drawable.lucide_ic_clock_arrow_up
     val largest = R.drawable.lucide_ic_arrow_down_wide_narrow
+    val close = R.drawable.lucide_ic_x
+    val pause = R.drawable.lucide_ic_pause
+    val play = R.drawable.lucide_ic_play
+    val versions = R.drawable.lucide_ic_history
+    val copy = R.drawable.lucide_ic_copy
+    val failed = R.drawable.lucide_ic_file_x
+    val newFolder = R.drawable.lucide_ic_folder_plus
+    val photos = R.drawable.lucide_ic_images
+    val upload = R.drawable.lucide_ic_file_up
+    val uploadFolder = R.drawable.lucide_ic_folder_up
+    val camera = R.drawable.lucide_ic_camera
     val offline = R.drawable.lucide_ic_cloud_off
     val drive = R.drawable.lucide_ic_hard_drive
 }

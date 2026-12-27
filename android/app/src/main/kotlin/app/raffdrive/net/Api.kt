@@ -44,6 +44,9 @@ fun httpClient(name: String) = OkHttpClient.Builder()
 
 /** All questions to one server. With the key of this phone they are asked by the person who logged in. */
 class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String? = null) {
+    /** The same, with other times to wait. */
+    constructor(api: Api, http: OkHttpClient) : this(api.address, http, api.key)
+
     suspend fun start(): Start = ask("GET", "start")
 
     suspend fun comeIn(code: String, secret: String): DeviceKey = ask("POST", "app/login", say(ComeIn(code, secret)))
@@ -71,9 +74,15 @@ class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String?
     fun sign(request: Request.Builder): Request.Builder =
         request.apply { key?.let { header("Authorization", "Bearer $it") } }
 
-    private inline fun <reified T> say(it: T) = json.encodeToString(it).toRequestBody(JSON)
+    suspend inline fun <reified T> get(path: String): T = ask("GET", path)
 
-    private suspend inline fun <reified T> ask(
+    suspend inline fun <reified T, reified B> post(path: String, body: B): T = ask("POST", path, say(body))
+
+    suspend inline fun <reified T> delete(path: String): T = ask("DELETE", path)
+
+    inline fun <reified T> say(it: T) = json.encodeToString(it).toRequestBody(JSON)
+
+    suspend inline fun <reified T> ask(
         method: String,
         path: String,
         body: RequestBody? = null,

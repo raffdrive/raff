@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.serialization.Serializable
@@ -70,6 +71,9 @@ class Login(
 ) {
     /** To ask as the person who is logged in. Nobody else can. */
     val api get() = (who.value as? Who.Somebody)?.api ?: throw NotLoggedIn()
+
+    /** The same for work that begins together with the app. */
+    suspend fun apiOnceKnown(): Api = who.first { it != Who.Unknown }.let { api }
 
     val who: StateFlow<Who> = settings.follow(ACCOUNT).distinctUntilChanged()
         .map { known ->

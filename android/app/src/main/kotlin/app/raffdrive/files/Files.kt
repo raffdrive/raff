@@ -3,11 +3,13 @@ package app.raffdrive.files
 import android.util.LruCache
 import androidx.room3.withWriteTransaction
 import app.raffdrive.api.models.Above
+import app.raffdrive.api.models.Added
 import app.raffdrive.api.models.Changes
 import app.raffdrive.api.models.Drive
 import app.raffdrive.api.models.Found
 import app.raffdrive.api.models.Item
 import app.raffdrive.api.models.Level
+import app.raffdrive.api.models.NewFolder
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
 import app.raffdrive.net.json
@@ -196,6 +198,13 @@ class Files(
     }
 
     suspend fun loadDrives() = settings.set(Setting(DRIVES, json.encodeToString(api().drives())))
+
+    /** The ID of the new one. */
+    suspend fun addFolder(folder: String, name: String): String {
+        val new: Added = api().post("folders/$folder/folders", NewFolder(name))
+        askNow()
+        return new.id
+    }
 
     /** Two screens that want the same ask once. It goes on when somebody leaves the screen. */
     private suspend fun once(id: String, load: suspend () -> Unit) {

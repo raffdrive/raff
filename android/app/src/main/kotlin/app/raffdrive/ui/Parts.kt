@@ -72,7 +72,7 @@ fun Modifier.breathing(isOn: Boolean = true, from: Float = 0.75f): Modifier = if
     }
 }
 
-enum class ButtonLook { Main, Quiet, Danger, Plain, PlainDanger }
+enum class ButtonLook { Main, Quiet, Danger, Plain, PlainDanger, OnDark }
 
 /** While it works it keeps its words and its width, and breathes. */
 @Composable
@@ -91,6 +91,7 @@ fun Button(
         ButtonLook.Danger -> colours.soft to colours.danger
         ButtonLook.Plain -> Color.Transparent to colours.accent
         ButtonLook.PlainDanger -> Color.Transparent to colours.danger
+        ButtonLook.OnDark -> Color.Transparent to (if (colours.isDark) colours.bar else colours.track)
     }
     val isPlain = back == Color.Transparent
     TextButton(

@@ -35,6 +35,7 @@ test-compose = { module = "androidx.compose.ui:ui-test-junit4" }
 test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 test-runner = { module = "androidx.test:runner", version = "1.7.0" }
 test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.4.1" }
+work = { module = "androidx.work:work-runtime", version = "2.12.0" }
 
 kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 

@@ -50,11 +50,12 @@
     <string name="state_public">Public</string>
     <plurals name="state_shared">
         <item quantity="one">Shared with one</item>
-        <item quantity="other">Shared with %1$d</item>
+        <item quantity="other">Shared with %1$,d</item>
     </plurals>
 
     <string name="empty_title">This folder is empty</string>
     <string name="empty_text">There is nothing in it yet.</string>
+    <string name="empty_text_add">Upload something with the yellow button.</string>
     <string name="empty_shared">Nothing shared with you yet</string>
     <string name="empty_shared_text">What others share with you shows up here.</string>
     <string name="empty_recent">Nothing opened yet</string>
@@ -64,6 +65,78 @@
     <string name="empty_links">No public links</string>
     <string name="empty_links_text">Files and folders that you share with a public link show up here.</string>
     <string name="folder_gone">This folder is not here. It was moved or deleted, or it is not shared with you.</string>
+
+    <string name="add_menu">Add</string>
+    <string name="add_photos">Photos and videos</string>
+    <string name="add_files">Files</string>
+    <string name="add_folder">Folder with everything in it</string>
+    <string name="add_camera">Take a photo</string>
+    <string name="new_folder">New folder</string>
+    <string name="create">Create</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="name">Name</string>
+    <string name="no_app">There is no app for that on this phone.</string>
+    <string name="no_folders_here">No folders in here</string>
+    <string name="uploads">Uploads</string>
+    <string name="upload_to">Upload to</string>
+    <string name="upload_here">Upload here</string>
+    <plurals name="upload_reading">
+        <item quantity="one">Looking through %1$,d file</item>
+        <item quantity="other">Looking through %1$,d files</item>
+    </plurals>
+    <plurals name="upload_now">
+        <item quantity="one">%1$,d of %2$,d uploaded</item>
+        <item quantity="other">%1$,d of %2$,d uploaded</item>
+    </plurals>
+    <plurals name="upload_done">
+        <item quantity="one">%1$,d file uploaded</item>
+        <item quantity="other">%1$,d files uploaded</item>
+    </plurals>
+    <plurals name="upload_folders">
+        <item quantity="one">%1$,d folder uploaded</item>
+        <item quantity="other">%1$,d folders uploaded</item>
+    </plurals>
+    <plurals name="upload_same">
+        <item quantity="one">%1$,d was there already</item>
+        <item quantity="other">%1$,d were there already</item>
+    </plurals>
+    <plurals name="upload_skipped">
+        <item quantity="one">%1$,d skipped</item>
+        <item quantity="other">%1$,d skipped</item>
+    </plurals>
+    <plurals name="upload_failed">
+        <item quantity="one">%1$,d could not be uploaded</item>
+        <item quantity="other">%1$,d could not be uploaded</item>
+    </plurals>
+    <plurals name="upload_asks">
+        <item quantity="one">%1$,d file already exists. What should happen?</item>
+        <item quantity="other">%1$,d files already exist. What should happen?</item>
+    </plurals>
+    <string name="upload_nothing">Already there</string>
+    <string name="upload_none">Nothing was uploaded</string>
+    <string name="upload_size">%1$s of %2$s</string>
+    <string name="upload_speed">%1$s/s</string>
+    <string name="upload_left">%1$s left</string>
+    <string name="upload_paused">Paused</string>
+    <string name="upload_offline">Offline</string>
+    <string name="upload_pause">Pause upload</string>
+    <string name="upload_go_on">Continue upload</string>
+    <string name="upload_stop">Cancel upload</string>
+    <string name="upload_stop_title">Cancel the upload?</string>
+    <string name="upload_stop_text">What is uploaded already stays.</string>
+    <string name="upload_keep">Keep uploading</string>
+    <string name="upload_unreadable">This file was moved, changed or deleted on this phone. Choose it again.</string>
+    <plurals name="taken_title">
+        <item quantity="one">%2$s already exists</item>
+        <item quantity="other">%1$,d files already exist</item>
+    </plurals>
+    <string name="taken_new_version">Save as a new version</string>
+    <string name="taken_new_version_hint">The old version can be restored.</string>
+    <string name="taken_both">Keep both</string>
+    <string name="taken_both_hint">The new file gets a number after its name.</string>
+    <string name="taken_skip">Skip</string>
+    <string name="taken_skip_hint">What is there stays as it is.</string>
 
     <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
     <string name="slow_problem">Raff does not answer. Try again in a moment.</string>

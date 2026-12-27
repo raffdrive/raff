@@ -1,6 +1,9 @@
 package app.raffdrive.ui
 
 import android.content.Context
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.text.format.DateFormat
 import android.text.format.Formatter
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -18,6 +21,7 @@ class Words(private val context: Context) {
     private val clock = pattern(if (DateFormat.is24HourFormat(context)) "Hm" else "hm")
     private val dayOfYear = pattern("dMMM")
     private val medium = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    private val measures = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.WIDE)
     private val yesterday = context.getString(R.string.yesterday)
 
     private fun pattern(parts: String) =
@@ -35,6 +39,17 @@ class Words(private val context: Context) {
             today.minusDays(1) -> yesterday
             else -> (if (then.year == today.year) dayOfYear else medium).format(then)
         }
+    }
+
+    /** "40 seconds", "3 minutes". Not more exact than anybody can know it. */
+    fun roughly(seconds: Long): String {
+        val (count, unit) = when {
+            seconds < 55 -> maxOf(5, (seconds + 4) / 5 * 5) to MeasureUnit.SECOND
+            seconds < 90 * 60 -> maxOf(1, (seconds + 30) / 60) to MeasureUnit.MINUTE
+            seconds < 48 * 3600 -> (seconds + 1800) / 3600 to MeasureUnit.HOUR
+            else -> (seconds + 43_200) / 86_400 to MeasureUnit.DAY
+        }
+        return measures.format(Measure(count, unit))
     }
 
     /** "21 Dec 2024, 14:02" */

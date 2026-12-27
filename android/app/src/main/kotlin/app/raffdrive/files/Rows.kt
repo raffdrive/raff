@@ -44,7 +44,7 @@ val FOLDER_TILE = 60.dp
 val PICTURE = 126.dp
 
 /** What can be done with a line. */
-class Doing(val open: (Line) -> Unit, val more: (Line) -> Unit)
+class Doing(val open: (Line) -> Unit, val more: ((Line) -> Unit)?)
 
 @Composable
 private fun Name(item: Entry) = Text(
@@ -110,11 +110,14 @@ private fun Second(line: Line, list: Lists?, isShort: Boolean = false) {
 
 @OptIn(ExperimentalFoundationApi::class)
 private fun Modifier.pressable(line: Line, doing: Doing) =
-    combinedClickable(onLongClick = { doing.more(line) }, onClick = { doing.open(line) })
+    combinedClickable(onLongClick = doing.more?.let { { it(line) } }, onClick = { doing.open(line) })
 
 @Composable
-private fun More(line: Line, doing: Doing) =
-    IconButton(Icons.more, stringResource(R.string.more, line.item.name)) { doing.more(line) }
+private fun More(line: Line, doing: Doing) {
+    if (doing.more != null) {
+        IconButton(Icons.more, stringResource(R.string.more, line.item.name)) { doing.more(line) }
+    }
+}
 
 /** A line of the list. */
 @Composable

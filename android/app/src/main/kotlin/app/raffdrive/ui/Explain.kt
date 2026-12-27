@@ -5,6 +5,7 @@ import app.raffdrive.R
 import app.raffdrive.login.NoRaff
 import app.raffdrive.net.Refused
 import app.raffdrive.net.Strange
+import app.raffdrive.uploads.Unreadable
 import java.net.SocketTimeoutException
 
 /** What to tell a person when something did not work: what happened, and what they can do. */
@@ -23,6 +24,8 @@ fun Resources.explain(error: Throwable): String = when (error) {
 
         else -> error.message?.ifEmpty { null } ?: getString(R.string.server_problem)
     }
+
+    is Unreadable -> getString(R.string.upload_unreadable)
 
     is SocketTimeoutException -> getString(R.string.slow_problem)
 

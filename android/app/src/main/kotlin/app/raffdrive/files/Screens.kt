@@ -37,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.api.models.Drive
+import app.raffdrive.api.models.Level
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
 import app.raffdrive.raff
@@ -86,7 +87,7 @@ private fun ask(id: String, open: suspend () -> Unit): String? {
     return trouble
 }
 
-private suspend fun quietly(ask: suspend () -> Unit) = try {
+suspend fun quietly(ask: suspend () -> Unit) = try {
     ask()
 } catch (_: IOException) {
     // The line at the bottom says that there is no network, and the next question is soon.
@@ -105,14 +106,19 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
         TopBar(listing?.itself?.name ?: name ?: stringResource(R.string.my_files), back, {
             if (back == null) Me(who)
         })
-        FileList(
-            listing,
-            choices,
-            doing,
-            { quietly { files.load(id) } },
-            { Nothing(stringResource(R.string.empty_title), stringResource(R.string.empty_text)) },
-            trouble = trouble
-        )
+        Box(Modifier.weight(1f)) {
+            val canAdd = may(listing?.level, Level.edit)
+            val text = if (canAdd) R.string.empty_text_add else R.string.empty_text
+            FileList(
+                listing,
+                choices,
+                doing,
+                { quietly { files.load(id) } },
+                { Nothing(stringResource(R.string.empty_title), stringResource(text)) },
+                trouble = trouble
+            )
+            if (canAdd) AddButton(id, Modifier.align(Alignment.BottomEnd))
+        }
     }
 }
 

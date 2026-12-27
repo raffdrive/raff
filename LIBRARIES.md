@@ -115,6 +115,7 @@ What Google makes for Android counts as a part of the phone. Everything else has
 | `androidx.room3:room3-runtime` | The same, at run time | |
 | `androidx.room3:room3-compiler` | Writes that code | |
 | `androidx.sqlite:sqlite-framework` | Uses the SQLite of the phone, instead of bringing one | |
+| `androidx.work:work-runtime` | Uploads go on when the app is closed or the phone restarts | Every phone maker has its own rules for that |
 | `com.squareup.okhttp3:okhttp` | Talks to the server | Nearly every app does it with this one; Android itself did |
 | `com.squareup.okhttp3:okhttp-coroutines` | Waits for the answer without a thread | Same project |
 | `com.squareup.okhttp3:mockwebserver3` | Only in tests: a server that breaks on command | Same project |
