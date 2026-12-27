@@ -167,7 +167,7 @@ fun UploadLine(isLast: Boolean) {
     }
     if (now.taken > 0 && now.reading == null) Taken(now) { how -> raff.life.launch { uploads.answer(how) } }
     if (showsFailed) {
-        Failed(now, { showsFailed = false }, uploads::failed) { raff.life.launch { uploads.tryAgain() } }
+        FailedDrawer(uploads, now) { showsFailed = false }
     }
 }
 
@@ -201,11 +201,15 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
     }
 }
 
+/** Which ones did not work, and why. */
 @Composable
-private fun Failed(now: Going, onClose: () -> Unit, read: suspend () -> List<Upload>, tryAgain: () -> Unit) {
-    val failed by produceState(emptyList<Upload>(), now.failed) { value = read() }
+fun FailedDrawer(uploads: Uploads, now: Going, onClose: () -> Unit) {
+    val life = LocalContext.current.raff.life
+    val failed by produceState(emptyList<Upload>(), now.failed) { value = uploads.failed() }
     Drawer(pluralStringResource(R.plurals.upload_failed, now.failed, now.failed), onClose) { close ->
-        Button(stringResource(R.string.try_again), Modifier.fillMaxWidth().padding(20.dp, 8.dp)) { close(tryAgain) }
-        for (it in failed) DrawerItem(Icons.failed, it.path, it.why, isDanger = false) {}
+        Button(stringResource(R.string.try_again), Modifier.fillMaxWidth().padding(20.dp, 8.dp)) {
+            close { life.launch { uploads.tryAgain() } }
+        }
+        for (it in failed) DrawerItem(Icons.failed, it.path, it.why) {}
     }
 }

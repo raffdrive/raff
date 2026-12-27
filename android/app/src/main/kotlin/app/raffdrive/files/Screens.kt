@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -40,12 +42,14 @@ import app.raffdrive.api.models.Drive
 import app.raffdrive.api.models.Level
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
+import app.raffdrive.photos.PhotoRows
 import app.raffdrive.raff
 import app.raffdrive.ui.Badge
 import app.raffdrive.ui.Choices
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.Switch
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.explain
 import java.io.IOException
@@ -210,15 +214,29 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.more_places), actions = { Me(who) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            PhotoRows()
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
         }
     }
 }
 
+/** With `isOn` it is a switch. */
 @Composable
-fun MoreRow(icon: Int, name: String, hint: String? = null, open: () -> Unit) {
-    Box(Modifier.clickable(onClick = open)) {
+fun MoreRow(
+    icon: Int,
+    name: String,
+    hint: String? = null,
+    isOn: Boolean? = null,
+    isTrouble: Boolean = false,
+    open: () -> Unit
+) {
+    val press = if (isOn == null) {
+        Modifier.clickable(onClick = open)
+    } else {
+        Modifier.toggleable(isOn, role = Role.Switch) { open() }
+    }
+    Box(press) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = ROW).padding(16.dp, 8.dp),
             Arrangement.spacedBy(14.dp),
@@ -227,8 +245,10 @@ fun MoreRow(icon: Int, name: String, hint: String? = null, open: () -> Unit) {
             LineIcon(icon)
             Column(Modifier.weight(1f)) {
                 Text(name, color = Look.colours.ink, style = Look.name)
-                if (hint != null) Text(hint, color = Look.colours.mute, style = Look.small)
+                val ink = if (isTrouble) Look.colours.danger else Look.colours.mute
+                if (hint != null) Text(hint, color = ink, style = Look.small)
             }
+            if (isOn != null) Switch(isOn)
         }
         HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = 72.dp), color = Look.colours.line)
     }

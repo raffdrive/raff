@@ -138,6 +138,33 @@
     <string name="taken_skip">Skip</string>
     <string name="taken_skip_hint">What is there stays as it is.</string>
 
+    <string name="upload_logged_out">Log in again to go on uploading</string>
+
+    <string name="photos_upload">Upload photos automatically</string>
+    <string name="photos_hint">New photos and videos go to Raff by themselves, also when it is closed.</string>
+    <string name="photos_not_allowed">Raff may not see your photos</string>
+    <string name="photos_failed_hint">Raff tries again every few hours.</string>
+    <string name="photos_wifi">Only on Wi-Fi</string>
+    <string name="photos_wifi_hint">Uses no mobile data for photos</string>
+    <string name="photos_albums">Albums</string>
+    <string name="allow">Allow</string>
+    <plurals name="photos_done">
+        <item quantity="one">%1$,d uploaded</item>
+        <item quantity="other">%1$,d uploaded</item>
+    </plurals>
+    <plurals name="photos_waiting">
+        <item quantity="one">%1$,d waiting</item>
+        <item quantity="other">%1$,d waiting</item>
+    </plurals>
+    <plurals name="photos_waiting_wifi">
+        <item quantity="one">%1$,d waiting for Wi-Fi</item>
+        <item quantity="other">%1$,d waiting for Wi-Fi</item>
+    </plurals>
+    <plurals name="photos_count">
+        <item quantity="one">%1$,d photo or video</item>
+        <item quantity="other">%1$,d photos and videos</item>
+    </plurals>
+
     <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
     <string name="slow_problem">Raff does not answer. Try again in a moment.</string>
     <string name="too_old">This app and the server don\'t understand each other. Update the app.</string>

@@ -5,6 +5,7 @@ import androidx.room3.Entity
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.Upsert
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 
 /** Small things with a name, such as who is logged in. */
@@ -24,4 +25,10 @@ interface Settings {
 
     @Query("delete from settings where name = :name")
     suspend fun forget(name: String)
+}
+
+/** True once a day for every name. */
+suspend fun Settings.isNewDay(name: String): Boolean {
+    val today = "${LocalDate.now()}"
+    return (get(name) != today).also { if (it) set(Setting(name, today)) }
 }

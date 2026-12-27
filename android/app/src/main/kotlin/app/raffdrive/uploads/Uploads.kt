@@ -21,6 +21,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What there is to say about all uploads of one [Batch]. */
@@ -92,9 +94,10 @@ class Uploads(
     private val onNews: suspend () -> Unit,
     private val onLoggedOut: suspend () -> Unit,
     /** The phone keeps the app awake as long as there is something to do. */
-    private val stayAwake: () -> Unit
+    private val stayAwake: (hasNewRules: Boolean) -> Unit
 ) {
     private val waiting = store.waiting()
+    private val photos = store.photos()
     private val settings = store.settings()
     private val paused = "paused ${batch.name}"
 
@@ -122,7 +125,17 @@ class Uploads(
     suspend fun wakeUp() {
         going.update { it.copy(isPaused = settings.get(paused) != null) }
         count()
+        startIfNeeded()
+    }
+
+    private fun startIfNeeded() {
         if (now.value.let { it.isShown && !it.isOver }) start()
+    }
+
+    /** With other rules for when it may go. */
+    suspend fun beginAgain() {
+        stop()
+        if (now.value.let { it.isShown && !it.isOver }) stayAwake(true)
     }
 
     /** Uploads these files into this folder, but nothing that is there already. */
@@ -134,7 +147,7 @@ class Uploads(
             upload(folder, it, if (it.path in twins) IfExists.keepBoth else IfExists.newVersion)
         val (copied, kept) = picked.partition { (it, isCopied) -> isCopied || it.bytes == null }
         if (kept.isNotEmpty()) put(kept.map { (it, _) -> toUpload(it) })
-        for ((it, _) in copied) put(listOf(toUpload(source.copy(it))))
+        for (some in copied.chunked(20)) put(some.map { (it, _) -> toUpload(source.copy(it)) })
     }
 
     /** A whole folder, with everything in it. */
@@ -200,7 +213,7 @@ class Uploads(
     suspend fun tryAgain() {
         waiting.move(batch, Step.Failed, Step.New)
         count()
-        start()
+        startIfNeeded()
         news.value += 1
     }
 
@@ -232,13 +245,26 @@ class Uploads(
 
     private suspend fun stop() = synchronized(this) { running }?.cancelAndJoin()
 
-    /** Goes on with whatever waits. Whoever awaits this hears when there is nothing more to do. */
-    fun start(isAwake: Boolean = false): Deferred<Unit> = synchronized(this) {
+    /**
+     * Goes on with whatever waits. Photos only go when the phone says so, because it knows whether
+     * there is Wi-Fi. What somebody chose goes at once.
+     */
+    fun start() {
+        val isRunning = synchronized(this) { running != null }
+        if (batch == Batch.Mine || isRunning) begin()
+        if (!isRunning) stayAwake(false)
+    }
+
+    /** For work in the background: comes back when there is nothing more to do. */
+    suspend fun finish() = try {
+        begin().join()
+    } finally {
+        if (batch == Batch.Photos) withContext(NonCancellable) { stop() }
+    }
+
+    private fun begin(): Deferred<Unit> = synchronized(this) {
         isWanted = true
-        running ?: life.async { runAll() }.also {
-            running = it
-            if (!isAwake) stayAwake()
-        }
+        running ?: life.async { runAll() }.also { running = it }
     }
 
     private suspend fun runAll() {
@@ -272,6 +298,7 @@ class Uploads(
             onItsWay.clear()
             going.update { it.copy(speed = null, secondsLeft = null, isWaiting = false) }
         }
+        if (batch == Batch.Photos) waiting.clearDone(batch)
         count()
         source.forget(waiting.needed())
         onNews()
@@ -409,14 +436,16 @@ class Uploads(
         for (it in bad) {
             val now = source.look(it.uri.toUri())
             val isOther = now?.bytes != null && now.bytes != it.bytes
-            if (isOther) {
-                waiting.changed(
-                    it.id,
-                    now.bytes,
-                    now.changedAt
-                )
-            } else {
-                set(listOf(it), Step.Failed, words(error))
+            when {
+                isOther -> waiting.changed(it.id, now.bytes, now.changedAt)
+
+                // Deleted, so nobody misses it. If not, it is found again.
+                batch == Batch.Photos -> {
+                    photos.forget(it.uri)
+                    set(listOf(it), Step.Skipped)
+                }
+
+                else -> set(listOf(it), Step.Failed, words(error))
             }
         }
     }

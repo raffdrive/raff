@@ -39,6 +39,8 @@ object Icons {
     val upload = R.drawable.lucide_ic_file_up
     val uploadFolder = R.drawable.lucide_ic_folder_up
     val camera = R.drawable.lucide_ic_camera
+    val wifi = R.drawable.lucide_ic_wifi
+    val albums = R.drawable.lucide_ic_gallery_horizontal_end
     val offline = R.drawable.lucide_ic_cloud_off
     val drive = R.drawable.lucide_ic_hard_drive
 }

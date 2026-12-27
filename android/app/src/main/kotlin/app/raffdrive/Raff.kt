@@ -10,6 +10,7 @@ import app.raffdrive.login.Login
 import app.raffdrive.login.Safe
 import app.raffdrive.login.Who
 import app.raffdrive.net.httpClient
+import app.raffdrive.photos.AutoUpload
 import app.raffdrive.store.Batch
 import app.raffdrive.store.openStore
 import app.raffdrive.ui.ChoiceStore
@@ -41,9 +42,20 @@ class Raff(private val context: Context) {
 
     val notices = Notices()
     val source = Source(context)
-    val uploads = Uploads(
-        Batch.Mine, store, source, life, login::apiOnceKnown, { context.resources.explain(it) },
-        { runCatching { files.askNow() } }, login::wasLoggedOut, { SendWork.enqueue(context) }
+    val uploads = uploads(Batch.Mine) { SendWork.enqueue(context, Batch.Mine) }
+    val photos: AutoUpload = AutoUpload(
+        context,
+        store,
+        life,
+        uploads(Batch.Photos) { SendWork.enqueue(context, Batch.Photos, wantsWifi(), it) },
+        login::accountOnceKnown
+    )
+
+    private fun wantsWifi() = photos.choice.value?.onlyWifi != false
+
+    private fun uploads(batch: Batch, stayAwake: (Boolean) -> Unit) = Uploads(
+        batch, store, source, life, login::apiOnceKnown, { context.resources.explain(it) },
+        { runCatching { files.askNow() } }, login::wasLoggedOut, stayAwake
     )
 
     /** What came from another app with Share, until somebody says where it goes. */
@@ -54,11 +66,18 @@ class Raff(private val context: Context) {
 
     init {
         SingletonImageLoader.setSafe { pictureLoader(it, http, login) }
-        life.launch { login.who.collect { if (it is Who.Somebody) uploads.wakeUp() } }
+        life.launch { login.who.collect { if (it is Who.Somebody) wakeUp() } }
+    }
+
+    private suspend fun wakeUp() {
+        uploads.wakeUp()
+        photos.uploads.wakeUp()
+        photos.look()
     }
 
     private suspend fun forgetAll() {
         uploads.cancel()
+        photos.forgetAll()
         files.forgetAll()
         SingletonImageLoader.get(context).run {
             memoryCache?.clear()

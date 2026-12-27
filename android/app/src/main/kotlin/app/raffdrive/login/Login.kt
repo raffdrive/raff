@@ -73,6 +73,8 @@ class Login(
     val api get() = (who.value as? Who.Somebody)?.api ?: throw NotLoggedIn()
 
     /** The same for work that begins together with the app. */
+    suspend fun accountOnceKnown() = (who.first { it != Who.Unknown } as? Who.Somebody)?.account
+
     suspend fun apiOnceKnown(): Api = who.first { it != Who.Unknown }.let { api }
 
     val who: StateFlow<Who> = settings.follow(ACCOUNT).distinctUntilChanged()

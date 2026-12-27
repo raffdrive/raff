@@ -5,6 +5,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -15,8 +16,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -36,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -49,6 +53,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.raffdrive.R
 import kotlinx.coroutines.delay
@@ -191,5 +196,19 @@ fun Badge(name: String, modifier: Modifier = Modifier) {
     ) {
         // It stays inside its square, also with very large letters.
         Text(letters.uppercase(), color = Look.colours.goldInk, style = Look.strong, maxLines = 1)
+    }
+}
+
+/** Only the picture of it. Whoever shows it says what it is for, and the whole line can be pressed. */
+@Composable
+fun Switch(isOn: Boolean) {
+    val at by animateFloatAsState(if (isOn) 1f else 0f, label = "switch")
+    val track = lerp(Look.colours.track, Look.colours.accent, at)
+    Box(Modifier.size(44.dp, 26.dp).background(track, CircleShape).padding(3.dp)) {
+        Box(
+            Modifier.offset {
+                IntOffset((18.dp.toPx() * at).toInt(), 0)
+            }.size(20.dp).background(Color.White, CircleShape)
+        )
     }
 }

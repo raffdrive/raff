@@ -10,8 +10,9 @@ import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockWebServer
@@ -23,9 +24,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.Timeout
 
 class FilesTest {
+    @get:Rule val most: Timeout = Timeout.seconds(60)
     private val raff = FakeRaff()
     private val server = MockWebServer().apply { dispatcher = raff }
     private val life = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -43,7 +47,7 @@ class FilesTest {
     private fun begin() = Files(store, life, { Api(server.url("/"), OkHttpClient()) }, {})
 
     @After fun stop() {
-        life.cancel()
+        runBlocking { life.coroutineContext.job.cancelAndJoin() } // before what it uses is closed
         store.close()
         server.close()
     }

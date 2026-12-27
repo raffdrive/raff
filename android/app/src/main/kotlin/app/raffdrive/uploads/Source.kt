@@ -1,11 +1,15 @@
 package app.raffdrive.uploads
 
+import android.Manifest.permission.ACCESS_MEDIA_LOCATION
 import android.content.ContentResolver
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.net.toFile
 import androidx.core.net.toUri
@@ -147,7 +151,7 @@ class Source(private val context: Context) {
         val stream = if (uri.scheme == ContentResolver.SCHEME_FILE) {
             FileInputStream(uri.toFile())
         } else {
-            resolver.openInputStream(uri) ?: throw Unreadable(id)
+            resolver.openInputStream(original(uri)) ?: throw Unreadable(id)
         }
         val isFile = stream is FileInputStream
         if (isFile && from > 0) stream.channel.position(stream.channel.position() + from) else skip(stream, from)
@@ -156,6 +160,13 @@ class Source(private val context: Context) {
         throw Unreadable(id, error)
     } catch (error: RuntimeException) {
         throw Unreadable(id, error) // whatever the other app threw at us
+    }
+
+    /** The phone takes out where a photo was taken, unless somebody allowed us to see that. */
+    private fun original(uri: Uri): Uri {
+        val isAllowed = Build.VERSION.SDK_INT >= 29 && uri.authority == MediaStore.AUTHORITY &&
+            context.checkSelfPermission(ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED
+        return if (isAllowed) MediaStore.setRequireOriginal(uri) else uri
     }
 
     private fun skip(stream: InputStream, count: Long) {
