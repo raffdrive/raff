@@ -23,7 +23,7 @@ use crate::tasks::Progress;
 const TOGETHER: usize = 2;
 const MEMORY: u32 = 130;
 /// For a file that needs more. Then it is the only one.
-pub const MORE_MEMORY: u32 = 330;
+pub const MORE_MEMORY: u32 = 400;
 /// What is seen waits this long for more, because writing it down takes a moment too.
 const MOMENT: Duration = Duration::from_millis(500);
 /// After this time, what is gone is forgotten first, also if very many files are waiting.

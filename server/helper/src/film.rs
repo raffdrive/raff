@@ -62,15 +62,25 @@ struct Disposition {
     attached_pic: u8,
 }
 
-/// What is in it.
-pub fn look(file: &File, mut out: impl Write) -> Result<()> {
+fn probe(file: &File) -> Result<Probed> {
     let wanted = "format=format_name,duration:stream=codec_type,codec_name,pix_fmt,field_order,\
                   color_transfer,color_primaries,color_space:stream_disposition=attached_pic";
     let mut ffprobe = Command::new("ffprobe");
     ffprobe.args(["-v", "error", "-show_entries", wanted, "-of", "json", "-fd", "0", "fd:"]);
     let answer = ffprobe.stdin(again(file)?.try_clone()?).output()?;
-    let Probed { streams, format } = serde_json::from_slice(&answer.stdout)?;
-    let picture = streams.iter().find(|it| it.codec_type == "video" && !it.is_cover());
+    Ok(serde_json::from_slice(&answer.stdout)?)
+}
+
+impl Probed {
+    fn picture(&self) -> Option<&Stream> {
+        self.streams.iter().find(|it| it.codec_type == "video" && !it.is_cover())
+    }
+}
+
+/// What is in it.
+pub fn look(file: &File, mut out: impl Write) -> Result<()> {
+    let probed = probe(file)?;
+    let (picture, Probed { streams, format }) = (probed.picture(), &probed);
     let film = Film {
         seconds: format.duration.as_deref().and_then(|it| it.parse().ok()),
         has_picture: picture.is_some(),
@@ -107,22 +117,33 @@ impl Stream {
         let mut filter = "bwdif=deint=interlaced,scale='min(1920,iw*sar)':'min(1920,ih)':\
                           force_original_aspect_ratio=decrease:force_divisible_by=2:reset_sar=1"
             .to_owned();
-        // Brighter than a usual screen can be, as from an iPhone. Without this it would be grey. 203
-        // is how bright white paper is in such a film (ITU-R BT.2408).
-        if let Some(from @ ("arib-std-b67" | "smpte2084")) = self.color_transfer.as_deref() {
-            let known = |it: &Option<String>, usual: &str| match it.as_deref() {
-                Some(name @ ("bt2020" | "bt2020nc" | "bt709" | "smpte432")) => name.to_owned(),
-                _ => usual.to_owned(),
-            };
-            let primaries = known(&self.color_primaries, "bt2020");
-            let matrix = known(&self.color_space, "bt2020nc");
-            filter += &format!(
-                ",zscale=tin={from}:pin={primaries}:min={matrix}:t=linear:npl=203,format=gbrpf32le,\
-                 zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv"
-            );
+        if let Some(usual) = self.usual_colours() {
+            filter = filter + "," + &usual;
         }
         filter + ",format=yuv420p"
     }
+
+    /// For a film that is brighter than a usual screen can be, as from an iPhone. Without this it
+    /// would be grey. 203 is how bright white paper is in such a film (ITU-R BT.2408).
+    fn usual_colours(&self) -> Option<String> {
+        let from = self.color_transfer.as_deref();
+        let from = from.filter(|it| ["arib-std-b67", "smpte2084"].contains(it))?;
+        let known = |it: &Option<String>, usual: &str| match it.as_deref() {
+            Some(name @ ("bt2020" | "bt2020nc" | "bt709" | "smpte432")) => name.to_owned(),
+            _ => usual.to_owned(),
+        };
+        let primaries = known(&self.color_primaries, "bt2020");
+        let matrix = known(&self.color_space, "bt2020nc");
+        Some(format!(
+            "zscale=tin={from}:pin={primaries}:min={matrix}:t=linear:npl=203,format=gbrpf32le,\
+             zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+        ))
+    }
+}
+
+/// The filter for that, if this film needs one.
+pub fn usual_colours(file: &File) -> Option<String> {
+    probe(file).ok()?.picture()?.usual_colours()
 }
 
 /// From this second on, until its end or until nobody listens any more. Every time in it is one

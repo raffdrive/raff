@@ -20,6 +20,7 @@ use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 use rustix::process::{Resource, Rlimit, Signal, setrlimit};
 
 use crate::Result;
+use crate::film::usual_colours;
 
 /// The longer side, in pixels. Enough for a tile on a phone with a very sharp screen.
 const SMALL: u32 = 512;
@@ -155,7 +156,7 @@ pub fn again(mut file: &File) -> Result<&File> {
 
 /// What needs ffmpeg: photos of iPhones. Not wider and not higher than this.
 pub fn heic(file: &File, most: u32) -> Result<Picture> {
-    let picture = ffmpeg(file, &[], most)?;
+    let picture = ffmpeg(file, &[], most, "null")?;
     let mut start = Vec::new();
     again(file)?.take(64 * 1024).read_to_end(&mut start)?;
     // Its colours are in a box that begins with these letters, and before them its length.
@@ -168,29 +169,32 @@ pub fn heic(file: &File, most: u32) -> Result<Picture> {
 
 /// A moment of the film. The very first one is often black. A song has only its cover, at no time.
 pub fn film(file: &File) -> Result<Picture> {
+    let colours = usual_colours(file).unwrap_or("null".into());
     for moment in ["10", "1"] {
-        match ffmpeg(file, &["-ss", moment], LARGE) {
+        match ffmpeg(file, &["-ss", moment], LARGE, &colours) {
             Err(error) if error.is::<NoPicture>() => {} // it is shorter
             done => return done,
         }
     }
-    ffmpeg(file, &[], LARGE)
+    ffmpeg(file, &[], LARGE, &colours)
 }
 
-fn ffmpeg(file: &File, moment: &[&str], most: u32) -> Result<Picture> {
+fn ffmpeg(file: &File, moment: &[&str], most: u32, colours: &str) -> Result<Picture> {
     // An iPhone photo is 48 small ones, each with threads of its own. Together their stacks would
     // be more than all the memory we have.
     let stack = Rlimit { current: Some(1024 * 1024), maximum: Some(1024 * 1024) };
     setrlimit(Resource::Stack, stack)?;
-    let size = format!(
-        "scale='min({most},iw)':'min({most},ih)':force_original_aspect_ratio=decrease:flags=area"
+    // The pictures of a DVD are stored narrower than they are shown.
+    let change = format!(
+        "scale='min({most},iw*sar)':'min({most},ih)':force_original_aspect_ratio=decrease:\
+         flags=area:reset_sar=1,{colours}"
     );
     let mut ffmpeg = Command::new("ffmpeg")
         .args(["-nostdin", "-v", "error"])
         // More threads need more memory, and this work is never in a hurry.
         .args(["-threads", "1", "-filter_threads", "1", "-filter_complex_threads", "1"])
         .args(moment)
-        .args(["-fd", "0", "-i", "fd:", "-filter_complex", &size])
+        .args(["-fd", "0", "-i", "fd:", "-filter_complex", &change])
         .args(["-frames:v", "1", "-c:v", "ppm", "-f", "image2pipe", "pipe:1"])
         .stdin(again(file)?.try_clone()?)
         .stdout(Stdio::piped())

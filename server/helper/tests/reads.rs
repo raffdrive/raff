@@ -320,6 +320,25 @@ fn a_film() {
     }
 }
 
+/// The films of newer phones are brighter than a usual screen can be. White paper in one is no grey.
+#[test]
+fn a_bright_film() {
+    // 75% is how bright paper is.
+    let paper = "color=0xBFBFBF:size=640x360:rate=10,format=yuv420p10le,\
+                 setparams=color_trc=arib-std-b67:color_primaries=bt2020:colorspace=bt2020nc";
+    let how = ["-t", "0.4", "-c:v", "libx265", "-x265-params", "log-level=error"];
+    let film = ffmpeg(paper, &how, ".mov");
+    let small = pictures(&film).0.unwrap();
+    assert!(small.get_pixel(100, 100)[0] > 205, "{:?}", small.get_pixel(100, 100));
+}
+
+/// The pictures of a DVD are stored narrower than they are shown.
+#[test]
+fn a_wide_film() {
+    let film = ffmpeg("color=red:size=320x240:rate=10,setsar=2", &["-t", "0.4"], ".mkv");
+    assert_eq!(pictures(&film).1.unwrap().dimensions(), (640, 240));
+}
+
 #[test]
 fn the_cover_of_a_song() {
     let sound = ["-f", "lavfi", "-i", "sine=duration=0.3", "-map", "0", "-map", "1"];
