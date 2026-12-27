@@ -197,6 +197,9 @@ class Files(
         touch(setOf(which.id))
     }
 
+    /** Files that somebody found. The next time they are here already. */
+    suspend fun keep(found: List<Found>) = entries.save(found.map(::entry))
+
     suspend fun loadDrives() = settings.set(Setting(DRIVES, json.encodeToString(api().drives())))
 
     /** The ID of the new one. */

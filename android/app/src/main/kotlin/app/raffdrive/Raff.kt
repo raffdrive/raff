@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.Log
 import app.raffdrive.files.Files
+import app.raffdrive.files.Search
 import app.raffdrive.files.pictureLoader
 import app.raffdrive.login.Login
 import app.raffdrive.login.Safe
@@ -39,6 +40,7 @@ class Raff(private val context: Context) {
     val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})")
     val login: Login = Login(store.settings(), http, Safe(), life, ::forgetAll)
     val files = Files(store, life, { login.api }, login::wasLoggedOut)
+    val search = Search(store.entries(), { login.api }, files::keep)
 
     val notices = Notices()
     val source = Source(context)
@@ -79,6 +81,7 @@ class Raff(private val context: Context) {
         uploads.cancel()
         photos.forgetAll()
         files.forgetAll()
+        search.forgetAll()
         SingletonImageLoader.get(context).run {
             memoryCache?.clear()
             diskCache?.clear()

@@ -66,6 +66,20 @@
     <string name="empty_links_text">Files and folders that you share with a public link show up here.</string>
     <string name="folder_gone">This folder is not here. It was moved or deleted, or it is not shared with you.</string>
 
+    <string name="search">Search files</string>
+    <string name="search_hint">Type part of a name, or words from inside a file</string>
+    <string name="search_none">Nothing found for “%1$s”</string>
+    <string name="search_none_name">No name with “%1$s”</string>
+    <string name="search_none_short">No name begins with “%1$s”</string>
+    <string name="search_short_text">With three letters or more, the search also looks in the middle of names.</string>
+    <string name="search_clear">Clear</string>
+    <string name="inside_files">Inside files</string>
+    <plurals name="inside_unread">
+        <item quantity="one">%1$,d new file is not read yet, and can be missing here.</item>
+        <item quantity="other">%1$,d new files are not read yet, and can be missing here.</item>
+    </plurals>
+    <string name="inside_trouble">The search inside files does not answer.</string>
+
     <string name="add_menu">Add</string>
     <string name="add_photos">Photos and videos</string>
     <string name="add_files">Files</string>

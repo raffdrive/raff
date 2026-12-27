@@ -49,6 +49,7 @@ import app.raffdrive.ui.Choices
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.SearchButton
 import app.raffdrive.ui.Switch
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.explain
@@ -106,10 +107,11 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
     val doing = remember(open) {
         Doing({ if (it.item.isFolder) open(Place.Folder(it.item.id, it.item.name)) }, {})
     }
+    val find = @Composable { SearchButton { open(Place.Search) } }
     Column(Modifier.fillMaxSize()) {
         TopBar(listing?.itself?.name ?: name ?: stringResource(R.string.my_files), back, {
             if (back == null) Me(who)
-        })
+        }, find.takeIf { back == null })
         Box(Modifier.weight(1f)) {
             val canAdd = may(listing?.level, Level.edit)
             val text = if (canAdd) R.string.empty_text_add else R.string.empty_text
@@ -147,7 +149,8 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
         Lists.Links -> Triple(R.string.links, R.string.empty_links, R.string.empty_links_text)
     }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(title), back, { if (back == null) Me(who) })
+        val find = @Composable { SearchButton { open(Place.Search) } }
+        TopBar(stringResource(title), back, { if (back == null) Me(who) }, find.takeIf { back == null })
         FileList(
             listing,
             choices,

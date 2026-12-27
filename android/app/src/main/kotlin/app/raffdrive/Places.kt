@@ -11,8 +11,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +43,7 @@ import app.raffdrive.files.FolderScreen
 import app.raffdrive.files.ListScreen
 import app.raffdrive.files.Lists
 import app.raffdrive.files.MoreScreen
+import app.raffdrive.files.SearchScreen
 import app.raffdrive.login.Who
 import app.raffdrive.ui.BottomBar
 import app.raffdrive.ui.Icons
@@ -67,6 +71,9 @@ sealed interface Place : NavKey {
 
     @Serializable
     data class Files(val which: Lists) : Place
+
+    @Serializable
+    data object Search : Place
 
     @Serializable
     data object More : Place
@@ -97,6 +104,7 @@ class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val rememb
 }
 
 /** The frame around everything: the main places, and whatever goes on right now. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Places(who: Who.Somebody) {
     val raff = LocalContext.current.raff
@@ -162,7 +170,8 @@ fun Places(who: Who.Somebody) {
             }
             if (isOffline) OfflineLine(isLast = isWide)
             UploadLine(isLast = isWide)
-            if (!isWide) BottomBar(tabs)
+            // Whoever types needs the room.
+            if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
         }
     }
     val shared by raff.shared.collectAsStateWithLifecycle()
@@ -188,5 +197,6 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Mine> { FolderScreen(who, who.account.folder, null, open, null) }
         entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
+        entry<Place.Search> { SearchScreen(open, { _, _ -> }, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

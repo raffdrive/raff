@@ -2,6 +2,7 @@ package app.raffdrive.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,15 +36,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.raffdrive.R
@@ -82,6 +95,65 @@ fun TopBar(
             actions()
         }
         below?.invoke()
+    }
+}
+
+/** Looks like a field and opens the search. It stands below the title of every main place. */
+@Composable
+fun SearchButton(onClick: () -> Unit) {
+    val name = stringResource(R.string.search)
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp).heightIn(min = 48.dp)
+            .background(Look.colours.paper, Look.control).clip(Look.control)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        Arrangement.spacedBy(12.dp),
+        Alignment.CenterVertically
+    ) {
+        Icon(painterResource(Icons.search), null, Modifier.size(20.dp), Look.colours.mute)
+        Text(name, color = Look.colours.mute, style = Look.name, fontWeight = FontWeight.Normal)
+    }
+}
+
+/** The bar of the search itself: the way back, and what somebody types. */
+@Composable
+fun SearchBar(text: TextFieldState, focus: FocusRequester, onBack: () -> Unit) {
+    val name = stringResource(R.string.search)
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    val style = Look.name.copy(Look.colours.ink, fontWeight = FontWeight.Normal)
+    val keyboard = LocalSoftwareKeyboardController.current
+    Row(
+        Modifier.fillMaxWidth().background(Look.colours.bar).statusBarsPadding().windowInsetsPadding(sides)
+            .padding(4.dp, 8.dp, 12.dp, 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(Icons.back, stringResource(R.string.back), tint = Color.White, onClick = onBack)
+        Row(
+            Modifier.weight(
+                1f
+            ).heightIn(min = 48.dp).background(Look.colours.paper, Look.control).padding(start = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                if (text.text.isEmpty()) {
+                    Text(name, Modifier.clearAndSetSemantics {}, Look.colours.mute, style = style)
+                }
+                BasicTextField(
+                    text,
+                    Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = name },
+                    textStyle = style,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = { keyboard?.hide() },
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    cursorBrush = SolidColor(Look.colours.accent)
+                )
+            }
+            if (text.text.isNotEmpty()) {
+                IconButton(Icons.close, stringResource(R.string.search_clear)) {
+                    text.clearText()
+                    focus.requestFocus()
+                }
+            }
+        }
     }
 }
 

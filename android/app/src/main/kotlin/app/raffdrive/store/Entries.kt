@@ -86,6 +86,10 @@ interface Entries {
     @Query("select * from items where id in (:ids)")
     suspend fun these(ids: List<String>): List<Entry>
 
+    /** With `%` for anything, and `!` before a `%` or `_` that somebody typed. */
+    @Query("select * from items where name like :pattern escape '!' order by isFolder desc, place limit :most")
+    suspend fun named(pattern: String, most: Int): List<Entry>
+
     @Query("select * from lists join items on items.id = lists.item where list = :list order by position")
     suspend fun inList(list: String): List<Line>
 

@@ -5,6 +5,7 @@ import app.raffdrive.api.models.ChangedItem
 import app.raffdrive.api.models.Changes
 import app.raffdrive.api.models.Folder
 import app.raffdrive.api.models.Found
+import app.raffdrive.api.models.Inside
 import app.raffdrive.api.models.Item
 import app.raffdrive.api.models.Level
 import app.raffdrive.net.json
@@ -19,6 +20,7 @@ class FakeRaff : Dispatcher() {
     val asked = CopyOnWriteArrayList<String>()
     private val changes = ArrayList<String>()
     var recent = listOf<String>()
+    var inside: () -> Inside = { Inside(emptyList(), 0) }
     var isLost = false
     var isOther = false
 
@@ -62,6 +64,8 @@ class FakeRaff : Dispatcher() {
         if (isLost) return MockResponse(code = 503)
         return when {
             path == "changes" -> say(whatChanged(request.url.queryParameter("after")))
+            path == "search" -> say(items.values.filter { request.url.queryParameter("text")!! in it.name })
+            path == "search/inside" -> say(inside())
             path == "recent" -> say(recent.map(items::getValue))
             path == "drives" -> say(emptyList<String>())
             path.startsWith("folders/") -> folder(path.substringAfter('/'), request)

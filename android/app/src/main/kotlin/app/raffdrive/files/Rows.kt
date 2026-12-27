@@ -23,8 +23,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.raffdrive.R
 import app.raffdrive.api.models.Scan
@@ -121,7 +125,14 @@ private fun More(line: Line, doing: Doing) {
 
 /** A line of the list. */
 @Composable
-fun FileRow(line: Line, list: Lists?, doing: Doing, modifier: Modifier = Modifier) {
+fun FileRow(
+    line: Line,
+    list: Lists?,
+    doing: Doing,
+    modifier: Modifier = Modifier,
+    /** What is written in it around the words of a search. Every second piece is one of them. */
+    around: List<String>? = null
+) {
     Box(modifier.pressable(line, doing)) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = ROW).padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 4.dp),
@@ -132,11 +143,37 @@ fun FileRow(line: Line, list: Lists?, doing: Doing, modifier: Modifier = Modifie
             Column(Modifier.weight(1f)) {
                 Name(line.item)
                 Second(line, list)
+                if (around != null) Around(around)
             }
             More(line, doing)
         }
         HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = 72.dp), color = Look.colours.line)
     }
+}
+
+@Composable
+private fun Around(pieces: List<String>) {
+    val ink = Look.colours.ink
+    val text = remember(pieces, ink) {
+        buildAnnotatedString {
+            pieces.forEachIndexed { index, piece ->
+                if (index % 2 == 0) {
+                    append(piece)
+                } else {
+                    withStyle(SpanStyle(ink, fontWeight = FontWeight.SemiBold)) { append(piece) }
+                }
+            }
+        }
+    }
+    val style = Look.small.copy(textDirection = TextDirection.Content)
+    Text(
+        text,
+        Modifier.fillMaxWidth().padding(top = 2.dp),
+        Look.colours.mute,
+        style = style,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis
+    )
 }
 
 /** Folders are small cards that are all alike, files show what is in them. */
