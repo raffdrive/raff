@@ -1,0 +1,42 @@
+package app.raffdrive.net
+
+import android.util.LruCache
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.raffdrive.api.models.Trash
+import java.io.IOException
+
+/** What the server said about something. The last answer stays until there is a new one. */
+@Stable
+class Answer<T : Any>(private val ask: suspend () -> T) {
+    var now by mutableStateOf<T?>(null)
+    var trouble by mutableStateOf<IOException?>(null)
+        private set
+
+    suspend fun load() = try {
+        now = ask()
+        trouble = null
+    } catch (error: IOException) {
+        trouble = error
+    }
+}
+
+/** What only the server knows, and nobody needs without a network. */
+class Answers(private val api: () -> Api) {
+    private val known = LruCache<String, Answer<*>>(100)
+
+    @Suppress("UNCHECKED_CAST")
+    private fun <T : Any> of(key: String, ask: suspend () -> T): Answer<T> = synchronized(known) {
+        known[key] as Answer<T>? ?: Answer(ask).also { known.put(key, it) }
+    }
+
+    /** The beginning of what is in the bin of a drive. */
+    fun bin(drive: String) = of("bin of $drive") { binAfter(drive, null) }
+
+    suspend fun binAfter(drive: String, after: String?): Trash =
+        api().ask("GET", "drives/$drive/trash", null, "after" to after, "most" to "200")
+
+    fun forgetAll() = known.evictAll()
+}

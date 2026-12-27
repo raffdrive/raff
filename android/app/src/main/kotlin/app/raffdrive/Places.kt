@@ -39,6 +39,8 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.raffdrive.files.Asked
+import app.raffdrive.files.BinScreen
 import app.raffdrive.files.ChooseFolder
 import app.raffdrive.files.FolderScreen
 import app.raffdrive.files.ListScreen
@@ -79,6 +81,9 @@ sealed interface Place : NavKey {
     data object Search : Place
 
     @Serializable
+    data object Bin : Place
+
+    @Serializable
     data object More : Place
 }
 
@@ -99,6 +104,11 @@ class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val rememb
     fun go(place: Place) {
         // Two quick presses open it once.
         if (stacks[here].last() != place) stacks[here].add(place)
+    }
+
+    /** These are gone, so nobody stays in one of them. */
+    fun leave(folders: List<String>) {
+        if ((stacks[here].last() as? Place.Folder)?.id in folders) back()
     }
 
     fun back() {
@@ -182,6 +192,8 @@ fun Places(who: Who.Somebody) {
     AnimatedContent(viewing, transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }) {
         if (it != null) Viewer(it) { raff.viewing.value = null }
     }
+    val asked by raff.asked.collectAsStateWithLifecycle()
+    asked?.let { it -> Asked(it, { raff.asked.value = it }) { gone -> ways.leave(gone.map { it.id }) } }
     val shared by raff.shared.collectAsStateWithLifecycle()
     if (shared.isNotEmpty()) {
         ChooseFolder(
@@ -206,5 +218,6 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
         entry<Place.Search> { SearchScreen(open, back) }
+        entry<Place.Bin> { BinScreen(back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

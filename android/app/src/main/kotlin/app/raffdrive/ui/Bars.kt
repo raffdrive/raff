@@ -62,28 +62,17 @@ fun TopBar(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
-    below: (@Composable () -> Unit)? = null
+    below: (@Composable () -> Unit)? = null,
+    back: Pair<Int, String> = Icons.back to stringResource(R.string.back)
 ) {
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    val start = if (onBack == null) 16.dp else 4.dp
     Column(Modifier.fillMaxWidth().background(Look.colours.bar).statusBarsPadding().windowInsetsPadding(sides)) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(
-                start = if (onBack ==
-                    null
-                ) {
-                    16.dp
-                } else {
-                    4.dp
-                },
-                end = 4.dp
-            ),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = start, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (onBack !=
-                null
-            ) {
-                IconButton(Icons.back, stringResource(R.string.back), tint = Color.White, onClick = onBack)
-            }
+            if (onBack != null) IconButton(back.first, back.second, tint = Color.White, onClick = onBack)
             Text(
                 title,
                 Modifier.weight(1f).padding(vertical = 4.dp).semantics { heading() },

@@ -1,5 +1,6 @@
 package app.raffdrive.files
 
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -45,11 +47,14 @@ import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
 import app.raffdrive.photos.PhotoRows
 import app.raffdrive.raff
+import app.raffdrive.store.Line
 import app.raffdrive.ui.Badge
 import app.raffdrive.ui.Choices
+import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.SearchButton
 import app.raffdrive.ui.Switch
 import app.raffdrive.ui.TopBar
@@ -106,12 +111,24 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
     val (listing, choices) = follow(id, true) { files.folder(id) }
     val trouble = ask(id) { files.open(id) }
     ReportDrawnWhen { listing != null } // for measuring how long it takes until the files are there
-    val doing = doing(listing, open)
+    val picked = remember(id) { Picked() }
+    val doing = doing(listing?.lines.orEmpty(), picked, open)
     val find = @Composable { SearchButton { open(Place.Search) } }
+    val title = listing?.itself?.name ?: name ?: stringResource(R.string.my_files)
     Column(Modifier.fillMaxSize()) {
-        TopBar(listing?.itself?.name ?: name ?: stringResource(R.string.my_files), back, {
-            if (back == null) Me(who)
-        }, find.takeIf { back == null })
+        PickBar(picked, listing?.lines.orEmpty(), find.takeIf { back == null }) {
+            TopBar(title, back, {
+                val raff = LocalContext.current.raff
+                val itself = listing?.itself
+                if (back == null) {
+                    Me(who)
+                } else if (itself != null) {
+                    IconButton(Icons.more, stringResource(R.string.more, title), tint = Look.colours.barInk) {
+                        raff.asked.value = Asked(listOf(itself))
+                    }
+                }
+            }, find.takeIf { back == null })
+        }
         Box(Modifier.weight(1f)) {
             val canAdd = may(listing?.level, Level.edit)
             val text = if (canAdd) R.string.empty_text_add else R.string.empty_text
@@ -123,25 +140,59 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
                 { Nothing(stringResource(R.string.empty_title), stringResource(text)) },
                 trouble = trouble
             )
-            if (canAdd) AddButton(id, Modifier.align(Alignment.BottomEnd))
+            if (canAdd && !picked.isOn) AddButton(id, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
 
 /** A folder opens in its place, and a file on top of everything. */
 @Composable
-private fun doing(listing: Listing?, open: (Place) -> Unit): Doing {
+fun doing(lines: List<Line>, picked: Picked, open: (Place) -> Unit): Doing {
     val raff = LocalContext.current.raff
-    val now by rememberUpdatedState(listing)
-    return remember(open) {
+    val now by rememberUpdatedState(lines)
+    val go by rememberUpdatedState(open)
+    return remember(picked) {
         Doing({ line ->
             if (line.item.isFolder) {
-                open(Place.Folder(line.item.id, line.item.name))
+                go(Place.Folder(line.item.id, line.item.name))
             } else {
-                raff.view(now?.lines.orEmpty(), line)
+                raff.view(now, line)
             }
-        }, {})
+        }, { raff.asked.value = Asked(listOf(it.item)) }, picked)
     }
+}
+
+/** While somebody picks files, the bar says how many, and what can be done with all of them. */
+@Composable
+fun PickBar(picked: Picked, lines: List<Line>, below: (@Composable () -> Unit)?, otherwise: @Composable () -> Unit) {
+    if (!picked.isOn) return otherwise()
+    val raff = LocalContext.current.raff
+    val chosen = remember(lines, picked.ids) { lines.filter { it.item.id in picked.ids }.map { it.item } }
+    if (chosen.isEmpty()) {
+        // Somebody else took them away.
+        LaunchedEffect(Unit) { picked.clear() }
+        return otherwise()
+    }
+    BackHandler { picked.clear() }
+    val title = pluralStringResource(R.plurals.selected, chosen.size, chosen.size)
+    TopBar(title, picked::clear, {
+        val ink = Look.colours.barInk
+        if (chosen.size < lines.size) {
+            IconButton(Icons.all, stringResource(R.string.select_all), tint = ink) { picked.take(lines) }
+        }
+        if (chosen.all { may(it.level, Level.edit) }) {
+            IconButton(Icons.move, stringResource(R.string.move), tint = ink) {
+                raff.asked.value = Asked(chosen, Question.Move, picked::clear)
+            }
+            IconButton(Icons.bin, stringResource(R.string.remove_file), tint = ink) {
+                raff.actions.remove(chosen)
+                picked.clear()
+            }
+        }
+        IconButton(Icons.more, stringResource(R.string.more, title), tint = ink) {
+            raff.asked.value = Asked(chosen, onDone = picked::clear)
+        }
+    }, below, Icons.close to stringResource(R.string.unselect))
 }
 
 @Composable
@@ -153,9 +204,11 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
     val files = LocalContext.current.raff.files
     val (listing, choices) = follow(which.id, which == Lists.Shared) { files.list(which) }
     val trouble = ask(which.id) { files.load(which) }
+    val words = LocalWords.current
     val drives by files.drives.collectAsStateWithLifecycle()
     val others = if (which == Lists.Shared) drives.filter { !it.isMine } else emptyList()
-    val doing = doing(listing, open)
+    val picked = remember { Picked() }
+    val doing = doing(listing?.lines.orEmpty(), picked, open)
     val (title, none, noneText) = when (which) {
         Lists.Shared -> Triple(R.string.shared, R.string.empty_shared, R.string.empty_shared_text)
         Lists.Recent -> Triple(R.string.recent, R.string.empty_recent, R.string.empty_recent_text)
@@ -164,7 +217,9 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
     }
     Column(Modifier.fillMaxSize()) {
         val find = @Composable { SearchButton { open(Place.Search) } }
-        TopBar(stringResource(title), back, { if (back == null) Me(who) }, find.takeIf { back == null })
+        PickBar(picked, listing?.lines.orEmpty(), find.takeIf { back == null }) {
+            TopBar(stringResource(title), back, { if (back == null) Me(who) }, find.takeIf { back == null })
+        }
         FileList(
             listing,
             choices,
@@ -179,7 +234,12 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
                     val inset = if (choices.isTiles) 4.dp else 16.dp
                     Column {
                         Section(stringResource(R.string.shared_drives), Modifier.padding(start = inset))
-                        for (drive in others) DriveRow(drive, inset) { open(Place.Folder(drive.folder, drive.name)) }
+                        for (drive in others) {
+                            val used = stringResource(R.string.used_only, words.size(drive.usedBytes))
+                            MoreRow(Icons.drive, drive.name, used, inset = inset) {
+                                open(Place.Folder(drive.folder, drive.name))
+                            }
+                        }
                     }
                 }
             }
@@ -195,36 +255,6 @@ fun Section(name: String, modifier: Modifier = Modifier) = Text(
     style = Look.strong
 )
 
-@Composable
-private fun DriveRow(drive: Drive, inset: Dp, open: () -> Unit) {
-    val words = LocalWords.current
-    Box(Modifier.clickable(onClick = open)) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = ROW).padding(horizontal = inset, vertical = 8.dp),
-            Arrangement.spacedBy(14.dp),
-            Alignment.CenterVertically
-        ) {
-            LineIcon(Icons.drive)
-            Column(Modifier.weight(1f)) {
-                Text(drive.name, color = Look.colours.ink, style = Look.name)
-                Text(
-                    stringResource(R.string.used_only, words.size(drive.usedBytes)),
-                    color = Look.colours.mute,
-                    style = Look.small
-                )
-            }
-        }
-        HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = inset + 56.dp), color = Look.colours.line)
-    }
-}
-
-/** The icon of a line that is no file, as big as a file's. */
-@Composable
-fun LineIcon(icon: Int) = Box(
-    Modifier.size(42.dp).background(Look.colours.soft, Look.icon),
-    Alignment.Center
-) { Icon(painterResource(icon), null, Modifier.size(22.dp), Look.colours.accent) }
-
 /** Everything that has no place of its own in the bar. */
 @Composable
 fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
@@ -234,39 +264,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             PhotoRows()
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
+            MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin) }
         }
-    }
-}
-
-/** With `isOn` it is a switch. */
-@Composable
-fun MoreRow(
-    icon: Int,
-    name: String,
-    hint: String? = null,
-    isOn: Boolean? = null,
-    isTrouble: Boolean = false,
-    open: () -> Unit
-) {
-    val press = if (isOn == null) {
-        Modifier.clickable(onClick = open)
-    } else {
-        Modifier.toggleable(isOn, role = Role.Switch) { open() }
-    }
-    Box(press) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = ROW).padding(16.dp, 8.dp),
-            Arrangement.spacedBy(14.dp),
-            Alignment.CenterVertically
-        ) {
-            LineIcon(icon)
-            Column(Modifier.weight(1f)) {
-                Text(name, color = Look.colours.ink, style = Look.name)
-                val ink = if (isTrouble) Look.colours.danger else Look.colours.mute
-                if (hint != null) Text(hint, color = ink, style = Look.small)
-            }
-            if (isOn != null) Switch(isOn)
-        }
-        HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = 72.dp), color = Look.colours.line)
     }
 }

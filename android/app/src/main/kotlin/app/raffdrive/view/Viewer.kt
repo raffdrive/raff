@@ -72,10 +72,13 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
 import app.raffdrive.Raff
+import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.Scan
+import app.raffdrive.files.Asked
 import app.raffdrive.files.FileIcon
 import app.raffdrive.files.Kind
 import app.raffdrive.files.endingOf
+import app.raffdrive.files.may
 import app.raffdrive.files.what
 import app.raffdrive.files.wholePictureOf
 import app.raffdrive.raff
@@ -265,12 +268,13 @@ private val Color.glass get() = copy(alpha = 0.94f)
 
 @Composable
 private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
+    val raff = LocalContext.current.raff
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
     val size = LocalWords.current.size(item.bytes)
     Column(Modifier.fillMaxWidth().background(Look.colours.night.glass).windowInsetsPadding(sides)) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(Icons.back, stringResource(R.string.back), tint = Color.White, onClick = onClose)
-            Column(Modifier.weight(1f).padding(end = 12.dp, top = 4.dp, bottom = 4.dp)) {
+            Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 Text(
                     item.name,
                     Modifier.semantics { heading() },
@@ -285,6 +289,9 @@ private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
                     style = Look.small,
                     maxLines = 1
                 )
+            }
+            IconButton(Icons.more, stringResource(R.string.more, item.name), tint = Color.White) {
+                raff.asked.value = Asked(listOf(item))
             }
         }
         if (item.scan == Scan.not_scannable) {
@@ -311,6 +318,9 @@ private fun Below(item: Entry, frame: Frame) {
             if (canEdit(item)) Action(Icons.edit, stringResource(R.string.edit)) { frame.editing = item }
             if (item.scan != Scan.infected) {
                 Action(Icons.openWith, stringResource(R.string.open_with)) { frame.openWith(context, item) }
+            }
+            if (may(item.level, Level.edit)) {
+                Action(Icons.bin, stringResource(R.string.remove_file)) { context.raff.actions.remove(listOf(item)) }
             }
         }
     }

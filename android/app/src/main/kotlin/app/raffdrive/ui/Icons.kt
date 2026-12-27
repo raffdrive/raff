@@ -50,5 +50,10 @@ object Icons {
     val mirror = R.drawable.lucide_ic_flip_horizontal_2
     val whole = R.drawable.lucide_ic_maximize
     val small = R.drawable.lucide_ic_minimize
+    val rename = R.drawable.lucide_ic_pencil
+    val move = R.drawable.lucide_ic_folder_input
+    val unstar = R.drawable.lucide_ic_star_off
+    val bin = R.drawable.lucide_ic_trash_2
+    val all = R.drawable.lucide_ic_list_checks
     val drive = R.drawable.lucide_ic_hard_drive
 }

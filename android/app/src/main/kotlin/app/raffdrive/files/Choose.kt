@@ -32,6 +32,7 @@ import app.raffdrive.ui.Choices
 import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.NameDialog
 import app.raffdrive.ui.TopBar
 
@@ -46,6 +47,8 @@ fun ChooseFolder(
     /** These cannot go into themselves. */
     without: Set<String> = emptySet(),
     start: List<Pair<String, String>> = emptyList(),
+    /** They are in here already. */
+    from: String? = null,
     onChosen: (id: String, name: String) -> Unit
 ) {
     val files = LocalContext.current.raff.files
@@ -87,7 +90,7 @@ fun ChooseFolder(
             FileList(
                 folders,
                 Choices(),
-                Doing({ way += it.item.id to it.item.name }, null),
+                Doing({ way += it.item.id to it.item.name }),
                 { quietly { files.load(id) } },
                 { Nothing(stringResource(R.string.no_folders_here), null) },
                 Modifier.weight(1f),
@@ -113,7 +116,7 @@ fun ChooseFolder(
             yes,
             Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp),
             ButtonLook.Main,
-            isEnabled = here != null && may(level, Level.edit)
+            isEnabled = here != null && here.first != from && may(level, Level.edit)
         ) { here?.let { (id, name) -> onChosen(id, name) } }
     }
 }

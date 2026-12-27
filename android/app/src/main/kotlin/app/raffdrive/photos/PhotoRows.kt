@@ -43,11 +43,11 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
-import app.raffdrive.files.MoreRow
 import app.raffdrive.raff
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Mosaic
 import app.raffdrive.uploads.FailedDrawer
 import coil3.compose.AsyncImage

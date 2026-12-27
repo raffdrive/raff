@@ -94,4 +94,8 @@ fun tileOf(isFolder: Boolean, kind: Kind): Painter {
 }
 
 @Composable
-fun FileIcon(item: Entry, modifier: Modifier = Modifier) = Image(tileOf(item), null, modifier.clip(Look.icon))
+fun FileIcon(item: Entry, modifier: Modifier = Modifier) = FileIcon(item.isFolder, item.what, modifier)
+
+@Composable
+fun FileIcon(isFolder: Boolean, kind: Kind, modifier: Modifier = Modifier) =
+    Image(tileOf(isFolder, kind), null, modifier.clip(Look.icon))

@@ -5,6 +5,7 @@ import android.graphics.Color
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -41,7 +42,14 @@ class WholeAppTest {
         error("not there: $what")
     }
 
-    private fun press(text: String) = see(By.text(text)).click()
+    /** A list can move just when somebody wants to press it. Then it is there again a moment later. */
+    private fun press(what: BySelector, act: UiObject2.() -> Unit = { click() }): Unit = try {
+        see(what).act()
+    } catch (_: StaleObjectException) {
+        see(what).act()
+    }
+
+    private fun press(text: String) = press(By.text(text))
 
     private fun says(text: String) = see(By.text(Pattern.compile(".*$text.*")))
 
@@ -96,7 +104,7 @@ class WholeAppTest {
         press("Edit")
         press("1200 × 900")
         press("600 × 450")
-        see(By.desc("Rotate right")).click()
+        press(By.desc("Rotate right"))
         press("450 × 600")
         press("450 × 600") // it is chosen already
         phone.waitForIdle()
@@ -109,6 +117,54 @@ class WholeAppTest {
         phone.pressBack()
         see(By.text(name))
     }
+
+    @Test fun putsFilesInOrder() {
+        val name = own("Order")
+        val folder = server.folder(name)
+        for (file in listOf("one.txt", "two.txt", "three.txt")) server.file(folder, file, file.toByteArray())
+        server.folder("Old", folder)
+        press(name)
+
+        more("one.txt")
+        press("Rename")
+        see(By.clazz("android.widget.EditText")).text = "first.txt"
+        press("Save")
+        see(By.text("first.txt"))
+        more("first.txt")
+        press("Add to starred")
+        see(By.desc("Starred"))
+
+        // A long press picks the first one, and then every press one more.
+        press(By.text("two.txt")) { longClick() }
+        press("three.txt")
+        see(By.text("2 selected"))
+        press(By.desc("Move"))
+        press("Old")
+        press("Move here")
+        see(By.text("2 moved to Old"))
+        press("Undo")
+        press("three.txt")
+        press(By.desc("Back"))
+
+        more("three.txt")
+        press("Move to bin")
+        see(By.text("three.txt moved to the bin"))
+        gone("three.txt")
+        phone.pressBack()
+        press("More")
+        press("Recycle bin")
+        press("three.txt")
+        press("Restore")
+        see(By.text("three.txt is back in its folder"))
+        phone.pressBack()
+        press("Files")
+        press(name)
+        see(By.text("three.txt"))
+    }
+
+    private fun more(name: String) = press(By.desc("More options for $name"))
+
+    private fun gone(name: String) = check(phone.wait(Until.gone(By.text(name)), 12_000)) { "still there: $name" }
 
     private fun next() {
         val (wide, high) = phone.displayWidth to phone.displayHeight

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -33,6 +34,15 @@ data class Hits(
     val insideTrouble: Boolean = false
 ) {
     val isEmpty get() = names.isEmpty() && inside.isEmpty()
+}
+
+/** The same as they are now: somebody may do something with what they found. */
+fun Files.live(hits: Hits): Flow<Hits> = live(hits.names + hits.inside.map { it.first }).map { lines ->
+    val now = lines.associateBy { it.item.id }
+    hits.copy(
+        names = hits.names.mapNotNull { now[it.item.id] },
+        inside = hits.inside.mapNotNull { (line, around) -> now[line.item.id]?.let { it to around } }
+    )
 }
 
 /** Finds files by their name on this phone at once, and then everywhere and also by what is in them. */

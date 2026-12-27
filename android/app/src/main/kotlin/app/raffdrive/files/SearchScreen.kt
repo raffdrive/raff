@@ -42,6 +42,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 
@@ -57,7 +58,7 @@ fun SearchScreen(open: (Place) -> Unit, back: () -> Unit) {
         snapshotFlow { typed.text.trim().toString() }.distinctUntilChanged().transformLatest { text ->
             if (text.isEmpty()) return@transformLatest emit(null)
             if (found != null) delay(150)
-            emitAll(search.find(text).map { text to it })
+            emitAll(search.find(text).flatMapLatest { hits -> raff.files.live(hits).map { text to it } })
         }.collect { now ->
             // "Nothing" is only an answer when everything is known. Until then the last one stays.
             val isAnswer = now == null || !now.second.isEmpty || now.second.run { hasNames && hasInside }
@@ -79,18 +80,14 @@ fun SearchScreen(open: (Place) -> Unit, back: () -> Unit) {
         val ids = names.map { it.item.id }.toSet()
         found?.second?.inside.orEmpty().filter { it.first.item.id !in ids }
     }
-    val doing = remember(names, inside) {
-        Doing({ line ->
-            keyboard?.hide()
-            if (line.item.isFolder) {
-                open(Place.Folder(line.item.id, line.item.name))
-            } else {
-                raff.view(names + inside.map { it.first }, line)
-            }
-        }, null)
+    val all = remember(names, inside) { names + inside.map { it.first } }
+    val picked = remember { Picked() }
+    val doing = doing(all, picked) {
+        keyboard?.hide()
+        open(it)
     }
     Column(Modifier.fillMaxSize()) {
-        SearchBar(typed, focus, back)
+        PickBar(picked, all, null) { SearchBar(typed, focus, back) }
         val now = found
         if (now == null) {
             if (typed.text.isBlank()) Nothing(stringResource(R.string.search_hint), null)

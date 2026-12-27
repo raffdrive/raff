@@ -30,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,8 +47,11 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** What a screen shows of a folder or a list. */
@@ -59,6 +63,9 @@ data class Listing(
     /** The folder, as a line of the one above. Lists and the top folder of a drive have none. */
     val itself: Entry? = null
 )
+
+/** What worked, and why something did not. */
+class Changed(val done: List<Entry>, val trouble: IOException?)
 
 /** The lists that are no folder. What belongs to them, only the server knows. */
 enum class Lists(val id: String) {
@@ -156,7 +163,7 @@ class Files(
         entries.known(which.id) ?: return null
         val lines = entries.inList(which.id).mapNotNull { line ->
             if (line.item.id in soon) soon[line.item.id]?.let { line.copy(item = it) } else line
-        }
+        }.filter { which != Lists.Starred || it.item.isStarred }
         return Listing(lines, Level.view, true)
     }
 
@@ -200,6 +207,70 @@ class Files(
             entries.save(Known(which.id, Level.view, true, System.currentTimeMillis()))
         }
         touch(setOf(which.id))
+    }
+
+    /**
+     * What somebody does shows at once, and then the server hears of it. What it refuses goes back to
+     * how it was. `now` is how it will be, and nothing means that it is gone.
+     */
+    suspend fun change(items: List<Entry>, now: (Entry) -> Entry?, send: suspend (Entry) -> Unit): Changed {
+        val next = items.associate { it.id to now(it) }
+        soon.update { it + next }
+        val failed: MutableMap<String, IOException> = ConcurrentHashMap()
+        try {
+            val turns = Semaphore(TOGETHER)
+            coroutineScope {
+                for (it in items) {
+                    launch {
+                        try {
+                            turns.withPermit { send(it) }
+                        } catch (error: IOException) {
+                            failed[it.id] = error
+                        }
+                    }
+                }
+            }
+            val done = items.map { it.id }.filter { it !in failed }
+            val (gone, new) = done.partition { next[it] == null }
+            asking.withLock {
+                store.withWriteTransaction {
+                    entries.save(new.mapNotNull(next::get))
+                    gone.forEach { forgetBelow(it) }
+                }
+            }
+            touch((items + next.values).mapNotNull { it?.folder }.toSet() + Lists.entries.map { it.id })
+        } finally {
+            // Somebody may have done something else with it meanwhile. That stays.
+            soon.update { all -> all.filterNot { (id, entry) -> id in next && entry === next[id] } }
+        }
+        inBackground { askNow() }
+        return Changed(items.filter { it.id !in failed }, failed.values.firstOrNull())
+    }
+
+    /** These lines as they are now, for a list that nobody asks again. What is gone is missing. */
+    fun live(lines: List<Line>): Flow<List<Line>> = combine(stamps, soon) { _, soon ->
+        val known = lines.map { it.item.id }.chunked(Entries.MANY).flatMap { entries.these(it) }.associateBy { it.id }
+        lines.mapNotNull { line ->
+            val id = line.item.id
+            (if (id in soon) soon[id] else known[id])?.let { line.copy(item = it) }
+        }
+    }.conflate().distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    /** The folders from the top of a drive down to this one, as far as this phone knows them. The top has no name. */
+    suspend fun wayTo(folder: String?): List<Pair<String, String>> {
+        val way = ArrayDeque<Pair<String, String>>()
+        var id = folder
+        while (id != null && way.size < DEEPEST) {
+            val drive = drives.value.find { it.folder == id }
+            if (drive != null) {
+                way.addFirst(id to drive.name)
+                break
+            }
+            val entry = entries.these(listOf(id)).firstOrNull() ?: break
+            way.addFirst(id to entry.name)
+            id = entry.folder
+        }
+        return way
     }
 
     /** Files that somebody found. The next time they are here already. */
@@ -381,6 +452,12 @@ class Files(
         private const val FIRST = 200
         private const val MORE = 1000
         private const val PAUSE = 3000L
+
+        /** So many questions at the same time. */
+        private const val TOGETHER = 6
+
+        /** The server has no more folders inside each other. */
+        private const val DEEPEST = 100
         private const val GOOD_FOR = 60 * 60 * 1000L
         private val GONE = setOf(403, 404)
 

@@ -210,6 +210,52 @@
         <item quantity="other">%1$,d photos and videos</item>
     </plurals>
 
+    <plurals name="selected">
+        <item quantity="one">%1$,d selected</item>
+        <item quantity="other">%1$,d selected</item>
+    </plurals>
+    <string name="select_all">Select all</string>
+    <string name="unselect">Clear selection</string>
+    <string name="rename">Rename</string>
+    <string name="rename_title">Rename %1$s</string>
+    <string name="move">Move</string>
+    <string name="move_here">Move here</string>
+    <plurals name="move_title">
+        <item quantity="one">Move %2$s</item>
+        <item quantity="other">Move %1$,d files</item>
+    </plurals>
+    <plurals name="moved">
+        <item quantity="one">%2$s moved to %3$s</item>
+        <item quantity="other">%1$,d moved to %3$s</item>
+    </plurals>
+    <string name="star">Add to starred</string>
+    <string name="unstar">Remove from starred</string>
+    <string name="remove_file">Move to bin</string>
+    <plurals name="removed">
+        <item quantity="one">%2$s moved to the bin</item>
+        <item quantity="other">%1$,d moved to the bin</item>
+    </plurals>
+
+    <string name="trash">Recycle bin</string>
+    <string name="trash_of">Bin of</string>
+    <plurals name="trash_text">
+        <item quantity="one">Things here are deleted forever after %1$,d day.</item>
+        <item quantity="other">Things here are deleted forever after %1$,d days.</item>
+    </plurals>
+    <string name="trash_empty">Empty bin</string>
+    <string name="trash_empty_title">Empty the bin?</string>
+    <string name="trash_empty_text">Everything in it is deleted forever. Nobody can bring it back.</string>
+    <string name="empty_trash">The bin is empty</string>
+    <plurals name="empty_trash_text">
+        <item quantity="one">What you delete stays here for %1$,d day.</item>
+        <item quantity="other">What you delete stays here for %1$,d days.</item>
+    </plurals>
+    <string name="restore">Restore</string>
+    <string name="restored">%1$s is back in its folder</string>
+    <string name="delete">Delete forever</string>
+    <string name="delete_title">Delete %1$s forever?</string>
+    <string name="delete_text">Nobody can bring it back.</string>
+
     <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
     <string name="slow_problem">Raff does not answer. Try again in a moment.</string>
     <string name="too_old">This app and the server don\'t understand each other. Update the app.</string>

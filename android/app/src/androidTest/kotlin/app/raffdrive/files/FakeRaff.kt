@@ -8,6 +8,7 @@ import app.raffdrive.api.models.Found
 import app.raffdrive.api.models.Inside
 import app.raffdrive.api.models.Item
 import app.raffdrive.api.models.Level
+import app.raffdrive.api.models.NewPlace
 import app.raffdrive.net.json
 import java.util.concurrent.CopyOnWriteArrayList
 import mockwebserver3.Dispatcher
@@ -23,6 +24,12 @@ class FakeRaff : Dispatcher() {
     var inside: () -> Inside = { Inside(emptyList(), 0) }
     var isLost = false
     var isOther = false
+
+    /** It says no to every change of these. */
+    val refused = HashSet<String>()
+
+    /** Runs before every change. */
+    var before: () -> Unit = {}
 
     /** Runs once, before the second part of a folder is sent. */
     var between: () -> Unit = {}
@@ -62,6 +69,7 @@ class FakeRaff : Dispatcher() {
         val path = request.url.encodedPath.removePrefix("/api/")
         asked += path
         if (isLost) return MockResponse(code = 503)
+        if (path.startsWith("items/")) return change(request, path.split('/')[1])
         return when {
             path == "changes" -> say(whatChanged(request.url.queryParameter("after")))
             path == "search" -> say(items.values.filter { request.url.queryParameter("text")!! in it.name })
@@ -71,6 +79,27 @@ class FakeRaff : Dispatcher() {
             path.startsWith("folders/") -> folder(path.substringAfter('/'), request)
             else -> MockResponse(code = 404)
         }
+    }
+
+    private val bin = HashMap<String, Found>()
+
+    private fun change(request: RecordedRequest, id: String): MockResponse {
+        before()
+        if (id in refused) return MockResponse(code = 403)
+        val it = items[id] ?: bin.remove(id) ?: return MockResponse(code = 404)
+        when {
+            request.method == "DELETE" -> bin[id] = it
+
+            request.method == "POST" -> items[id] = it
+
+            request.method == "PATCH" -> {
+                val new = json.decodeFromString<NewPlace>(request.body!!.utf8())
+                items[id] = it.copy(name = new.name ?: it.name, folder = new.folder?.let { Above(it, it) } ?: it.folder)
+            }
+        }
+        if (id in bin) items -= id
+        changes += id
+        return MockResponse(code = 204)
     }
 
     private fun folder(id: String, request: RecordedRequest): MockResponse {

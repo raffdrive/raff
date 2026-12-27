@@ -5,8 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -15,14 +17,18 @@ import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -41,14 +47,18 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mark
+import app.raffdrive.ui.ROW
 
-/** The heights that skeletons take too. With large letters a row gets higher. */
-val ROW = 66.dp
+/** The heights that skeletons take too. */
 val FOLDER_TILE = 60.dp
 val PICTURE = 126.dp
 
 /** What can be done with a line. */
-class Doing(val open: (Line) -> Unit, val more: ((Line) -> Unit)?)
+class Doing(private val open: (Line) -> Unit, val more: ((Line) -> Unit)? = null, val picked: Picked? = null) {
+    fun press(line: Line) = if (picked?.isOn == true) picked.turn(line) else open(line)
+
+    fun has(line: Line) = picked != null && line.item.id in picked.ids
+}
 
 @Composable
 private fun Name(item: Entry) = Text(
@@ -113,12 +123,27 @@ private fun Second(line: Line, list: Lists?, isShort: Boolean = false) {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
-private fun Modifier.pressable(line: Line, doing: Doing) =
-    combinedClickable(onLongClick = doing.more?.let { { it(line) } }, onClick = { doing.open(line) })
+@Composable
+private fun Modifier.pressable(line: Line, doing: Doing): Modifier {
+    val isPicked = doing.has(line)
+    return (if (isPicked) background(Look.colours.selected) else this)
+        .combinedClickable(onLongClick = doing.picked?.let { { it.turn(line) } }, onClick = { doing.press(line) })
+        .semantics { if (doing.picked?.isOn == true) selected = isPicked }
+}
+
+/** Over the icon of what is picked. */
+@Composable
+private fun BoxScope.Check() = Box(
+    Modifier.matchParentSize().background(Look.colours.accent, Look.icon),
+    Alignment.Center
+) { Icon(painterResource(Icons.check), null, Modifier.size(24.dp), Look.colours.paper) }
 
 @Composable
 private fun More(line: Line, doing: Doing) {
-    if (doing.more != null) {
+    if (doing.more == null) return
+    if (doing.picked?.isOn == true) {
+        Spacer(Modifier.size(48.dp))
+    } else {
         IconButton(Icons.more, stringResource(R.string.more, line.item.name)) { doing.more(line) }
     }
 }
@@ -139,7 +164,10 @@ fun FileRow(
             Arrangement.spacedBy(14.dp),
             Alignment.CenterVertically
         ) {
-            Picture(line.item, Modifier.size(42.dp))
+            Box {
+                Picture(line.item, Modifier.size(42.dp))
+                if (doing.has(line)) Check()
+            }
             Column(Modifier.weight(1f)) {
                 Name(line.item)
                 Second(line, list)
@@ -198,7 +226,10 @@ fun FileTile(line: Line, list: Lists?, doing: Doing, modifier: Modifier = Modifi
             Arrangement.spacedBy(8.dp),
             Alignment.CenterVertically
         ) {
-            FileIcon(item, Modifier.size(if (item.isFolder) 32.dp else 26.dp))
+            Box {
+                FileIcon(item, Modifier.size(if (item.isFolder) 32.dp else 26.dp))
+                if (doing.has(line)) Check()
+            }
             Column(Modifier.weight(1f)) {
                 Name(item)
                 Second(line, list, isShort = true)

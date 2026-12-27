@@ -148,4 +148,25 @@ class FilesTest {
         assertThrows(IOException::class.java) { runBlocking { files.load("top") } }
         assertEquals(listOf("File 1"), names())
     }
+
+    @Test fun whatSomebodyDoesShowsAtOnce() = runBlocking {
+        for (n in 1..3) raff.put("$n", "File $n")
+        files.askNow()
+        files.open("top")
+        val all = files.folder("top").first { it != null }!!.lines.map { it.item }
+        val api = Api(server.url("/"), OkHttpClient())
+        var seen: List<String>? = null
+        raff.before = { seen = names { it?.lines?.size == 1 } }
+        raff.refused += "2"
+        val changed = files.change(all.take(2), { null }) { api.delete<Unit>("items/${it.id}") }
+        assertEquals("before the server said anything", listOf("File 3"), seen)
+        assertEquals(listOf("1"), changed.done.map { it.id })
+        assertEquals(403, (changed.trouble as Refused).status)
+        assertEquals("what it refused is back", listOf("File 2", "File 3"), names { it?.lines?.size == 2 })
+
+        // Without a network everything stays as it was.
+        raff.isLost = true
+        assertTrue(files.change(all.drop(1), { null }) { api.delete<Unit>("items/${it.id}") }.done.isEmpty())
+        assertEquals(listOf("File 2", "File 3"), names { it?.lines?.size == 2 })
+    }
 }

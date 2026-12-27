@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -48,6 +49,8 @@ import kotlinx.coroutines.launch
 fun Drawer(
     title: String?,
     onClose: () -> Unit,
+    /** A picture before the title. */
+    beside: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit
 ) {
     val sheet =
@@ -78,14 +81,21 @@ fun Drawer(
         }
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
             if (title != null) {
-                Text(
-                    title,
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
-                    Look.colours.ink,
-                    style = Look.subtitle,
-                    maxLines = 2,
-                    overflow = TextOverflow.MiddleEllipsis
-                )
+                Row(
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    Arrangement.spacedBy(14.dp),
+                    Alignment.CenterVertically
+                ) {
+                    beside?.invoke()
+                    Text(
+                        title,
+                        Modifier.weight(1f).semantics { heading() },
+                        Look.colours.ink,
+                        style = Look.subtitle.copy(textDirection = TextDirection.Content),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             content { then ->
                 scope.launch { sheet.hide() }.invokeOnCompletion {

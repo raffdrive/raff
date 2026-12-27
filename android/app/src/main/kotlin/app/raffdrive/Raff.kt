@@ -1,9 +1,12 @@
 package app.raffdrive
 
 import android.content.Context
+import android.content.res.Resources
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import app.raffdrive.files.Actions
+import app.raffdrive.files.Asked
 import app.raffdrive.files.Copies
 import app.raffdrive.files.Files
 import app.raffdrive.files.Search
@@ -12,6 +15,7 @@ import app.raffdrive.files.signed
 import app.raffdrive.login.Login
 import app.raffdrive.login.Safe
 import app.raffdrive.login.Who
+import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
 import app.raffdrive.photos.AutoUpload
 import app.raffdrive.store.Batch
@@ -46,7 +50,11 @@ class Raff(private val context: Context) {
     val copies = Copies(context.cacheDir.resolve("copies"), { login.api })
     val search = Search(store.entries(), { login.api }, files::keep)
 
+    val answers = Answers { login.api }
+    val resources: Resources get() = context.resources
+
     val notices = Notices()
+    val actions = Actions(files, life, { login.api }, { resources }, notices)
     val source = Source(context)
     val uploads = uploads(Batch.Mine) { SendWork.enqueue(context, Batch.Mine) }
     val photos: AutoUpload = AutoUpload(
@@ -69,6 +77,9 @@ class Raff(private val context: Context) {
 
     /** The files that somebody goes through in the viewer, if it is open. */
     val viewing = MutableStateFlow<Viewing?>(null)
+
+    /** What somebody wants to do with a file, or with several. */
+    val asked = MutableStateFlow<Asked?>(null)
 
     /** What came from another app with Share, until somebody says where it goes. */
     val shared = MutableStateFlow(emptyList<Uri>())
@@ -93,7 +104,9 @@ class Raff(private val context: Context) {
         files.forgetAll()
         search.forgetAll()
         copies.forgetAll()
+        answers.forgetAll()
         viewing.value = null
+        asked.value = null
         SingletonImageLoader.get(context).run {
             memoryCache?.clear()
             diskCache?.clear()

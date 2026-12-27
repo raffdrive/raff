@@ -1,0 +1,70 @@
+package app.raffdrive.files
+
+import android.content.res.Resources
+import app.raffdrive.R
+import app.raffdrive.api.models.Back
+import app.raffdrive.api.models.NewPlace
+import app.raffdrive.net.Api
+import app.raffdrive.store.Entry
+import app.raffdrive.ui.Notices
+import app.raffdrive.ui.explain
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * What somebody can do with files. All of it shows at once. Then a line says what happened, often with
+ * a way back, and it also goes on when somebody leaves the screen.
+ */
+class Actions(
+    private val files: Files,
+    private val life: CoroutineScope,
+    private val api: () -> Api,
+    private val resources: () -> Resources,
+    private val notices: Notices
+) {
+    private suspend fun place(id: String, new: NewPlace) =
+        api().run { ask<Unit>("PATCH", "items/$id", say(new)) }
+
+    /** Throws if the server does not want this name. */
+    suspend fun rename(item: Entry, name: String) {
+        val new = item.copy(name = name, place = placeOf(name))
+        files.change(listOf(item), { new }) { place(it.id, NewPlace(name = name)) }.trouble?.let { throw it }
+    }
+
+    /** What worked. If something did not, a line says why. */
+    private suspend fun change(items: List<Entry>, now: (Entry) -> Entry?, send: suspend (Entry) -> Unit) =
+        files.change(items, now, send).run {
+            if (trouble != null) notices.tell(resources().explain(trouble))
+            done
+        }
+
+    fun move(items: List<Entry>, to: String, name: String) = life.launch {
+        val moving = items.filter { it.id != to && it.folder != to }
+        val done = change(moving, { it.copy(folder = to) }) { place(it.id, NewPlace(to)) }
+        if (done.isEmpty()) return@launch
+        val text = resources().getQuantityString(R.plurals.moved, done.size, done.size, done[0].name, name)
+        // Whoever may not see where it was cannot put it back.
+        if (done.any { it.folder == null }) return@launch notices.tell(text)
+        notices.tell(text, resources().getString(R.string.undo)) {
+            life.launch { change(done, { it }) { place(it.id, NewPlace(it.folder)) } }
+        }
+    }
+
+    fun remove(items: List<Entry>) = life.launch {
+        val done = change(items, { null }) { api().delete<Unit>("items/${it.id}") }
+        if (done.isEmpty()) return@launch
+        val text = resources().getQuantityString(R.plurals.removed, done.size, done.size, done[0].name)
+        notices.tell(text, resources().getString(R.string.undo)) {
+            life.launch { change(done, { it }) { bringBack(it.id) } }
+        }
+    }
+
+    suspend fun bringBack(id: String): Back = api().ask("POST", "items/$id/restore")
+
+    fun star(items: List<Entry>, isStarred: Boolean) = life.launch {
+        change(items, { it.copy(isStarred = isStarred) }) {
+            api().ask<Unit>(if (isStarred) "PUT" else "DELETE", "items/${it.id}/star")
+        }
+        files.inBackground { files.load(Lists.Starred) }
+    }
+}
