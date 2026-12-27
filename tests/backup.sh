@@ -28,7 +28,7 @@ compose exec -T postgres pg_dump -U raff -Fc raff >"$RAFF_DATA/database.dump"
 to=$(date +%s%3N)
 sleep 2 # a lot happens before the files are copied
 restic init
-restic backup "$RAFF_DATA"
+restic backup "$RAFF_DATA" --exclude "$RAFF_DATA/cache"
 kill "$busy"
 wait "$busy" || true
 cat "$work/result"
@@ -37,9 +37,13 @@ crashes=$(docker inspect --format '{{.State.OOMKilled}} {{.RestartCount}}' $(com
 [[ $crashes == "false 0" ]] || fail "it ran out of memory or started again"
 
 compose down --volumes --timeout 1 >/dev/null 2>&1
+mkdir "$work/fast"
+mv "$RAFF_DATA/cache" "$work/fast/"
 rm -r "$RAFF_DATA"
 restic restore latest --target "$work/other"
-RAFF_DATA=$work/other$RAFF_DATA
+# The small pictures and the search are on another disk, and know things from after the backup.
+RAFF_DATA=$work/other$RAFF_DATA RAFF_CACHE=$work/fast
+export RAFF_CACHE
 start_stack postgres
 compose exec -T postgres pg_restore -U raff -d raff -1 <"$RAFF_DATA/database.dump"
 start_stack

@@ -8,6 +8,7 @@
 //   bun tests/busy.ts compare <address> <cookie> <file> <from> <to>
 //
 // After a restore: is everybody's folder what it was at one moment between these two times?
+import { SQL } from "bun";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 
 type File = { path: string; hash: string };
@@ -18,6 +19,9 @@ const args = process.argv.slice(2);
 const isCompare = args[0] === "compare" && args.shift();
 const [url, cookie] = args as [string, string];
 const PEOPLE = 8;
+/** Only if somebody kills Raff: see `breaksOff`. */
+const database = process.env.RAFF__DATABASE__URL;
+const postgres = database && new SQL(database, { max: 1 });
 const counts = { done: 0, broken: 0, full: 0, files: 0, bytes: 0 };
 
 const pick = <T>(from: T[]) => from[Math.floor(Math.random() * from.length)]!;
@@ -28,6 +32,17 @@ const some = (bytes: number) => crypto.getRandomValues(new Uint8Array(bytes));
 
 /** The server was not there, or it went away in the middle. Nobody knows what it did. */
 class Broken extends Error {}
+/** Raff is killed, but Postgres still ends what it was told to do. Only then it is clear what is there. */
+const breaksOff = async (why: string) => {
+  const since = new Date();
+  const isOver = async () => {
+    const late = await postgres!`select from pg_stat_activity
+      where datname = current_database() and xact_start < ${since}`.catch(() => null);
+    return late?.length === 0;
+  };
+  while (postgres && !(await isOver())) await sleep(10);
+  return new Broken(why);
+};
 class Wrong extends Error {}
 
 const ask = async (method: string, path: string, body?: BodyInit | object, more?: HeadersInit) => {
@@ -43,10 +58,10 @@ const ask = async (method: string, path: string, body?: BodyInit | object, more?
     answer = await fetch(url + path, { method, headers, body: body as BodyInit, signal });
     bytes = await answer.arrayBuffer();
   } catch (error) {
-    throw new Broken(String(error));
+    throw await breaksOff(String(error));
   }
   if (answer.status === 507) counts.full++;
-  if (answer.status >= 500) throw new Broken(`${answer.status} ${new TextDecoder().decode(bytes)}`);
+  if (answer.status >= 500) throw await breaksOff(`${answer.status} ${new TextDecoder().decode(bytes)}`);
   return { status: answer.status, headers: answer.headers, bytes };
 };
 
@@ -148,6 +163,33 @@ const tops: string[] = drives.map((drive: { folder: string }) => drive.folder);
 const NAMES = Array.from({ length: 12 }, (_, n) => `file ${n}`);
 const FOLDERS = ["", "a/", "a/b/", "c/"];
 const REPEATED = Array.from({ length: 4 }, () => some(5000)); // the same bytes in many files
+/** Files that are a text have a word that is in no other text, by the hash of the file. */
+const words = new Map<string, string>();
+/** The word of every text that is there at the end, and the ID of its file. */
+const there = new Map<string, string>();
+const written = () => {
+  const word = `word${crypto.randomUUID().slice(0, 13).replace("-", "x")}`;
+  const content = new TextEncoder().encode(`Once upon a time ${word} went out.\n`.repeat(20));
+  words.set(hashOf(content), word);
+  return content;
+};
+
+/** The search finds every text that is there, and nothing that is gone. */
+const search = async () => {
+  const find = async (word: string) =>
+    (await patient(() => must("GET", `/api/search/inside?text=${word}`))).json;
+  for (const start = Date.now(); (await find("word")).unread; await sleep(200)) {
+    if (Date.now() - start > 120_000) throw new Wrong("not every file is read after two minutes");
+  }
+  const gone = [...words.values()].filter((word) => !there.has(word)).slice(-200);
+  for (const word of [...there.keys(), ...gone]) {
+    const found = (await find(word)).files.map((file: { id: string }) => file.id);
+    const wanted = there.has(word) ? [there.get(word)] : [];
+    if (String(found) !== String(wanted)) {
+      throw new Wrong(`the search for ${word} finds "${found}" and not "${wanted}"`);
+    }
+  }
+};
 
 const person = async (who: number) => {
   const begin = () => must("POST", `/api/folders/${tops[0]}/folders`, { name: crypto.randomUUID() });
@@ -198,8 +240,9 @@ const person = async (who: number) => {
     const bytes = new Map<string, Uint8Array<ArrayBuffer>>();
     const repeated = chance(20) ? 100 : 30; // if all are there already, the new file is not needed
     for (let n = Math.ceil(Math.random() * 12); n > 0; n--) {
+      const text = chance(30) && written();
       const content = chance(repeated) ? pick(REPEATED) : some(Math.floor(Math.random() * 20_000));
-      bytes.set(pick(FOLDERS) + pick(NAMES), content);
+      bytes.set(pick(FOLDERS) + pick(NAMES), text || content);
     }
     const form = new FormData();
     form.append("files", JSON.stringify([...bytes.keys()].map((path) => ({ path }))));
@@ -280,6 +323,9 @@ const person = async (who: number) => {
     const { files } = await look(root);
     const back = files.get(id);
     if (answer.status >= 400 && ![403, 404].includes(answer.status)) throw new Wrong(`${answer.status}`);
+    // Then it is at the top of the drive that it was deleted from, and nobody touches it there.
+    const word = !back && answer.status < 400 && words.get(file.hash);
+    if (word) there.set(word, id);
     await change(back ? new Map(now).set(id, { ...file, path: back.path }) : now, async () => {});
   };
 
@@ -353,12 +399,14 @@ const person = async (who: number) => {
   await isBack();
   await lookAround();
   for (const file of now) await download(file);
+  for (const [id, { hash }] of now) if (words.has(hash)) there.set(words.get(hash)!, id);
   const state: State = { who, root, from: since, to: Date.now(), files: asText(now) };
   if (file) appendFileSync(file, JSON.stringify(state) + "\n");
 };
 
 try {
   await Promise.all(Array.from({ length: PEOPLE }, (_, who) => person(who)));
+  await search();
 } catch (error) {
   console.log(`BAD ${error instanceof Wrong ? error.message : (error as Error).stack}`);
   process.exit(1);
@@ -368,5 +416,7 @@ const megabytes = Math.round(bytes / 1024 / 1024);
 console.log(
   `ok  ${PEOPLE} people changed something ${done} times and saved ${files} files (${megabytes} MB),`,
   `${broken} times it broke off in the middle, ${full} times the disk was full,`,
-  "and everything that was confirmed is there",
+  "everything that was confirmed is there,",
+  `and the search finds all ${there.size} texts`,
 );
+if (postgres) await postgres.close();

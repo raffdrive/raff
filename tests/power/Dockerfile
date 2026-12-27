@@ -7,7 +7,7 @@ RUN echo 'features="base ext4 virtio"' > /tmp/features && apk add --no-cache lin
     mkinitfs -c /tmp/features -o /boot/initramfs $(ls /lib/modules)
 
 FROM postgres:18 AS computer
-COPY --from=raff /usr/local/bin/raff /usr/local/bin/
+COPY --from=raff /usr/local/bin/ /usr/local/bin/
 COPY --from=kernel /bin/busybox.static /usr/local/bin/busybox
 COPY start.sh /start.sh
 RUN mkdir -p /data

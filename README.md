@@ -2,7 +2,14 @@
 
 A file server you run yourself, for a family or a company. "Raff" is a working name.
 
-It is being built. What works on the website: accounts, logging in with a password, an authenticator app, a passkey or your SSO, invitations, and the list of devices. The server can store files already, the screens for them come next.
+It is being built. What works in the browser, on a computer and on a phone:
+
+- Files and folders: upload whole folders, share with people, groups and by link, versions, a bin, zips
+- Search in names and in the text of PDFs, Word, Excel, PowerPoint, LibreOffice and books
+- Small pictures of photos (iPhones too), films and PDFs, and a viewer for them
+- Accounts with a password, an authenticator app, a passkey or your SSO, and shared drives for teams
+
+The app for phones comes next.
 
 - [PRODUCT.md](PRODUCT.md): who it is for
 - [DESIGN.md](DESIGN.md): how it looks
@@ -85,6 +92,7 @@ Without any settings, Docker keeps the files in a volume of its own. If you want
 RAFF_DATA=/srv/raff        # all files
 RAFF_USER=1000:1000         # whom the folder belongs to, see `id`
 RAFF_DATABASE=/srv/raff-db # only if you want it on another disk than Docker
+RAFF_CACHE=/srv/fast        # small pictures and the search, if you want them on another disk
 ```
 
 The files can be on a big, slow disk that turns. The database belongs on an SSD: otherwise everything takes about five times as long.
@@ -93,13 +101,13 @@ Did you start without it? `docker compose cp raff:/data/. /srv/raff` copies the 
 
 ## Backup
 
-Use any tool you like. Everything is in [your own folder](#your-own-folder), only the database needs a copy that a program can make while it runs. With [restic](https://restic.net), every night:
+Use any tool you like. Everything is in [your own folder](#your-own-folder). What is in `cache` Raff can make again, so it can stay out. Only the database needs a copy that a program can make while it runs. With [restic](https://restic.net), every night:
 
 ```sh
 #!/bin/sh -e
 docker compose exec -T postgres pg_dump -U raff -Fc raff > /srv/raff/database.new
 mv /srv/raff/database.new /srv/raff/database.dump
-restic backup /srv/raff
+restic backup /srv/raff --exclude /srv/raff/cache
 ```
 
 Raff can stay on, and people can go on working. Two things count:
@@ -116,7 +124,7 @@ docker compose up --wait
 docker compose exec raff raff check   # reads every file again
 ```
 
-It also names files that came after the backup. You can delete them, nobody can open them any more.
+The search and the small pictures come back by themselves, about a thousand files in a minute. `raff check` also names files that came after the backup. You can delete them, nobody can open them any more.
 
 `raff check` can also run at any other time. By itself, Raff reads every file again once a month, and writes into its log if one is damaged. Such a file comes back from a backup: copy it to where it was. Uploading the same file again works too.
 
@@ -176,6 +184,7 @@ All of them are environment variables, and none is needed.
 | `RAFF__DATABASE__URL` | Another Postgres, version 18 or newer. Raff's user has to own the database |
 | `RAFF__HTTP__PROXIES` | How many proxies are in front, 1 if nothing is set. Raff needs it to know who is asking, for the list of devices and to slow down whoever tries many passwords |
 | `RAFF__DATA` | The folder for all files and the key. With Docker see [Your own folder](#your-own-folder) |
+| `RAFF__CACHE` | The folder for small pictures and the search, `cache` in the folder above if nothing is set. With Docker: `RAFF_CACHE` |
 | `RAFF__STORAGE__KEEP_DELETED_DAYS` | So long things stay in the trash, and older versions of a file: 30 if nothing is set |
 | `RAFF__STORAGE__DRIVE_LIMIT_GB` | So much fits into every drive that has no limit of its own |
 | `RAFF__STORAGE__KEEP_FREE_MB` | So much stays free on the disk, 1024 if nothing is set. Before that, uploads stop |

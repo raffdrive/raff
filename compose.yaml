@@ -13,10 +13,15 @@ services:
     environment:
       RAFF__DATABASE__URL: postgres://raff:raff@postgres/raff
       RAFF__HTTP__PROXIES: ${RAFF_PROXIES:-1}
+      RAFF__CACHE: /fast/cache
     # All files, and the key for the secrets in the database. See "Backup" in the README.
-    volumes: ["${RAFF_DATA:-data}:/data"]
+    volumes:
+      - ${RAFF_DATA:-data}:/data
+      # Can be deleted at any time, Raff makes it again. The same place, if it has none of its own.
+      - ${RAFF_CACHE:-${RAFF_DATA:-data}}:/fast
     user: "${RAFF_USER:-65532:65532}" # whom the folder belongs to
     depends_on: [postgres]
+    init: true # takes away what is left of a helper that died
     restart: unless-stopped
     mem_limit: 512m
     ulimits: { nofile: 65536 } # one for every open connection
