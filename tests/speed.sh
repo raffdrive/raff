@@ -44,6 +44,10 @@ ask /api/devices 100 || bad=1
 ask /api/admin/people 500 || bad=1
 ask "/api/admin/people?text=person77" 1000 || bad=1
 
+bun tests/search.ts "$RAFF_URL" "$cookie" || bad=1
+ask "/api/search?text=99.txt" 1000 || bad=1
+ask "/api/search/inside?text=w1+w2+w3" 1000 || bad=1
+
 bun tests/upload.ts "$RAFF_URL" "$cookie" || bad=1
 
 play --project speed --no-deps --reporter line --output test-results/speed || bad=1
