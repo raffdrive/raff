@@ -1,0 +1,82 @@
+package app.raffdrive.files
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.painter.ColorPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import app.raffdrive.api.models.Scan
+import app.raffdrive.login.Login
+import app.raffdrive.login.Who
+import app.raffdrive.raff
+import app.raffdrive.store.Entry
+import app.raffdrive.ui.Look
+import coil3.ImageLoader
+import coil3.compose.AsyncImage
+import coil3.disk.DiskCache
+import coil3.disk.directory
+import coil3.network.okhttp.OkHttpNetworkFetcherFactory
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import okhttp3.OkHttpClient
+
+/** Loads the pictures of files. A version never changes, so what this phone has once is good for ever. */
+fun pictureLoader(context: Context, http: OkHttpClient, login: Login): ImageLoader {
+    val asMe = http.newBuilder().addInterceptor { chain ->
+        val request = chain.request()
+        val api = (login.who.value as? Who.Somebody)?.api
+        // The key of this phone goes to our server and to nobody else.
+        val isOurs = api != null && request.url.toString().startsWith(api.address.toString())
+        chain.proceed(if (isOurs) api.sign(request.newBuilder()).build() else request)
+    }.build()
+    return ImageLoader.Builder(context)
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { asMe })) }
+        .diskCache {
+            DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).maxSizeBytes(250_000_000).build()
+        }
+        .crossfade(120)
+        .build()
+}
+
+/** Others wait until the virus scanner is done, and nobody sees a virus. */
+private fun isReady(item: Entry, who: Who): Boolean =
+    if (item.scan == null) (who as? Who.Somebody)?.account?.scansFiles == false else item.scan != Scan.infected
+
+/** The address of a picture of what is in the file, if there is one. */
+fun pictureOf(item: Entry, login: Login, isLarge: Boolean = false): String? {
+    val who = login.who.value as? Who.Somebody ?: return null
+    if (item.isFolder || !(if (isLarge) item.hasLarge else item.hasSmall) || !isReady(item, who)) return null
+    return who.api.at("files/${item.id}/picture").newBuilder().addQueryParameter("version", item.version)
+        .addQueryParameter("large", "$isLarge").build().toString()
+}
+
+/** What is in a file, small. Whatever has no picture shows its icon. */
+@Composable
+fun Picture(item: Entry, modifier: Modifier = Modifier, isSmall: Boolean = true, shape: Shape = Look.icon) {
+    val context = LocalContext.current
+    // As small as an icon, a page is only white.
+    val address = remember(item) {
+        if (isSmall && item.what == Kind.Pdf) null else pictureOf(item, context.raff.login)
+    }
+    if (address == null) return FileIcon(item, modifier)
+    val request = remember(address) { ImageRequest.Builder(context).data(address).build() }
+    val waits = Look.colours.line
+    AsyncImage(
+        request,
+        null,
+        // Many drawings are black on nothing, so it is white behind them, in the dark too.
+        modifier.clip(shape).background(Color.White),
+        placeholder = remember(waits) { ColorPainter(waits) },
+        error = tileOf(item),
+        // The title of a page is at its top.
+        alignment = if (item.what == Kind.Pdf) Alignment.TopCenter else Alignment.Center,
+        contentScale = ContentScale.Crop
+    )
+}

@@ -7,9 +7,10 @@ import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
 
 /** What this phone remembers. Everything the screens show comes from here, so it is there at once. */
-@Database(entities = [Setting::class], version = 1)
+@Database(entities = [Setting::class, Entry::class, Known::class, Listed::class], version = 1)
 abstract class Store : RoomDatabase() {
     abstract fun settings(): Settings
+    abstract fun entries(): Entries
 }
 
 fun openStore(context: Context): Store =

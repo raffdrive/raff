@@ -1,0 +1,172 @@
+package app.raffdrive
+
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberDecoratedNavEntries
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import app.raffdrive.files.FolderScreen
+import app.raffdrive.files.ListScreen
+import app.raffdrive.files.Lists
+import app.raffdrive.files.MoreScreen
+import app.raffdrive.login.Who
+import app.raffdrive.ui.BottomBar
+import app.raffdrive.ui.Icons
+import app.raffdrive.ui.Look
+import app.raffdrive.ui.OfflineLine
+import app.raffdrive.ui.SideBar
+import app.raffdrive.ui.Tab
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+
+/** Where somebody can be. The phone may close the app at any time, and brings them back to here. */
+@Serializable
+sealed interface Place : NavKey {
+    /** My files, the top folder of my own drive. */
+    @Serializable
+    data object Mine : Place
+
+    /** The name is there before anything is known about the folder. */
+    @Serializable
+    data class Folder(val id: String, val name: String) : Place
+
+    @Serializable
+    data class Files(val which: Lists) : Place
+
+    @Serializable
+    data object More : Place
+}
+
+private val roots = listOf(Place.Mine, Place.Files(Lists.Shared), Place.Files(Lists.Recent), Place.More)
+
+/** The way back out of every main place. Each keeps its own, so nobody loses where they were. */
+class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val remember: (Int) -> Unit) {
+    var here by mutableStateOf(here)
+        private set
+
+    fun change(to: Int) {
+        // A second press on the same place goes back to its beginning.
+        if (to == here) stacks[to].run { while (size > 1) removeAt(lastIndex) }
+        here = to
+        remember(to)
+    }
+
+    fun go(place: Place) {
+        // Two quick presses open it once.
+        if (stacks[here].last() != place) stacks[here].add(place)
+    }
+
+    fun back() {
+        if (stacks[here].size > 1) stacks[here].removeAt(stacks[here].lastIndex) else change(0)
+    }
+}
+
+/** The frame around everything: the main places, and whatever goes on right now. */
+@Composable
+fun Places(who: Who.Somebody) {
+    val raff = LocalContext.current.raff
+    val scope = rememberCoroutineScope()
+    var last by rememberSaveable { mutableStateOf(0) }
+    val stacks = roots.map { rememberNavBackStack(it) }
+    val ways = remember { Ways(stacks, last) { last = it } }
+
+    val open: (Place) -> Unit = { place ->
+        scope.launch {
+            // Reading it takes a few milliseconds. With that, the next screen begins with its files.
+            if (place is Place.Folder) withTimeoutOrNull(60) { raff.files.warm(place.id) }
+            ways.go(place)
+        }
+    }
+    val entries = stacks.map { stack ->
+        rememberDecoratedNavEntries(
+            stack,
+            listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            screens(who, open, ways::back)
+        )
+    }
+    val tabs = listOf(
+        Icons.files to R.string.files,
+        Icons.shared to R.string.shared_short,
+        Icons.recent to R.string.recent,
+        Icons.places to R.string.more_places
+    ).mapIndexed { index, (icon, name) -> Tab(icon, stringResource(name), ways.here == index) { ways.change(index) } }
+
+    val isWide = LocalWindowInfo.current.containerDpSize.width >= 600.dp
+    val isOffline by raff.files.isOffline.collectAsStateWithLifecycle()
+    Row(Modifier.fillMaxSize().background(Look.colours.paper)) {
+        if (isWide) SideBar(tabs)
+        Column(Modifier.weight(1f)) {
+            NavDisplay(
+                // Back from any other main place leads to the files first, and then out.
+                if (ways.here == 0) entries[0] else entries[0] + entries[ways.here],
+                Modifier.weight(1f),
+                transitionSpec = {
+                    val isTab = targetState.key.toString() in rootKeys
+                    if (isTab) {
+                        none
+                    } else {
+                        slideInHorizontally(quick()) { it / 6 } + fadeIn(quick()) togetherWith
+                            fadeOut(quick())
+                    }
+                },
+                popTransitionSpec = {
+                    val isTab = initialState.key.toString() in rootKeys
+                    if (isTab) {
+                        none
+                    } else {
+                        fadeIn(quick()) togetherWith
+                            slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
+                    }
+                },
+                predictivePopTransitionSpec = {
+                    fadeIn(quick()) togetherWith slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
+                },
+                onBack = ways::back
+            )
+            if (isOffline) OfflineLine(isLast = isWide)
+            if (!isWide) BottomBar(tabs)
+        }
+    }
+}
+
+private val none = EnterTransition.None togetherWith ExitTransition.None
+private val rootKeys = roots.map { it.toString() }.toSet()
+
+private fun <T> quick() = tween<T>(180)
+
+private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit): (NavKey) -> NavEntry<NavKey> =
+    entryProvider {
+        entry<Place.Mine> { FolderScreen(who, who.account.folder, null, open, null) }
+        entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
+        entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
+        entry<Place.More> { MoreScreen(who, open) }
+    }

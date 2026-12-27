@@ -1,6 +1,7 @@
 package app.raffdrive.ui
 
 import android.provider.Settings
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -8,10 +9,13 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
@@ -20,21 +24,34 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.raffdrive.R
+import kotlinx.coroutines.delay
 
 /** Something that works or waits right now, like a pressed button. Nothing ever turns in a circle. */
 fun Modifier.breathing(isOn: Boolean = true, from: Float = 0.75f): Modifier = if (!isOn) {
@@ -95,13 +112,35 @@ fun Button(
 /** A button that is only an icon. Its name is what a screen reader says. */
 @Composable
 fun IconButton(
-    icon: ImageVector,
+    @DrawableRes icon: Int,
     name: String,
     modifier: Modifier = Modifier,
     tint: Color = Look.colours.mute,
     onClick: () -> Unit
 ) {
-    IconButton(onClick, modifier.size(48.dp)) { Icon(icon, name, Modifier.size(22.dp), tint) }
+    IconButton(onClick, modifier.size(48.dp)) { Icon(painterResource(icon), name, Modifier.size(22.dp), tint) }
+}
+
+/** A word that opens a drawer. A screen reader first says what it is about. */
+@Composable
+fun WordButton(text: String, name: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val says = "$name: $text"
+    Row(
+        modifier.heightIn(min = 48.dp).clip(Look.control).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp).clearAndSetSemantics {
+                contentDescription = says
+                role = Role.Button
+                onClick {
+                    onClick()
+                    true
+                }
+            },
+        Arrangement.spacedBy(6.dp),
+        Alignment.CenterVertically
+    ) {
+        Text(text, color = Look.colours.mute, style = Look.body, fontWeight = FontWeight.Medium)
+        Icon(painterResource(Icons.open), null, Modifier.size(17.dp), Look.colours.mute)
+    }
 }
 
 /** What went wrong, and what helps. Screen readers say it right away. */
@@ -114,7 +153,30 @@ fun Trouble(text: String?, modifier: Modifier = Modifier) {
 
 /** The grey shape of something that is still on its way. */
 @Composable
-fun Bone(modifier: Modifier) = Box(modifier.background(Look.colours.line, Look.icon))
+fun Bone(modifier: Modifier, shape: Shape = Look.icon) = Box(modifier.background(Look.colours.line, shape))
+
+/** What stands there while something is on its way. A quick answer does not flicker, so it waits a moment. */
+@Composable
+fun Skeleton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var isLate by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(100)
+        isLate = true
+    }
+    val waits = stringResource(R.string.loading)
+    Box(modifier.clearAndSetSemantics { contentDescription = waits }) {
+        if (isLate) Box(Modifier.breathing(from = 1f)) { content() }
+    }
+}
+
+/** An icon with a word or a number next to it. */
+@Composable
+fun Mark(@DrawableRes icon: Int, says: String, ink: Color = Look.colours.mute, text: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(painterResource(icon), says, Modifier.size(15.dp), ink)
+        if (text != null) Text(text, Modifier.clearAndSetSemantics {}, ink, style = Look.small, maxLines = 1)
+    }
+}
 
 /** The first and the last name, like on a door. */
 @Composable

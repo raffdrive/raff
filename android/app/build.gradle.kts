@@ -128,6 +128,7 @@ dependencies {
     testImplementation(libs.okhttp.server)
 
     androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.okhttp.server)
     androidTestImplementation(libs.test.compose)
     androidTestImplementation(libs.test.runner)
     androidTestImplementation(libs.test.uiautomator)

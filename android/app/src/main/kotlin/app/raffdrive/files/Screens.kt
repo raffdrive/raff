@@ -1,0 +1,229 @@
+package app.raffdrive.files
+
+import androidx.activity.compose.ReportDrawnWhen
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.raffdrive.Place
+import app.raffdrive.R
+import app.raffdrive.api.models.Drive
+import app.raffdrive.login.Who
+import app.raffdrive.net.Refused
+import app.raffdrive.raff
+import app.raffdrive.ui.Badge
+import app.raffdrive.ui.Choices
+import app.raffdrive.ui.Icons
+import app.raffdrive.ui.LocalWords
+import app.raffdrive.ui.Look
+import app.raffdrive.ui.TopBar
+import app.raffdrive.ui.explain
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flowOn
+
+/** What this phone knows, sorted as somebody chose, and there in the first frame if it was seen before. */
+@Composable
+private fun follow(id: String, isSorted: Boolean, flow: () -> Flow<Listing?>): Pair<Listing?, Choices> {
+    val raff = LocalContext.current.raff
+    val now by raff.choices.now.collectAsStateWithLifecycle()
+    val choices = now ?: Choices()
+    fun sort(it: Listing?, by: Choices) = if (isSorted) it?.copy(lines = sorted(it.lines, by.sort)) else it
+    val first = remember(id) { sort(raff.files.shown(id), choices) }
+    val listing by remember(id) {
+        combine(flow(), raff.choices.now.filterNotNull(), ::sort).flowOn(Dispatchers.Default)
+    }.collectAsStateWithLifecycle(first)
+    return listing to choices
+}
+
+/** Asks the server behind what is shown. Nothing, or why it did not work. */
+@Composable
+private fun ask(id: String, open: suspend () -> Unit): String? {
+    val resources = LocalResources.current
+    val isOffline by LocalContext.current.raff.files.isOffline.collectAsStateWithLifecycle()
+    var trouble by remember(id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(id, isOffline) {
+        trouble = try {
+            open()
+            null
+        } catch (error: IOException) {
+            val isGone = error is Refused && error.status in setOf(403, 404)
+            if (isGone) resources.getString(R.string.folder_gone) else resources.explain(error)
+        }
+    }
+    return trouble
+}
+
+private suspend fun quietly(ask: suspend () -> Unit) = try {
+    ask()
+} catch (_: IOException) {
+    // The line at the bottom says that there is no network, and the next question is soon.
+}
+
+@Composable
+fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> Unit, back: (() -> Unit)?) {
+    val files = LocalContext.current.raff.files
+    val (listing, choices) = follow(id, true) { files.folder(id) }
+    val trouble = ask(id) { files.open(id) }
+    ReportDrawnWhen { listing != null } // for measuring how long it takes until the files are there
+    val doing = remember(open) {
+        Doing({ if (it.item.isFolder) open(Place.Folder(it.item.id, it.item.name)) }, {})
+    }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(listing?.itself?.name ?: name ?: stringResource(R.string.my_files), back, {
+            if (back == null) Me(who)
+        })
+        FileList(
+            listing,
+            choices,
+            doing,
+            { quietly { files.load(id) } },
+            { Nothing(stringResource(R.string.empty_title), stringResource(R.string.empty_text)) },
+            trouble = trouble
+        )
+    }
+}
+
+@Composable
+fun Me(who: Who.Somebody) = Badge(who.account.name, Modifier.padding(end = 12.dp))
+
+/** What is shared with me, what I opened last, what has a star, and what has a public link. */
+@Composable
+fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (() -> Unit)?) {
+    val files = LocalContext.current.raff.files
+    val (listing, choices) = follow(which.id, which == Lists.Shared) { files.list(which) }
+    val trouble = ask(which.id) { files.load(which) }
+    val drives by files.drives.collectAsStateWithLifecycle()
+    val others = if (which == Lists.Shared) drives.filter { !it.isMine } else emptyList()
+    val doing = remember(open) {
+        Doing({ if (it.item.isFolder) open(Place.Folder(it.item.id, it.item.name)) }, {})
+    }
+    val (title, none, noneText) = when (which) {
+        Lists.Shared -> Triple(R.string.shared, R.string.empty_shared, R.string.empty_shared_text)
+        Lists.Recent -> Triple(R.string.recent, R.string.empty_recent, R.string.empty_recent_text)
+        Lists.Starred -> Triple(R.string.starred, R.string.empty_starred, R.string.empty_starred_text)
+        Lists.Links -> Triple(R.string.links, R.string.empty_links, R.string.empty_links_text)
+    }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(stringResource(title), back, { if (back == null) Me(who) })
+        FileList(
+            listing,
+            choices,
+            doing,
+            { quietly { files.load(which) } },
+            { if (others.isEmpty()) Nothing(stringResource(none), stringResource(noneText)) },
+            list = which,
+            trouble = trouble
+        ) {
+            if (others.isNotEmpty()) {
+                whole("drives") {
+                    val inset = if (choices.isTiles) 4.dp else 16.dp
+                    Column {
+                        Section(stringResource(R.string.shared_drives), Modifier.padding(start = inset))
+                        for (drive in others) DriveRow(drive, inset) { open(Place.Folder(drive.folder, drive.name)) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Section(name: String, modifier: Modifier = Modifier) = Text(
+    name,
+    modifier.padding(top = 16.dp, bottom = 6.dp).semantics { heading() },
+    Look.colours.mute,
+    style = Look.strong
+)
+
+@Composable
+private fun DriveRow(drive: Drive, inset: Dp, open: () -> Unit) {
+    val words = LocalWords.current
+    Box(Modifier.clickable(onClick = open)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = ROW).padding(horizontal = inset, vertical = 8.dp),
+            Arrangement.spacedBy(14.dp),
+            Alignment.CenterVertically
+        ) {
+            LineIcon(Icons.drive)
+            Column(Modifier.weight(1f)) {
+                Text(drive.name, color = Look.colours.ink, style = Look.name)
+                Text(
+                    stringResource(R.string.used_only, words.size(drive.usedBytes)),
+                    color = Look.colours.mute,
+                    style = Look.small
+                )
+            }
+        }
+        HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = inset + 56.dp), color = Look.colours.line)
+    }
+}
+
+/** The icon of a line that is no file, as big as a file's. */
+@Composable
+fun LineIcon(icon: Int) = Box(
+    Modifier.size(42.dp).background(Look.colours.soft, Look.icon),
+    Alignment.Center
+) { Icon(painterResource(icon), null, Modifier.size(22.dp), Look.colours.accent) }
+
+/** Everything that has no place of its own in the bar. */
+@Composable
+fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        TopBar(stringResource(R.string.more_places), actions = { Me(who) })
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
+            MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
+        }
+    }
+}
+
+@Composable
+fun MoreRow(icon: Int, name: String, hint: String? = null, open: () -> Unit) {
+    Box(Modifier.clickable(onClick = open)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = ROW).padding(16.dp, 8.dp),
+            Arrangement.spacedBy(14.dp),
+            Alignment.CenterVertically
+        ) {
+            LineIcon(icon)
+            Column(Modifier.weight(1f)) {
+                Text(name, color = Look.colours.ink, style = Look.name)
+                if (hint != null) Text(hint, color = Look.colours.mute, style = Look.small)
+            }
+        }
+        HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = 72.dp), color = Look.colours.line)
+    }
+}

@@ -1,0 +1,25 @@
+package app.raffdrive.files
+
+import app.raffdrive.api.models.FileKind
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class KindsTest {
+    @Test fun `what is in a file says more than its name`() {
+        assertEquals(Kind.Picture, kindOf("Letter.pdf", FileKind.picture))
+        assertEquals(Kind.Pdf, kindOf("no ending", FileKind.pdf))
+    }
+
+    @Test fun `but not for a table that is only text, or a letter that is a zip`() {
+        assertEquals(Kind.Sheet, kindOf("Budget.CSV", FileKind.text))
+        assertEquals(Kind.Doc, kindOf("Quote.docx", FileKind.zip))
+        assertEquals(Kind.Sound, kindOf("Song.ogg", FileKind.video))
+    }
+
+    @Test fun `without anybody who looked inside, the name has to do`() {
+        assertEquals(Kind.Video, kindOf("Birthday.mp4", null))
+        assertEquals(Kind.Other, kindOf(".gitignore", null))
+        assertEquals("tar" to "", split("tar"))
+        assertEquals("Boat" to ".JPG", split("Boat.JPG"))
+    }
+}

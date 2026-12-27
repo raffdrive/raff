@@ -3,12 +3,14 @@ package app.raffdrive.login
 import android.net.Uri
 import android.os.Build
 import android.util.Base64
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.net.toUri
 import app.raffdrive.api.models.Me
 import app.raffdrive.net.Api
 import app.raffdrive.net.json
 import app.raffdrive.store.Setting
 import app.raffdrive.store.Settings
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
@@ -35,6 +37,9 @@ data class Account(
     val scansFiles: Boolean = false
 )
 
+/** For all screens that somebody only sees after a login. */
+val LocalAccount = staticCompositionLocalOf<Account> { error("nobody is logged in") }
+
 sealed interface Who {
     /** The phone did not say it yet. That takes a few milliseconds. */
     data object Unknown : Who
@@ -44,6 +49,8 @@ sealed interface Who {
     /** They were logged in until the server said no. What this phone knows and still has to send stays. */
     data class LoggedOut(val account: Account) : Who
 }
+
+class NotLoggedIn : IOException()
 
 /** What we remember while somebody is in the browser. The phone may close the app in the meantime. */
 @Serializable
@@ -57,8 +64,13 @@ class Login(
     private val settings: Settings,
     private val http: OkHttpClient,
     private val safe: Safe,
-    life: CoroutineScope
+    life: CoroutineScope,
+    /** Everything that this phone knows from the server goes. */
+    private val forgetAll: suspend () -> Unit
 ) {
+    /** To ask as the person who is logged in. Nobody else can. */
+    val api get() = (who.value as? Who.Somebody)?.api ?: throw NotLoggedIn()
+
     val who: StateFlow<Who> = settings.follow(ACCOUNT).distinctUntilChanged()
         .map { known ->
             val account = known?.let { json.decodeFromString<Account>(it) }
@@ -97,6 +109,8 @@ class Login(
 
     private suspend fun remember(address: String, key: String, me: Me, scansFiles: Boolean) {
         val account = Account(address, safe.lock(key), me.id, me.name, me.email, me.folder, scansFiles)
+        val before = settings.get(ACCOUNT)?.let { json.decodeFromString<Account>(it) }
+        if (before?.address != address || before.id != me.id) forgetAll()
         settings.set(Setting(ACCOUNT, json.encodeToString(account)))
     }
 
@@ -110,6 +124,7 @@ class Login(
     suspend fun logOut() {
         val somebody = who.value as? Who.Somebody
         settings.forget(ACCOUNT)
+        forgetAll()
         runCatching { somebody?.api?.logOut() }
     }
 

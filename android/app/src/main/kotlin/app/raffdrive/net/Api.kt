@@ -1,8 +1,12 @@
 package app.raffdrive.net
 
 import app.raffdrive.api.models.ApiError
+import app.raffdrive.api.models.Changes
 import app.raffdrive.api.models.ComeIn
 import app.raffdrive.api.models.DeviceKey
+import app.raffdrive.api.models.Drive
+import app.raffdrive.api.models.Folder
+import app.raffdrive.api.models.Found
 import app.raffdrive.api.models.Start
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -46,17 +50,39 @@ class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String?
 
     suspend fun logOut(): Unit = ask("POST", "logout")
 
+    /** A part of a folder: what comes after this one, and so many at most. */
+    suspend fun folder(id: String, after: String?, most: Int): Folder =
+        ask("GET", "folders/$id", null, "after" to after, "most" to "$most")
+
+    /** Without a place, the answer only says where to begin. */
+    suspend fun changes(after: String?): Changes = ask("GET", "changes", null, "after" to after)
+
+    /** `shared`, `starred`, `recent` or `links`. */
+    suspend fun list(name: String): List<Found> = ask("GET", name)
+
+    suspend fun drives(): List<Drive> = ask("GET", "drives")
+
     /** The address of something on the server, such as `files/{id}/picture`. */
     fun at(path: String): HttpUrl = address.newBuilder().addPathSegment("api").addPathSegments(path).build()
 
-    fun request(url: HttpUrl): Request.Builder =
-        Request.Builder().url(url).apply { key?.let { header("Authorization", "Bearer $it") } }
+    fun request(url: HttpUrl): Request.Builder = sign(Request.Builder().url(url))
+
+    /** With the key of this phone. Only for questions to [address]. */
+    fun sign(request: Request.Builder): Request.Builder =
+        request.apply { key?.let { header("Authorization", "Bearer $it") } }
 
     private inline fun <reified T> say(it: T) = json.encodeToString(it).toRequestBody(JSON)
 
-    private suspend inline fun <reified T> ask(method: String, path: String, body: RequestBody? = null): T {
+    private suspend inline fun <reified T> ask(
+        method: String,
+        path: String,
+        body: RequestBody? = null,
+        vararg question: Pair<String, String?>
+    ): T {
         val sent = body ?: if (method == "GET") null else ByteArray(0).toRequestBody()
-        val text = send(request(at(path)).method(method, sent).build()) { it.body.string() }
+        val url = at(path).newBuilder()
+        for ((name, value) in question) if (value != null) url.addQueryParameter(name, value)
+        val text = send(request(url.build()).method(method, sent).build()) { it.body.string() }
         return if (T::class == Unit::class) Unit as T else read(text)
     }
 

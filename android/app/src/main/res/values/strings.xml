@@ -15,6 +15,56 @@
     <string name="login_no_browser">This phone needs a browser for the login.</string>
     <string name="logged_out">This phone was logged out. Log in again to go on.</string>
 
+    <string name="back">Back</string>
+    <string name="chosen">Chosen</string>
+    <string name="loading">Loading</string>
+    <string name="try_again">Try again</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="offline">Offline. You see what this phone knows.</string>
+
+    <string name="my_files">My files</string>
+    <string name="files">Files</string>
+    <string name="shared">Shared with me</string>
+    <string name="shared_short">Shared</string>
+    <string name="shared_drives">Shared drives</string>
+    <string name="recent">Recent</string>
+    <string name="starred">Starred</string>
+    <string name="links">Public links</string>
+    <string name="more_places">More</string>
+    <string name="used_only">%1$s used</string>
+
+    <string name="sort_by">Sort by</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_oldest">Oldest first</string>
+    <string name="sort_largest">Largest first</string>
+    <string name="view_tiles">Show as tiles</string>
+    <string name="view_list">Show as list</string>
+    <string name="more">More options for %1$s</string>
+    <string name="from_name">from %1$s</string>
+
+    <string name="state_virus">Virus found</string>
+    <string name="state_checking">Checking for viruses</string>
+    <string name="state_not_checked">Not checked</string>
+    <string name="state_starred">Starred</string>
+    <string name="state_public">Public</string>
+    <plurals name="state_shared">
+        <item quantity="one">Shared with one</item>
+        <item quantity="other">Shared with %1$d</item>
+    </plurals>
+
+    <string name="empty_title">This folder is empty</string>
+    <string name="empty_text">There is nothing in it yet.</string>
+    <string name="empty_shared">Nothing shared with you yet</string>
+    <string name="empty_shared_text">What others share with you shows up here.</string>
+    <string name="empty_recent">Nothing opened yet</string>
+    <string name="empty_recent_text">The files you open show up here.</string>
+    <string name="empty_starred">Nothing starred yet</string>
+    <string name="empty_starred_text">Add a star to what you need often, and find it here.</string>
+    <string name="empty_links">No public links</string>
+    <string name="empty_links_text">Files and folders that you share with a public link show up here.</string>
+    <string name="folder_gone">This folder is not here. It was moved or deleted, or it is not shared with you.</string>
+
     <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
     <string name="slow_problem">Raff does not answer. Try again in a moment.</string>
     <string name="too_old">This app and the server don\'t understand each other. Update the app.</string>

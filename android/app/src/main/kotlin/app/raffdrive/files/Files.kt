@@ -1,0 +1,379 @@
+package app.raffdrive.files
+
+import android.util.LruCache
+import androidx.room3.withWriteTransaction
+import app.raffdrive.api.models.Above
+import app.raffdrive.api.models.Changes
+import app.raffdrive.api.models.Drive
+import app.raffdrive.api.models.Found
+import app.raffdrive.api.models.Item
+import app.raffdrive.api.models.Level
+import app.raffdrive.net.Api
+import app.raffdrive.net.Refused
+import app.raffdrive.net.json
+import app.raffdrive.store.Entries
+import app.raffdrive.store.Entry
+import app.raffdrive.store.Known
+import app.raffdrive.store.Line
+import app.raffdrive.store.Listed
+import app.raffdrive.store.Setting
+import app.raffdrive.store.Store
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** What a screen shows of a folder or a list. */
+data class Listing(
+    val lines: List<Line>,
+    val level: Level,
+    /** Nothing more of it is on its way. */
+    val isWhole: Boolean,
+    /** The folder, as a line of the one above. Lists and the top folder of a drive have none. */
+    val itself: Entry? = null
+)
+
+/** The lists that are no folder. What belongs to them, only the server knows. */
+enum class Lists(val id: String) {
+    Shared("shared"),
+    Recent("recent"),
+    Starred("starred"),
+    Links("links")
+}
+
+/**
+ * Files and folders, as this phone knows them. Screens only look at what is here, so everything is
+ * there at once and without a network. Behind them it asks the server what is new.
+ */
+class Files(
+    private val store: Store,
+    private val life: CoroutineScope,
+    private val api: () -> Api,
+    private val wasLoggedOut: suspend () -> Unit
+) {
+    private val entries = store.entries()
+    private val settings = store.settings()
+
+    /** Counts up whenever something in a folder or a list is different. */
+    private val stamps = MutableStateFlow(mapOf<String, Long>())
+
+    /** What somebody did a moment ago, until the server says it too. Nothing means that it is gone. */
+    private val soon = MutableStateFlow(mapOf<String, Entry?>())
+
+    /** The last ones that somebody saw. They are there before the first frame. */
+    private val shown = LruCache<String, Listing>(40)
+    private val onScreen = ConcurrentHashMap<String, Int>()
+    private val loading = HashMap<String, Deferred<Unit>>()
+    private val asking = Mutex()
+    private val poke = Channel<Unit>(Channel.CONFLATED)
+    private val offline = MutableStateFlow(false)
+    val isOffline = offline.asStateFlow()
+
+    /** My own drive and the shared ones. */
+    val drives = settings.follow(DRIVES).distinctUntilChanged()
+        .map { it?.let<String, List<Drive>>(json::decodeFromString) ?: emptyList() }
+        .stateIn(life, SharingStarted.Eagerly, emptyList())
+
+    /** What is known without looking anywhere. */
+    fun shown(id: String): Listing? = shown[id]
+
+    /** A folder, now and whenever something in it changes. Nothing as long as this phone never saw it. */
+    fun folder(id: String): Flow<Listing?> = follow(id) { read(id, it) }
+
+    fun list(which: Lists): Flow<Listing?> = follow(which.id) { readList(which, it) }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun follow(id: String, read: suspend (Map<String, Entry?>) -> Listing?): Flow<Listing?> =
+        combine(stamps.map { it[id] }.distinctUntilChanged(), soon) { _, soon -> soon }
+            .conflate()
+            .transformLatest { soon ->
+                // The first screen of a long list comes alone, so it is there quickly.
+                if (shown[id] == null && soon.isEmpty()) beginning(id)?.let { emit(it) }
+                emit(read(soon))
+            }
+            .onEach { if (it != null) shown.put(id, it) else shown.remove(id) }
+            .distinctUntilChanged()
+            .onStart { onScreen.merge(id, 1, Int::plus) }
+            .onCompletion { onScreen.computeIfPresent(id) { _, count -> (count - 1).takeIf { it > 0 } } }
+            .flowOn(Dispatchers.Default)
+
+    private suspend fun beginning(id: String): Listing? {
+        val known = entries.known(id) ?: return null
+        val some = entries.inFolder(id, SCREEN)
+        return if (some.size <
+            SCREEN
+        ) {
+            null
+        } else {
+            Listing(some.map(::Line), known.level, false, entries.these(listOf(id)).firstOrNull())
+        }
+    }
+
+    private suspend fun read(id: String, soon: Map<String, Entry?>): Listing? {
+        val known = entries.known(id) ?: return null
+        var items = entries.inFolder(id, Int.MAX_VALUE)
+        if (soon.isNotEmpty()) {
+            val new = soon.values.filter { it?.folder == id }.filterNotNull()
+            items = (items.filter { it.id !in soon } + new).sortedWith(byName)
+        }
+        val itself = entries.these(listOf(id)).firstOrNull()
+        return Listing(items.map(::Line), known.level, known.isWhole, itself)
+    }
+
+    private suspend fun readList(which: Lists, soon: Map<String, Entry?>): Listing? {
+        entries.known(which.id) ?: return null
+        val lines = entries.inList(which.id).mapNotNull { line ->
+            if (line.item.id in soon) soon[line.item.id]?.let { line.copy(item = it) } else line
+        }
+        return Listing(lines, Level.view, true)
+    }
+
+    /** So a folder is there before its screen is. */
+    suspend fun warm(id: String) {
+        if (shown[id] == null) (beginning(id) ?: read(id, soon.value))?.let { shown.put(id, it) }
+    }
+
+    /** Somebody looks at this folder. The server is only asked if this phone does not know it well. */
+    suspend fun open(id: String) {
+        val known = entries.known(id)
+        val isGood = known != null && known.isWhole && known.askedAt > System.currentTimeMillis() - GOOD_FOR
+        if (!isGood) load(id)
+    }
+
+    /** Folders that somebody could open next. A long one comes only in part. */
+    suspend fun prepare(ids: List<String>) {
+        for (id in ids) if (entries.known(id) == null) once(id) { fetch(id, isOnlyBeginning = true) }
+    }
+
+    suspend fun load(id: String) = once(id) { fetch(id) }
+
+    suspend fun load(which: Lists) = once(which.id) {
+        val found = api().list(which.id)
+        val lines = found.mapIndexed { position, it ->
+            Listed(
+                which.id,
+                position,
+                it.id,
+                it.folder?.name,
+                it.sharedBy,
+                it.openedAt?.let(::millis),
+                it.link?.hasPassword == true,
+                it.link?.expiresAt?.let(::millis)
+            )
+        }
+        store.withWriteTransaction {
+            entries.save(found.map(::entry))
+            entries.clearList(which.id)
+            entries.saveLines(lines)
+            entries.save(Known(which.id, Level.view, true, System.currentTimeMillis()))
+        }
+        touch(setOf(which.id))
+    }
+
+    suspend fun loadDrives() = settings.set(Setting(DRIVES, json.encodeToString(api().drives())))
+
+    /** Two screens that want the same ask once. It goes on when somebody leaves the screen. */
+    private suspend fun once(id: String, load: suspend () -> Unit) {
+        val job = synchronized(loading) {
+            loading[id]?.takeIf { it.isActive } ?: life.async { load() }.also { loading[id] = it }
+        }
+        try {
+            job.await()
+        } finally {
+            synchronized(loading) { if (loading[id] === job && job.isCompleted) loading.remove(id) }
+        }
+    }
+
+    private suspend fun fetch(id: String, isOnlyBeginning: Boolean = false) {
+        val before = settings.get(PLACE)
+        val wasWhole = entries.known(id)?.isWhole == true
+        val seen = HashSet<String>()
+        var begin: String? = null
+        var after: String? = null
+        do {
+            val part = try {
+                api().folder(id, after, if (after == null) FIRST else MORE)
+            } catch (error: Refused) {
+                if (error.status in GONE) forget(setOf(id))
+                throw error
+            }
+            if (begin == null) begin = part.changes
+            after = part.next
+            seen += part.items.map { it.id }
+            val now = if (after == null) System.currentTimeMillis() else 0
+            store.withWriteTransaction {
+                entries.save(part.items.map { entry(it, id, part.drive, part.level) })
+                part.itself?.let { entries.save(listOf(entry(it))) }
+                if (after == null) entries.idsIn(id).filter { it !in seen }.forEach { forgetBelow(it) }
+                entries.save(Known(id, part.level, after == null || wasWhole, now))
+            }
+            touch(setOf(id))
+        } while (after != null && !isOnlyBeginning)
+        // Something changed while the parts came. Some of them can be older than that.
+        if (settings.get(PLACE) != before) asking.withLock { catchUp(begin, false) }
+    }
+
+    /** As long as somebody looks at the app. What others change shows by itself. */
+    suspend fun follow() {
+        var misses = 0
+        inBackground { loadDrives() }
+        while (true) {
+            try {
+                askNow()
+                misses = 0
+                offline.value = false
+                entries.anOldFolder()?.let { load(it) }
+                Lists.entries.find { entries.known(it.id) == null }?.let { load(it) }
+            } catch (error: Refused) {
+                if (error.status == 401) wasLoggedOut()
+                offline.value = false
+            } catch (_: IOException) {
+                // One lost question happens to everybody, and nobody needs to read about it.
+                misses += 1
+                offline.value = misses > 1
+            }
+            withTimeoutOrNull(PAUSE) { poke.receive() }
+        }
+    }
+
+    /** The network came or went: do not wait for the next turn. */
+    fun lookAgain() {
+        poke.trySend(Unit)
+    }
+
+    /** Asks right now, for example after we changed something ourselves. */
+    suspend fun askNow() = asking.withLock { catchUp(settings.get(PLACE), true) }
+
+    private suspend fun catchUp(from: String?, isNewPlace: Boolean) {
+        var place = from
+        do {
+            val news = api().changes(place)
+            place = news.next
+            take(news, if (isNewPlace) news.next else null)
+        } while (news.hasMore)
+    }
+
+    private suspend fun take(news: Changes, place: String?) {
+        val ids = news.changes.map { it.item }.distinct()
+        val now = news.items.map(::entry)
+        val here = now.map { it.id }.toSet()
+        val before = ids.chunked(Entries.MANY).flatMap { entries.these(it) }
+        val levels = before.associate { it.id to it.level }
+        store.withWriteTransaction {
+            if (news.startAgain) entries.makeAllOld()
+            for (id in ids) if (id !in here) forgetBelow(id)
+            entries.save(now)
+            for (it in now) {
+                if (it.isFolder && levels[it.id] != null &&
+                    levels[it.id] != it.level
+                ) {
+                    entries.makeOld(it.id)
+                }
+            }
+            if (place != null) settings.set(Setting(PLACE, place))
+        }
+        if (ids.isNotEmpty()) touch((before + now).mapNotNull { it.folder }.toSet() + Lists.entries.map { it.id })
+        if (ids.isNotEmpty() || news.startAgain) askAgain(news.startAgain)
+    }
+
+    /** What only the server can say: which files belong to a list, and how full a drive is. */
+    private fun askAgain(alsoFolders: Boolean) {
+        for (id in onScreen.keys) {
+            val which = Lists.entries.find { it.id == id }
+            if (which != null) {
+                inBackground { load(which) }
+            } else if (alsoFolders) {
+                inBackground { load(id) }
+            }
+        }
+        inBackground { loadDrives() }
+    }
+
+    /** Nobody waits for this. If it does not work, the next time is soon. */
+    fun inBackground(work: suspend () -> Unit) = life.async {
+        try {
+            work()
+        } catch (_: IOException) {
+        }
+    }
+
+    private suspend fun forget(ids: Set<String>) {
+        val folders = entries.these(ids.toList()).mapNotNull { it.folder }
+        store.withWriteTransaction { ids.forEach { forgetBelow(it) } }
+        touch(ids + folders + Lists.entries.map { it.id })
+    }
+
+    private suspend fun forgetBelow(id: String) {
+        entries.forgetKnown(id)
+        entries.forgetItems(id)
+    }
+
+    /** Somebody logged out. The next person must not see any of this. */
+    suspend fun forgetAll() {
+        synchronized(loading) { loading.values.toList() }.forEach { it.cancelAndJoin() }
+        store.withWriteTransaction {
+            entries.forgetAllItems()
+            entries.forgetAllKnown()
+            entries.forgetAllLists()
+            settings.forget(PLACE)
+            settings.forget(DRIVES)
+        }
+        shown.evictAll()
+        stamps.value = emptyMap()
+    }
+
+    private fun touch(ids: Set<String>) = stamps.update { it + ids.associateWith { id -> (it[id] ?: 0) + 1 } }
+
+    companion object {
+        private const val PLACE = "place"
+        private const val DRIVES = "drives"
+
+        /** More than fits on any screen. */
+        private const val SCREEN = 100
+        private const val FIRST = 200
+        private const val MORE = 1000
+        private const val PAUSE = 3000L
+        private const val GOOD_FOR = 60 * 60 * 1000L
+        private val GONE = setOf(403, 404)
+
+        val byName = compareBy<Entry>({ !it.isFolder }, { it.place })
+    }
+}
+
+private fun millis(date: String) = Instant.parse(date).toEpochMilli()
+
+private fun entry(it: Item, folder: String, drive: String, level: Level) = Entry(
+    it.id, it.name, placeOf(it.name), it.isFolder, folder, drive, level, it.bytes, millis(it.changedAt), it.changedBy,
+    it.version, it.fileKind, it.scan, it.hasSmall, it.hasLarge, it.hasLink, it.isStarred, it.sharedWith
+)
+
+fun entry(it: Found) = Entry(
+    it.id, it.name, placeOf(it.name), it.isFolder, it.folder?.let(Above::id), it.drive, it.level, it.bytes,
+    millis(it.changedAt), it.changedBy, it.version, it.fileKind, it.scan, it.hasSmall, it.hasLarge, it.hasLink,
+    it.isStarred, it.sharedWith
+)

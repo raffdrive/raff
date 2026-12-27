@@ -1,0 +1,132 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package app.raffdrive.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
+import app.raffdrive.R
+import kotlinx.coroutines.launch
+
+/**
+ * Everything that is only for looking or choosing comes from below: a handle, a title, and then the
+ * list. `close` lets it slide away first and then does what was chosen.
+ */
+@Composable
+fun Drawer(
+    title: String?,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit
+) {
+    val sheet =
+        rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    val scope = rememberCoroutineScope()
+    ModalBottomSheet(
+        onClose,
+        sheetState = sheet,
+        shape = Look.drawer,
+        containerColor = Look.colours.paper,
+        contentColor = Look.colours.ink,
+        tonalElevation = 0.dp,
+        scrimColor = Look.colours.shade,
+        dragHandle = {
+            Box(
+                Modifier.padding(
+                    top = 10.dp,
+                    bottom = 6.dp
+                ).size(36.dp, 4.dp).background(Look.colours.track, CircleShape)
+            )
+        }
+    ) {
+        // The clock of the phone stays white, on the dark that covers the screen.
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.parent as? DialogWindowProvider)?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = false
+        }
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+            if (title != null) {
+                Text(
+                    title,
+                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
+                    Look.colours.ink,
+                    style = Look.subtitle,
+                    maxLines = 2,
+                    overflow = TextOverflow.MiddleEllipsis
+                )
+            }
+            content { then ->
+                scope.launch { sheet.hide() }.invokeOnCompletion {
+                    onClose()
+                    then()
+                }
+            }
+        }
+    }
+}
+
+/** A line of a drawer. */
+@Composable
+fun DrawerItem(
+    @DrawableRes icon: Int,
+    text: String,
+    hint: String? = null,
+    isDanger: Boolean = false,
+    isChosen: Boolean? = null,
+    onClick: () -> Unit
+) {
+    val ink = if (isDanger) Look.colours.danger else Look.colours.ink
+    Row(
+        Modifier.fillMaxWidth().clickable(
+            onClick = onClick
+        ).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+        Arrangement.spacedBy(18.dp),
+        Alignment.CenterVertically
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(22.dp), if (isDanger) ink else Look.colours.mute)
+        Column(Modifier.weight(1f)) {
+            Text(text, color = ink, style = Look.name)
+            if (hint != null) Text(hint, color = Look.colours.mute, style = Look.small)
+        }
+        if (isChosen == true) {
+            Icon(
+                painterResource(Icons.check),
+                stringResource(R.string.chosen),
+                Modifier.size(20.dp),
+                Look.colours.accent
+            )
+        }
+    }
+}

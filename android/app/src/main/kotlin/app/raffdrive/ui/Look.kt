@@ -12,8 +12,11 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -123,8 +126,11 @@ object Look {
 
 /** Google's own parts take our colours too, and never those of the wallpaper. */
 @Composable
-fun Look(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {
+    val isDark = if (theme == Theme.System) isSystemInDarkTheme() else theme == Theme.Dark
     val colours = if (isDark) dark else light
+    val context = LocalContext.current
+    val words = remember(LocalConfiguration.current) { Words(context) }
     val scheme = (if (isDark) darkColorScheme() else lightColorScheme()).copy(
         primary = colours.accent, onPrimary = if (isDark) colours.barOnInk else colours.buttonInk,
         primaryContainer = colours.soft, onPrimaryContainer = colours.softInk,
@@ -144,7 +150,7 @@ fun Look(isDark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Uni
         bodyLarge = Look.name, bodyMedium = Look.body, bodySmall = Look.small,
         labelLarge = Look.strong, labelMedium = Look.small, labelSmall = Look.small
     )
-    CompositionLocalProvider(LocalColours provides colours) {
+    CompositionLocalProvider(LocalColours provides colours, LocalWords provides words) {
         MaterialTheme(
             colorScheme = scheme,
             typography = type,

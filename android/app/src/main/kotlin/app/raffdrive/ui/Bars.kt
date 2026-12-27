@@ -1,0 +1,167 @@
+package app.raffdrive.ui
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import app.raffdrive.R
+
+/** The blue bar above every screen, with its title. It reaches behind the clock of the phone. */
+@Composable
+fun TopBar(
+    title: String,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    below: (@Composable () -> Unit)? = null
+) {
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    Column(Modifier.fillMaxWidth().background(Look.colours.bar).statusBarsPadding().windowInsetsPadding(sides)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(
+                start = if (onBack ==
+                    null
+                ) {
+                    16.dp
+                } else {
+                    4.dp
+                },
+                end = 4.dp
+            ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (onBack !=
+                null
+            ) {
+                IconButton(Icons.back, stringResource(R.string.back), tint = Color.White, onClick = onBack)
+            }
+            Text(
+                title,
+                Modifier.weight(1f).padding(vertical = 4.dp).semantics { heading() },
+                Color.White,
+                style = Look.title,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            actions()
+        }
+        below?.invoke()
+    }
+}
+
+/** One of the few main places of the app. */
+data class Tab(@DrawableRes val icon: Int, val name: String, val isHere: Boolean, val go: () -> Unit)
+
+/** The bar below, on a phone. */
+@Composable
+fun BottomBar(tabs: List<Tab>) {
+    Column(Modifier.background(Look.colours.paper)) {
+        HorizontalDivider(color = Look.colours.line)
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().selectableGroup()) {
+            for (tab in tabs) {
+                val ink = if (tab.isHere) Look.colours.softInk else Look.colours.mute
+                Column(
+                    Modifier.weight(1f).heightIn(min = 56.dp).tab(tab).padding(vertical = 4.dp),
+                    Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    Alignment.CenterHorizontally
+                ) {
+                    val pill = if (tab.isHere) Look.colours.selected else Color.Transparent
+                    Box(Modifier.background(pill, CircleShape).padding(horizontal = 16.dp, vertical = 3.dp)) {
+                        Icon(painterResource(tab.icon), null, Modifier.size(21.dp), ink)
+                    }
+                    TabName(tab, ink)
+                }
+            }
+        }
+    }
+}
+
+/** The slim blue bar at the side, where there is room for it. */
+@Composable
+fun SideBar(tabs: List<Tab>) {
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
+    Column(
+        Modifier.fillMaxHeight().background(Look.colours.bar).windowInsetsPadding(sides).width(104.dp).padding(8.dp)
+            .selectableGroup(),
+        Arrangement.spacedBy(4.dp)
+    ) {
+        for (tab in tabs) {
+            val ink = if (tab.isHere) Look.colours.barOnInk else Look.colours.barInk
+            val back = if (tab.isHere) Look.colours.barOn else Color.Transparent
+            Column(
+                Modifier.fillMaxWidth().heightIn(
+                    min = 64.dp
+                ).clip(Look.control).background(back).tab(tab).padding(8.dp),
+                Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                Alignment.CenterHorizontally
+            ) {
+                Icon(painterResource(tab.icon), null, Modifier.size(22.dp), ink)
+                TabName(tab, ink)
+            }
+        }
+    }
+}
+
+private fun Modifier.tab(tab: Tab) = selectable(tab.isHere, role = Role.Tab, onClick = tab.go)
+
+@Composable
+private fun TabName(tab: Tab, ink: Color) = Text(
+    tab.name,
+    color = ink,
+    style = Look.small,
+    fontWeight = if (tab.isHere) FontWeight.SemiBold else FontWeight.Normal,
+    maxLines = 1,
+    overflow = TextOverflow.Ellipsis
+)
+
+/** What this phone knows stays usable. One line says that there is nothing new right now. */
+@Composable
+fun OfflineLine(isLast: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().background(
+            Look.colours.panel
+        ).then(if (isLast) Modifier.navigationBarsPadding() else Modifier)
+            .padding(16.dp, 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        Arrangement.spacedBy(10.dp),
+        Alignment.CenterVertically
+    ) {
+        Icon(painterResource(Icons.offline), null, Modifier.size(18.dp), Look.colours.mute)
+        Text(stringResource(R.string.offline), color = Look.colours.mute, style = Look.body)
+    }
+}
