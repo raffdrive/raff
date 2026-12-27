@@ -22,6 +22,7 @@ use crate::turns::Turns;
 
 mod access;
 mod admin;
+mod apps;
 mod broken;
 mod bundles;
 mod changes;

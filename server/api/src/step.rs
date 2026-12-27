@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::device::{Client, step_cookie};
-use crate::{passkeys, sso};
+use crate::{apps, passkeys, sso};
 
 #[derive(Serialize, Deserialize)]
 pub enum Step {
@@ -21,6 +21,8 @@ pub enum Step {
     Passkey(passkeys::Asked),
     /// The browser is making a new passkey for somebody who is logged in.
     NewPasskey(passkeys::Making),
+    /// The browser let the app on this phone in, and the app is about to come.
+    App(apps::Allowed),
 }
 
 /// `key` finds it again, and nobody else may know it.

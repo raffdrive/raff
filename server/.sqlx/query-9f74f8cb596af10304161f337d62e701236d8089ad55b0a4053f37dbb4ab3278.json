@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select method as \"method: Method\" from sessions\n           where id = $1 and ends_at > clock_timestamp()",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "method: Method",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sessions",
+            "name": "method"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9f74f8cb596af10304161f337d62e701236d8089ad55b0a4053f37dbb4ab3278"
+}

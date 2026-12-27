@@ -1,0 +1,114 @@
+//! Logging in the phone app. The app opens our website in the browser of the phone, so every way to
+//! log in works there without a line in the app. Somebody who is logged in there lets the app in:
+//! the browser hands it a code, and the app changes that into a key of its own.
+//!
+//! Another app could catch the code. It is worth nothing alone: the app made up a secret, and told
+//! the browser only its fingerprint. This is how OAuth does it for apps (PKCE).
+
+use axkit::prelude::*;
+use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
+use raff_core::key;
+use raff_db::sessions::{self, Kind};
+use raff_db::{Db, actions, login_steps, people};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::device::{Client, LoggedIn};
+use crate::limits::Limits;
+use crate::step::{Step, too_late};
+
+/// An app that may come in, once.
+#[derive(Serialize, Deserialize)]
+pub struct Allowed {
+    person: Uuid,
+    /// The browser that let it in.
+    session: Uuid,
+    /// The fingerprint of the secret that only this app knows.
+    secret: [u8; 32],
+    name: String,
+}
+
+#[derive(Deserialize, ToSchema)]
+struct LetIn {
+    /// The SHA-256 of the app's secret, as 43 letters (base64url).
+    secret: String,
+    /// What the phone is called, for the list of devices.
+    name: String,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Code {
+    code: String,
+}
+
+/// Lets the app on this phone in, as the person who is logged in here.
+#[post("/api/app/let-in")]
+async fn let_in(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Json(LetIn { secret, name }): Json<LetIn>,
+) -> ApiResult<Json<Code>> {
+    let secret = BASE64_URL_SAFE_NO_PAD.decode(secret).ok().and_then(|bits| bits.try_into().ok());
+    let secret = secret.ok_or_else(|| ApiError::bad_request("This secret is not a SHA-256."))?;
+    let name: String = name.chars().filter(|letter| !letter.is_control()).take(100).collect();
+    let name = if name.trim().is_empty() { "Android".into() } else { name.trim().into() };
+    let code = key::new()?;
+    let allowed = Allowed { person: me.session.person, session: me.session.id, secret, name };
+    login_steps::start(&db, &key::fingerprint(&code), Step::App(allowed)).await?;
+    Ok(Json(Code { code }))
+}
+
+#[derive(Deserialize, ToSchema)]
+struct ComeIn {
+    code: String,
+    secret: String,
+}
+
+#[derive(Serialize, ToSchema)]
+struct DeviceKey {
+    /// The app sends it with everything: `Authorization: Bearer …`.
+    key: String,
+}
+
+/// The app comes in with the code from the browser and its own secret.
+#[post("/api/app/login")]
+async fn come_in(
+    State(db): State<Db>,
+    State(limits): State<Limits>,
+    client: Client,
+    Json(ComeIn { code, secret }): Json<ComeIn>,
+) -> ApiResult<Json<DeviceKey>> {
+    limits.one_more_visit(client.ip)?;
+    let mut tx = db.begin().await?;
+    let step = login_steps::take(&mut *tx, &key::fingerprint(&code)).await?;
+    let Some(Step::App(allowed)) = step else { return Err(too_late()) };
+    if key::fingerprint(&secret) != allowed.secret {
+        // Whoever has only the code cannot try again either.
+        tx.commit().await?;
+        return Err(too_late());
+    }
+    // The browser may have been logged out in the meantime, or the whole person.
+    let is_active = people::lock(&mut *tx, allowed.person).await?;
+    let method = sessions::method(&mut *tx, allowed.session).await?;
+    let Some(method) = method.filter(|_| is_active) else { return Err(too_late()) };
+    let key = key::new()?;
+    let new = sessions::New {
+        person: allowed.person,
+        key_hash: &key::fingerprint(&key),
+        kind: Kind::Android,
+        method,
+        // Changing how one logs in stays in the browser.
+        is_fresh: false,
+        name: &allowed.name,
+        user_agent: &client.user_agent,
+        ip: client.ip,
+    };
+    let session = sessions::start(&mut *tx, new).await?;
+    let who =
+        actions::Who { person: Some(allowed.person), session: Some(session), ip: Some(client.ip) };
+    let detail = json!({ "device": allowed.name, "method": method });
+    actions::add(&mut *tx, who, actions::What::Login, detail).await?;
+    tx.commit().await?;
+    Ok(Json(DeviceKey { key }))
+}

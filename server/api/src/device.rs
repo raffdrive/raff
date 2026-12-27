@@ -108,15 +108,23 @@ impl<S: Send + Sync> FromRequestParts<S> for LoggedIn {
     async fn from_request_parts(parts: &mut Parts, state: &S) -> ApiResult<Self> {
         let State(db) = State::<Db>::from_request_parts(parts, state).await?;
         let client = Client::from_request_parts(parts, state).await?;
-        let jar = CookieJar::from_headers(&parts.headers);
-        let key = jar.get(client.cookie()).ok_or_else(logged_out)?;
-        let session = sessions::check(&db, &key::fingerprint(key.value()), client.ip).await?;
+        let key = shown_key(&parts.headers, &client).ok_or_else(logged_out)?;
+        let session = sessions::check(&db, &key::fingerprint(&key), client.ip).await?;
         let session = session.ok_or_else(logged_out)?;
         if session.write_use {
             sessions::used(&db, session.id, client.ip).await?;
         }
         Ok(Self { session, client })
     }
+}
+
+/// The key that a device shows: a browser as a cookie, an app in a header. No website can send that
+/// header for somebody else.
+fn shown_key(headers: &HeaderMap, client: &Client) -> Option<String> {
+    if let Some(header) = headers.get(header::AUTHORIZATION) {
+        return Some(header.to_str().ok()?.strip_prefix("Bearer ")?.into());
+    }
+    Some(CookieJar::from_headers(headers).get(client.cookie())?.value().into())
 }
 
 impl axkit::Security for LoggedIn {
@@ -300,15 +308,14 @@ fn cookie(name: &'static str, key: String, lasts: time::Duration) -> Cookie<'sta
 async fn logout(
     State(db): State<Db>,
     client: Client,
+    headers: HeaderMap,
     jar: CookieJar,
 ) -> ApiResult<([(&'static str, &'static str); 1], CookieJar)> {
     // Whoever uses this browser next does not find the pictures in it.
     let clear = [("clear-site-data", "\"cache\"")];
-    let Some(old) = jar.get(client.cookie()) else { return Ok((clear, jar)) };
+    let Some(old) = shown_key(&headers, &client) else { return Ok((clear, jar)) };
     let mut tx = db.begin().await?;
-    if let Some((person, session)) =
-        sessions::end_key(&mut *tx, &key::fingerprint(old.value())).await?
-    {
+    if let Some((person, session)) = sessions::end_key(&mut *tx, &key::fingerprint(&old)).await? {
         let who =
             actions::Who { person: Some(person), session: Some(session), ip: Some(client.ip) };
         actions::add(&mut *tx, who, actions::What::Logout, json!({})).await?;

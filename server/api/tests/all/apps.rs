@@ -1,0 +1,111 @@
+use axkit::axum::Router;
+use axkit::axum::body::Body;
+use axkit::axum::http::StatusCode;
+use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
+use raff_core::key;
+use raff_db::testing::run;
+use serde_json::{Value, json};
+
+use crate::browser::{Browser, raff, person};
+
+const SECRET: &str = "only the app knows this";
+
+async fn let_in(browser: &mut Browser, name: &str) -> String {
+    let secret = BASE64_URL_SAFE_NO_PAD.encode(key::fingerprint(SECRET));
+    let (status, body) =
+        browser.send("POST", "/api/app/let-in", json!({ "secret": secret, "name": name })).await;
+    assert_eq!(status, StatusCode::OK);
+    body["code"].as_str().unwrap().into()
+}
+
+async fn come_in(raff: &Router, code: &str, secret: &str) -> (StatusCode, Value) {
+    let ask = json!({ "code": code, "secret": secret });
+    Browser::new(raff).send("POST", "/api/app/login", ask).await
+}
+
+/// The app has no cookies, only its key.
+async fn with_key(raff: &Router, key: &str, method: &str, path: &str) -> (StatusCode, Value) {
+    let key = format!("Bearer {key}");
+    let headers = [("authorization", key.as_str())];
+    let answer = Browser::new(raff).ask(method, path, &headers, Body::empty()).await;
+    (answer.0, serde_json::from_slice(&answer.2).unwrap_or(Value::Null))
+}
+
+#[tokio::test]
+async fn a_browser_lets_the_app_in_and_both_stay() {
+    let (raff, db) = raff().await;
+    let mut chrome = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
+    let code = let_in(&mut chrome, " Sam's\nphone ").await;
+    let (status, answer) = come_in(&raff, &code, SECRET).await;
+    assert_eq!(status, StatusCode::OK);
+    let key = answer["key"].as_str().unwrap();
+
+    let (_, start) = with_key(&raff, key, "GET", "/api/start").await;
+    assert_eq!(start["me"]["name"], "sam");
+    let (_, devices) = with_key(&raff, key, "GET", "/api/devices").await;
+    let phone = devices.as_array().unwrap().iter().find(|it| it["current"] == true).unwrap();
+    assert_eq!(phone["name"], "Sam'sphone");
+    assert_eq!((&phone["kind"], &phone["method"]), (&json!("android"), &json!("password")));
+
+    // What protects the account stays in the browser.
+    let (status, _) = with_key(&raff, key, "DELETE", "/api/me/codes").await;
+    assert_eq!(status, StatusCode::PRECONDITION_REQUIRED);
+
+    assert_eq!(with_key(&raff, key, "POST", "/api/logout").await.0, StatusCode::OK);
+    assert_eq!(with_key(&raff, key, "GET", "/api/devices").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(chrome.get("/api/devices").await.0, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_code_works_once_and_only_for_the_app_that_asked() {
+    let (raff, db) = raff().await;
+    let mut chrome = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
+
+    // Another app caught the code. It gets nothing, and the code is gone.
+    let code = let_in(&mut chrome, "phone").await;
+    assert_eq!(come_in(&raff, &code, "a guess").await.0, StatusCode::CONFLICT);
+    assert_eq!(come_in(&raff, &code, SECRET).await.0, StatusCode::CONFLICT);
+
+    // Two at the same moment.
+    let code = let_in(&mut chrome, "phone").await;
+    let (one, two) = tokio::join!(come_in(&raff, &code, SECRET), come_in(&raff, &code, SECRET));
+    let mut answers = [one.0, two.0];
+    answers.sort();
+    assert_eq!(answers, [StatusCode::OK, StatusCode::CONFLICT]);
+
+    // Later than ten minutes.
+    let code = let_in(&mut chrome, "phone").await;
+    run(&db, "update login_steps set expires_at = now()").await;
+    assert_eq!(come_in(&raff, &code, SECRET).await.0, StatusCode::CONFLICT);
+
+    let nonsense = json!({ "secret": "short", "name": "phone" });
+    let (status, _) = chrome.send("POST", "/api/app/let-in", nonsense).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn whoever_was_logged_out_lets_nobody_in() {
+    let (raff, db) = raff().await;
+    let sam = person(&db, "sam").await;
+    let mut chrome = Browser::logged_in(&raff, &db, sam).await;
+    let code = let_in(&mut chrome, "phone").await;
+    chrome.send("POST", "/api/logout", Value::Null).await;
+    assert_eq!(come_in(&raff, &code, SECRET).await.0, StatusCode::CONFLICT);
+
+    let mut chrome = Browser::logged_in(&raff, &db, sam).await;
+    let code = let_in(&mut chrome, "phone").await;
+    run(&db, "update people set disabled_at = now()").await;
+    assert_eq!(come_in(&raff, &code, SECRET).await.0, StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn an_unknown_key_opens_nothing() {
+    let (raff, db) = raff().await;
+    let mut sam = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
+    for header in ["Bearer nonsense", "Basic c2FtOnNhbQ==", ""] {
+        // Even next to a good cookie: whoever shows a key means that one.
+        let headers = [("authorization", header)];
+        let (status, ..) = sam.ask("GET", "/api/devices", &headers, Body::empty()).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{header}");
+    }
+}

@@ -146,6 +146,17 @@ pub async fn is_in(db: impl PgExecutor<'_>, session: Uuid) -> Result<bool> {
     .await
 }
 
+/// How this device was logged in. Nothing if it is not logged in any more, at this very moment.
+pub async fn method(db: impl PgExecutor<'_>, session: Uuid) -> Result<Option<Method>> {
+    query_scalar!(
+        r#"select method as "method: Method" from sessions
+           where id = $1 and ends_at > clock_timestamp()"#,
+        session
+    )
+    .fetch_optional(db)
+    .await
+}
+
 /// They just proved again who they are.
 pub async fn confirm(db: impl PgExecutor<'_>, session: Uuid) -> Result<()> {
     query!("update sessions set confirmed_at = now() where id = $1", session)

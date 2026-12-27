@@ -303,6 +303,32 @@
         ],
         "type": "object"
       },
+      "Code": {
+        "properties": {
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "ComeIn": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "secret": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "secret"
+        ],
+        "type": "object"
+      },
       "Compared": {
         "description": "Everything else in the list is not there.",
         "properties": {
@@ -410,6 +436,18 @@
           "lastUsedAt",
           "method",
           "name"
+        ],
+        "type": "object"
+      },
+      "DeviceKey": {
+        "properties": {
+          "key": {
+            "description": "The app sends it with everything: `Authorization: Bearer …`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
         ],
         "type": "object"
       },
@@ -1056,6 +1094,23 @@
         },
         "required": [
           "url"
+        ],
+        "type": "object"
+      },
+      "LetIn": {
+        "properties": {
+          "name": {
+            "description": "What the phone is called, for the list of devices.",
+            "type": "string"
+          },
+          "secret": {
+            "description": "The SHA-256 of the app's secret, as 43 letters (base64url).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret",
+          "name"
         ],
         "type": "object"
       },
@@ -3744,6 +3799,113 @@
         "summary": "Reads all of these again. A newer Raff may understand them.",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/api/app/let-in": {
+      "post": {
+        "operationId": "let_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Code"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Lets the app on this phone in, as the person who is logged in here.",
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/api/app/login": {
+      "post": {
+        "operationId": "come_in",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceKey"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "The app comes in with the code from the browser and its own secret.",
+        "tags": [
+          "app"
         ]
       }
     },
