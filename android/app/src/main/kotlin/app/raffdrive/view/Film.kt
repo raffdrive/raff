@@ -238,7 +238,7 @@ class Film(
     }
 
     private fun reason(body: ByteArray) =
-        runCatching { json.decodeFromString<ApiError>(body.decodeToString()).message }.getOrDefault("")
+        runCatching { json.decodeFromString<ApiError>(body.decodeToString()).message }.getOrNull()
 
     fun close() = player.release()
 

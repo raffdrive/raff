@@ -2,6 +2,7 @@ package app.raffdrive
 
 import android.content.Context
 import android.content.res.Resources
+import android.database.SQLException
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
@@ -52,10 +53,7 @@ import kotlinx.coroutines.launch
 /** Everything that lives as long as the app. Made once, and handed to whoever needs a part of it. */
 class Raff(private val context: Context) {
     /** For what goes on while somebody looks at another screen. One thing that breaks stops no other. */
-    val life = CoroutineScope(
-        SupervisorJob() + Dispatchers.Default +
-            CoroutineExceptionHandler { _, error -> Log.e("Raff", "something broke", error) }
-    )
+    val life = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, it -> broke(it) })
     val store = openStore(context)
     val choices = ChoiceStore(store.settings(), life)
     val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})")
@@ -89,6 +87,12 @@ class Raff(private val context: Context) {
         uploads(Batch.Photos) { SendWork.enqueue(context, Batch.Photos, wantsWifi(), it) },
         login::accountOnceKnown
     )
+
+    /** Nobody expected this. Mostly there is no room left on the phone, and then somebody can do something. */
+    fun broke(error: Throwable) {
+        Log.e("Raff", "something broke", error)
+        if (error is SQLException) notices.tell(resources.getString(R.string.phone_full))
+    }
 
     private fun isCheap() = !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
@@ -136,7 +140,7 @@ class Raff(private val context: Context) {
         uploads.wakeUp()
         photos.uploads.wakeUp()
         downloads.wakeUp()
-        photos.look()
+        photos.wakeUp()
     }
 
     private suspend fun forgetAll() {

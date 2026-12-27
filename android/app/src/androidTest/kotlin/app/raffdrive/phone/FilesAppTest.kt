@@ -15,6 +15,9 @@ import app.raffdrive.Server
 import app.raffdrive.own
 import app.raffdrive.picture
 import app.raffdrive.raff
+import app.raffdrive.store.Batch
+import app.raffdrive.store.Step
+import app.raffdrive.store.Upload
 import java.io.FileNotFoundException
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
@@ -54,8 +57,10 @@ class FilesAppTest {
             buildList { while (row.moveToNext()) add(read(row)) }
         }
 
+    private fun children(folder: String) = DocumentsContract.buildChildDocumentsUri(authority, folder)
+
     private fun names(folder: String) =
-        all(DocumentsContract.buildChildDocumentsUri(authority, folder)) { it.text(Document.COLUMN_DISPLAY_NAME) }
+        all(children(folder)) { it.text(Document.COLUMN_DISPLAY_NAME) }
 
     private fun Cursor.text(column: String) = getString(getColumnIndexOrThrow(column))
 
@@ -155,6 +160,46 @@ class FilesAppTest {
         DocumentsContract.deleteDocument(resolver, note)
         assertEquals(emptyList<String>(), names(DocumentsContract.getDocumentId(deeper)))
         assertThrows(FileNotFoundException::class.java) { read(note) }
+    }
+
+    /** A whole folder goes up. Our own is as good as one of another app. */
+    @Test fun aFolderIsReadToItsEnd() {
+        val from = server.folder(own("App"))
+        val deeper = server.folder("Deeper", from)
+        server.file(from, "one.txt", "one".toByteArray())
+        server.file(deeper, "two.txt", "two".toByteArray())
+        server.folder("Empty", from)
+        soon("the folder came") { runCatching { names(from).size == 3 && names(deeper).size == 1 }.getOrDefault(false) }
+        val tree = DocumentsContract.buildTreeDocumentUri(authority, from)
+        val uploads = context.raff.uploads
+
+        fun isThere(to: String) = soon("all of it is there") {
+            val top = names(to).singleOrNull()?.let {
+                all(children(to)) { it.text(Document.COLUMN_DOCUMENT_ID) }.single()
+            }
+            top != null && names(top) == listOf("Deeper", "Empty", "one.txt")
+        }
+        val once = server.folder(own("App"))
+        runBlocking { uploads.addTree(once, tree) }
+        isThere(once)
+
+        // The app was closed while it still looked through it.
+        val again = server.folder(own("App"))
+        runBlocking {
+            context.raff.store.waiting().add(
+                Upload(
+                    batch = Batch.Mine,
+                    uri = "$tree",
+                    folder = again,
+                    path = "",
+                    isFolder = true,
+                    step = Step.Reading
+                )
+            )
+            uploads.wakeUp()
+        }
+        isThere(again)
+        soon("nothing waits") { uploads.now.value.run { finished == all && failed == 0 } }
     }
 
     @Test fun readsBigOnesFromTheServer() {

@@ -45,7 +45,13 @@ private suspend fun knock(http: OkHttpClient, url: HttpUrl): Door {
             Door(address, Api.read(answer.body.string()))
         }
     } catch (error: IOException) {
-        throw if (error is Strange || (error is Refused && error.status in 400..499)) NoRaff() else error
+        throw if (error is Strange ||
+            (error is Refused && (error.isOther || error.status in 400..499))
+        ) {
+            NoRaff()
+        } else {
+            error
+        }
     }
 }
 

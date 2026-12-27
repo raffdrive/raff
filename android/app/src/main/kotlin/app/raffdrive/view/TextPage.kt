@@ -83,7 +83,7 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
 }
 
 private suspend fun read(raff: Raff, item: Entry): ByteArray {
-    if (item.bytes <= MOST) return raff.copies.get(item).readBytes()
+    if (item.bytes <= MOST) return raff.copies.getOrOlder(item).readBytes()
     raff.copies.have(item)?.let { file ->
         return withContext(Dispatchers.IO) { file.source().buffer().use { it.readByteArray(MOST.toLong()) } }
     }

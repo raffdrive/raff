@@ -5,6 +5,7 @@ import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
 import app.raffdrive.store.Entry
 import app.raffdrive.view.linesOf
+import java.io.IOException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -82,8 +83,8 @@ class CopiesTest {
         val copies = copies(most = 700_000)
         copies.get(entry("1"))
         copies.get(entry("2"))
-        home.root.resolve("copies/1").setLastModified(2)
-        home.root.resolve("copies/2").setLastModified(1)
+        home.root.resolve("copies/id 1").setLastModified(2)
+        home.root.resolve("copies/id 2").setLastModified(1)
         copies.get(entry("3"))
         assertNotNull(copies.have(entry("1")))
         assertNull(copies.have(entry("2")))
@@ -93,15 +94,39 @@ class CopiesTest {
     @Test fun whatStaysIsNeverTidiedAway() = runBlocking {
         val copies = copies(most = 1)
         copies.get(entry("1"))
-        assertEquals(home.root.resolve("kept/1/Boat.pdf"), copies.keep(entry("1")))
+        assertEquals(home.root.resolve("kept/id 1/Boat.pdf"), copies.keep(entry("1")))
         copies.keep(entry("2"))
         copies.get(entry("3"))
         // The first one only moved.
         assertEquals(3, asked.size)
         assertNotNull(copies.have(entry("1")))
+        val other = entry("9").copy(id = "other")
+        copies.keep(other)
+        copies.keepOnly(listOf(entry("2")))
+        assertNull(copies.have(entry("1")))
+        assertNull(copies.have(other))
+        assertNotNull(copies.have(entry("2")))
+    }
+
+    @Test fun theOldVersionStaysUntilTheNewOneIsHere() = runBlocking {
+        val copies = copies()
+        copies.keep(entry("1"))
+        copies.keepOnly(listOf(entry("2")))
+        status = 503
+        assertArrayEquals(bytes, copies.getOrOlder(entry("2")).readBytes())
+        assertThrows(IOException::class.java) { runBlocking { copies.get(entry("2")) } }
+        status = 206
+        copies.keep(entry("2"))
         copies.keepOnly(listOf(entry("2")))
         assertNull(copies.have(entry("1")))
         assertNotNull(copies.have(entry("2")))
+    }
+
+    @Test fun aBrokenCopyIsNone() = runBlocking {
+        val copies = copies()
+        copies.keep(entry("1")).writeBytes(ByteArray(5))
+        assertNull(copies.have(entry("1")))
+        assertArrayEquals(bytes, copies.keep(entry("1")).readBytes())
     }
 
     @Test fun aNoIsAskedOnce() {

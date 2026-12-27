@@ -82,10 +82,23 @@ fun UploadLine() {
             }
         }
         IconButton(Icons.close, stringResource(if (now.isOver) R.string.close else R.string.upload_stop)) {
-            if (now.isOver) raff.life.launch { uploads.clear() } else isStopping = true
+            if (now.isOver && now.failed == 0) raff.life.launch { uploads.clear() } else isStopping = true
         }
     }
 
+    if (isStopping && now.isOver && now.failed > 0) {
+        Dialog(
+            stringResource(R.string.upload_drop_title),
+            { isStopping = false },
+            stringResource(R.string.upload_drop),
+            {
+                isStopping = false
+                raff.life.launch { uploads.cancel() }
+            },
+            ButtonLook.Danger,
+            no = stringResource(R.string.upload_drop_not)
+        ) { Text(failed, color = Look.colours.mute, style = Look.body) }
+    }
     if (isStopping && !now.isOver) {
         Dialog(
             stringResource(R.string.upload_stop_title),

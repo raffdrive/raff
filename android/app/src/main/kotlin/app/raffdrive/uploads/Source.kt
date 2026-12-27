@@ -11,8 +11,10 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.core.net.toFile
 import androidx.core.net.toUri
+import app.raffdrive.store.Upload
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -57,15 +59,27 @@ class Source(private val context: Context) {
         }.getOrNull()
     }
 
-    /** A folder that somebody picked, with everything in it, a few hundred at a time. */
-    fun walk(tree: Uri): Sequence<Picked> = sequence {
+    /** A whole folder that somebody picked, and not something in it. */
+    fun isTree(uri: Uri) = DocumentsContract.isTreeUri(uri) && !DocumentsContract.isDocumentUri(context, uri)
+
+    fun nameOf(tree: Uri) =
+        look(DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)))?.path
+
+    /** Not every phone remembers more than seconds. What nobody knows is no difference. */
+    fun isSame(upload: Upload, now: Picked): Boolean {
+        val (before, after) = upload.changedAt to now.changedAt
+        if (before != null && after != null) return before / 1000 == after / 1000
+        return now.bytes == null || now.bytes == upload.bytes
+    }
+
+    /** A folder that somebody picked, with everything in it, a few hundred at a time. `onClosed` hears what did not open. */
+    fun walk(tree: Uri, name: String, onClosed: (path: String) -> Unit): Sequence<Picked> = sequence {
         val top = DocumentsContract.getTreeDocumentId(tree)
-        val name = look(DocumentsContract.buildDocumentUriUsingTree(tree, top))?.path ?: return@sequence
-        yield(Picked(tree, name, true, null, null))
+        yield(Picked(DocumentsContract.buildDocumentUriUsingTree(tree, top), name, true, null, null))
         val folders = ArrayDeque(listOf(top to name))
         while (folders.isNotEmpty()) {
             val (id, path) = folders.removeFirst()
-            for (it in children(tree, id)) {
+            for (it in children(tree, id) { onClosed(path) }) {
                 val inside = it.copy(path = "$path/${it.path}")
                 yield(inside)
                 if (it.isFolder) folders += DocumentsContract.getDocumentId(it.uri) to inside.path
@@ -73,7 +87,7 @@ class Source(private val context: Context) {
         }
     }
 
-    private fun children(tree: Uri, id: String): List<Picked> {
+    private fun children(tree: Uri, id: String, onClosed: () -> Unit): List<Picked> {
         val asked = arrayOf(
             Document.COLUMN_DOCUMENT_ID,
             Document.COLUMN_DISPLAY_NAME,
@@ -81,21 +95,30 @@ class Source(private val context: Context) {
             Document.COLUMN_SIZE,
             Document.COLUMN_LAST_MODIFIED
         )
+        val from = DocumentsContract.buildChildDocumentsUriUsingTree(tree, id)
         val all = ArrayList<Picked>()
-        resolver.query(
-            DocumentsContract.buildChildDocumentsUriUsingTree(tree, id),
-            asked,
-            null,
-            null,
-            null
-        )?.use { row ->
-            while (row.moveToNext()) {
-                val uri = DocumentsContract.buildDocumentUriUsingTree(tree, row.getString(0))
-                val isFolder = row.getString(2) == Document.MIME_TYPE_DIR
-                val bytes = if (row.isNull(3)) null else row.getLong(3)
-                all += Picked(uri, clean(row.getString(1)), isFolder, bytes, row.getLong(4).takeIf { it > 0 })
+        repeat(PATIENCE) {
+            all.clear()
+            try {
+                val isLoading = resolver.query(from, asked, null, null, null)!!.use { row ->
+                    while (row.moveToNext()) {
+                        val uri = DocumentsContract.buildDocumentUriUsingTree(tree, row.getString(0))
+                        val isFolder = row.getString(2) == Document.MIME_TYPE_DIR
+                        val bytes = if (row.isNull(3)) null else row.getLong(3)
+                        all += Picked(uri, clean(row.getString(1)), isFolder, bytes, row.getLong(4).takeIf { it > 0 })
+                    }
+                    row.extras?.getBoolean(DocumentsContract.EXTRA_LOADING) == true
+                }
+                if (!isLoading) return all
+            } catch (error: RuntimeException) {
+                Log.i("Raff", "a folder does not open", error) // whatever the other app threw at us
+                onClosed()
+                return all
             }
+            // Another cloud is still asking its server what is in there.
+            Thread.sleep(1000)
         }
+        onClosed()
         return all
     }
 
@@ -136,6 +159,7 @@ class Source(private val context: Context) {
 
     /** Another app lends us the file only until we are closed. A copy waits for as long as it takes. */
     fun copy(picked: Picked): Picked {
+        if (picked.uri.scheme == ContentResolver.SCHEME_FILE && picked.uri.toFile().startsWith(outbox)) return picked
         val size = picked.bytes ?: 0
         if (room() < size + ROOM_LEFT) return picked
         val file = place(picked.path.substringAfterLast('/'))
@@ -162,6 +186,17 @@ class Source(private val context: Context) {
 
     private fun isEmpty(uri: Uri) =
         runCatching { resolver.openInputStream(uri)?.use(InputStream::read) }.getOrNull() == -1
+
+    /** How big it really is, whatever the phone says. */
+    fun measure(picked: Picked): Picked {
+        val bytes = runCatching {
+            resolver.openInputStream(original(picked.uri))!!.use { from ->
+                val piece = ByteArray(64 * 1024)
+                generateSequence { from.read(piece).takeIf { it >= 0 } }.sumOf(Int::toLong)
+            }
+        }
+        return picked.copy(bytes = bytes.getOrNull())
+    }
 
     /** With what the phone would clear away for us. */
     private fun room() = runCatching {
@@ -210,5 +245,8 @@ class Source(private val context: Context) {
         /** Old phones keep 128 and then forget the first ones without a word. */
         const val MOST_KEPT = 100
         const val ROOM_LEFT = 500_000_000L
+
+        /** So many seconds, a folder may take to open. */
+        const val PATIENCE = 60
     }
 }

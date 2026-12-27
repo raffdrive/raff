@@ -7,12 +7,16 @@ import androidx.room3.Index
 import androidx.room3.Insert
 import androidx.room3.PrimaryKey
 import androidx.room3.Query
+import androidx.room3.Transaction
 import app.raffdrive.api.models.IfExists
 
 /** Photos that go by themselves have a line of their own, and wait for Wi-Fi if somebody wants that. */
 enum class Batch { Mine, Photos }
 
 enum class Step {
+    /** A folder that is still being looked through. */
+    Reading,
+
     /** Nobody asked the server yet whether it has this file already. */
     New,
 
@@ -60,6 +64,9 @@ interface Waiting {
     @Insert
     suspend fun add(uploads: List<Upload>)
 
+    @Insert
+    suspend fun add(upload: Upload): Long
+
     @Query(
         "select step, count(*) files, sum(bytes) bytes, sum(arrived) arrived from uploads " +
             "where batch = :batch and (not isFolder or step = 'Failed') group by step"
@@ -100,6 +107,22 @@ interface Waiting {
     @Delete
     suspend fun forget(uploads: List<Upload>)
 
+    /** Both or none, so there is always one that goes. Says which files nobody needs any more. */
+    @Transaction
+    suspend fun replaceOlder(new: Upload): List<String> {
+        val old = older(new.batch, new.folder, new.path)
+        forget(old)
+        add(new)
+        return old.map { it.uri }
+    }
+
+    @Query("update uploads set step = 'Failed', path = :path, why = :why where id = :id")
+    suspend fun closed(id: Long, path: String, why: String)
+
+    /** All that was found in this folder of the phone. */
+    @Query("delete from uploads where substr(uri, 1, length(:tree)) = :tree and id != :itself")
+    suspend fun forgetBelow(tree: String, itself: Long)
+
     @Query("select uri from uploads where batch = :batch")
     suspend fun all(batch: Batch): List<String>
 
@@ -123,10 +146,10 @@ interface Waiting {
     suspend fun arrived(id: Long, address: String?, arrived: Long)
 
     @Query(
-        "update uploads set bytes = :bytes, changedAt = :changedAt, address = null, arrived = 0, step = 'New' " +
-            "where id = :id"
+        "update uploads set uri = :uri, bytes = :bytes, changedAt = :changedAt, address = null, arrived = 0, " +
+            "step = 'New' where id = :id"
     )
-    suspend fun changed(id: Long, bytes: Long, changedAt: Long?)
+    suspend fun changed(id: Long, uri: String, bytes: Long, changedAt: Long?)
 
     @Query("delete from uploads where batch = :batch")
     suspend fun clear(batch: Batch)

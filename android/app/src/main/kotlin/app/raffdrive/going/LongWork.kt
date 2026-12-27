@@ -58,30 +58,30 @@ abstract class LongWork(
         }
         finish()
         teller.cancel()
-        result()?.let { notes.notify(id + 1, builder().setAutoCancel(true).setContentTitle(it).build()) }
+        if (notes.areNotificationsEnabled()) {
+            result()?.let {
+                notes.notify(id + 1, builder().setAutoCancel(true).setContentTitle(it).build())
+            }
+        }
         Result.success()
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo {
-        val (name, says) = channel
-        notes.createNotificationChannel(
-            NotificationChannel(name, applicationContext.getString(says), NotificationManager.IMPORTANCE_LOW)
-        )
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         return ForegroundInfo(id, note(), type)
     }
 
-    private fun builder() = NotificationCompat.Builder(applicationContext, channel.first)
-        .setSmallIcon(R.drawable.star_plain)
-        .setColor(applicationContext.getColor(R.color.bar))
-        .setContentIntent(
-            PendingIntent.getActivity(
-                applicationContext,
-                0,
-                Intent(applicationContext, MainActivity::class.java),
-                PendingIntent.FLAG_IMMUTABLE
-            )
+    private fun builder(): NotificationCompat.Builder {
+        val (name, says) = channel
+        notes.createNotificationChannel(
+            NotificationChannel(name, applicationContext.getString(says), NotificationManager.IMPORTANCE_LOW)
         )
+        val open = Intent(applicationContext, MainActivity::class.java)
+        return NotificationCompat.Builder(applicationContext, name)
+            .setSmallIcon(R.drawable.star_plain)
+            .setColor(applicationContext.getColor(R.color.bar))
+            .setContentIntent(PendingIntent.getActivity(applicationContext, 0, open, PendingIntent.FLAG_IMMUTABLE))
+    }
 
     private fun note() = builder().setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
         .setContentTitle(title())

@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -53,6 +54,7 @@ import app.raffdrive.ui.explain
 import app.raffdrive.ui.rememberDoing
 import java.io.IOException
 import java.time.Instant
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -119,14 +121,19 @@ private fun Bin(drive: Drive) {
     var isEmptying by remember { mutableStateOf(false) }
     val mayEnd = may(drive.level, Level.manage)
     val list = rememberLazyListState()
-    LaunchedEffect(bin.next) {
+    var tries by remember { mutableIntStateOf(0) }
+    LaunchedEffect(bin.next, tries) {
         val next = bin.next ?: return@LaunchedEffect
+        if (tries > 0) delay(3000)
         // The rest comes shortly before somebody gets there.
         snapshotFlow { list.layoutInfo.run { visibleItemsInfo.lastOrNull()?.index ?: 0 } }
             .first { it > list.layoutInfo.totalItemsCount - 50 }
-        quietly {
+        try {
             val more = raff.answers.binAfter(drive.id, next)
             answer.now = answer.now?.let { more.copy(items = it.items + more.items) }
+            tries = 0
+        } catch (_: IOException) {
+            tries += 1
         }
     }
     LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 24.dp)) {

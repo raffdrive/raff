@@ -3,6 +3,7 @@ package app.raffdrive.photos
 import android.content.Context
 import android.provider.MediaStore.Images
 import android.provider.MediaStore.Video
+import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -20,7 +21,12 @@ class LookWork(context: Context, work: WorkerParameters) : CoroutineWorker(conte
         val photos = applicationContext.raff.photos
         // First: what is taken while we look wakes us up again.
         if (NEXT in tags && photos.isOn()) waitForNext(applicationContext)
-        photos.look()
+        try {
+            photos.look()
+        } catch (error: RuntimeException) {
+            // The gallery of the phone did not answer, or it is full. If this one failed, so would the next one.
+            Log.w("Raff", "cannot look for photos", error)
+        }
         return Result.success()
     }
 
@@ -29,7 +35,7 @@ class LookWork(context: Context, work: WorkerParameters) : CoroutineWorker(conte
         private const val NOW_AND_THEN = "photos now and then"
 
         fun begin(context: Context) {
-            waitForNext(context)
+            waitForNext(context, ExistingWorkPolicy.KEEP)
             val work = PeriodicWorkRequestBuilder<LookWork>(Duration.ofHours(4)).build()
             WorkManager.getInstance(context)
                 .enqueueUniquePeriodicWork(NOW_AND_THEN, ExistingPeriodicWorkPolicy.KEEP, work)
@@ -40,7 +46,10 @@ class LookWork(context: Context, work: WorkerParameters) : CoroutineWorker(conte
             WorkManager.getInstance(context).cancelUniqueWork(NOW_AND_THEN)
         }
 
-        private fun waitForNext(context: Context) {
+        private fun waitForNext(
+            context: Context,
+            how: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE
+        ) {
             val newOne = Constraints.Builder()
                 .addContentUriTrigger(Images.Media.EXTERNAL_CONTENT_URI, true)
                 .addContentUriTrigger(Video.Media.EXTERNAL_CONTENT_URI, true)
@@ -49,7 +58,7 @@ class LookWork(context: Context, work: WorkerParameters) : CoroutineWorker(conte
                 .setTriggerContentMaxDelay(Duration.ofMinutes(1))
                 .build()
             val work = OneTimeWorkRequestBuilder<LookWork>().addTag(NEXT).setConstraints(newOne).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NEXT, ExistingWorkPolicy.APPEND_OR_REPLACE, work)
+            WorkManager.getInstance(context).enqueueUniqueWork(NEXT, how, work)
         }
     }
 }

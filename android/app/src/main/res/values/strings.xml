@@ -127,6 +127,7 @@
     <string name="no_folders_here">No folders in here</string>
     <string name="uploads">Uploads</string>
     <string name="upload_to">Upload to</string>
+    <string name="share_only_files">Only files can go to Raff, no text and no links.</string>
     <string name="upload_here">Upload here</string>
     <plurals name="upload_reading">
         <item quantity="one">Looking through %1$,d file</item>
@@ -173,6 +174,9 @@
     <string name="upload_stop_title">Cancel the upload?</string>
     <string name="upload_stop_text">What is uploaded already stays.</string>
     <string name="upload_keep">Keep uploading</string>
+    <string name="upload_drop_title">Forget these uploads?</string>
+    <string name="upload_drop">Forget</string>
+    <string name="upload_drop_not">Keep</string>
     <string name="upload_unreadable">This file was moved, changed or deleted on this phone. Choose it again.</string>
     <plurals name="taken_title">
         <item quantity="one">%2$s already exists</item>

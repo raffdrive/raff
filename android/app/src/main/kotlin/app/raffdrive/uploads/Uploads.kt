@@ -6,6 +6,7 @@ import app.raffdrive.api.models.IfExists
 import app.raffdrive.api.models.Outcome
 import app.raffdrive.going.Going
 import app.raffdrive.going.Meter
+import app.raffdrive.going.Runner
 import app.raffdrive.login.NotLoggedIn
 import app.raffdrive.net.Api
 import app.raffdrive.net.LoggedOut
@@ -24,9 +25,8 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -73,10 +73,10 @@ class Uploads(
     private val sent = AtomicLong()
 
     private val turn = Mutex()
-    private var running: Deferred<Unit>? = null
+    private val runner = Runner(life, { going.update { it.copy(isFull = true) } }, ::run)
 
-    /** More came, maybe after the last line looked. */
-    @Volatile private var isWanted = false
+    /** They still look through what somebody chose. */
+    private val readers = ConcurrentHashMap.newKeySet<Job>()
     private val news = MutableStateFlow(0)
     private var busy = 0
     private var isComparing = false
@@ -90,6 +90,14 @@ class Uploads(
         going.update { it.copy(isPaused = settings.get(paused) != null) }
         count()
         startIfNeeded()
+        // The app was closed while it still looked through a folder.
+        if (readers.isEmpty()) {
+            for (it in waiting.some(batch, Step.Reading, Int.MAX_VALUE)) {
+                life.launch {
+                    walkAgain(it)
+                }
+            }
+        }
     }
 
     private fun startIfNeeded() {
@@ -98,13 +106,17 @@ class Uploads(
 
     /** With other rules for when it may go. */
     suspend fun beginAgain() {
-        stop()
+        runner.stop()
         if (now.value.let { it.isShown && !it.isOver }) stayAwake(true)
     }
 
     /** Uploads these files into this folder, but nothing that is there already. */
     suspend fun add(folder: String, uris: List<Uri>, isBorrowed: Boolean = false) = reading {
-        val picked = uris.mapNotNull(source::look).map { it to (isBorrowed || !source.keep(it.uri)) }
+        // One that cannot be read is shown as such, instead of missing without a word.
+        val picked = uris.map { source.look(it) ?: Picked(it, it.lastPathSegment ?: "?", false, null, null) }.map {
+            it to
+                (isBorrowed || !source.keep(it.uri))
+        }
         // Two files from different places can have the same name. Whoever picked both wants both.
         val twins = picked.groupingBy { (it, _) -> it.path }.eachCount().filterValues { it > 1 }.keys
         fun toUpload(it: Picked) =
@@ -117,19 +129,41 @@ class Uploads(
     /** A whole folder, with everything in it. */
     suspend fun addTree(folder: String, tree: Uri) = reading {
         source.keep(tree)
-        source.walk(tree).map(source::withSize).chunked(200).forEach { some -> put(some.map { upload(folder, it) }) }
+        // As long as this one waits, not everything in the folder was found.
+        val itself = upload(folder, Picked(tree, "", true, null, null)).copy(step = Step.Reading)
+        walk(itself.copy(id = waiting.add(itself)))
+    }
+
+    private suspend fun walk(tree: Upload) {
+        val uri = tree.uri.toUri()
+        val name = source.nameOf(uri)
+        val closed = ArrayList<String>()
+        if (name != null) {
+            source.walk(uri, name, closed::add).map(source::withSize).chunked(200)
+                .forEach { some -> put(some.map { upload(tree.folder, it) }) }
+        }
+        if (name != null && closed.isEmpty()) {
+            waiting.forget(listOf(tree))
+        } else {
+            val path = closed.firstOrNull() ?: uri.lastPathSegment ?: "?"
+            waiting.closed(tree.id, path, words(Unreadable(tree.id)))
+        }
+    }
+
+    /** What arrived already is found again, and the server says that it is the same. */
+    private suspend fun walkAgain(tree: Upload) = reading {
+        waiting.set(listOf(tree.id), Step.Reading)
+        waiting.forgetBelow(tree.uri, tree.id)
+        walk(tree)
     }
 
     /** What another app wrote is the new version of the file with this name. Nobody is asked. */
     suspend fun addOwn(folder: String, file: File) = reading {
-        turn.withLock {
-            val old = waiting.older(batch, folder, file.name)
-            waiting.forget(old)
-            source.forget(waiting.needed(), old.map { it.uri })
-        }
         val size = file.length()
         val it = Upload(0, batch, "${file.toUri()}", folder, file.name, false, size, file.lastModified())
-        put(listOf(it.copy(step = Step.Ready, isOwn = true)))
+        val old = turn.withLock { waiting.replaceOlder(it.copy(step = Step.Ready, isOwn = true)) }
+        source.forget(waiting.needed(), old)
+        put(emptyList())
     }
 
     private fun upload(folder: String, it: Picked, ifExists: IfExists = IfExists.newVersion) = Upload(
@@ -146,12 +180,14 @@ class Uploads(
     )
 
     private suspend fun reading(read: suspend () -> Unit) {
-        if (now.value.isOver) clear()
+        clear()
         going.update { it.copy(reading = it.reading ?: 0) }
+        val reader = life.launch { read() }.also(readers::add)
         try {
-            read()
+            reader.join()
         } finally {
-            going.update { it.copy(reading = null) }
+            readers -= reader
+            if (readers.isEmpty()) going.update { it.copy(reading = null) }
             count()
         }
     }
@@ -176,7 +212,7 @@ class Uploads(
     suspend fun pause() {
         settings.set(Setting(paused, "true"))
         going.update { it.copy(isPaused = true, speed = null, secondsLeft = null, isWaiting = false) }
-        stop()
+        runner.stop()
     }
 
     suspend fun goOn() {
@@ -186,6 +222,9 @@ class Uploads(
     }
 
     suspend fun tryAgain() {
+        for (it in waiting.some(batch, Step.Failed, Int.MAX_VALUE)) {
+            if (it.isFolder && source.isTree(it.uri.toUri())) life.launch { walkAgain(it) }
+        }
         waiting.move(batch, Step.Failed, Step.New)
         count()
         startIfNeeded()
@@ -194,22 +233,27 @@ class Uploads(
 
     /** What arrived completely stays there. `before` still sees what did not. */
     suspend fun cancel(before: suspend () -> Unit = {}) {
-        stop()
+        for (it in readers.toList()) it.cancelAndJoin()
+        runner.stop()
         before()
         val begun = waiting.begun(batch)
-        clear()
+        val gone = waiting.all(batch)
+        waiting.clear(batch)
+        source.forget(waiting.needed(), gone)
+        going.update { Going(reading = it.reading, isPaused = it.isPaused) }
         life.launch {
             for (it in begun) runCatching { sending().forget(it.address!!) }
             onNews()
         }
     }
 
+    /** If all is over: what arrived is no news any more. What did not stays, it may be the only copy. */
     suspend fun clear() {
-        stop()
-        val gone = waiting.all(batch)
-        waiting.clear(batch)
+        if (!now.value.isOver) return
+        val gone = waiting.over()
+        waiting.clearDone(batch)
         source.forget(waiting.needed(), gone)
-        going.update { Going(reading = it.reading, isPaused = it.isPaused) }
+        count()
     }
 
     /** Why these did not work. */
@@ -220,46 +264,30 @@ class Uploads(
         hurry.trySend(Unit)
     }
 
-    private suspend fun stop() = synchronized(this) { running }?.cancelAndJoin()
-
     /**
      * Goes on with whatever waits. Photos only go when the phone says so, because it knows whether
      * there is Wi-Fi. What somebody chose goes at once.
      */
     fun start() {
-        val isRunning = synchronized(this) { running != null }
-        if (batch == Batch.Mine || isRunning) begin()
+        val isRunning = runner.isRunning
+        if (batch == Batch.Mine || isRunning) runner.begin()
         if (!isRunning) stayAwake(false)
     }
 
     /** For work in the background: comes back when there is nothing more to do. */
     suspend fun finish() = try {
-        begin().join()
+        runner.begin().join()
     } finally {
-        if (batch == Batch.Photos) withContext(NonCancellable) { stop() }
-    }
-
-    private fun begin(): Deferred<Unit> = synchronized(this) {
-        isWanted = true
-        running ?: life.async { runAll() }.also { running = it }
-    }
-
-    private suspend fun runAll() {
-        try {
-            do {
-                val isLoggedIn = run()
-            } while (synchronized(this) { (isWanted && isLoggedIn).also { if (!it) running = null } })
-        } finally {
-            synchronized(this) { running = null }
-        }
+        if (batch == Batch.Photos) withContext(NonCancellable) { runner.stop() }
     }
 
     /** Is this phone still logged in? */
     private suspend fun run(): Boolean {
-        isWanted = false
-        if (now.value.isPaused) return true
+        // The phone can wake us before anybody looked at this.
+        if (settings.get(paused) != null) return true
         try {
             waiting.move(batch, Step.Sending, Step.Ready)
+            going.update { it.copy(isFull = false) }
             busy = 0
             isComparing = false
             coroutineScope {
@@ -413,10 +441,19 @@ class Uploads(
         onItsWay.remove(some.first().id)
         set(good, Step.Ready)
         for (it in bad) {
-            val now = source.look(it.uri.toUri())
-            val isOther = now?.bytes != null && now.bytes != it.bytes
+            // Its app may not know how big it is, or somebody still writes into it. A copy holds still.
+            val now = source.look(it.uri.toUri())?.let {
+                if (batch ==
+                    Batch.Mine
+                ) {
+                    source.copy(it)
+                } else {
+                    source.measure(it)
+                }
+            }
             when {
-                isOther -> waiting.changed(it.id, now.bytes, now.changedAt)
+                now?.bytes != null && ("${now.uri}" != it.uri || now.bytes != it.bytes || !source.isSame(it, now)) ->
+                    waiting.changed(it.id, "${now.uri}", now.bytes, now.changedAt)
 
                 // Deleted, so nobody misses it. If not, it is found again.
                 batch == Batch.Photos -> {

@@ -24,9 +24,18 @@ import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 
 /** The server got the question and said no. */
-class Refused(val status: Int, message: String) : IOException(message) {
+class Refused(status: Int, why: String?) : IOException(why ?: "") {
+    /**
+     * With a reason it is Raff that says no. Without one it can be something in between, for example
+     * a proxy while Raff starts again. It cannot know what is there and who may see it.
+     */
+    val status = if (why == null && status in setOf(401, 403, 404)) 502 else status
+
+    /** Nothing at this address looks like Raff. */
+    val isOther = why == null && status in 400..499
+
     /** Asking again would not change this answer. */
-    val isFinal get() = (status < 500 || status == 507) && status !in setOf(423, 429)
+    val isFinal get() = (this.status < 500 || this.status == 507) && this.status !in setOf(408, 423, 425, 429)
 }
 
 /** This phone may not ask any more. Whatever goes on in the background stops. */
@@ -110,7 +119,7 @@ class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String?
     }
 
     private fun whyNot(answer: Response) =
-        runCatching { json.decodeFromString<ApiError>(answer.body.string()).message }.getOrDefault("")
+        runCatching { json.decodeFromString<ApiError>(answer.body.string()).message }.getOrNull()
 
     companion object {
         val JSON = "application/json".toMediaType()

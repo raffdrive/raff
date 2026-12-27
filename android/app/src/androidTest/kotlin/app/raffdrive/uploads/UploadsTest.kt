@@ -11,6 +11,7 @@ import app.raffdrive.going.Going
 import app.raffdrive.net.Api
 import app.raffdrive.store.Batch
 import app.raffdrive.store.Store
+import app.raffdrive.store.Upload
 import java.io.File
 import java.util.zip.CRC32
 import kotlinx.coroutines.CoroutineScope
@@ -165,11 +166,75 @@ class UploadsTest {
         assertEquals(1, until { it.done == 1 }.all)
     }
 
+    @Test fun whatDidNotWorkStaysWhenMoreComes() = runBlocking {
+        raff.problem = { if (it.endsWith("/files")) MockResponse(code = 507) else null }
+        uploads.add("top", listOf(file("a.txt", 10)))
+        until { it.isOver && it.failed == 1 }
+        raff.problem = { null }
+        uploads.add("top", listOf(file("b.txt", 10)))
+        val now = until { it.isOver && it.done == 1 }
+        assertEquals(1, now.failed)
+        uploads.clear() // the line goes away by itself
+        uploads.tryAgain()
+        until { it.isOver && it.failed == 0 }
+        assertEquals(listOf("a.txt", "b.txt"), saved())
+    }
+
+    /** Somebody still records or writes when it goes. */
+    @Test fun aFileThatGrewIsNotCutOff() = runBlocking {
+        uploads.pause()
+        val some = listOf(file("small.txt", 10), file("big.mp4", 9 * 1024 * 1024))
+        // As the app that has them would say it, so there is no copy of ours.
+        store.waiting().add(
+            some.map {
+                Upload(
+                    batch = Batch.Mine,
+                    uri = "$it",
+                    folder = "top",
+                    path = it.toFile().name,
+                    bytes = it.toFile().length()
+                )
+            }
+        )
+        for (it in some) it.toFile().appendBytes(ByteArray(7))
+        uploads.wakeUp()
+        uploads.goOn()
+        assertEquals(2, until { it.isOver && it.all == 2 }.done)
+        assertEquals(
+            mapOf("small.txt" to 17L, "big.mp4" to 9L * 1024 * 1024 + 7),
+            raff.saved.associate {
+                it.path to
+                    it.bytes
+            }
+        )
+    }
+
+    @Test fun aProxyIsNotRaff() = runBlocking {
+        raff.problem = { MockResponse(code = 404, body = "404 page not found") }
+        uploads.add("top", listOf(file("a.txt", 10)))
+        until { it.isWaiting }
+        raff.problem = { null }
+        uploads.lookAgain()
+        assertEquals(1, until(Going::isOver).done)
+    }
+
+    /** The network comes back and the phone wakes us, before anybody opened the app. */
+    @Test fun pausedStaysPausedAfterARestart() = runBlocking {
+        uploads.pause()
+        uploads.add("top", listOf(file("a.txt", 10)))
+        val api = Api(server.url("/"), OkHttpClient())
+        val asleep = Uploads(Batch.Mine, store, Source(context), life, { api }, { "$it" }, {}, {}, {})
+        withTimeout(5000) { asleep.finish() }
+        assertEquals(emptyList<String>(), saved())
+        assertEquals(0, raff.asked.size)
+    }
+
     @Test fun loggedOutStopsEverything() = runBlocking {
-        raff.problem = { MockResponse(code = 401) }
+        raff.problem = { MockResponse(code = 401, body = """{"message":"Log in."}""") }
         uploads.add("top", listOf(file("a.txt", 10)))
         withTimeout(5000) { while (loggedOut == 0) kotlinx.coroutines.delay(20) }
         assertEquals(1, loggedOut)
+        assertEquals("it still waits", 1, store.waiting().needed().size)
     }
 
     @Test fun aFileWithoutASizeIsNotEmpty() {

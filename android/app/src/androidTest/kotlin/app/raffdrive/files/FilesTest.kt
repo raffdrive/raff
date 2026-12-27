@@ -121,6 +121,11 @@ class FilesTest {
         files.askNow()
         files.open("top")
         files.open("sub")
+        raff.isStarting = true
+        assertThrows(Refused::class.java) { runBlocking { files.load("sub") } }
+        raff.isStarting = false
+        assertEquals("a proxy knows nothing about it", true, files.isKnown("sub"))
+
         raff.items -= "sub"
         raff.isOther = true
         files.askNow()

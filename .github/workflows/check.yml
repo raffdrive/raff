@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [web, server, libraries secrets, rules, start backup browser]
+        part: [web, server, android, libraries secrets, rules, start backup browser]
     name: ${{ matrix.part }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25

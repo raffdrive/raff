@@ -78,6 +78,7 @@ class FakeRaff : Dispatcher() {
     override fun dispatch(request: RecordedRequest): MockResponse {
         val path = request.url.encodedPath.removePrefix("/api/")
         asked += path
+        if (isStarting) return MockResponse(code = 404, body = "404 page not found")
         if (isLost) return MockResponse(code = 503)
         if (path.startsWith("items/")) return change(request, path.split('/')[1])
         return when {
@@ -88,9 +89,14 @@ class FakeRaff : Dispatcher() {
             path == "drives" -> say(emptyList<String>())
             path.endsWith("/content") -> content(path.split('/')[1], request)
             path.startsWith("folders/") -> folder(path.substringAfter('/'), request)
-            else -> MockResponse(code = 404)
+            else -> no(404)
         }
     }
+
+    private fun no(code: Int) = MockResponse(code = code, body = """{"message":"Not yours."}""")
+
+    /** A proxy answers for us, and knows nothing. */
+    var isStarting = false
 
     /** So many bytes come until the connection breaks, once. */
     var breaksAfter: Int? = null
@@ -99,8 +105,8 @@ class FakeRaff : Dispatcher() {
     fun contentOf(id: String) = items.getValue(id).let { file -> ByteArray(file.bytes.toInt()) { (it * 7).toByte() } }
 
     private fun content(id: String, request: RecordedRequest): MockResponse {
-        if (id !in items) return MockResponse(code = 404)
-        if (id in refused) return MockResponse(code = 403, body = """{"error":"no","message":"Not yours."}""")
+        if (id !in items) return no(404)
+        if (id in refused) return no(403)
         val from = request.headers["Range"]?.filter(Char::isDigit)?.toInt()
         asked += "$id from ${from ?: 0}"
         val rest = contentOf(id).drop(from ?: 0).toByteArray()
@@ -114,8 +120,8 @@ class FakeRaff : Dispatcher() {
 
     private fun change(request: RecordedRequest, id: String): MockResponse {
         before()
-        if (id in refused) return MockResponse(code = 403)
-        val it = items[id] ?: bin.remove(id) ?: return MockResponse(code = 404)
+        if (id in refused) return no(403)
+        val it = items[id] ?: bin.remove(id) ?: return no(404)
         when {
             request.method == "DELETE" -> bin[id] = it
 
@@ -132,7 +138,7 @@ class FakeRaff : Dispatcher() {
     }
 
     private fun folder(id: String, request: RecordedRequest): MockResponse {
-        if (id != "top" && id !in items) return MockResponse(code = 404)
+        if (id != "top" && id !in items) return no(404)
         val from = request.url.queryParameter("after")?.toInt() ?: 0
         val end = from + request.url.queryParameter("most")!!.toInt()
         val place = "${changes.size}"

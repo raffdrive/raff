@@ -1,6 +1,7 @@
 package app.raffdrive.photos
 
 import android.Manifest.permission.ACCESS_MEDIA_LOCATION
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.Manifest.permission.READ_EXTERNAL_STORAGE
 import android.Manifest.permission.READ_MEDIA_IMAGES
 import android.Manifest.permission.READ_MEDIA_VIDEO
@@ -93,6 +94,12 @@ class AutoUpload(
         if (next.onlyWifi != before.onlyWifi) uploads.beginAgain()
     }
 
+    /** The phone can forget to wake us, for example after an update. */
+    suspend fun wakeUp() {
+        if (isOn()) LookWork.begin(context)
+        look()
+    }
+
     /** Which of the photos on this phone may we see? */
     fun maySee(): Boolean = toSee.all(::has)
 
@@ -157,6 +164,11 @@ class AutoUpload(
         }
 
         /** What the phone has to allow. The place of a photo is part of it, and stays in it. */
-        val needed = if (Build.VERSION.SDK_INT >= 29) toSee + ACCESS_MEDIA_LOCATION else toSee
+        val needed = buildList {
+            addAll(toSee)
+            if (Build.VERSION.SDK_INT >= 29) add(ACCESS_MEDIA_LOCATION)
+            // To say when it does not work. It goes without that too.
+            if (Build.VERSION.SDK_INT >= 33) add(POST_NOTIFICATIONS)
+        }
     }
 }

@@ -4,6 +4,7 @@ import app.raffdrive.files.Copies
 import app.raffdrive.files.Files
 import app.raffdrive.going.Going
 import app.raffdrive.going.Meter
+import app.raffdrive.going.Runner
 import app.raffdrive.login.NotLoggedIn
 import app.raffdrive.net.Api
 import app.raffdrive.net.LoggedOut
@@ -21,9 +22,6 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -65,10 +63,7 @@ class Downloads(
     private val onItsWay = ConcurrentHashMap<Download, Long>()
     private val moved = AtomicLong()
 
-    private var running: Deferred<Unit>? = null
-
-    /** More came, maybe after the last look. */
-    @Volatile private var isWanted = false
+    private val runner = Runner(life, { going.update { it.copy(isFull = true) } }, ::run)
 
     /** One of them is done, or more came. */
     private val more = Channel<Unit>(Channel.CONFLATED)
@@ -136,7 +131,7 @@ class Downloads(
 
     /** What is here already stays. */
     suspend fun clear() {
-        stop()
+        runner.stop()
         val begun = waiting.begun()
         waiting.clear()
         begun.forEach(outside::forget)
@@ -146,7 +141,7 @@ class Downloads(
 
     /** Nobody wants these here any more. */
     suspend fun stopKeeping() {
-        stop()
+        runner.stop()
         waiting.stopKeeping()
         count()
         wakeUp()
@@ -157,36 +152,19 @@ class Downloads(
         hurry.value += 1
     }
 
-    private suspend fun stop() = synchronized(this) { running }?.cancelAndJoin()
-
     private fun start() {
-        begin()
+        runner.begin()
         stayAwake()
     }
 
     /** For work in the background: comes back when there is nothing more to do. */
-    suspend fun finish() = begin().join()
-
-    private fun begin(): Deferred<Unit> = synchronized(this) {
-        isWanted = true
-        running ?: life.async { runAll() }.also { running = it }
-    }
-
-    private suspend fun runAll() {
-        try {
-            do {
-                val isLoggedIn = run()
-            } while (synchronized(this) { (isWanted && isLoggedIn).also { if (!it) running = null } })
-        } finally {
-            synchronized(this) { running = null }
-        }
-    }
+    suspend fun finish() = runner.begin().join()
 
     /** Is this phone still logged in? */
     private suspend fun run(): Boolean {
-        isWanted = false
         try {
             waiting.again(Step.Sending)
+            going.update { it.copy(isFull = false) }
             coroutineScope {
                 val clock = launch { watch() }
                 bringAll()
@@ -250,7 +228,7 @@ class Downloads(
         val place = waiting.placeOf(it.id)?.takeIf { place -> outside.lengthOf(place) != null }
             ?: outside.begin(it.folder, it.name, it.bytes).also { place -> waiting.begin(it.id, place) }
         val here = outside.lengthOf(place) ?: 0
-        val copy = copies.haveVersion(it.version)
+        val copy = copies.haveVersion(it.item, it.version)
         if (here < it.bytes && copy != null) {
             outside.take(place, copy)
         } else if (here < it.bytes) {

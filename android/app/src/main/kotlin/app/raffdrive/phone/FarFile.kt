@@ -61,7 +61,7 @@ class FarFile(private val api: Api, private val item: Entry, private val onEnd: 
         val request = api.request(api.contentOf(item.id, item.version)).header("Range", "bytes=$offset-").build()
         val new = api.http.newCall(request).execute()
         answer = new
-        if (new.code != 206) throw Refused(new.code, "")
+        if (new.code != 206) throw Refused(new.code, null)
         return new.body.source()
     }
 

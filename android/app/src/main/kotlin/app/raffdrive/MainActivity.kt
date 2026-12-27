@@ -2,6 +2,7 @@ package app.raffdrive
 
 import android.content.ContentResolver
 import android.content.Intent
+import android.database.SQLException
 import android.graphics.Color
 import android.net.ConnectivityManager
 import android.net.Network
@@ -33,6 +34,7 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.explain
 import java.io.IOException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
@@ -86,7 +88,17 @@ class MainActivity : ComponentActivity() {
         connectivity.registerDefaultNetworkCallback(watch)
         raff.isSeen = true
         try {
-            raff.login.who.collectLatest { if (it is Who.Somebody) raff.files.follow() }
+            raff.login.who.collectLatest {
+                while (it is Who.Somebody) {
+                    try {
+                        raff.files.follow()
+                    } catch (error: SQLException) {
+                        // What is here already can be seen also on a full phone.
+                        raff.broke(error)
+                        delay(60_000)
+                    }
+                }
+            }
         } finally {
             raff.isSeen = false
             connectivity.unregisterNetworkCallback(watch)
@@ -112,7 +124,13 @@ class MainActivity : ComponentActivity() {
             it.scheme == ContentResolver.SCHEME_CONTENT &&
                 it.authority?.startsWith(packageName) == false
         }
-        if (!others.isNullOrEmpty()) raff.shared.value = others
+        if (others.isNullOrEmpty()) {
+            if (intent.action in setOf(Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)) {
+                raff.notices.tell(getString(R.string.share_only_files))
+            }
+        } else {
+            raff.shared.value = others
+        }
     }
 
     /** The page belongs to this app: no other one can catch what comes back from it, if the browser is new enough. */

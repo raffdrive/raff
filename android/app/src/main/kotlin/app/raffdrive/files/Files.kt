@@ -97,7 +97,9 @@ class Files(
     private val soon = MutableStateFlow(mapOf<String, Entry?>())
 
     /** The last ones that somebody saw. They are there before the first frame. */
-    private val shown = LruCache<String, Listing>(40)
+    private val shown = object : LruCache<String, Listing>(40_000) {
+        override fun sizeOf(key: String, value: Listing) = value.lines.size + 100
+    }
     private val onScreen = ConcurrentHashMap<String, Int>()
     private val loading = HashMap<String, Deferred<Unit>>()
     private val asking = Mutex()

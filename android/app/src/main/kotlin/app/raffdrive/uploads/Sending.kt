@@ -14,6 +14,7 @@ import app.raffdrive.net.Refused
 import app.raffdrive.net.json
 import app.raffdrive.store.Upload
 import java.io.IOException
+import java.io.InputStream
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
@@ -52,9 +53,13 @@ private class Bytes(
                 left -= read
                 onSent(read.toLong())
             }
+            // It got longer since we looked. The first part alone would be a broken file.
+            if (from + count == upload.bytes && hasMore(stream)) throw Unreadable(upload.id)
         }
     }
 }
+
+private fun hasMore(stream: InputStream) = runCatching { stream.read() >= 0 }.getOrDefault(false)
 
 private val KIND = "application/offset+octet-stream".toMediaType()
 
@@ -98,6 +103,9 @@ class Sending(api: Api, private val source: Source, private val piece: Long = PI
         var (address, arrived) = whereIsIt(upload) ?: (begin(upload) to 0L)
         onSaved(address, arrived)
         while (arrived < upload.bytes) {
+            // The pieces before and after a break must be of the same file.
+            val now = source.look(upload.uri.toUri())
+            if (now == null || !source.isSame(upload, now)) throw Unreadable(upload.id)
             val count = minOf(piece, upload.bytes - arrived)
             val request = api.request(api.at("uploads/$address")).header("Tus-Resumable", "1.0.0")
                 .header("Upload-Offset", "$arrived").patch(Bytes(source, upload, arrived, count, onSent)).build()

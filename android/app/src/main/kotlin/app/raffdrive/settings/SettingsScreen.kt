@@ -105,7 +105,7 @@ fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
     }
     if (isLeaving) {
         val uploads by raff.uploads.now.collectAsStateWithLifecycle()
-        val waiting = (uploads.all - uploads.finished).takeIf { it > 0 }
+        val waiting = (uploads.all - uploads.finished + uploads.failed).takeIf { it > 0 }
         val lost = waiting?.let { " " + pluralStringResource(R.plurals.log_out_uploads, it, it) }.orEmpty()
         Confirm(
             stringResource(R.string.log_out_title),

@@ -82,7 +82,7 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
         LaunchedEffect(item.version, tries) {
             if (pdf != null) return@LaunchedEffect
             try {
-                val file = context.raff.copies.get(item) { coming = Coming(it, item.bytes) }
+                val file = context.raff.copies.getOrOlder(item) { coming = Coming(it, item.bytes) }
                 pdf = Pdf.open(context, file, item.version ?: item.id).also { first = it.height(0) ?: first }
             } catch (error: IOException) {
                 trouble = error

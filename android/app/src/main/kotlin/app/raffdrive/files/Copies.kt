@@ -33,30 +33,46 @@ class Copies(
 ) {
     private val turns = ConcurrentHashMap<String, Mutex>()
 
-    private fun File.placeOf(item: Entry) = resolve(item.version ?: item.id)
+    /** First the file and then its version, so an older one can be found. */
+    private fun File.placeOf(item: Entry) = resolve("${item.id} ${item.version}")
+
+    private fun File.versionsOf(id: String) = listFiles { it -> it.isDirectory && it.name.startsWith("$id ") }.orEmpty()
 
     /** The file, if it is here already. */
     fun have(item: Entry): File? = kept.have(item) ?: opened.have(item)?.also {
         it.parentFile?.setLastModified(System.currentTimeMillis())
     }
 
-    fun haveVersion(version: String?): File? = version?.let {
-        listOf(kept, opened).firstNotNullOfOrNull { home -> home.resolve(it).listFiles()?.firstOrNull() }
-    }
+    fun haveVersion(id: String, version: String?): File? =
+        listOf(kept, opened).firstNotNullOfOrNull { home -> home.resolve("$id $version").listFiles()?.firstOrNull() }
+
+    /** What somebody keeps here, as it was before the last change. Better than nothing without a network. */
+    private fun older(
+        item: Entry
+    ): File? = kept.versionsOf(item.id).firstNotNullOfOrNull { it.listFiles()?.firstOrNull() }
 
     fun isKept(item: Entry) = kept.have(item) != null
 
     private fun File.have(item: Entry): File? {
         val file = placeOf(item).resolve(item.name)
-        if (file.isFile) return file
+        // After a dead battery it can be shorter than it was.
+        if (file.isFile) return file.takeIf { it.length() == item.bytes }
         // It may have got another name since then.
-        val old = placeOf(item).listFiles()?.firstOrNull() ?: return null
+        val old = placeOf(item).listFiles()?.firstOrNull { it.length() == item.bytes } ?: return null
         return file.takeIf { old.renameTo(it) }
     }
 
     /** Brings it here, and goes on where it stopped the last time. `tell` hears how many bytes are here. */
     suspend fun get(item: Entry, tell: (Long) -> Unit = {}): File = turn(item) {
         have(item) ?: opened.bring(item, tell).also { tidy(opened.placeOf(item)) }
+    }
+
+    /** To look at. If the server does not answer, the one from before has to do. */
+    suspend fun getOrOlder(item: Entry, tell: (Long) -> Unit = {}): File = try {
+        get(item, tell)
+    } catch (error: IOException) {
+        if (error is Refused && error.isFinal) throw error
+        older(item) ?: throw error
     }
 
     /** The same, but it stays until somebody does not want it here any more. */
@@ -69,14 +85,17 @@ class Copies(
         kept.have(item) ?: kept.bring(item, tell)
     }
 
-    /** Nothing else has to stay. */
+    /** Nothing else has to stay. An older version only goes when the new one is here. */
     suspend fun keepOnly(items: Collection<Entry>) = withContext(Dispatchers.IO) {
         val wanted = items.flatMapTo(HashSet()) { listOf(kept.placeOf(it).name, kept.partOf(it).name) }
-        for (it in kept.listFiles().orEmpty()) if (it.name !in wanted) it.deleteRecursively()
+        val coming = items.filterNot(::isKept).mapTo(HashSet()) { it.id }
+        for (it in kept.listFiles().orEmpty()) {
+            if (it.name !in wanted && it.name.substringBefore(' ') !in coming) it.deleteRecursively()
+        }
     }
 
     private suspend fun turn(item: Entry, get: suspend () -> File) = withContext(Dispatchers.IO) {
-        turns.getOrPut(item.version ?: item.id) { Mutex() }.withLock { get() }
+        turns.getOrPut("${item.id} ${item.version}") { Mutex() }.withLock { get() }
     }
 
     private fun File.partOf(item: Entry) = resolve("${placeOf(item).name}.part")
@@ -101,6 +120,8 @@ class Copies(
             }
         }
         val file = placeOf(item).apply { mkdirs() }.resolve(item.name)
+        // Only what is really on the disk may count as here.
+        FileOutputStream(part, true).use { it.fd.sync() }
         if (part.length() != item.bytes || !part.renameTo(file)) {
             part.delete()
             throw IOException("not the file that it should be")

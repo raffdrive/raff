@@ -196,7 +196,7 @@ class DownloadsTest {
         raff.remove("b")
         files.askNow()
         stays { it.bytes == 4500L && it.missing == 0 }
-        assertEquals(setOf("a2", "c1"), here.resolve("kept").list()!!.toSet())
+        assertEquals(setOf("a a2", "c c1"), here.resolve("kept").list()!!.toSet())
         assertFalse(downloads.now.value.isShown)
 
         // Without a network, and after the app was closed.
@@ -221,6 +221,6 @@ class DownloadsTest {
         until { it.arrived > 100_000 }
         kept.stop()
         assertEquals(listOf("a"), kept.now.value.chosen)
-        assertEquals(setOf("a1"), here.resolve("kept").list()!!.toSet())
+        assertEquals(setOf("a a1"), here.resolve("kept").list()!!.toSet())
     }
 }

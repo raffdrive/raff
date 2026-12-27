@@ -44,7 +44,7 @@ class FakeUploads : Dispatcher() {
             request.method == "PATCH" -> piece(path.substringAfter('/'), request)
 
             else -> begun[path.substringAfter('/')]?.let { say(Progress(it.here, it.all, null)) }
-                ?: MockResponse(code = 404)
+                ?: MockResponse(code = 404, body = """{"message":"Not there."}""")
         }
     }
 

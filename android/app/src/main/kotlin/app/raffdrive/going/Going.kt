@@ -29,7 +29,9 @@ data class Going(
     val reading: Int? = null,
     val isPaused: Boolean = false,
     /** The server does not answer. It goes on by itself. */
-    val isWaiting: Boolean = false
+    val isWaiting: Boolean = false,
+    /** There is no room left on this phone, not even to write down how far it is. */
+    val isFull: Boolean = false
 ) {
     val isShown get() = all + folders > 0 || reading != null
     val finished get() = done + same + skipped + failed
@@ -60,6 +62,8 @@ fun Resources.more(now: Going, words: Words): String {
         ).joinToString(", ")
 
         now.reading != null -> ""
+
+        now.isFull -> getString(R.string.phone_full)
 
         now.isPaused -> "${getString(R.string.upload_paused)}, $size"
 

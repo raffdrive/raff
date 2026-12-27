@@ -15,8 +15,10 @@ import androidx.compose.ui.platform.LocalContext
 import app.raffdrive.files.pictureHere
 import app.raffdrive.files.pictureOf
 import app.raffdrive.files.wholePictureOf
+import app.raffdrive.net.Refused
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
+import coil3.network.HttpException
 import coil3.request.ImageRequest
 import java.io.IOException
 import kotlinx.coroutines.delay
@@ -56,7 +58,8 @@ fun PhotoPage(item: Entry, frame: Frame, isHere: Boolean) {
     val error = trouble
     if (error != null) {
         // A picture that came and cannot be drawn is broken. Everything else may work the next time.
-        Failed(item, frame, error as? IOException ?: Broken()) {
+        val why = if (error is HttpException) Refused(error.response.code, null) else error as? IOException
+        Failed(item, frame, why ?: Broken()) {
             trouble = null
             tries += 1
         }
