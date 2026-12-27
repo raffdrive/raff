@@ -5,6 +5,7 @@ use std::io::{self, BufReader, Read, Write};
 use std::sync::Arc;
 
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
+use office_oxide::cfb::CfbReader;
 use office_oxide::{Document, DocumentFormat};
 use pdf_oxide::PdfDocument;
 use zip::ZipArchive;
@@ -25,7 +26,7 @@ pub struct Found(Vec<u8>);
 
 impl Write for Found {
     fn write(&mut self, more: &[u8]) -> io::Result<usize> {
-        if self.0.len() >= MOST_READ {
+        if self.is_full() {
             return Err(io::Error::other("enough words"));
         }
         self.0.extend_from_slice(more);
@@ -38,6 +39,10 @@ impl Write for Found {
 }
 
 impl Found {
+    pub const fn is_full(&self) -> bool {
+        self.0.len() >= MOST_READ
+    }
+
     /// All words with one space between them.
     pub fn text(self) -> String {
         let mut text = String::new();
@@ -52,14 +57,19 @@ impl Found {
     }
 }
 
-pub fn pdf(file: &File, found: &mut Found) -> Result<()> {
+/// Two libraries read the same PDF, so it is in the memory once and not twice.
+pub fn whole(file: &File) -> Result<Arc<Vec<u8>>> {
     let bytes = file.metadata()?.len();
     if bytes > BIGGEST {
         return Err("too big".into());
     }
     let mut all = Vec::with_capacity(usize::try_from(bytes)?);
     BufReader::new(file).read_to_end(&mut all)?;
-    let pdf = PdfDocument::from_bytes(Arc::new(all))?;
+    Ok(Arc::new(all))
+}
+
+pub fn pdf(pdf: &Arc<Vec<u8>>, found: &mut Found) -> Result<()> {
+    let pdf = PdfDocument::from_bytes(Arc::clone(pdf))?;
     for page in 0..pdf.page_count()? {
         // One page that cannot be read says nothing about the others.
         if let Ok(text) = pdf.extract_text(page) {
@@ -70,8 +80,16 @@ pub fn pdf(file: &File, found: &mut Found) -> Result<()> {
 }
 
 pub fn old_office(file: &File, found: &mut Found) -> Result<()> {
-    // Which of the three it is, the library finds out by itself.
-    office(file, DocumentFormat::Doc, found)
+    let parts = CfbReader::new(file.try_clone()?)?;
+    let has = |name: &&str| parts.has_root_entry(name);
+    if has(&"EncryptedPackage") {
+        Err("locked with a password".into()) // also the new ones look like this then
+    } else if ["WordDocument", "Workbook", "Book", "PowerPoint Document"].iter().any(has) {
+        // Which of the three it is, the library finds out by itself.
+        office(file, DocumentFormat::Doc, found)
+    } else {
+        Ok(()) // Outlook and Windows itself also use this for many things
+    }
 }
 
 fn office(file: &File, format: DocumentFormat, found: &mut Found) -> Result<()> {

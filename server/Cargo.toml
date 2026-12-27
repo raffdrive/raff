@@ -30,7 +30,15 @@ allow_attributes_without_reason = "deny"
 strip = "symbols"
 lto = "thin"
 
-# Checking a password is slow on purpose, and without this a hundred times slower in tests.
+# Checking a password is slow on purpose, and without this a hundred times slower in tests. So are
+# photos.
 [profile.dev.package]
 argon2.opt-level = 3
 blake2.opt-level = 3
+fast_image_resize.opt-level = 3
+image.opt-level = 3
+image-webp.opt-level = 3
+jpeg-decoder.opt-level = 3
+libwebp-sys.opt-level = 3
+moxcms.opt-level = 3
+zune-jpeg.opt-level = 3

@@ -20,6 +20,12 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `sha2` | Fingerprints of keys | Never write this yourself |
 | `pdf_oxide` | The words in a PDF | Thousands of ways to write a PDF. In our test of 1,134 files it found the most words, and it is small |
 | `office_oxide` | The words in Word, Excel and PowerPoint, also from before 2007 | The same people; the old formats have no other good reader |
+| `image` | Reads and turns photos | Every kind of photo is a book of its own |
+| `jpeg-decoder` | Reads a very big photo at a quarter of its size | Five times less memory; made by the people of `image` |
+| `fast_image_resize` | Makes them small | Uses what the processor has for it |
+| `moxcms` | The colours of phones on every screen | Already inside `image` |
+| `webp` | Writes them small | Google's own code; the ones written in Rust only write big files |
+| `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
 | `quick-xml` | Reads the XML of LibreOffice and books | Already inside |
 | `chardetng` | In which alphabet an old text file is written | Firefox asks it too |
 | `encoding_rs` | Reads that alphabet | Part of Firefox, already inside |
@@ -48,6 +54,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `tower` | Only in tests: sends requests without a network | axum is built on it |
 | `tracing` | Logs | axkit is built on it |
 | `rust-embed` | The website inside the program | 50 fiddly lines of build script |
+
+One more program is in the image, built by us with only what we need (14 MB): `ffmpeg`, for photos of iPhones and a moment of a film. Every one of these formats took its makers years.
 
 ## Web
 

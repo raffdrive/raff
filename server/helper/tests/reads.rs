@@ -6,6 +6,7 @@ use std::io::{Cursor, Seek, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::process::Command;
 
+use image::{ImageFormat, Rgb, RgbImage};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
@@ -21,7 +22,8 @@ fn read(bytes: &[u8]) -> Vec<(char, Vec<u8>)> {
 
 fn read_file(file: File, megabytes: u32) -> (Vec<(char, Vec<u8>)>, std::process::ExitStatus) {
     let mut helper = Command::new(env!("CARGO_BIN_EXE_raff-helper"));
-    helper.args(["read", &megabytes.to_string()]).env_clear().stdin(file);
+    let path = std::env::var("PATH").unwrap(); // where ffmpeg is
+    helper.args(["read", &megabytes.to_string()]).env_clear().env("PATH", path).stdin(file);
     let answer = helper.output().unwrap();
     let mut rest = &answer.stdout[..];
     let mut parts = Vec::new();
@@ -33,12 +35,24 @@ fn read_file(file: File, megabytes: u32) -> (Vec<(char, Vec<u8>)>, std::process:
     (parts, answer.status)
 }
 
-/// The words in it. The answer has to be a complete one.
-fn words(bytes: &[u8]) -> String {
+/// One part of a complete answer.
+fn part(bytes: &[u8], wanted: char) -> Option<Vec<u8>> {
     let mut parts = read(bytes);
     assert_eq!(parts.pop(), Some(('.', vec![])));
-    let text = parts.into_iter().find(|(part, _)| *part == 't');
-    text.map(|(_, text)| String::from_utf8(text).unwrap()).unwrap_or_default()
+    parts.into_iter().find(|(part, _)| *part == wanted).map(|(_, bytes)| bytes)
+}
+
+fn words(bytes: &[u8]) -> String {
+    part(bytes, 't').map(|text| String::from_utf8(text).unwrap()).unwrap_or_default()
+}
+
+/// The small and the large picture.
+fn pictures(bytes: &[u8]) -> (Option<RgbImage>, Option<RgbImage>) {
+    let picture = |wanted| {
+        let webp = part(bytes, wanted)?;
+        Some(image::load_from_memory_with_format(&webp, ImageFormat::WebP).unwrap().into_rgb8())
+    };
+    (picture('s'), picture('l'))
 }
 
 fn zip(files: &[(&str, &str)]) -> Vec<u8> {
@@ -137,15 +151,44 @@ fn an_old_document() {
     assert_eq!(text, "Munka1 date 2018-09-20 1996-08-10");
 }
 
-/// The answer is always complete, only without words.
+/// The old Excel file, but with another name on the part where the table is.
+fn old_file_with(name: &str) -> Vec<u8> {
+    let utf16 = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect::<Vec<_>>();
+    let mut file = include_bytes!("files/old.xls").to_vec();
+    let at = file.windows(16).position(|bytes| bytes == utf16("Workbook")).unwrap();
+    file[at..at + 2 * name.len()].copy_from_slice(&utf16(name));
+    file[at + 64] = u8::try_from(2 * name.len() + 2).unwrap(); // its length
+    file
+}
+
+/// What is wrong with it, and nothing else.
+fn trouble(bytes: &[u8]) -> String {
+    let mut parts = read(bytes);
+    assert_eq!(parts.len(), 1, "{parts:?}");
+    let (part, why) = parts.remove(0);
+    assert!(matches!(part, '!' | '?'), "{part}");
+    String::from_utf8(why).unwrap()
+}
+
 #[test]
-fn broken_files_have_no_words() {
+fn broken_files_say_so() {
     let mut half = pdf("Half of it");
     half.truncate(120);
     let mut old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1".to_vec();
     old.resize(3000, 7);
-    for bytes in [&b""[..], &half, &old, b"PK\x03\x04 is no zip", b"\x7fELF\x02\x01\x01\x00"] {
-        assert_eq!(words(bytes), "");
+    let film = b"\0\0\0\x18ftypisom, but nothing more";
+    for bytes in [&half[..], &old, b"PK\x03\x04 is no zip", &photo(600, 400)[..300], film] {
+        let trouble = trouble(bytes);
+        assert!(
+            trouble.starts_with("It is damaged, or of a kind that we do not know ("),
+            "{trouble}"
+        );
+    }
+    assert_eq!(trouble(&old_file_with("EncryptedPackage")), "It is locked with a password.");
+    let mail = old_file_with("__properties");
+    let no_icon = b"\0\0\x01\0\x38\x02, so 568 pictures?";
+    for bytes in [&b""[..], b"\x7fELF\x02\x01\x01\x00 a program", no_icon, &mail] {
+        assert_eq!(words(bytes), ""); // nothing wrong with these
     }
 }
 
@@ -158,4 +201,111 @@ fn a_file_that_needs_too_much_kills_only_the_helper() {
     let (parts, status) = read_file(file, 50);
     assert!(parts.is_empty());
     assert!(status.signal().is_some(), "{status}");
+}
+
+/// A plan of a house has a hundred thousand lines on its first page.
+#[test]
+fn the_words_of_a_pdf_come_before_its_picture() {
+    let lines = "10 20 30 40 50 60 c ".repeat(100_000);
+    let plan = pdf(&format!("Floor plan) Tj ET 0 0 m {lines} S BT ("));
+    let mut file = tempfile::tempfile().unwrap();
+    file.write_all(&plan).unwrap();
+    file.rewind().unwrap();
+    let (parts, status) = read_file(file, 130);
+    assert_eq!(parts[0], ('t', b"Floor plan".to_vec()));
+    assert!(status.success() || status.signal().is_some(), "{status}");
+}
+
+/// Red on the left, blue on the right, and noise, so that it is as big as a photo.
+fn photo(width: u32, height: u32) -> Vec<u8> {
+    let half = format!("size={}x{height}", width / 2);
+    let halves = format!("color=red:{half}[red];color=blue:{half}[blue]");
+    let picture = format!("{halves};[red][blue]hstack,noise=alls=30,format=yuvj420p");
+    ffmpeg(&picture, &["-frames:v", "1", "-q:v", "2"], ".jpg")
+}
+
+fn ffmpeg(picture: &str, how: &[&str], ending: &str) -> Vec<u8> {
+    let file = tempfile::Builder::new().suffix(ending).tempfile().unwrap();
+    let mut ffmpeg = Command::new("ffmpeg");
+    ffmpeg.args(["-v", "error", "-y", "-f", "lavfi", "-i", picture]).args(how).arg(file.path());
+    assert!(ffmpeg.status().unwrap().success());
+    std::fs::read(file.path()).unwrap()
+}
+
+#[track_caller]
+fn assert_like(picture: &RgbImage, (x, y): (u32, u32), wanted: [u8; 3]) {
+    let Rgb(is) = picture.get_pixel(x, y);
+    assert!(is.iter().zip(wanted).all(|(is, wanted)| is.abs_diff(wanted) < 40), "{is:?}");
+}
+
+const RED: [u8; 3] = [254, 10, 10];
+const BLUE: [u8; 3] = [10, 10, 254];
+
+#[test]
+fn a_photo_gets_two_pictures() {
+    // Very big ones go another way.
+    for (width, height) in [(2400, 1600), (4200, 2800)] {
+        let (small, large) = pictures(&photo(width, height));
+        let (small, large) = (small.unwrap(), large.unwrap());
+        assert_eq!((small.dimensions(), large.dimensions()), ((512, 341), (2048, 1365)));
+        assert_like(&small, (50, 100), RED);
+        assert_like(&small, (450, 100), BLUE);
+    }
+}
+
+#[test]
+fn a_photo_stands_as_the_phone_was_held() {
+    let mut photo = photo(600, 400);
+    // "Turn it a quarter to the right", in the words of cameras.
+    let turn =
+        b"\xff\xe1\0\x22Exif\0\0II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
+    photo.splice(2..2, *turn);
+    let (small, large) = pictures(&photo);
+    let small = small.unwrap();
+    assert_eq!(small.dimensions(), (341, 512));
+    assert_like(&small, (100, 50), RED);
+    assert_like(&small, (100, 450), BLUE);
+    assert_eq!(large, None); // the photo itself is quickly there
+}
+
+/// Its red is a stronger one than a usual screen has.
+#[test]
+fn a_photo_of_an_iphone() {
+    let (small, large) = pictures(include_bytes!("files/phone.heic"));
+    let small = small.unwrap();
+    assert_eq!(small.dimensions(), (64, 96));
+    assert_eq!(large.unwrap().dimensions(), (64, 96)); // browsers cannot show the photo itself
+    assert!(small.get_pixel(20, 20)[0] > 250 && small.get_pixel(20, 80)[2] > 250);
+}
+
+#[test]
+fn a_film() {
+    // It has no tenth second, and the short one not even a first.
+    for (seconds, codec) in [("0.2", "mpeg4"), ("2", "libx264")] {
+        let film =
+            ffmpeg("color=red:size=640x360:rate=10", &["-t", seconds, "-c:v", codec], ".mkv");
+        let (small, large) = pictures(&film);
+        assert_like(&small.unwrap(), (100, 100), RED);
+        assert_eq!(large.unwrap().dimensions(), (640, 360));
+    }
+}
+
+#[test]
+fn the_cover_of_a_song() {
+    let sound = ["-f", "lavfi", "-i", "sine=duration=0.3", "-map", "0", "-map", "1"];
+    let cover = ["-frames:v", "1", "-c:v", "mjpeg", "-disposition:v", "attached_pic"];
+    let song = ffmpeg("color=red:size=300x300", &[&sound[..], &cover].concat(), ".mp3");
+    let (small, _) = pictures(&song);
+    assert_like(&small.unwrap(), (100, 100), RED);
+    let silent = ffmpeg("sine=duration=0.3", &[], ".mp3");
+    assert_eq!(pictures(&silent), (None, None)); // and nothing is wrong with it
+}
+
+#[test]
+fn the_first_page_of_a_pdf() {
+    let (small, _) = pictures(&pdf("Lease"));
+    let small = small.unwrap();
+    assert_eq!(small.dimensions(), (512, 341));
+    assert_eq!(small.get_pixel(5, 5).0, [255, 255, 255]);
+    assert!(small.pixels().any(|pixel| pixel[0] < 50), "no letters");
 }

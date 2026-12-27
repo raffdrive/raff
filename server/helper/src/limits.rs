@@ -31,9 +31,10 @@ pub fn only_what_is_open(megabytes: u64) -> Result<()> {
         setrlimit(resource, Rlimit { current: Some(most), maximum: Some(most) })?;
     }
     // No files, no network, no signals to others, as far as this Linux knows how to forbid it.
-    // Programs in /usr may run: ffmpeg is one.
+    // Programs that came with the system may run, with their libraries: ffmpeg is one.
     let abi = ABI::V6;
-    let programs = path_beneath_rules(["/usr", "/lib", "/lib64"], AccessFs::from_read(abi));
+    let programs = ["/usr", "/lib", "/lib64", "/etc/ld.so.cache"];
+    let programs = path_beneath_rules(programs, AccessFs::from_read(abi));
     Ruleset::default()
         .handle_access(AccessFs::from_all(abi))?
         .handle_access(AccessNet::from_all(abi))?

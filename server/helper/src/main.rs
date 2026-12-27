@@ -11,6 +11,7 @@ use std::os::fd::AsFd;
 
 mod documents;
 mod limits;
+mod pictures;
 mod read;
 mod xml;
 
@@ -22,7 +23,7 @@ fn main() -> Result<()> {
         ["read", megabytes] => {
             limits::only_what_is_open(megabytes.parse()?)?;
             let file = File::from(io::stdin().as_fd().try_clone_to_owned()?);
-            read::read(&file, &mut io::stdout().lock())
+            read::read(&file, io::stdout().lock())
         }
         _ => Err("use: raff-helper read <megabytes> < file".into()),
     }
