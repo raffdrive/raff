@@ -131,6 +131,23 @@
         ],
         "type": "object"
       },
+      "Broken": {
+        "properties": {
+          "page": {
+            "description": "Its address, without what comes after a `?` or `#`.",
+            "type": "string"
+          },
+          "why": {
+            "description": "What the browser says.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "page",
+          "why"
+        ],
+        "type": "object"
+      },
       "Bundle": {
         "description": "Only for the description of the API.",
         "properties": {
@@ -3564,6 +3581,50 @@
         "summary": "Reads all of these again. A newer Raff may understand them.",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/api/broken": {
+      "post": {
+        "operationId": "page_broke",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Broken"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "Writes into the log of the server that a page of the website broke. Without a login too: a page\nfor logging in can break like all others.",
+        "tags": [
+          "broken"
         ]
       }
     },

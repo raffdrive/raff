@@ -4,7 +4,7 @@ use serde_json::json;
 use crate::browser::{Browser, raff, person};
 
 /// These work without a login. A new line here needs a very good reason.
-const OPEN: [&str; 16] = [
+const OPEN: [&str; 17] = [
     "GET /api/start",
     "POST /api/setup",
     "POST /api/invited",
@@ -16,6 +16,8 @@ const OPEN: [&str; 16] = [
     "POST /api/logout",
     "POST /api/sso/{id}/start",
     "GET /api/sso/callback",
+    // Every page can break. Only a few of these are written down.
+    "POST /api/broken",
     // For a public link. All but the first want the cookie that the first one gives.
     "POST /api/links/open",
     "GET /api/links/{link}/folders/{id}",
@@ -59,4 +61,17 @@ async fn every_address_is_closed_without_a_login() {
             }
         }
     }
+}
+
+#[tokio::test]
+async fn a_few_broken_pages_are_written_down() {
+    let mut stranger = Browser::new(&raff().await.0);
+    let mut tell = async |why: &str| {
+        stranger.send("POST", "/api/broken", json!({ "page": "/", "why": why })).await.0
+    };
+    assert_eq!(tell(&"x".repeat(5000)).await, StatusCode::PAYLOAD_TOO_LARGE);
+    for _ in 0..20 {
+        assert_eq!(tell("it is broken\nERROR not a line of its own").await, StatusCode::NO_CONTENT);
+    }
+    assert_eq!(tell("again").await, StatusCode::TOO_MANY_REQUESTS);
 }

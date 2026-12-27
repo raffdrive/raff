@@ -34,6 +34,24 @@ test("with a slow server, screens open at once and show the shape of what comes"
   await expect(skeleton).toHaveCount(0);
 });
 
+test("a page that breaks says so, and why in the log of the server", async ({ page }) => {
+  await page.route(/\/api\/folders\//, async (route) => {
+    const answer = await route.fetch();
+    const { items: _, ...folder } = await answer.json();
+    const twice = { id: "same", name: "Twice", changedAt: "2026-05-01T10:00:00Z", bytes: 1 };
+    await route.fulfill({ json: { ...folder, items: [twice, twice] } });
+  });
+  const told = page.waitForRequest("/api/broken");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Something went wrong" })).toBeVisible();
+  const { page: where, why } = (await told).postDataJSON();
+  expect([where, why]).toEqual(["/", expect.stringContaining("each_key_duplicate")]);
+  await checkScreen(page);
+  await page.unroute(/\/api\/folders\//);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
+});
+
 test("all places are loaded before somebody goes there", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.route("/api/**", (route) => route.abort());

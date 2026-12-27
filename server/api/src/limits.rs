@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axkit::prelude::*;
-use governor::{DefaultKeyedRateLimiter, Quota, RateLimiter};
+use governor::{DefaultDirectRateLimiter, DefaultKeyedRateLimiter, Quota, RateLimiter};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -28,6 +28,8 @@ struct Inner {
     /// The authenticator code of one person: 10 tries, then one every 5 minutes. Only whoever knows the
     /// password gets here, so this can be strict.
     codes: DefaultKeyedRateLimiter<u64>,
+    /// Broken pages of everybody together: 20, then one every minute. More say nothing new.
+    reports: DefaultDirectRateLimiter,
 }
 
 impl Default for Limits {
@@ -39,14 +41,18 @@ impl Default for Limits {
             visits: limiter(1000, Duration::from_millis(100)),
             anywhere: limiter(100, Duration::from_secs(10)),
             codes: limiter(10, Duration::from_mins(5)),
+            reports: RateLimiter::direct(quota(20, Duration::from_mins(1))),
         }))
     }
 }
 
 fn limiter(tries: u32, then_every: Duration) -> DefaultKeyedRateLimiter<u64> {
+    RateLimiter::keyed(quota(tries, then_every))
+}
+
+fn quota(tries: u32, then_every: Duration) -> Quota {
     let tries = NonZeroU32::new(tries).unwrap_or(NonZeroU32::MIN);
-    let quota = Quota::with_period(then_every);
-    RateLimiter::keyed(quota.unwrap_or(Quota::per_second(tries)).allow_burst(tries))
+    Quota::with_period(then_every).unwrap_or(Quota::per_second(tries)).allow_burst(tries)
 }
 
 impl Limits {
@@ -74,9 +80,14 @@ impl Limits {
         self.0.codes.check_key(&person).map_err(|_| too_many())
     }
 
+    /// Ask before a stranger can write into the log.
+    pub fn one_more_report(&self) -> ApiResult<()> {
+        self.0.reports.check().map_err(|_| too_many())
+    }
+
     /// Forgets everybody who has all tries back.
     pub fn tidy(&self) {
-        let Inner { hasher: _, together, address, visits, anywhere, codes } = &*self.0;
+        let Inner { together, address, visits, anywhere, codes, .. } = &*self.0;
         for limiter in [together, address, visits, anywhere, codes] {
             limiter.retain_recent();
             limiter.shrink_to_fit();
