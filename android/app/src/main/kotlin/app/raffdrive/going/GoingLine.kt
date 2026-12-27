@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -31,7 +30,6 @@ fun GoingLine(
     more: String,
     part: Float,
     isOver: Boolean,
-    isLast: Boolean,
     /** What did not work, and what a press on it does. */
     trouble: Pair<String, () -> Unit>?,
     buttons: @Composable RowScope.() -> Unit
@@ -39,7 +37,7 @@ fun GoingLine(
     HorizontalDivider(color = Look.colours.line)
     Column(
         Modifier.fillMaxWidth().background(Look.colours.paper)
-            .then(if (isLast) Modifier.navigationBarsPadding() else Modifier).padding(bottom = 12.dp)
+            .padding(bottom = 12.dp)
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(

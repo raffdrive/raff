@@ -2,6 +2,8 @@
 <!-- The same words as on the website: web/messages/en.json. -->
 <resources>
     <string name="app" translatable="false">Raff</string>
+    <!-- The code of the language of this file. -->
+    <string name="language">en</string>
     <string name="go_on">Continue</string>
 
     <string name="server_title">Your Raff server</string>

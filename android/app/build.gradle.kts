@@ -44,6 +44,8 @@ android {
             }
         }
     }
+    // Dates follow the language of our words, so every language has to be there.
+    bundle { language { enableSplit = false } }
     buildFeatures {
         aidl = true
         compose = true

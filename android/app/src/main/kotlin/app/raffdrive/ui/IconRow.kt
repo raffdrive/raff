@@ -21,7 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -52,7 +51,7 @@ fun IconRow(
     ) {
         icon()
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
-            Text(name, color = Look.colours.ink, style = Look.name.copy(textDirection = TextDirection.Content))
+            Text(name, color = Look.colours.ink, style = Look.name.asWritten())
             val ink = if (isTrouble) Look.colours.danger else Look.colours.mute
             if (!hint.isNullOrEmpty()) Text(hint, color = ink, style = Look.small)
         }

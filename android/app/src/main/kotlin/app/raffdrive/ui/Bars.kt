@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.raffdrive.R
 
 /** The blue bar above every screen, with its title. It reaches behind the clock of the phone. */
@@ -208,16 +210,18 @@ private fun TabName(tab: Tab, ink: Color) = Text(
     style = Look.small,
     fontWeight = if (tab.isHere) FontWeight.SemiBold else FontWeight.Normal,
     maxLines = 1,
-    overflow = TextOverflow.Ellipsis
+    overflow = TextOverflow.Ellipsis,
+    // Very large letters get as small as they have to, and the name stays whole.
+    autoSize = TextAutoSize.StepBased(9.sp, Look.small.fontSize)
 )
 
 /** What this phone knows stays usable. One line says that there is nothing new right now. */
 @Composable
-fun OfflineLine(isLast: Boolean) {
+fun OfflineLine() {
     Row(
         Modifier.fillMaxWidth().background(
             Look.colours.panel
-        ).then(if (isLast) Modifier.navigationBarsPadding() else Modifier)
+        )
             .padding(16.dp, 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically

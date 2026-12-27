@@ -97,7 +97,7 @@ class Handing(
 
 /** A copy for another app that is still on its way. */
 @Composable
-fun HandLine(isLast: Boolean) {
+fun HandLine() {
     val handing = LocalContext.current.raff.handing
     val now by handing.now.collectAsStateWithLifecycle()
     val hand = now ?: return
@@ -107,7 +107,6 @@ fun HandLine(isLast: Boolean) {
         stringResource(R.string.upload_size, words.size(hand.here), words.size(hand.bytes)),
         hand.part,
         isOver = false,
-        isLast,
         trouble = null
     ) { IconButton(Icons.close, stringResource(R.string.cancel), onClick = handing::stop) }
 }

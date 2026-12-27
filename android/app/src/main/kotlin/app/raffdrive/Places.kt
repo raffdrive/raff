@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -164,7 +165,8 @@ fun Places(who: Who.Somebody) {
     val viewing by raff.viewing.collectAsStateWithLifecycle()
     Row(Modifier.fillMaxSize().background(Look.colours.paper).under(viewing != null)) {
         if (isWide) SideBar(tabs)
-        Column(Modifier.weight(1f)) {
+        // With the bar at the side, nothing else keeps away from the buttons of the phone.
+        Column(Modifier.weight(1f).then(if (isWide) Modifier.navigationBarsPadding() else Modifier)) {
             Box(Modifier.weight(1f)) {
                 NavDisplay(
                     // Back from any other main place leads to the files first, and then out.
@@ -194,10 +196,10 @@ fun Places(who: Who.Somebody) {
                 )
                 NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
             }
-            if (isOffline) OfflineLine(isLast = isWide)
-            HandLine(isLast = isWide)
-            DownloadLine(isLast = isWide)
-            UploadLine(isLast = isWide)
+            if (isOffline) OfflineLine()
+            HandLine()
+            DownloadLine()
+            UploadLine()
             // Whoever types needs the room.
             if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
         }

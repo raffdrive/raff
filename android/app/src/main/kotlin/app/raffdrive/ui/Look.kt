@@ -17,12 +17,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -124,6 +128,13 @@ object Look {
     val add = RoundedCornerShape(18.dp)
 }
 
+/** What a person wrote runs the way its letters do. It still begins where everything on the screen begins. */
+@Composable
+fun TextStyle.asWritten(): TextStyle {
+    val isRight = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return copy(textDirection = TextDirection.Content, textAlign = if (isRight) TextAlign.Right else TextAlign.Left)
+}
+
 /** Google's own parts take our colours too, and never those of the wallpaper. */
 @Composable
 fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {
@@ -150,7 +161,11 @@ fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {
         bodyLarge = Look.name, bodyMedium = Look.body, bodySmall = Look.small,
         labelLarge = Look.strong, labelMedium = Look.small, labelSmall = Look.small
     )
-    CompositionLocalProvider(LocalColours provides colours, LocalWords provides words) {
+    CompositionLocalProvider(
+        LocalColours provides colours,
+        LocalWords provides words,
+        LocalLayoutDirection provides words.direction
+    ) {
         MaterialTheme(
             colorScheme = scheme,
             typography = type,

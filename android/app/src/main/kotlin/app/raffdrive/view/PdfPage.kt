@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
@@ -108,6 +109,9 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
 
 private const val MOST_ZOOM = 5f
 
+/** Wider than this, one line of text is too long to read, and too little of a page is there at once. */
+private val PAGE_WIDTH = 840.dp
+
 /** How big the pages are, and which part of them somebody sees. */
 @Stable
 private class Zoom(val list: LazyListState, private val scope: CoroutineScope, private val density: Density) {
@@ -171,7 +175,8 @@ private fun Pages(pdf: Pdf, first: Float, frame: Frame, isHere: Boolean, room: P
         val isBig by remember { derivedStateOf { zoom.scale > 1.01f } }
         // Sharp enough for reading, and still small enough for an old phone.
         val step by remember { derivedStateOf { if (zoom.scale > 1.15f) 2 else 1 } }
-        val pixels = (constraints.maxWidth * step).coerceAtMost(2400)
+        val part = (PAGE_WIDTH / maxWidth).coerceAtMost(1f)
+        val pixels = (constraints.maxWidth * part * step).roundToInt().coerceAtMost(2400)
         val top = with(density) { room.calculateTopPadding().toPx() }
 
         LaunchedEffect(isBig, isHere) { if (isHere) frame.canSwipe = !isBig }
@@ -196,10 +201,13 @@ private fun Pages(pdf: Pdf, first: Float, frame: Frame, isHere: Boolean, room: P
             list,
             room,
             verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
             userScrollEnabled = !isBig
         ) {
             items(pdf.count, { it }) { index ->
-                PdfSheet(pdf, index, pixels, heights[index] ?: first) { heights[index] = it }
+                PdfSheet(pdf, index, pixels, heights[index] ?: first, Modifier.fillMaxWidth(part)) {
+                    heights[index] = it
+                }
             }
         }
     }
@@ -211,7 +219,7 @@ private fun middleOf(list: LazyListState): Int = list.layoutInfo.run {
 }
 
 @Composable
-private fun PdfSheet(pdf: Pdf, index: Int, pixels: Int, height: Float, tell: (Float) -> Unit) {
+private fun PdfSheet(pdf: Pdf, index: Int, pixels: Int, height: Float, modifier: Modifier, tell: (Float) -> Unit) {
     var drawn by remember(pdf) { mutableStateOf<Bitmap?>(pdf.drawn(index, pixels)) }
     LaunchedEffect(pdf, index, pixels) {
         if (drawn?.width == pixels) return@LaunchedEffect
@@ -221,7 +229,7 @@ private fun PdfSheet(pdf: Pdf, index: Int, pixels: Int, height: Float, tell: (Fl
         val real = new.height.toFloat() / new.width
         if (abs(real - height) > 0.01f) tell(real)
     }
-    Box(Modifier.fillMaxWidth().aspectRatio(1 / height).background(Color.White)) {
+    Box(modifier.aspectRatio(1 / height).background(Color.White)) {
         val text = stringResource(R.string.pdf_page, index + 1, pdf.count)
         drawn?.let { Image(it.asImageBitmap(), text, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
     }

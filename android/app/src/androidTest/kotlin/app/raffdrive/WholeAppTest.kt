@@ -28,6 +28,8 @@ class WholeAppTest {
     @Before fun start() {
         server.logIn()
         phone.executeShellCommand("cmd statusbar collapse")
+        // The phone explains once how to leave the whole screen, and that is in the way.
+        phone.executeShellCommand("settings put secure immersive_mode_confirmations confirmed")
         context.startActivity(
             Intent(context, MainActivity::class.java).addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -72,20 +74,22 @@ class WholeAppTest {
         // It is bigger now, so the finger moves the picture and not to the next file.
         phone.swipe(middle.first + 200, middle.second, middle.first - 100, middle.second, 20)
         see(By.text("1 red.jpg"))
-        photo().pinchClose(0.9f)
-        phone.waitForIdle()
+        // Fingers that start on the bars do not reach the picture. And once is not always enough.
+        repeat(2) {
+            photo().apply { setGestureMarginPercentage(0.25f) }.pinchClose(0.9f)
+            phone.waitForIdle()
+        }
         next("2 blue.jpg")
         next("3 paper.pdf")
         says("Page 1 of 7")
 
         val page = see(By.desc("Page 1 of 7"))
         val before = page.visibleBounds.width()
-        page.pinchOpen(0.6f)
+        page.pinchOpen(0.3f)
         phone.waitForIdle()
         assertTrue(see(By.desc("Page 1 of 7")).visibleBounds.width() >= before)
-        repeat(3) { phone.swipe(middle.first, middle.second + 500, middle.first + 60, middle.second - 500, 8) }
+        repeat(6) { phone.swipe(middle.first, middle.second + 500, middle.first + 60, middle.second - 500, 8) }
         says("Page [2-7] of 7")
-        // Once is not always enough to have all of it again.
         repeat(2) {
             press(By.desc(Pattern.compile("Page [2-7] of 7"))) { pinchClose(0.9f) }
             phone.waitForIdle()

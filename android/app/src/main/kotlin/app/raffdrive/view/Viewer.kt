@@ -62,7 +62,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -93,6 +92,7 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mosaic
 import app.raffdrive.ui.NoticeLine
+import app.raffdrive.ui.asWritten
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.under
 import java.io.File
@@ -245,7 +245,7 @@ private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
                     item.name,
                     Modifier.semantics { heading() },
                     Color.White,
-                    style = Look.name.copy(textDirection = TextDirection.Content),
+                    style = Look.name.asWritten(),
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis
                 )
@@ -316,7 +316,7 @@ private fun RowScope.Action(
     Alignment.CenterHorizontally
 ) {
     Icon(painterResource(icon), null, Modifier.size(22.dp), Color.White)
-    Text(name, color = Color.White, style = Look.small, textAlign = TextAlign.Center, maxLines = 2)
+    Text(name, color = Color.White, style = Look.small, textAlign = TextAlign.Center, maxLines = 3)
 }
 
 /** One file. The ones beside it are here already, but only the one that somebody sees does something. */

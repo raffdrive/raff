@@ -32,7 +32,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -49,6 +48,7 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mark
 import app.raffdrive.ui.ROW
+import app.raffdrive.ui.asWritten
 
 /** The heights that skeletons take too. */
 val FOLDER_TILE = 60.dp
@@ -68,7 +68,7 @@ private fun Name(item: Entry) = Text(
     // Of a long name the middle goes, not the ending: that says what it is.
     overflow = if (item.isFolder) TextOverflow.Ellipsis else TextOverflow.MiddleEllipsis,
     maxLines = 1,
-    style = Look.name.copy(textDirection = TextDirection.Content)
+    style = Look.name.asWritten()
 )
 
 /** What stands below a name. A list also says where a file is, or who it is from. */
@@ -211,7 +211,7 @@ private fun Around(pieces: List<String>) {
             }
         }
     }
-    val style = Look.small.copy(textDirection = TextDirection.Content)
+    val style = Look.small.asWritten()
     Text(
         text,
         Modifier.fillMaxWidth().padding(top = 2.dp),

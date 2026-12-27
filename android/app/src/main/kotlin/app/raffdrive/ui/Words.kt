@@ -1,22 +1,41 @@
 package app.raffdrive.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
+import android.text.TextUtils
 import android.text.format.DateFormat
 import android.text.format.Formatter
+import android.view.View
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.LayoutDirection
 import app.raffdrive.R
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.util.Locale
 
-/** Dates and sizes in the language of the phone. Made once, because making one takes longer than using it. */
-class Words(private val context: Context) {
-    private val locale = context.resources.configuration.locales[0]
+/**
+ * Dates and sizes in the language of the words around them, and the way they are written in the country
+ * of the phone. Made once, because making one takes longer than using it.
+ */
+class Words(phone: Context) {
+    private val locale = Locale.Builder().setLanguage(phone.getString(R.string.language))
+        .setRegion(phone.resources.configuration.locales[0].country.filter(Char::isLetter)).build()
+
+    /** The screen runs like the words do, whatever other apps do on this phone. */
+    val direction = if (TextUtils.getLayoutDirectionFromLocale(locale) == View.LAYOUT_DIRECTION_RTL) {
+        LayoutDirection.Rtl
+    } else {
+        LayoutDirection.Ltr
+    }
+    private val context = phone.createConfigurationContext(
+        Configuration(phone.resources.configuration).apply { setLocale(this@Words.locale) }
+    )
     private val zone = ZoneId.systemDefault()
     private val clock = pattern(if (DateFormat.is24HourFormat(context)) "Hm" else "hm")
     private val dayOfYear = pattern("dMMM")

@@ -68,7 +68,7 @@ fun Resources.title(now: Going): String {
 
 /** What is on its way stands together in one line at the bottom, wherever somebody is. */
 @Composable
-fun UploadLine(isLast: Boolean) {
+fun UploadLine() {
     val raff = LocalContext.current.raff
     val uploads = raff.uploads
     val now by uploads.now.collectAsStateWithLifecycle()
@@ -92,7 +92,7 @@ fun UploadLine(isLast: Boolean) {
     } else {
         now.part
     }
-    GoingLine(title, more, part, now.isOver, isLast, (failed to { showsFailed = true }).takeIf { now.failed > 0 }) {
+    GoingLine(title, more, part, now.isOver, (failed to { showsFailed = true }).takeIf { now.failed > 0 }) {
         if (!now.isOver && now.reading == null) {
             val name = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
             IconButton(if (now.isPaused) Icons.play else Icons.pause, name) {

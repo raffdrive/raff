@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 
 /** What is on its way to this phone stands together in one line, like the uploads. */
 @Composable
-fun DownloadLine(isLast: Boolean) {
+fun DownloadLine() {
     val context = LocalContext.current
     val raff = context.raff
     val downloads = raff.downloads
@@ -61,7 +61,6 @@ fun DownloadLine(isLast: Boolean) {
         resources.more(now, LocalWords.current),
         part,
         now.isOver,
-        isLast,
         (failed to { showsFailed = true }).takeIf { now.failed > 0 }
     ) {
         if (now.isOver && now.saved > 0) {
