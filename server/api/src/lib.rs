@@ -11,13 +11,14 @@ use tokio::time::sleep;
 use crate::cleaning::{Cleaner, Wake};
 use crate::device::Proxies;
 use crate::drives::FixedLimit;
-use crate::films::{Films, Player};
+use crate::films::Player;
 use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::looking::Looking;
 use crate::oidc::Oidc;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
+use crate::turns::Turns;
 
 mod access;
 mod admin;
@@ -55,6 +56,7 @@ mod step;
 pub mod tasks;
 pub mod trash;
 mod tree;
+mod turns;
 mod uploads;
 mod visitors;
 mod web;
@@ -79,7 +81,7 @@ pub fn server(
     sso: env::Sso,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
-    let wake = Wake::default();
+    let (wake, turns) = (Wake::default(), Turns::default());
     let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
     let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
@@ -144,7 +146,8 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
-        .state(Player { disk: disk.clone(), looking: looking.clone(), films: Films::default() })
+        .state(Player { disk: disk.clone(), looking: looking.clone(), turns: turns.clone() })
+        .state(turns)
         .state(db)
         .state(sso)
         .state(proxies)
@@ -159,7 +162,6 @@ pub fn server(
         .state(looking)
         .state(uploads::Running::default())
         .state(bundles::Places::default())
-        .state(edits::Turn::default())
         .state(oidc);
     Ok(server)
 }

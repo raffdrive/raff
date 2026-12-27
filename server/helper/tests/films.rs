@@ -114,7 +114,8 @@ fn films_that_browsers_do_not_know() {
 #[test]
 fn a_picture_that_is_only_passed_on() {
     let film = film("-c:v libx264 -pix_fmt yuv420p -c:a ac3 -ac 6", ".mkv");
-    assert_eq!(look(film.path()).unwrap()["isCopied"], true);
+    let about = look(film.path()).unwrap();
+    assert_eq!((&about["isCopied"], &about["megabytes"]), (&json!(true), &json!(177)), "if not");
     let played = play(film.path(), "2.5");
     assert_begins("picture", played.begins.0, 2.0); // where the picture can begin
     assert_begins("sound", played.begins.1, 2.5);

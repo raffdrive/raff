@@ -10,6 +10,8 @@ use exif::{Field, In, Reader, Tag, Value};
 use image::codecs::gif::GifEncoder;
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageEncoder, ImageFormat, Rgb, RgbImage, load_from_memory};
+use img_parts::ImageEXIF;
+use img_parts::webp::WebP;
 use serde_json::{Value as Json, json};
 
 const RED: Rgb<u8> = Rgb([200, 0, 0]);
@@ -136,6 +138,39 @@ fn a_photo_keeps_its_date_and_loses_its_hidden_picture() {
         let taken = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY).unwrap();
         assert_eq!(taken.display_value().to_string(), "2026-12-27 10:00:00");
         assert!(exif.get_field(Tag::Orientation, In::PRIMARY).is_none());
+    }
+}
+
+/// When it was taken, and nothing else.
+fn dated() -> Vec<u8> {
+    let mut exif = Writer::new();
+    let date = field(Tag::DateTimeOriginal, Value::Ascii(vec![b"2026:12:27 10:00:00".to_vec()]));
+    exif.push_field(&date);
+    let mut about = Cursor::new(Vec::new());
+    exif.write(&mut about, false).unwrap();
+    about.into_inner()
+}
+
+#[test]
+fn photos_of_every_phone_keep_their_date() {
+    // The date lies at the end of the photo of an iPhone, and its length before the list of names.
+    let mut phone = include_bytes!("files/phone.heic").to_vec();
+    let tiff = phone.windows(4).position(|it| it == b"MM\0*").unwrap();
+    phone.truncate(tiff);
+    phone.extend(dated());
+    let list = phone.windows(4).position(|it| it == b"iinf").unwrap();
+    let length = u32::try_from(10 + dated().len()).unwrap();
+    phone[list - 8..list - 4].copy_from_slice(&length.to_be_bytes());
+
+    let small = bytes_of(&picture(60, 40), ImageFormat::WebP);
+    let mut webp = WebP::from_bytes(small.into()).unwrap();
+    webp.set_exif(Some(dated().into()));
+    for photo in [phone, webp.encoder().bytes().to_vec()] {
+        let new = edit(&photo, &json!({ "turns": 1 })).unwrap();
+        load_from_memory(&new).unwrap();
+        let exif = Reader::new().read_from_container(&mut Cursor::new(new)).unwrap();
+        let taken = exif.get_field(Tag::DateTimeOriginal, In::PRIMARY).unwrap();
+        assert_eq!(taken.display_value().to_string(), "2026-12-27 10:00:00");
     }
 }
 

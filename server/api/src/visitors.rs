@@ -23,7 +23,7 @@ use crate::device::Client;
 use crate::downloads::send;
 use crate::files::{Listing, Part, listing};
 use crate::films::{Moment, Player};
-use crate::limits::Limits;
+use crate::limits::{Limits, network};
 use crate::login::busy;
 use crate::scanning::Scanning;
 use crate::zips::{Packer, Several};
@@ -237,11 +237,15 @@ async fn visit_film(
     State(db): State<Db>,
     State(player): State<Player>,
     State(scanning): State<Scanning>,
+    State(limits): State<Limits>,
+    client: Client,
     visitor: Visitor,
     Query(moment): Query<Moment>,
 ) -> ApiResult<Response> {
+    limits.one_more_visit(client.ip)?;
     let file = visitor.asked(&db).await?;
     let content = files::content(&db, Uuid::nil(), file.id, None, 0).await?.ok_or_else(gone)?;
     scanning.may_open(&content)?;
-    player.play(&file.name, &content, &moment).await
+    let who = (visitor.link.id, Some(network(client.ip)));
+    player.play(who, &file.name, &content, &moment).await
 }

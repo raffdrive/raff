@@ -23,7 +23,7 @@ pub struct Film {
     has_sound: bool,
     /// Every browser knows this kind of picture. Then the server only has to pass it on.
     is_copied: bool,
-    /// So much memory it needs, about.
+    /// So much memory it needs to change the picture, about.
     megabytes: u32,
     /// What else has to happen to the picture.
     filter: String,
@@ -92,7 +92,7 @@ pub fn look(file: &File, mut out: impl Write) -> Result<()> {
         has_picture: picture.is_some(),
         has_sound: streams.iter().any(|it| it.codec_type == "audio"),
         is_copied,
-        megabytes: if is_copied { 100 } else { picture.map_or(100, Stream::megabytes) },
+        megabytes: picture.map_or(100, Stream::megabytes),
         filter: picture.map(Stream::filter).unwrap_or_default(),
         // These have no list of their pictures, and most pictures only say what changed since the one
         // before.
@@ -118,9 +118,9 @@ impl Stream {
         self.codec_name == "h264" && is_clear && is_whole && is_usual
     }
 
-    /// Measured with many kinds: 150 for a DVD and 850 in 4K.
+    /// Measured with many kinds: 150 for a DVD, 380 in Full HD and 850 in 4K.
     fn megabytes(&self) -> u32 {
-        150 + self.width.saturating_mul(self.height) / 11_000
+        170 + self.width.saturating_mul(self.height) / 10_000
     }
 
     fn filter(&self) -> String {

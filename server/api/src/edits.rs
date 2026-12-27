@@ -2,7 +2,6 @@
 //! the one from before can always come back.
 
 use std::fs::File;
-use std::sync::Arc;
 
 use axkit::prelude::*;
 use raff_core::disk::{Content, Disk, Fingerprint};
@@ -13,7 +12,6 @@ use raff_db::saving::{self, Arriving, IfExists};
 use raff_db::{Db, files};
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncReadExt;
-use tokio::sync::Mutex;
 use tokio::time::timeout;
 use uuid::Uuid;
 
@@ -23,16 +21,13 @@ use crate::looking::{Looking, MORE_MEMORY};
 use crate::saving::{Arrived, New, disk_error, forget, must_fit, save, save_version};
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
+use crate::turns::Turns;
 
 const PIECE: usize = 128 * 1024;
 /// No picture that fits into the memory of the helper has more bytes.
 const MOST: u64 = MORE_MEMORY as u64 * 1024 * 1024;
 /// What every browser shows stays what it is. Everything else becomes a JPEG next to the old file.
 const STAYS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
-
-/// One after the other, because each needs a lot of memory. It rarely takes a second.
-#[derive(Clone, Default)]
-pub struct Turn(Arc<Mutex<()>>);
 
 /// All of it happens in this order.
 #[derive(Deserialize, Serialize, ToSchema)]
@@ -73,12 +68,12 @@ struct Edited {
 async fn edit_picture(
     State(db): State<Db>,
     State(disk): State<Disk>,
-    settings: (State<Scanning>, State<KeepDays>, State<Looking>, State<Turn>),
+    settings: (State<Scanning>, State<KeepDays>, State<Looking>, State<Turns>),
     me: LoggedIn,
     Path(id): Path<Uuid>,
     Json(how): Json<Edit>,
 ) -> ApiResult<Json<Edited>> {
-    let (State(scanning), State(KeepDays(days)), State(looking), State(Turn(turn))) = settings;
+    let (State(scanning), State(KeepDays(days)), State(looking), State(turns)) = settings;
     let file = need(&db, &me, id, Level::Edit).await?;
     let old = files::content(&db, me.session.person, id, Some(how.version), days).await?;
     let old = old.ok_or_else(gone)?;
@@ -90,13 +85,17 @@ async fn edit_picture(
     })?;
     let how = serde_json::to_string(&how)?;
 
+    // Whoever goes away while they wait leaves nothing behind.
+    let one = turns.one_more((me.session.person, None)).await?;
+    let (memory, works) = (turns.memory(MORE_MEMORY).await?, turns.processor().await?);
     // On its own: if the connection breaks, the file that nobody needs then still has to go.
     let edited = tokio::spawn(async move {
-        let _turn = turn.lock().await;
+        let _until_the_end = (one, memory, works);
         let old = disk.alone(&old.path, old.position.cast_unsigned(), bytes).await?;
         let on_disk = &saving::begin(&db, "").await?;
         let edited = async {
             let content = change(&disk, on_disk, &helper, old, &how).await?;
+            must_fit(&db, &disk, file.drive, content.bytes).await?;
             let arrived = Arrived { on_disk, bytes: content.bytes, upload: None };
             let (first, ending) = name::split(&file.name);
             if ending.is_none_or(|ending| STAYS.contains(&ending.to_lowercase().as_str())) {
@@ -131,7 +130,7 @@ async fn change(
     let mut fingerprint = Fingerprint::default();
     let mut helper = helper.edit(old, MORE_MEMORY, how)?;
     let change = async {
-        if let Some(out) = helper.stdout.take() {
+        if let Some(out) = helper.out() {
             let (mut out, mut piece) = (out.take(MOST), Vec::with_capacity(PIECE));
             while out.read_buf(&mut piece).await? > 0 {
                 fingerprint.add(&piece);

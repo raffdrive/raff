@@ -5,7 +5,7 @@ use std::fs::File;
 use std::io::{BufReader, Cursor, Write};
 
 use exif::experimental::Writer;
-use exif::{Reader, Tag, Value};
+use exif::{Exif, Reader, Tag, Value};
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{PngDecoder, PngEncoder};
 use image::codecs::webp::WebPDecoder;
@@ -13,6 +13,8 @@ use image::metadata::Orientation;
 use image::{
     DynamicImage, ExtendedColorType, ImageDecoder, ImageEncoder, ImageFormat, ImageReader,
 };
+use img_parts::ImageEXIF;
+use img_parts::webp::WebP;
 use moxcms::{ColorProfile, DataColorSpace};
 use serde::Deserialize;
 
@@ -59,7 +61,11 @@ pub fn edit(file: &File, how: &str, out: impl Write) -> Result<()> {
     let kind = kind_of(file)?;
     let (mut image, about, turned) = match kind {
         Kind::Photo(format) => photo(file, format)?,
-        Kind::Heic => (pictures::heic(file, MOST)?.0, About::default(), Orientation::NoTransforms),
+        Kind::Heic => {
+            let exif = Reader::new().read_from_container(&mut BufReader::new(file));
+            let about = About { colours: None, exif: exif.ok().and_then(|exif| clean(&exif).ok()) };
+            (pictures::heic(file, MOST)?.0, about, Orientation::NoTransforms)
+        }
         _ => return Err("not a picture".into()),
     };
     image.apply_orientation(how.after(turned));
@@ -139,14 +145,17 @@ fn photo(file: &File, format: ImageFormat) -> Result<(DynamicImage, About, Orien
     let turned = decoder.orientation().unwrap_or(Orientation::NoTransforms);
     let about = About {
         colours: decoder.icc_profile().unwrap_or_default(),
-        exif: decoder.exif_metadata().unwrap_or_default().and_then(|exif| clean(exif).ok()),
+        exif: decoder
+            .exif_metadata()
+            .unwrap_or_default()
+            .and_then(|exif| clean(&Reader::new().read_raw(exif).ok()?).ok()),
     };
     Ok((DynamicImage::from_decoder(decoder)?, about, turned))
 }
 
 /// Without how it was held, because it is turned already. And without the small picture that cameras
 /// put in here: it would still show what somebody cut off.
-fn clean(exif: Vec<u8>) -> Result<Vec<u8>> {
+fn clean(exif: &Exif) -> Result<Vec<u8>> {
     const OLD: [Tag; 6] = [
         Tag::Orientation,
         Tag::ImageWidth,
@@ -155,7 +164,6 @@ fn clean(exif: Vec<u8>) -> Result<Vec<u8>> {
         Tag::PixelYDimension,
         Tag::MakerNote, // of the camera, and it can have a picture too
     ];
-    let exif = Reader::new().read_raw(exif)?;
     let mut new = Writer::new();
     let is_kept = |field: &&exif::Field| {
         field.ifd_num == exif::In::PRIMARY
@@ -187,7 +195,9 @@ fn write(mut to: impl ImageEncoder, image: &DynamicImage, about: About) -> Resul
     Ok(to.write_image(image.as_bytes(), image.width(), image.height(), color)?)
 }
 
-fn webp(image: DynamicImage, about: About, mut out: impl Write) -> Result<()> {
+fn webp(image: DynamicImage, about: About, out: impl Write) -> Result<()> {
     let image = Picture(image).usual_colours(about.colours.as_deref());
-    Ok(out.write_all(&image.webp(f32::from(QUALITY))?)?)
+    let mut webp = WebP::from_bytes(image.webp(f32::from(QUALITY))?.into())?;
+    webp.set_exif(about.exif.map(Into::into));
+    Ok(webp.encoder().write_to(out).map(drop)?)
 }

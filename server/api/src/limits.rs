@@ -100,7 +100,7 @@ fn too_many() -> ApiError {
 }
 
 /// With IPv6 one connection often has 256 networks, and a free tunnel 65536. They count as one.
-fn network(ip: IpAddr) -> IpAddr {
+pub fn network(ip: IpAddr) -> IpAddr {
     match ip {
         IpAddr::V4(_) => ip,
         IpAddr::V6(v6) => IpAddr::V6((v6.to_bits() >> 80 << 80).into()),

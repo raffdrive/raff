@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
-use rustix::process::Signal;
+use rustix::process::{Pid, Signal, kill_process_group};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -50,10 +50,17 @@ pub struct Film {
     pub has_sound: bool,
     /// The picture only has to be passed on. Everything else is a lot of work.
     pub is_copied: bool,
-    /// So much memory it needs, about.
-    pub megabytes: u32,
+    /// So much memory it needs to change the picture, about.
+    megabytes: u32,
     #[serde(flatten)]
     how: Map<String, Value>,
+}
+
+impl Film {
+    /// So many megabytes it takes to play it.
+    pub fn needs(&self) -> u32 {
+        if self.is_copied { 100 } else { self.megabytes }
+    }
 }
 
 impl Helper {
@@ -79,10 +86,10 @@ impl Helper {
     }
 
     /// It gets nothing but the open file, and where its own programs are.
-    fn give(&self, job: &str, file: File, megabytes: u32, more: &[&str]) -> io::Result<Child> {
+    fn give(&self, job: &str, file: File, megabytes: u32, more: &[&str]) -> io::Result<Job> {
         let mut helper = self.command(job);
         helper.arg(megabytes.to_string()).args(more).stdin(file);
-        helper.stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+        helper.process_group(0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map(Job)
     }
 
     /// An error means that it could not even start.
@@ -96,7 +103,7 @@ impl Helper {
     }
 
     /// Changes a picture, and says nothing but the new one. That only counts if it ends well.
-    pub fn edit(&self, picture: File, megabytes: u32, how: &str) -> io::Result<Child> {
+    pub fn edit(&self, picture: File, megabytes: u32, how: &str) -> io::Result<Job> {
         self.give("edit", picture, megabytes, &[how])
     }
 
@@ -107,7 +114,7 @@ impl Helper {
     }
 
     /// Plays it from this second on, in pieces that every browser takes one after the other.
-    pub fn play(&self, file: File, megabytes: u32, from: f64, film: &Film) -> io::Result<Child> {
+    pub fn play(&self, file: File, megabytes: u32, from: f64, film: &Film) -> io::Result<Job> {
         let film = serde_json::to_string(film)?;
         self.give("play", file, megabytes, &[&from.to_string(), &film])
     }
@@ -118,15 +125,43 @@ impl Helper {
     }
 }
 
+/// A helper that works on one file. When this goes away, it ends, and so does every program that it
+/// started itself: they are one group.
+#[derive(Debug)]
+pub struct Job(Child);
+
+impl Job {
+    /// What it says. Only once.
+    pub fn out(&mut self) -> Option<ChildStdout> {
+        self.0.stdout.take()
+    }
+
+    pub async fn wait(&mut self) -> io::Result<ExitStatus> {
+        self.0.wait().await
+    }
+
+    fn stop(&self) {
+        // Without an ID, it ended already.
+        let id = self.0.id().and_then(|id| Pid::from_raw(id.cast_signed()));
+        let _ = id.map(|id| kill_process_group(id, Signal::KILL));
+    }
+}
+
+impl Drop for Job {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
 /// All that it says, and how it ended. Nothing if it took too long.
-async fn listen(mut helper: Child) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
-    let mut answer = Vec::new();
+async fn listen(mut helper: Job) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
+    let (mut out, mut answer) = (helper.out(), Vec::new());
     let read = async {
-        let Some(out) = &mut helper.stdout else { return Ok(0) };
+        let Some(out) = &mut out else { return Ok(0) };
         out.take(MOST).read_to_end(&mut answer).await
     };
     let is_in_time = matches!(timeout(PATIENCE, read).await, Ok(Ok(_)));
-    helper.start_kill()?; // if it says too much
+    helper.stop(); // if it says too much
     let status = helper.wait().await?;
     Ok((answer, is_in_time.then_some(status)))
 }
@@ -241,7 +276,10 @@ impl Talk {
 
 #[cfg(test)]
 mod tests {
+    use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
+
+    use tokio::time::sleep;
 
     use super::*;
 
@@ -268,6 +306,41 @@ mod tests {
     /// Any program that says what it hears is enough to try it.
     fn echo(program: &str) -> Talk {
         Helper(Path::new(program).into()).talk("-", "-".into(), PATIENCE)
+    }
+
+    /// So many seconds of sleep nobody else asks for.
+    fn is_asleep() -> bool {
+        let all = std::fs::read_dir("/proc").unwrap().flatten();
+        let words = |it: std::fs::DirEntry| std::fs::read(it.path().join("cmdline")).ok();
+        all.filter_map(words).any(|words| words == b"sleep\x0086399\0")
+    }
+
+    /// The helper starts other programs. They must not go on when nobody wants the answer any more.
+    #[tokio::test]
+    async fn nothing_goes_on_without_us() {
+        let folder = tempfile::tempdir().unwrap();
+        let program = folder.path().join("helper");
+        std::fs::write(&program, "#!/bin/sh\nsleep 86399 | cat").unwrap();
+        std::fs::set_permissions(&program, PermissionsExt::from_mode(0o700)).unwrap();
+        let helper = Helper::at(program);
+        let film = helper.film(File::open("/dev/null").unwrap(), 100);
+        timeout(Duration::from_millis(500), async {
+            tokio::join!(film, async {
+                while !is_asleep() {
+                    sleep(Duration::from_millis(5)).await;
+                }
+                std::future::pending::<()>().await;
+            })
+        })
+        .await
+        .unwrap_err();
+        for _ in 0..200 {
+            if !is_asleep() {
+                return;
+            }
+            sleep(Duration::from_millis(5)).await;
+        }
+        panic!("it still runs");
     }
 
     #[tokio::test]

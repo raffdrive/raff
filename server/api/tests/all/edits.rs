@@ -1,10 +1,14 @@
 //! Small changes to a picture become its newest version.
 
+use std::thread::available_parallelism;
+use std::time::Duration;
+
 use axkit::axum::http::StatusCode;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use raff_db::testing;
 use serde_json::{Value, json};
+use tokio::time::{sleep, timeout};
 
 use crate::bundles::all_good;
 use crate::folders::allow;
@@ -100,6 +104,34 @@ async fn what_cannot_be_changed_stays_as_it_is() {
     assert_eq!(lit.unused().await, 0, "nothing stays on the disk");
     let missing = json!({ "id": words["id"], "version": words["id"] });
     assert_eq!(lit.edit(&missing, json!({})).await.0, StatusCode::NOT_FOUND);
+}
+
+/// Whoever goes away does not leave a long line of work that everybody else has to wait for.
+#[tokio::test(flavor = "multi_thread")]
+async fn who_gives_up_leaves_the_line() {
+    let mut lit = lit().await;
+    let two = BASE64_STANDARD.decode(TWO).unwrap();
+    lit.ida.upload_bytes(&lit.top.clone(), "two.png", &two).await;
+    let item = lit.item("two.png").await;
+    lit.looked().await;
+    let how = json!({ "version": item["version"], "isMirrored": false, "turns": 1 });
+    let path = format!("/api/files/{}/edit", item["id"].as_str().unwrap());
+    let many = (0..40).map(|_| {
+        let (mut ida, path, how) = (lit.ida.again(), path.clone(), how.clone());
+        tokio::spawn(async move {
+            timeout(Duration::from_millis(100), ida.send("POST", &path, how)).await.is_ok()
+        })
+    });
+    let mut done = 0;
+    for one in many.collect::<Vec<_>>() {
+        done += usize::from(one.await.unwrap());
+    }
+    sleep(Duration::from_secs(2)).await;
+    let (_, versions) =
+        lit.ida.get(&format!("/api/files/{}/versions", item["id"].as_str().unwrap())).await;
+    let made = versions.as_array().unwrap().len() - 1;
+    let at_once = (available_parallelism().unwrap().get() / 4).max(2);
+    assert!(made <= done + at_once, "{made} are made, and only {done} people waited for theirs");
 }
 
 /// It is enough to be allowed to change this one file. Looking is not.
