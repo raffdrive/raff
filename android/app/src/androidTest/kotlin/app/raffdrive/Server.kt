@@ -65,10 +65,16 @@ class Server(private val raff: Raff) {
         web
     }
 
+    fun forget() {
+        known = null
+    }
+
     /** As if the phone had no network. */
     fun lose(isLost: Boolean) {
         relay!!.isLost = isLost
     }
+
+    val email get() = given.getString("email")!!
 
     fun top() = (raff.login.who.value as Who.Somebody).account.folder
 

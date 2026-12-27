@@ -28,12 +28,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -121,7 +123,7 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
                 val raff = LocalContext.current.raff
                 val itself = listing?.itself
                 if (back == null) {
-                    Me(who)
+                    Me(who, open)
                 } else if (itself != null) {
                     IconButton(Icons.more, stringResource(R.string.more, title), tint = Look.colours.barInk) {
                         raff.asked.value = Asked(listOf(itself))
@@ -196,7 +198,15 @@ fun PickBar(picked: Picked, lines: List<Line>, below: (@Composable () -> Unit)?,
 }
 
 @Composable
-fun Me(who: Who.Somebody) = Badge(who.account.name, Modifier.padding(end = 12.dp))
+fun Me(who: Who.Somebody, open: (Place) -> Unit) {
+    val settings = stringResource(R.string.settings)
+    val press = Modifier.clip(Look.control).clickable(role = Role.Button, onClickLabel = settings) {
+        open(Place.Settings)
+    }
+    Box(Modifier.padding(end = 12.dp).then(press).semantics { contentDescription = settings }) {
+        Badge(who.account.name)
+    }
+}
 
 /** What is shared with me, what I opened last, what has a star, and what has a public link. */
 @Composable
@@ -218,7 +228,7 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
     Column(Modifier.fillMaxSize()) {
         val find = @Composable { SearchButton { open(Place.Search) } }
         PickBar(picked, listing?.lines.orEmpty(), find.takeIf { back == null }) {
-            TopBar(stringResource(title), back, { if (back == null) Me(who) }, find.takeIf { back == null })
+            TopBar(stringResource(title), back, { if (back == null) Me(who, open) }, find.takeIf { back == null })
         }
         FileList(
             listing,
@@ -259,7 +269,7 @@ fun Section(name: String, modifier: Modifier = Modifier) = Text(
 @Composable
 fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.more_places), actions = { Me(who) })
+        TopBar(stringResource(R.string.more_places), actions = { Me(who, open) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             PhotoRows()
             val stays by LocalContext.current.raff.kept.now.collectAsStateWithLifecycle()
@@ -267,6 +277,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
             MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin) }
+            MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings) }
         }
     }
 }

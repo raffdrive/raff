@@ -1,0 +1,223 @@
+package app.raffdrive.settings
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.raffdrive.BuildConfig
+import app.raffdrive.R
+import app.raffdrive.api.models.Device
+import app.raffdrive.files.Again
+import app.raffdrive.files.Confirm
+import app.raffdrive.files.RowBones
+import app.raffdrive.files.Section
+import app.raffdrive.login.Who
+import app.raffdrive.raff
+import app.raffdrive.ui.Badge
+import app.raffdrive.ui.Button
+import app.raffdrive.ui.ButtonLook
+import app.raffdrive.ui.Choices
+import app.raffdrive.ui.Drawer
+import app.raffdrive.ui.DrawerItem
+import app.raffdrive.ui.IconRow
+import app.raffdrive.ui.Icons
+import app.raffdrive.ui.LineIcon
+import app.raffdrive.ui.LocalWords
+import app.raffdrive.ui.Look
+import app.raffdrive.ui.MoreRow
+import app.raffdrive.ui.Skeleton
+import app.raffdrive.ui.Theme
+import app.raffdrive.ui.TopBar
+import app.raffdrive.ui.explain
+import java.io.IOException
+import java.time.Instant
+import kotlinx.coroutines.launch
+
+/** Who is logged in and where, and how this app looks. Everything else about an account is on the website. */
+@Composable
+fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
+    val context = LocalContext.current
+    val raff = context.raff
+    val drives by raff.files.drives.collectAsStateWithLifecycle()
+    val account = who.account
+    val inset = Modifier.padding(horizontal = 16.dp)
+    var isLeaving by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize()) {
+        TopBar(stringResource(R.string.settings), back)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+            IconRow({ Badge(account.name, Modifier.size(42.dp)) }, account.name, hint = account.email)
+            drives.find { it.isMine }?.let { drive ->
+                val words = LocalWords.current
+                val used = words.size(drive.usedBytes)
+                val text = drive.limitBytes?.let { stringResource(R.string.used_of, used, words.size(it)) }
+                    ?: stringResource(R.string.used_only, used)
+                IconRow({ LineIcon(Icons.drive) }, stringResource(R.string.storage), hint = text)
+            }
+            val server = account.address.removePrefix("https://").trimEnd('/')
+            MoreRow(Icons.website, stringResource(R.string.on_the_website), server) {
+                context.open("${account.address}settings", raff.notices::tell)
+            }
+            MoreRow(Icons.logOut, stringResource(R.string.log_out)) { isLeaving = true }
+
+            Section(stringResource(R.string.this_app), inset)
+            Looks()
+            LockRow()
+
+            Section(stringResource(R.string.devices), inset)
+            Text(
+                stringResource(R.string.devices_text),
+                Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp),
+                Look.colours.mute,
+                style = Look.small
+            )
+            Devices()
+
+            Text(
+                "Raff ${BuildConfig.VERSION_NAME}",
+                Modifier.padding(16.dp, 24.dp),
+                Look.colours.mute,
+                style = Look.small
+            )
+        }
+    }
+    if (isLeaving) {
+        val uploads by raff.uploads.now.collectAsStateWithLifecycle()
+        val waiting = (uploads.all - uploads.finished).takeIf { it > 0 }
+        val lost = waiting?.let { " " + pluralStringResource(R.plurals.log_out_uploads, it, it) }.orEmpty()
+        Confirm(
+            stringResource(R.string.log_out_title),
+            stringResource(R.string.log_out_text) + lost,
+            stringResource(R.string.log_out),
+            { isLeaving = false }
+        ) { raff.life.launch { raff.login.logOut() }.join() }
+    }
+}
+
+private fun Context.open(address: String, tell: (String) -> Unit) = try {
+    startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
+} catch (_: ActivityNotFoundException) {
+    tell(getString(R.string.login_no_browser))
+}
+
+@Composable
+private fun Looks() {
+    val store = LocalContext.current.raff.choices
+    val now by store.now.collectAsStateWithLifecycle()
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val names = mapOf(
+        Theme.System to (Icons.phoneLook to R.string.theme_system),
+        Theme.Light to (Icons.light to R.string.theme_light),
+        Theme.Dark to (Icons.dark to R.string.theme_dark)
+    )
+    val theme = (now ?: Choices()).theme
+    val (icon, name) = names.getValue(theme)
+    MoreRow(icon, stringResource(R.string.theme), stringResource(name)) { isOpen = true }
+    if (!isOpen) return
+    Drawer(stringResource(R.string.theme), { isOpen = false }) { close ->
+        for ((one, says) in names) {
+            DrawerItem(says.first, stringResource(says.second), isChosen = one == theme) {
+                close { store.change { it.copy(theme = one) } }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LockRow() {
+    val raff = LocalContext.current.raff
+    val now by raff.choices.now.collectAsStateWithLifecycle()
+    val isOn = now?.isLocked == true
+    // Turning it on or off needs the same as getting in.
+    val ask = rememberLauncherForActivityResult(StartActivityForResult()) {
+        if (it.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        raff.lock.isOpen = true
+        raff.choices.change { choices -> choices.copy(isLocked = !choices.isLocked) }
+    }
+    val none = stringResource(R.string.lock_none)
+    MoreRow(Icons.fingerprint, stringResource(R.string.lock), stringResource(R.string.lock_hint), isOn) {
+        val question = raff.lock.question()
+        when {
+            question != null -> ask.launch(question)
+            isOn -> raff.choices.change { it.copy(isLocked = false) }
+            else -> raff.notices.tell(none)
+        }
+    }
+}
+
+@Composable
+private fun Devices() {
+    val raff = LocalContext.current.raff
+    val answer = remember { raff.answers.devices() }
+    val scope = rememberCoroutineScope()
+    var ending by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(answer) { answer.load() }
+
+    fun end(which: String, path: String) {
+        if (ending != null) return
+        ending = which
+        scope.launch {
+            try {
+                raff.login.api.delete<Unit>(path)
+                answer.load()
+            } catch (error: IOException) {
+                raff.notices.tell(raff.resources.explain(error))
+            } finally {
+                ending = null
+            }
+        }
+    }
+    val devices = answer.now ?: return if (answer.trouble != null) {
+        Again(answer)
+    } else {
+        Skeleton { Column { repeat(2) { RowBones(it) } } }
+    }
+    for (one in devices.sortedByDescending { it.current }) {
+        DeviceRow(one, ending == one.id) { end(one.id, "devices/${one.id}") }
+    }
+    if (devices.size > 2) {
+        Button(
+            stringResource(R.string.log_out_others),
+            Modifier.padding(horizontal = 8.dp),
+            ButtonLook.PlainDanger,
+            isBusy = ending == ALL
+        ) { end(ALL, "devices") }
+    }
+}
+
+private const val ALL = "all"
+
+@Composable
+private fun DeviceRow(one: Device, isBusy: Boolean, end: () -> Unit) {
+    val isPhone = remember(one.name) { Regex("Android|iPhone|iPad").containsMatchIn(one.name) || one.kind == "android" }
+    val used = LocalWords.current.short(Instant.parse(one.lastUsedAt).toEpochMilli())
+    val about = if (one.current) stringResource(R.string.this_device) else stringResource(R.string.used, used)
+    IconRow({ LineIcon(if (isPhone) Icons.kept else Icons.computer) }, one.name, hint = "$about · ${one.lastIp}") {
+        if (!one.current) {
+            Button(stringResource(R.string.log_out), look = ButtonLook.Plain, isBusy = isBusy, onClick = end)
+        }
+    }
+}

@@ -28,6 +28,7 @@ import app.raffdrive.login.LocalAccount
 import app.raffdrive.login.LoginScreen
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
+import app.raffdrive.settings.Behind
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.explain
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
                     is Who.Somebody -> {
                         val stays by raff.kept.now.collectAsStateWithLifecycle()
                         CompositionLocalProvider(LocalAccount provides now.account, LocalHere provides stays.here) {
-                            Places(now)
+                            Behind(choices?.isLocked == true) { Places(now) }
                         }
                     }
                 }

@@ -62,5 +62,13 @@ object Icons {
     val download = R.drawable.lucide_ic_download
     val kept = R.drawable.lucide_ic_smartphone
     val keptNot = R.drawable.lucide_ic_circle_minus
+    val settings = R.drawable.lucide_ic_settings
+    val website = R.drawable.lucide_ic_globe
+    val fingerprint = R.drawable.lucide_ic_fingerprint_pattern
+    val phoneLook = R.drawable.lucide_ic_sun_moon
+    val light = R.drawable.lucide_ic_sun
+    val dark = R.drawable.lucide_ic_moon
+    val computer = R.drawable.lucide_ic_monitor
+    val logOut = R.drawable.lucide_ic_log_out
     val drive = R.drawable.lucide_ic_hard_drive
 }

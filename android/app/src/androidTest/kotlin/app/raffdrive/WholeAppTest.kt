@@ -39,6 +39,7 @@ class WholeAppTest {
 
     private fun see(what: BySelector): UiObject2 = phone.wait(Until.findObject(what), 12_000) ?: run {
         phone.takeScreenshot(File(context.externalCacheDir, "failed.png"))
+        phone.dumpWindowHierarchy(File(context.externalCacheDir, "failed.xml"))
         error("not there: $what")
     }
 
@@ -234,6 +235,54 @@ class WholeAppTest {
         more(name)
         press("Remove from this phone")
         see(By.text("Nothing is on this phone yet"))
+    }
+
+    @Test fun locksAndLogsOut() {
+        press(By.desc("Settings"))
+        see(By.text(server.email))
+        press("Theme")
+        press("Dark")
+        see(By.text("Dark"))
+        press("Theme")
+        press("System")
+        phone.executeShellCommand("locksettings set-pin 1234")
+        try {
+            press("Lock with fingerprint")
+            unlock()
+            see(By.text("Lock with fingerprint"))
+            context.raff.lock.isOpen = false
+            unlock()
+            // Back where they were.
+            press("Lock with fingerprint")
+            unlock()
+            see(By.text("Lock with fingerprint"))
+        } finally {
+            phone.executeShellCommand("locksettings clear --old 1234")
+        }
+        phone.swipe(phone.displayWidth / 2, phone.displayHeight * 3 / 4, phone.displayWidth / 2, 300, 20)
+        says("This device")
+        phone.pressBack()
+        press(By.desc("Settings"))
+        press("Log out")
+        see(By.text("Log out on this phone?"))
+        phone.findObjects(By.text("Log out")).maxBy { it.visibleCenter.x }.click()
+        see(By.text("Your Raff server"))
+        server.forget()
+    }
+
+    /** The phone itself asks for its code. */
+    private fun unlock() {
+        val us = By.pkg(context.packageName)
+        check(phone.wait(Until.gone(us), 12_000)) { "nobody asked" }
+        repeat(4) {
+            // After a key was pressed, older phones start on "Cancel" and not in the field.
+            phone.wait(Until.findObject(By.clazz("android.widget.EditText")), 2_000)?.click()
+            phone.waitForIdle()
+            phone.executeShellCommand("input text 1234")
+            phone.pressEnter()
+            if (phone.wait(Until.hasObject(us), 3_000)) return
+        }
+        error("the code did not help")
     }
 
     private fun type(words: String) = press(By.clazz("android.widget.EditText")) { text = words }

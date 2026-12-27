@@ -27,6 +27,7 @@ import app.raffdrive.login.Who
 import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
 import app.raffdrive.photos.AutoUpload
+import app.raffdrive.settings.Lock
 import app.raffdrive.store.Batch
 import app.raffdrive.store.Entry
 import app.raffdrive.store.openStore
@@ -69,6 +70,7 @@ class Raff(private val context: Context) {
     val resources: Resources get() = context.resources
 
     val notices = Notices()
+    val lock = Lock(context)
     private val outside = Outside(context)
     val downloads = Downloads(
         store, files, copies, outside, life, login::apiOnceKnown, { context.resources.explain(it) },

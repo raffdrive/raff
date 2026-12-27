@@ -17,7 +17,13 @@ enum class Theme { System, Light, Dark }
 
 /** What a person chose on this phone. It stays here and is never sent. */
 @Serializable
-data class Choices(val isTiles: Boolean = false, val sort: Sort = Sort.Name, val theme: Theme = Theme.System)
+data class Choices(
+    val isTiles: Boolean = false,
+    val sort: Sort = Sort.Name,
+    val theme: Theme = Theme.System,
+    /** Whoever opens the app has to show that this is their phone. */
+    val isLocked: Boolean = false
+)
 
 class ChoiceStore(private val settings: Settings, private val life: CoroutineScope) {
     /** Nothing for the few milliseconds until the phone says it. */
