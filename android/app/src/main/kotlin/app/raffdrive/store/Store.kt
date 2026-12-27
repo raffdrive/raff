@@ -6,7 +6,10 @@ import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.sqlite.driver.AndroidSQLiteDriver
 
-/** What this phone remembers. Everything the screens show comes from here, so it is there at once. */
+/**
+ * What this phone remembers. Everything the screens show comes from here, so it is there at once. Uploads
+ * that wait are in here too: a new `version` always needs a migration, and never begins with an empty one.
+ */
 @Database(
     entities = [
         Setting::class, Entry::class, Known::class, Listed::class, Upload::class, Photo::class, Download::class,

@@ -28,6 +28,7 @@ import app.raffdrive.login.Who
 import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
 import app.raffdrive.phone.FilesApp
+import app.raffdrive.phone.Written
 import app.raffdrive.photos.AutoUpload
 import app.raffdrive.settings.Lock
 import app.raffdrive.store.Batch
@@ -94,6 +95,8 @@ class Raff(private val context: Context) {
         if (error is SQLException) notices.tell(resources.getString(R.string.phone_full))
     }
 
+    val written = Written(files, login, store, source, uploads, life) { FilesApp.tellNew(context, it) }
+
     private fun isCheap() = !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     private fun wantsWifi() = photos.choice.value?.onlyWifi != false
@@ -138,6 +141,7 @@ class Raff(private val context: Context) {
 
     private suspend fun wakeUp() {
         uploads.wakeUp()
+        written.goOn()
         photos.uploads.wakeUp()
         downloads.wakeUp()
         photos.wakeUp()
@@ -145,6 +149,7 @@ class Raff(private val context: Context) {
 
     private suspend fun forgetAll() {
         uploads.cancel()
+        written.forgetAll()
         photos.forgetAll()
         downloads.clear()
         kept.forgetAll()

@@ -134,7 +134,7 @@ class Source(private val context: Context) {
 
     /**
      * What nobody waits for any more goes: our copies, and what we may read. Another app can still be
-     * writing into the other ones, so they get a day.
+     * writing into the other ones, so they get a day. What it writes into our own files is not our business here.
      */
     fun forget(needed: Collection<String>, gone: Collection<String>) {
         val still = needed.toSet()
@@ -149,7 +149,7 @@ class Source(private val context: Context) {
         val yesterday = System.currentTimeMillis() - 24 * 60 * 60 * 1000
         for (folder in outbox.listFiles().orEmpty()) {
             val inside = folder.listFiles().orEmpty().map { "${it.toUri()}" }
-            val isOld = folder.lastModified() < yesterday && inside.none { it in still }
+            val isOld = ' ' !in folder.name && folder.lastModified() < yesterday && inside.none { it in still }
             if (isOld || inside.any { it in over }) folder.deleteRecursively()
         }
     }
@@ -205,7 +205,13 @@ class Source(private val context: Context) {
     }.getOrDefault(0)
 
     /** Each in a folder of its own, so it keeps its name. */
-    fun place(name: String): File = File(File(outbox, "${System.nanoTime()}").apply { mkdirs() }, name)
+    fun place(name: String, whose: String = ""): File =
+        File(File(outbox, "$whose${System.nanoTime()}").apply { mkdirs() }, name)
+
+    fun placesOf(whose: String): List<File> = outbox.listFiles().orEmpty().filter {
+        whose.isNotEmpty() &&
+            it.name.startsWith(whose)
+    }
 
     /** All of it from this byte on. */
     fun open(id: Long, uri: Uri, from: Long = 0): InputStream = try {

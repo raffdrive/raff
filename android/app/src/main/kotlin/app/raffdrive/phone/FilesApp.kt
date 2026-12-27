@@ -45,15 +45,12 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -65,9 +62,7 @@ class FilesApp : DocumentsProvider() {
     private val raff get() = here.raff
     private val files get() = raff.files
 
-    /** What other apps wrote a moment ago. Whoever opens it again sees that, also before it is on the server. */
-    private val written = ConcurrentHashMap<String, File>()
-    private val turn = Mutex()
+    private val written get() = raff.written
     private val askedAt = ConcurrentHashMap<String, Long>()
 
     /** A file or a folder, or one of the tops, which are no line of any folder. */
@@ -132,7 +127,7 @@ class FilesApp : DocumentsProvider() {
         // What another app wrote is on the server now, so this phone has to hear of it first.
         val sent = written[id]?.takeIf { !it.isFile }
         if (sent != null) files.askNow()
-        return (find(id).entry ?: throw FileNotFoundException(id)).also { if (sent != null) written.remove(id, sent) }
+        return (find(id).entry ?: throw FileNotFoundException(id)).also { if (sent != null) written.forget(id, sent) }
     }
 
     private fun MatrixCursor.add(it: Thing) {
@@ -251,9 +246,9 @@ class FilesApp : DocumentsProvider() {
     /** The other app writes into a file on this phone. When it is done, that goes up as a new version. */
     private suspend fun write(item: Entry, mode: String): ParcelFileDescriptor {
         if (!may(item.level, Level.edit) || item.folder == null) throw FileNotFoundException(item.id)
-        val file = raff.source.place(item.name)
+        val file = written.place(item)
         val isNew = mode == "w" || 't' in mode
-        if (!isNew && (item.bytes > 0 || written.containsKey(item.id))) {
+        if (!isNew && (item.bytes > 0 || written[item.id] != null)) {
             read(item).use { old ->
                 ParcelFileDescriptor.AutoCloseInputStream(old).use { from -> file.outputStream().use(from::copyTo) }
             }
@@ -263,13 +258,10 @@ class FilesApp : DocumentsProvider() {
             // Whatever is saved first also gets in line first.
             raff.life.launch(start = CoroutineStart.UNDISPATCHED) {
                 when (error) {
-                    null -> send(item.id, file)
+                    null -> written.send(item.id, file)
 
                     // It works without the help of the phone, so nobody hears when it is done.
-                    is FileDescriptorDetachedException -> {
-                        waitUntilQuiet(file)
-                        send(item.id, file)
-                    }
+                    is FileDescriptorDetachedException -> written.watch(item.id, file)
 
                     // The other app broke in the middle of it.
                     else -> file.parentFile?.deleteRecursively()
@@ -277,30 +269,8 @@ class FilesApp : DocumentsProvider() {
             }
         }
         // Emptied and closed again: then empty is what they saved.
-        if (!isNew || item.bytes == 0L) file.setLastModified(LONG_AGO)
+        if (!isNew || item.bytes == 0L) written.markAsOld(file)
         return opened
-    }
-
-    private suspend fun waitUntilQuiet(file: File) {
-        do {
-            val before = file.length() to file.lastModified()
-            delay(10_000)
-        } while (before != file.length() to file.lastModified())
-    }
-
-    private suspend fun send(id: String, file: File) = turn.withLock {
-        if (file.lastModified() == LONG_AGO) {
-            file.parentFile?.deleteRecursively()
-            return@withLock
-        }
-        // It may have moved or got another name meanwhile.
-        val item = files.these(listOf(id)).firstOrNull()
-        val folder = item?.folder ?: return@withLock
-        val now = File(file.parentFile, item.name)
-        if (now != file) file.renameTo(now)
-        written[id] = now
-        raff.uploads.addOwn(folder, now)
-        here.contentResolver.notifyChange(inside(here, folder), null)
     }
 
     override fun openDocumentThumbnail(documentId: String, sizeHint: Point, signal: CancellationSignal?) =
@@ -375,8 +345,6 @@ class FilesApp : DocumentsProvider() {
         /** The Files app of the phone gives up after 20 seconds. */
         private const val PATIENCE = 12_000L
 
-        /** A file with this date is one that nobody wrote into. */
-        private const val LONG_AGO = 1_000_000_000_000L
         private val ROOT = arrayOf(
             Root.COLUMN_ROOT_ID,
             Root.COLUMN_DOCUMENT_ID,
@@ -401,6 +369,9 @@ class FilesApp : DocumentsProvider() {
         fun authority(context: Context) = "${context.packageName}.files"
 
         private fun tops(context: Context): Uri = DocumentsContract.buildRootsUri(authority(context))
+
+        fun tellNew(context: Context, folder: String) =
+            context.contentResolver.notifyChange(inside(context, folder), null)
 
         private fun inside(context: Context, folder: String): Uri =
             DocumentsContract.buildChildDocumentsUri(authority(context), folder)

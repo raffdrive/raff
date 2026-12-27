@@ -162,6 +162,18 @@ class FilesAppTest {
         assertThrows(FileNotFoundException::class.java) { read(note) }
     }
 
+    /** The phone closed us while another app was still writing. */
+    @Test fun whatWasWrittenGoesUpAfterARestart() {
+        val folder = server.folder(own("App"))
+        val id = server.file(folder, "note.txt", "old".toByteArray())
+        soon("the folder came") { runCatching { names(folder) == listOf("note.txt") }.getOrDefault(false) }
+        context.raff.source.place("note.txt", "own $id ").writeText("new")
+        runBlocking { context.raff.written.goOn() }
+        repeat(3) { if (runBlocking { server.contentOf(id) } != "new") Thread.sleep(5000) }
+        soon("it is on the server") { runBlocking { server.contentOf(id) } == "new" }
+        assertEquals(listOf("note.txt"), names(folder))
+    }
+
     /** A whole folder goes up. Our own is as good as one of another app. */
     @Test fun aFolderIsReadToItsEnd() {
         val from = server.folder(own("App"))

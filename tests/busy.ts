@@ -178,8 +178,12 @@ const written = () => {
 const search = async () => {
   const find = async (word: string) =>
     (await patient(() => must("GET", `/api/search/inside?text=${word}`))).json;
-  for (const start = Date.now(); (await find("word")).unread; await sleep(200)) {
-    if (Date.now() - start > 120_000) throw new Wrong("not every file is read after two minutes");
+  // With a disk that is full every few seconds it takes long, but it always goes on.
+  for (let [fewest, since] = [Infinity, Date.now()]; ; await sleep(200)) {
+    const { unread } = await find("word");
+    if (!unread) break;
+    if (unread < fewest) [fewest, since] = [unread, Date.now()];
+    if (Date.now() - since > 60_000) throw new Wrong(`for a minute no file was read, ${unread} are left`);
   }
   const gone = [...words.values()].filter((word) => !there.has(word)).slice(-200);
   for (const word of [...there.keys(), ...gone]) {
