@@ -18,6 +18,8 @@ const SOON_THERE: u64 = 500 * 1024;
 
 #[derive(Clone, Copy)]
 pub enum Part {
+    /// What it is, whatever its name says. If it comes twice, the last one is right.
+    Kind = b'k' as isize,
     Text = b't' as isize,
     /// A picture for a row or a tile.
     Small = b's' as isize,
@@ -78,8 +80,25 @@ fn why(error: &str) -> String {
 
 struct Answer<Out>(Out);
 
+impl Kind {
+    const fn name(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::Pdf => "pdf",
+            Self::Zip => "zip",
+            Self::Photo(_) | Self::Heic => "picture",
+            Self::Film => "video",
+            Self::Sound => "sound",
+            Self::Text => "text",
+            Self::OldOffice | Self::Other => return None,
+        })
+    }
+}
+
 impl<Out: Write> Answer<Out> {
     fn about(&mut self, file: &File, kind: &Kind) -> Result<()> {
+        if let Some(name) = kind.name() {
+            self.send(Part::Kind, name.as_bytes())?;
+        }
         match kind {
             Kind::Pdf => {
                 let pdf = documents::whole(file)?;
@@ -114,6 +133,9 @@ impl<Out: Write> Answer<Out> {
         let mut found = Found::default();
         let done =
             read(&mut found).or_else(|error| if found.is_full() { Ok(()) } else { Err(error) });
+        if let Some(name) = found.kind {
+            self.send(Part::Kind, name.as_bytes())?;
+        }
         let text = found.text();
         if !text.is_empty() {
             self.send(Part::Text, text.as_bytes())?;

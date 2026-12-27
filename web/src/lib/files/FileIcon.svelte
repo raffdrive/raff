@@ -28,11 +28,11 @@
 </script>
 
 <script lang="ts">
-  import { kindOf } from "./kinds.ts";
+  import { kindOf, type Named } from "./kinds.ts";
 
-  let { name, isFolder }: { name: string; isFolder: boolean } = $props();
+  let { isFolder, ...file }: Named & { isFolder: boolean } = $props();
 
-  const kind = $derived(kindOf(name));
+  const kind = $derived(kindOf(file));
 </script>
 
 <!-- As wide as the box around it. -->

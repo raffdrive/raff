@@ -9,6 +9,7 @@ use uuid::Uuid;
 
 use crate::access::Level;
 use crate::files::{Above, Item};
+use crate::looking::FileKind;
 use crate::people::as_typed;
 use crate::scanning::Scan;
 
@@ -54,7 +55,7 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
               order by a.created_at desc limit 1) as shared_by,
              l.password_hash is not null as "has_password!", l.expires_at as "expires_at?",
              l.id is not null as "is_mine!", i.version_id as version, i.has_small as "has_small!",
-             i.has_large as "has_large!"
+             i.has_large as "has_large!", i.file_kind as "file_kind: FileKind"
            from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)
                  group by id) asked
            join items i on i.id = asked.id
@@ -82,6 +83,7 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
             version: it.version,
             has_small: it.has_small,
             has_large: it.has_large,
+            file_kind: it.file_kind,
         },
         drive: it.drive,
         level: it.level.into(),

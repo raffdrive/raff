@@ -503,6 +503,20 @@
         ],
         "type": "object"
       },
+      "FileKind": {
+        "description": "What a file is, whatever its name says.",
+        "enum": [
+          "pdf",
+          "doc",
+          "sheet",
+          "picture",
+          "video",
+          "sound",
+          "text",
+          "zip"
+        ],
+        "type": "string"
+      },
       "Folder": {
         "allOf": [
           {
@@ -761,6 +775,17 @@
               "null"
             ]
           },
+          "fileKind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileKind",
+                "description": "What it really is, if somebody looked inside already. Otherwise its name has to do."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hasLarge": {
             "description": "There is one for the whole screen, because the file itself is big or no browser shows it.",
             "type": "boolean"
@@ -816,6 +841,7 @@
           "bytes",
           "changedAt",
           "changedBy",
+          "fileKind",
           "hasLarge",
           "hasLink",
           "hasSmall",
@@ -1946,6 +1972,17 @@
             "format": "int64",
             "type": "integer"
           },
+          "fileKind": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FileKind",
+                "description": "What it really is, as in every other list."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "folder": {
             "description": "The name of the folder it was in. Empty for the top folder of a drive.",
             "type": [
@@ -1977,6 +2014,7 @@
         },
         "required": [
           "bytes",
+          "fileKind",
           "folder",
           "id",
           "isFolder",

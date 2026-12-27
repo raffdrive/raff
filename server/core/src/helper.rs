@@ -28,6 +28,8 @@ pub struct Helper(PathBuf);
 /// What it saw in a file.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Inside {
+    /// What it is, in one word: pdf, picture, sheet. Its name can say anything.
+    pub kind: Option<String>,
     pub text: Option<String>,
     pub small: Option<Vec<u8>>,
     pub large: Option<Vec<u8>>,
@@ -99,6 +101,7 @@ fn understand(mut answer: &[u8]) -> Inside {
         let Some((bytes, rest)) = rest.split_at_checked(length) else { break };
         let text = || String::from_utf8_lossy(bytes).into_owned();
         match part {
+            b'k' => inside.kind = Some(text()),
             b't' => inside.text = Some(text()),
             b's' => inside.small = Some(bytes.into()),
             b'l' => inside.large = Some(bytes.into()),
@@ -203,6 +206,7 @@ mod tests {
     fn what_was_said_before_it_died_counts() {
         let answer = [b"t\0\0\0\x05hello", &b"s\0\0\0\x02ab"[..], b".\0\0\0\0"].concat();
         let all = understand(&answer);
+        assert_eq!(understand(b"k\0\0\0\x03zipk\0\0\0\x03doc").kind.as_deref(), Some("doc"));
         assert_eq!((all.text.as_deref(), all.small.as_deref()), (Some("hello"), Some(&b"ab"[..])));
         assert_eq!((all.large, all.problem), (None, None));
 

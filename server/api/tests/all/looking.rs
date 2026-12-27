@@ -169,6 +169,28 @@ async fn new_files_are_looked_at_by_themselves() {
     all_good(&lit.db).await;
 }
 
+#[tokio::test]
+async fn a_name_can_say_anything() {
+    let mut lit = lit().await;
+    lit.ida.upload(&lit.top, &[("letter", LETTER), ("photo.jpg", "not found")]).await;
+    lit.ida.upload_bytes(&lit.top, "phone", PHOTO).await;
+    assert_eq!(lit.item("letter").await["fileKind"], Value::Null);
+    lit.looked().await;
+    for (name, kind) in [("letter", "pdf"), ("photo.jpg", "text"), ("phone", "picture")] {
+        assert_eq!(lit.item(name).await["fileKind"], kind, "{name}");
+    }
+
+    // Without an ending, only this says what it is, so that is news too.
+    let news = testing::count(&lit.db, "select count(*) from changes").await;
+    lit.ida.upload(&lit.top, &[("Makefile", "all:"), ("notes.txt", "some"), (".env", "a")]).await;
+    lit.looked().await;
+    assert_eq!(testing::count(&lit.db, "select count(*) from changes").await, news + 3 + 2);
+    let letter = lit.item("letter").await;
+    lit.ida.throw_away(&letter).await;
+    let (_, trash) = lit.ida.get(&format!("/api/drives/{}/trash", lit.drive)).await;
+    assert_eq!(trash["items"][0]["fileKind"], "pdf", "{trash}");
+}
+
 /// The search dies whenever it hears this word. All other files still get in.
 #[tokio::test]
 async fn one_bad_file_does_not_stop_the_others() {

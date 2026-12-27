@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes,\n             n.trashed_at as \"trashed_at!\", p.name as \"trashed_by?\", up.name as \"folder?\"\n           from nodes n\n           left join people p on p.id = n.trashed_by\n           left join nodes up on up.id = n.parent_id\n           where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)\n             and (n.trashed_at, n.id) < (coalesce($3, timestamptz 'infinity'),\n               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))\n           order by n.trashed_at desc, n.id desc\n           limit $5",
+  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes,\n             n.trashed_at as \"trashed_at!\", p.name as \"trashed_by?\", up.name as \"folder?\",\n             (select c.file_kind from versions v join contents c on c.id = v.content_id\n              where v.id = n.version_id) as \"file_kind: FileKind\"\n           from nodes n\n           left join people p on p.id = n.trashed_by\n           left join nodes up on up.id = n.parent_id\n           where n.drive_id = $1 and n.trashed_at > now() - make_interval(days => $2)\n             and (n.trashed_at, n.id) < (coalesce($3, timestamptz 'infinity'),\n               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))\n           order by n.trashed_at desc, n.id desc\n           limit $5",
   "describe": {
     "columns": [
       {
@@ -74,6 +74,12 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 7,
+        "name": "file_kind: FileKind",
+        "type_info": "Text",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -92,8 +98,9 @@
       false,
       true,
       false,
-      false
+      false,
+      null
     ]
   },
-  "hash": "cf26204eefd949fc3c993a627b1b01ec31397fe928a3c788370d7259a3864baa"
+  "hash": "e664398288fe6b2ff83dca9b745c26d4189e424b074851552bf4d53acfd6eede"
 }

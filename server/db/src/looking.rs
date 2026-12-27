@@ -1,6 +1,6 @@
 //! What a helper has not looked into yet, and what it saw.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sqlx::{PgConnection, PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -102,41 +102,63 @@ pub async fn try_again(db: impl PgExecutor<'_>) -> Result<()> {
     .map(drop)
 }
 
+/// What a file is, whatever its name says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub enum FileKind {
+    Pdf,
+    /// Letters, books and slides.
+    Doc,
+    Sheet,
+    Picture,
+    Video,
+    Sound,
+    Text,
+    Zip,
+}
+
 /// What was seen in one content.
 #[derive(Debug, Clone, Default)]
 pub struct Seen {
     pub id: i64,
+    pub kind: Option<FileKind>,
     pub has_small: bool,
     pub has_large: bool,
     /// What went wrong. Nobody tries it again by itself.
     pub note: Option<String>,
 }
 
-/// Writes it down, and tells everybody who has one of these files open if it has a picture now.
+/// Writes it down, and tells everybody who has one of these files open if that shows something new:
+/// a picture, or what a file is whose name does not say it.
 pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
     let ids: Vec<_> = seen.iter().map(|seen| seen.id).collect();
     let small: Vec<_> = seen.iter().map(|seen| seen.has_small).collect();
     let large: Vec<_> = seen.iter().map(|seen| seen.has_large).collect();
     let notes: Vec<_> = seen.iter().map(|seen| seen.note.clone()).collect();
+    let kinds: Vec<_> = seen.iter().map(|seen| seen.kind).collect();
     cleaning::hold(&mut *db, &ids).await?;
     let drives = query!(
         r#"with done as (
              update contents c
              set looked = case when seen.note is null then 'done' else 'failed' end,
-               look_note = seen.note, has_small = seen.small, has_large = seen.large
-             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[])
-               seen (id, small, large, note)
+               look_note = seen.note, has_small = seen.small, has_large = seen.large,
+               file_kind = seen.kind
+             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[])
+               seen (id, small, large, note, kind)
              where c.id = seen.id
-             returning c.id, new.has_small and not old.has_small as is_new
+             returning c.id, new.has_small and not old.has_small as has_picture,
+               new.file_kind is distinct from old.file_kind as has_kind
            )
            select n.drive_id, array_agg(n.id) as "nodes!"
            from done join versions v on v.content_id = done.id join nodes n on n.version_id = v.id
-           where done.is_new
+           where done.has_picture or done.has_kind and n.name not like '_%.%'
            group by n.drive_id"#,
         &ids,
         &small,
         &large,
-        &notes as _
+        &notes as _,
+        &kinds as _
     );
     for drive in drives.fetch_all(&mut *db).await? {
         changes::add(&mut *db, drive.drive_id, &drive.nodes, Kind::Saved).await?;

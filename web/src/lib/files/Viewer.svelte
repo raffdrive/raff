@@ -41,7 +41,7 @@
   const index = $derived(files.findIndex((file) => file.id === id));
   const item = $derived(files[index]);
   const src = $derived(place.source.file(id));
-  const kind = $derived(item && kindOf(item.name));
+  const kind = $derived(item && kindOf(item));
   /** Why it cannot be shown, in the words of the server if it has some. */
   let problem = $state.raw<{ id: string; text: string; isFile?: boolean }>();
   const now = $derived(problem?.id === id ? problem : undefined);
@@ -294,7 +294,7 @@
                 measure(event);
                 drawn = id;
               }}
-              onerror={() => (large !== src && isDrawn(item.name) ? (lost = id) : fail())}
+              onerror={() => (large !== src && isDrawn(item) ? (lost = id) : fail())}
             />
           </div>
         </div>

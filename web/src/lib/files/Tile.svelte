@@ -47,7 +47,7 @@
         icon="w-14"
         class={[
           "size-full rounded-control border border-line object-cover",
-          isPage(item.name) && "object-top",
+          isPage(item) && "object-top",
         ]}
       />
     </span>

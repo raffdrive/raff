@@ -20,7 +20,7 @@
 
   // Another try as soon as the server says something new about this file.
   let broken = $state.raw<Line>();
-  const isPlain = $derived(broken === item || (!look && isPage(item.name)));
+  const isPlain = $derived(broken === item || (!look && isPage(item)));
   const src = $derived(isPlain ? undefined : smallOf(item, source));
   let isThere = $state(false);
 </script>

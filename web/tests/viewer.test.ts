@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
 import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, goTo, line, newPerson, putFiles } from "./screens.ts";
+import { areRead, checkScreen, goTo, line, newPerson, putFiles } from "./screens.ts";
 
 /** A blue picture, a few pixels wide. */
 const picture = Buffer.from(
@@ -43,7 +43,7 @@ test("one file after the other", async ({ browser }) => {
     "1.png": picture,
     "2.txt": "<b>only words</b>",
     "3.pdf": pdf(["First page", "Second page"]),
-    "4.docx": "nothing to see",
+    "4.docx": Buffer.from("PK\x03\x04 and more"),
     "5.html": "<script>document.title = 'mine'</script>",
   });
   await page.reload();
@@ -77,6 +77,28 @@ test("one file after the other", async ({ browser }) => {
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL("/");
   expect(errors).toEqual([]);
+});
+
+test("a file opens as what it is, whatever its name says", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    Contract: pdf(["Signed by both"]),
+    Makefile: "all: build",
+    Scan: picture,
+    "Wrong.docx": pdf(["No letter at all"]),
+  });
+  await areRead(page);
+  await page.reload();
+  const dialog = page.getByRole("dialog");
+  await line(page, "Contract").getByRole("link").click();
+  await expect(dialog.getByText("Signed by both")).toBeVisible();
+  await next(page, "Makefile");
+  await expect(dialog.getByText("all: build")).toBeVisible();
+  await next(page, "Scan");
+  const image = dialog.getByRole("img", { name: "Scan" });
+  await expect(image).toHaveJSProperty("naturalWidth", 1);
+  await next(page, "Wrong.docx");
+  await expect(dialog.getByText("No letter at all")).toBeVisible();
 });
 
 test("back closes it, and the list stands where it was", async ({ browser }) => {

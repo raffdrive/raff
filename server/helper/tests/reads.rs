@@ -42,6 +42,13 @@ fn part(bytes: &[u8], wanted: char) -> Option<Vec<u8>> {
     parts.into_iter().find(|(part, _)| *part == wanted).map(|(_, bytes)| bytes)
 }
 
+/// The last word counts.
+#[track_caller]
+fn kind(bytes: &[u8]) -> String {
+    let mut kinds = read(bytes).into_iter().filter(|(part, _)| *part == 'k');
+    kinds.next_back().map(|(_, name)| String::from_utf8(name).unwrap()).unwrap_or_default()
+}
+
 fn words(bytes: &[u8]) -> String {
     part(bytes, 't').map(|text| String::from_utf8(text).unwrap()).unwrap_or_default()
 }
@@ -135,6 +142,28 @@ fn documents_of_today() {
 }
 
 #[test]
+fn what_it_is_whatever_its_name_says() {
+    let sheet = zip(&[("[Content_Types].xml", ""), ("xl/workbook.xml", "")]);
+    let book = zip(&[("mimetype", ""), ("META-INF/container.xml", "")]);
+    let files = [
+        (pdf("Lease"), "pdf"),
+        (sheet, "sheet"),
+        (book, "doc"),
+        (include_bytes!("files/old.xls").to_vec(), "sheet"),
+        (zip(&[("holiday.txt", "")]), "zip"),
+        (photo(60, 40), "picture"),
+        (include_bytes!("files/phone.heic").to_vec(), "picture"),
+        (ffmpeg("color=red:size=64x64:rate=5", &["-t", "1"], ".webm"), "video"),
+        (ffmpeg("sine=duration=0.3", &[], ".mp3"), "sound"),
+        (b"all: build".to_vec(), "text"),
+        (b"\x7fELF\x02\x01\x01\x00 a program".to_vec(), ""),
+    ];
+    for (bytes, wanted) in files {
+        assert_eq!(kind(&bytes), wanted);
+    }
+}
+
+#[test]
 fn a_very_long_text_keeps_its_beginning() {
     let text = words("word ".repeat(1_500_000).as_bytes());
     assert!(text.len() > 2_000_000 && text.len() <= 2 * 1024 * 1024, "{}", text.len());
@@ -164,6 +193,7 @@ fn old_file_with(name: &str) -> Vec<u8> {
 /// What is wrong with it, and nothing else.
 fn trouble(bytes: &[u8]) -> String {
     let mut parts = read(bytes);
+    parts.retain(|(part, _)| *part != 'k');
     assert_eq!(parts.len(), 1, "{parts:?}");
     let (part, why) = parts.remove(0);
     assert!(matches!(part, '!' | '?'), "{part}");
@@ -199,7 +229,7 @@ fn a_file_that_needs_too_much_kills_only_the_helper() {
     file.write_all(b"%PDF-1.4\n").unwrap();
     file.set_len(90 * 1024 * 1024).unwrap();
     let (parts, status) = read_file(file, 50);
-    assert!(parts.is_empty());
+    assert_eq!(parts, [('k', b"pdf".to_vec())]);
     assert!(status.signal().is_some(), "{status}");
 }
 
@@ -212,7 +242,7 @@ fn the_words_of_a_pdf_come_before_its_picture() {
     file.write_all(&plan).unwrap();
     file.rewind().unwrap();
     let (parts, status) = read_file(file, 130);
-    assert_eq!(parts[0], ('t', b"Floor plan".to_vec()));
+    assert_eq!(parts[1], ('t', b"Floor plan".to_vec()));
     assert!(status.success() || status.signal().is_some(), "{status}");
 }
 

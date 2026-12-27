@@ -22,14 +22,18 @@ const BIGGEST: u64 = 100 * 1024 * 1024;
 
 /// The words found so far. Says stop when there are enough.
 #[derive(Default)]
-pub struct Found(Vec<u8>);
+pub struct Found {
+    words: Vec<u8>,
+    /// Many documents look like something else at first.
+    pub kind: Option<&'static str>,
+}
 
 impl Write for Found {
     fn write(&mut self, more: &[u8]) -> io::Result<usize> {
         if self.is_full() {
             return Err(io::Error::other("enough words"));
         }
-        self.0.extend_from_slice(more);
+        self.words.extend_from_slice(more);
         Ok(more.len())
     }
 
@@ -40,13 +44,13 @@ impl Write for Found {
 
 impl Found {
     pub const fn is_full(&self) -> bool {
-        self.0.len() >= MOST_READ
+        self.words.len() >= MOST_READ
     }
 
     /// All words with one space between them.
     pub fn text(self) -> String {
         let mut text = String::new();
-        for word in String::from_utf8_lossy(&self.0).split_whitespace() {
+        for word in String::from_utf8_lossy(&self.words).split_whitespace() {
             if text.len() + word.len() > MOST_KEPT {
                 break;
             }
@@ -81,10 +85,12 @@ pub fn pdf(pdf: &Arc<Vec<u8>>, found: &mut Found) -> Result<()> {
 
 pub fn old_office(file: &File, found: &mut Found) -> Result<()> {
     let parts = CfbReader::new(file.try_clone()?)?;
-    let has = |name: &&str| parts.has_root_entry(name);
-    if has(&"EncryptedPackage") {
+    let has = |names: &[&str]| names.iter().any(|name| parts.has_root_entry(name));
+    let is_sheet = has(&["Workbook", "Book"]);
+    if has(&["EncryptedPackage"]) {
         Err("locked with a password".into()) // also the new ones look like this then
-    } else if ["WordDocument", "Workbook", "Book", "PowerPoint Document"].iter().any(has) {
+    } else if is_sheet || has(&["WordDocument", "PowerPoint Document"]) {
+        found.kind = Some(if is_sheet { "sheet" } else { "doc" });
         // Which of the three it is, the library finds out by itself.
         office(file, DocumentFormat::Doc, found)
     } else {
@@ -100,13 +106,22 @@ pub fn zip(file: &File, found: &mut Found) -> Result<()> {
     let mut zip = ZipArchive::new(BufReader::new(file))?;
     let mut names: Vec<_> = zip.file_names().flatten().map(|name| name.into_owned()).collect();
     let has = |start: &str| names.iter().any(|name| name.starts_with(start));
+    let is_libre = has("content.xml");
+    let documents = ["word/", "ppt/", "META-INF/container.xml"];
+    found.kind = if has("xl/") {
+        Some("sheet")
+    } else if is_libre || documents.into_iter().any(has) {
+        Some("doc") // what of LibreOffice it is, only its name says
+    } else {
+        None
+    };
     if has("word/") {
         office(file, DocumentFormat::Docx, found)
     } else if has("xl/") {
         office(file, DocumentFormat::Xlsx, found)
     } else if has("ppt/") {
         office(file, DocumentFormat::Pptx, found)
-    } else if has("META-INF/container.xml") || has("content.xml") {
+    } else if has("META-INF/container.xml") || is_libre {
         // A book is many small pages, everything of LibreOffice is one file.
         names.retain(|name| {
             name == "content.xml" || name.ends_with("html") || name.ends_with(".htm")

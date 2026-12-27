@@ -9,6 +9,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::access::Level;
+use crate::looking::FileKind;
 use crate::scanning::Scan;
 
 /// Folders are at most this deep.
@@ -53,6 +54,8 @@ pub struct Item {
     pub has_small: bool,
     /// There is one for the whole screen, because the file itself is big or no browser shows it.
     pub has_large: bool,
+    /// What it really is, if somebody looked inside already. Otherwise its name has to do.
+    pub file_kind: Option<FileKind>,
 }
 
 /// One of the folders above.
@@ -177,7 +180,8 @@ pub async fn list(
              i.shared_with as "shared_with!", i.has_link as "has_link!",
              exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id
                and p.starred_at is not null) as "is_starred!",
-             i.version_id as version, i.has_small as "has_small!", i.has_large as "has_large!"
+             i.version_id as version, i.has_small as "has_small!", i.has_large as "has_large!",
+             i.file_kind as "file_kind: FileKind"
            from items i
            where i.parent_id = $1
              and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)

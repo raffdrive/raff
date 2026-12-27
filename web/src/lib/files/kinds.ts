@@ -1,14 +1,13 @@
-/** What a file is, going by the ending of its name. Decides its icon and how it opens. */
-export type Kind =
-  | "pdf"
-  | "doc"
-  | "sheet"
-  | "picture"
-  | "video"
-  | "sound"
-  | "text"
-  | "zip"
-  | "other";
+import type { FileKind } from "#lib/api/index.ts";
+
+/** Decides the icon of a file and how it opens. */
+export type Kind = FileKind | "other";
+
+/** What there is to know about that: its name, and what the server saw in it. */
+export interface Named {
+  name: string;
+  fileKind?: FileKind | null;
+}
 
 const endings: Record<Exclude<Kind, "other">, string> = {
   pdf: "pdf",
@@ -33,19 +32,38 @@ export function split(name: string): [string, string] {
   return dot > 0 && name.length - dot <= 10 ? [name.slice(0, dot), name.slice(dot)] : [name, ""];
 }
 
-export const kindOf = (name: string): Kind =>
-  kinds.get(split(name)[1].slice(1).toLowerCase()) ?? "other";
+const endingOf = (name: string) => split(name)[1].slice(1).toLowerCase();
+
+/** With these endings, the name says it better than the bytes: a table can be only text or a zip. */
+const better: Partial<Record<FileKind, string>> = {
+  text: "csv tsv svg rtf",
+  zip: `${endings.doc} ${endings.sheet}`,
+  doc: endings.sheet,
+  video: endings.sound,
+  sound: endings.video,
+};
+
+export function kindOf({ name, fileKind }: Named): Kind {
+  const ending = endingOf(name);
+  const isBetter = !fileKind || better[fileKind]?.split(" ").includes(ending);
+  return isBetter ? (kinds.get(ending) ?? fileKind ?? "other") : fileKind;
+}
 
 /** What every browser can draw by itself. */
-export const isDrawn = (name: string) =>
-  /^\.(jpe?g|png|gif|webp|avif|svg|bmp|ico)$/i.test(split(name)[1]);
+export const isDrawn = (file: Named) =>
+  file.fileKind === "picture" ||
+  /^(jpe?g|png|gif|webp|avif|svg|bmp|ico)$/.test(endingOf(file.name));
 
 /** As small as an icon, a page is only white. */
-export const isPage = (name: string) => kindOf(name) === "pdf";
+export const isPage = (file: Named) => kindOf(file) === "pdf";
 
 /** Drawn with lines. The server makes no pictures of these, and the browser needs none. */
-export const isDrawing = (name: string) => /^\.(svg|ico)$/i.test(split(name)[1]);
+export const isDrawing = ({ name }: Named) => /^(svg|ico)$/.test(endingOf(name));
 
 /** What opens here. Everything else can only be downloaded. */
-export const isShown = ({ name, hasLarge }: { name: string; hasLarge: boolean }) =>
-  hasLarge || isDrawn(name) || /^(video|sound|pdf|text)$/.test(kindOf(name));
+export const isShown = (file: Named & { hasLarge: boolean }) => {
+  const kind = kindOf(file);
+  return (
+    file.hasLarge || /^(video|sound|pdf|text)$/.test(kind) || (kind === "picture" && isDrawn(file))
+  );
+};

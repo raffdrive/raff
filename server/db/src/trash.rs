@@ -8,6 +8,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::access::Level;
+use crate::looking::FileKind;
 
 /// A line in the list of the trash.
 #[derive(Debug, Serialize, ToSchema)]
@@ -23,6 +24,8 @@ pub struct TrashItem {
     pub trashed_by: Option<String>,
     /// The name of the folder it was in. Empty for the top folder of a drive.
     pub folder: Option<String>,
+    /// What it really is, as in every other list.
+    pub file_kind: Option<FileKind>,
 }
 
 /// Something in the trash, and where it can go back to.
@@ -73,7 +76,9 @@ pub async fn list(
     query_as!(
         TrashItem,
         r#"select n.id, n.kind = 'folder' as "is_folder!", n.name, n.bytes,
-             n.trashed_at as "trashed_at!", p.name as "trashed_by?", up.name as "folder?"
+             n.trashed_at as "trashed_at!", p.name as "trashed_by?", up.name as "folder?",
+             (select c.file_kind from versions v join contents c on c.id = v.content_id
+              where v.id = n.version_id) as "file_kind: FileKind"
            from nodes n
            left join people p on p.id = n.trashed_by
            left join nodes up on up.id = n.parent_id

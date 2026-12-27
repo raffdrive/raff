@@ -80,9 +80,9 @@ async fn move_contents(db: &mut PgConnection, files: &[Uuid], from: Uuid, to: Uu
     let new = query!(
         r#"insert into contents as c
              (drive_id, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at,
-              has_small, has_large)
+              has_small, has_large, file_kind)
            select $2, hash, bytes, stored_file_id, position, is_damaged, scan, scanned_at,
-             has_small, has_large
+             has_small, has_large, file_kind
            from contents where id = any($1)
            on conflict (drive_id, hash) do update set is_damaged = false,
              stored_file_id = excluded.stored_file_id, position = excluded.position

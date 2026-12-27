@@ -209,7 +209,7 @@ impl Work {
             let _alone = self.both.is_alone.write().await;
             inside = self.look(&content, MORE_MEMORY).await?;
         }
-        let Some(Inside { text, small, large, problem, .. }) = inside else {
+        let Some(Inside { kind, text, small, large, problem, .. }) = inside else {
             return Ok((content.id, None));
         };
         if let Some(text) = text {
@@ -217,6 +217,7 @@ impl Work {
         }
         let seen = Seen {
             id: content.id,
+            kind: kind.and_then(|kind| serde_json::from_value(kind.into()).ok()),
             has_small: small.is_some(),
             has_large: large.is_some(),
             note: problem,
