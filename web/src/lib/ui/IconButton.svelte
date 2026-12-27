@@ -22,10 +22,7 @@
   type="button"
   aria-label={label}
   title={label}
-  class={[
-    "grid size-11.5 shrink-0 place-items-center rounded-control disabled:opacity-45",
-    classes,
-  ]}
+  class={["grid tap place-items-center rounded-control disabled:opacity-45", classes]}
   {...rest}
 >
   <Icon {size} strokeWidth={1.75} aria-hidden="true" />

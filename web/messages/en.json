@@ -485,7 +485,16 @@
       }
     }
   ],
-  "upload_folders_now": "Making the folders",
+  "upload_folders_now": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Making {number} folder",
+        "many=other": "Making {number} folders"
+      }
+    }
+  ],
   "upload_folders": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

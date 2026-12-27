@@ -13,7 +13,7 @@
     <a
       href="/settings"
       aria-label={m.settings()}
-      class="grid size-11.5 shrink-0 place-items-center rounded-control outline-bar-ink tablet:hidden"
+      class="grid tap place-items-center rounded-control outline-bar-ink tablet:hidden"
     >
       <Badge name={data.me.name} />
     </a>

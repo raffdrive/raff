@@ -52,6 +52,14 @@ test("a page that breaks says so, and why in the log of the server", async ({ pa
   await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
 });
 
+test("an address that does not exist is no news for the log", async ({ page }) => {
+  let told = false;
+  page.on("request", (request) => (told ||= request.url().endsWith("/api/broken")));
+  await page.goto("/undefined", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
+  expect(told).toBe(false);
+});
+
 test("all places are loaded before somebody goes there", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.route("/api/**", (route) => route.abort());

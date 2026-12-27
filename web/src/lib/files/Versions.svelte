@@ -40,7 +40,7 @@
               download={item.name}
               aria-label="{m.download()}: {exactly(createdAt)}"
               title={m.download()}
-              class="grid size-11.5 place-items-center rounded-control text-accent hover:bg-soft"
+              class="grid tap place-items-center rounded-control text-accent hover:bg-soft"
             >
               <Download size={19} strokeWidth={1.75} aria-hidden="true" />
             </a>

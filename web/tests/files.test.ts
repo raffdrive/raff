@@ -402,6 +402,13 @@ test("everything about the open folder", async ({ browser }) => {
   await expect(line(page, "Sea.txt")).toBeVisible();
   const more = (name: string) => page.getByRole("button", { name: `More options for ${name}` });
   await checkScreen(page);
+  const isCut = await page.getByRole("heading", { name: "Photos" }).evaluate((title) => {
+    document.documentElement.style.fontSize = "200%";
+    const isCutNow = title.scrollWidth > title.clientWidth;
+    document.documentElement.style.fontSize = "";
+    return isCutNow;
+  });
+  expect(isCut, "its name can be read with letters twice as big").toBe(false);
   await more("Photos").click();
   await expect(page.getByRole("menuitem", { name: "Open", exact: true })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "Rename" }).click();

@@ -216,7 +216,7 @@
   <div class="flex min-w-0 flex-1 flex-col">
     <div class="sticky top-0 z-5 hidden h-(--bar) items-center gap-2 bg-paper px-8 tablet:flex">
       <button
-        class="hidden size-11.5 shrink-0 place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected desktop:grid"
+        class="hidden tap place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected desktop:grid"
         aria-label={wide ? m.side_bar_slim() : m.side_bar_wide()}
         aria-expanded={wide}
         onclick={() => (choices.sideBar = wide ? "slim" : "wide")}

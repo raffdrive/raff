@@ -33,7 +33,7 @@
     <a
       href={up.href}
       aria-label={m.back_to({ name: up.name })}
-      class="-ms-3 grid size-11.5 shrink-0 place-items-center rounded-control outline-offset-[-3px] outline-bar-ink tablet:hidden"
+      class="-ms-3 grid tap place-items-center rounded-control outline-offset-[-3px] outline-bar-ink tablet:hidden"
     >
       <ArrowLeft size={21} strokeWidth={1.75} class="rtl:-scale-x-100" aria-hidden="true" />
     </a>

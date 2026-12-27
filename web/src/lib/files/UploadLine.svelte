@@ -24,8 +24,8 @@
     uploads.isOver ? (uploads.all ? uploads.done / uploads.all : 1) : uploads.part,
   );
   const text = $derived.by(() => {
-    const { all, done, isOver, isReading, newFolders } = uploads;
-    if (!isOver && !all) return m.upload_folders_now();
+    const { all, done, isOver, isReading, newFolders, folders } = uploads;
+    if (!isOver && !all) return m.upload_folders_now({ count: folders });
     if (isReading) return m.upload_reading({ count: all });
     if (!isOver) return m.upload_now({ done, all });
     if (arrived) return m.upload_done({ count: arrived });
@@ -91,10 +91,10 @@
         </div>
         {#if uploads.isOver}
           {#if uploads.isWithoutEmpty}
-            <p class="text-small text-mute">
+            <!-- A finger cannot drop anything, so this would only be in its way. -->
+            <p class="mb-1.5 text-small text-mute pointer-coarse:hidden">
               {m.upload_no_empty()}
-              <!-- A finger cannot drop anything. -->
-              <span class="pointer-coarse:hidden">{m.upload_drop_instead()}</span>
+              {m.upload_drop_instead()}
             </p>
           {/if}
         {:else}

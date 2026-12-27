@@ -144,7 +144,11 @@ test("empty folders come too", async ({ browser, isMobile }, info) => {
   await drop("Trip");
   await expect(page.getByText("1 file uploaded")).toBeVisible();
   await expect(page.getByText("4 new folders")).toBeVisible();
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/tree$/, (route) => answer.promise.then(() => route.continue()));
   await drop("Plans");
+  await expect(page.getByText("Making 2 folders")).toBeVisible();
+  answer.resolve();
   await expect(page.getByText("2 folders uploaded")).toBeVisible();
   await expect(line(page, "Plans")).toBeVisible();
   await checkScreen(page);
@@ -160,7 +164,7 @@ test("empty folders come too", async ({ browser, isMobile }, info) => {
   await expect(line(page, "Evening")).toBeVisible();
 });
 
-test("an empty folder takes files and whole folders", async ({ browser }, info) => {
+test("an empty folder takes files and whole folders", async ({ browser, isMobile }, info) => {
   const { page } = await newPerson(browser);
   await checkScreen(page);
   await expect(page.getByRole("main").getByRole("button", { name: "Upload files" })).toBeVisible();
@@ -169,7 +173,8 @@ test("an empty folder takes files and whole folders", async ({ browser }, info) 
   await page.getByRole("main").getByRole("button", { name: "Upload folder" }).click();
   await (await asked).setFiles(join(device, "Trip"));
   await expect(page.getByText("2 files uploaded")).toBeVisible();
-  await expect(page.getByText("Your browser leaves out empty folders.")).toBeVisible();
+  const hint = page.getByText("Your browser leaves out empty folders. Drop the folder here");
+  await expect(hint, "a finger cannot drop anything").toBeVisible({ visible: !isMobile });
   await checkScreen(page);
   await line(page, "Trip").getByRole("link").click();
   await expect(line(page, "plan.txt")).toBeVisible();

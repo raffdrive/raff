@@ -15,7 +15,8 @@ function report(error: unknown) {
   void pageBroke(broken, { keepalive: true }).catch(() => undefined);
 }
 
-export const handleError: HandleClientError = ({ error }) => {
+export const handleError: HandleClientError = ({ error, kind }) => {
+  if (kind !== "unknown") return; // there is no such page, and nothing is broken
   console.error(error);
   if (isLost(error)) return { message: "lost" };
   report(error);
