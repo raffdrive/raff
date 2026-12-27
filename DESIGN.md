@@ -211,6 +211,7 @@ A 3px ring in `accent`, 2px away from the control. On the blue sidebar the ring 
 ### Empty, loading, offline
 - **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
 - **Loading:** the real frame, titles and buttons are there from the start, only the unknown parts are skeletons, as tall as they were the last time. They become visible after 100 ms, so a quick answer does not flicker. Every new screen brings its skeleton with it, and `web/tests/feel.test.ts` looks for blinks and jumps.
+- **Asking again:** the last answer stays until the new one is there, and turns pale if that takes a moment. "Nothing found" is only said when it is sure. What comes later stands at the end, so nothing moves away from under a finger.
 - **Offline:** what is known already stays usable, and one line at the bottom says so.
 
 ### Motion

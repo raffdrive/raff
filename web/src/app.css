@@ -147,6 +147,7 @@
     --safe-bottom: env(safe-area-max-inset-bottom, env(safe-area-inset-bottom, 0px));
     /* One line of a list, and the places at the bottom of the phone. */
     --row: 2.875rem;
+    --row-text: 4rem; /* with a line of what is written in it */
     /* What stays at the top while the page scrolls, on a desktop. */
     --bar: 4.75rem;
     --places: 0px;
@@ -162,6 +163,7 @@
       --text-title: calc(21rem / 16);
       --text-title--letter-spacing: -0.01em;
       --row: 4.125rem;
+      --row-text: 6.5rem;
       --places: calc(3.5rem + 1px + var(--safe-bottom));
     }
   }

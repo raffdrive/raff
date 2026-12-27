@@ -1,15 +1,25 @@
+<script lang="ts" module>
+  /** The last one that came: when it could be seen, and when it was gone. */
+  let last: { seenAt: number; goneAt?: number } | undefined;
+</script>
+
 <script lang="ts">
-  import type { Snippet } from "svelte";
+  import { onDestroy, type Snippet } from "svelte";
   import { m } from "#lib/paraglide/messages.js";
 
   let { rows, children }: { rows?: number; children?: Snippet } = $props();
 
-  // The first moment of the app has a skeleton already, see app.html. This one goes on without a pause.
-  const isFirst = !!document.getElementById("frame");
+  // If there was one until now, this one goes on without a pause. The first of all is in app.html.
+  const now = performance.now();
+  const wasSeen = !!last && last.seenAt < now && now - (last.goneAt ?? now) < 50;
+  const goesOn = wasSeen || !!document.getElementById("frame");
+  const mine: typeof last = { seenAt: goesOn ? now : now + 100 };
+  last = mine;
+  onDestroy(() => (mine.goneAt = performance.now()));
 </script>
 
 <!-- What is still on its way, in the shape it will have. Without a shape of its own: lines of a list. -->
-<div class={isFirst ? "skeleton-now" : "skeleton"} role="status" aria-label={m.loading()}>
+<div class={goesOn ? "skeleton-now" : "skeleton"} role="status" aria-label={m.loading()}>
   {#if children}
     {@render children()}
   {:else}

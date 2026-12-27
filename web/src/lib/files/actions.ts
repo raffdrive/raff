@@ -1,6 +1,7 @@
 import {
   addFolder,
   type Found,
+  type FoundInside,
   getLink,
   type Item,
   moveItem,
@@ -15,7 +16,7 @@ import { patch } from "./folder.ts";
 import { askListsAgain, askNow } from "./live.svelte.ts";
 
 /** What a list knows about an item. Outside of its folder it also says where it is. */
-export type Line = Item & Partial<Found>;
+export type Line = Item & Partial<Found> & Partial<Pick<FoundInside, "text">>;
 
 /** The folder that is open, if it is one and not a search. */
 export type At = string | undefined;

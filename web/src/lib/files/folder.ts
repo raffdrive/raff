@@ -6,6 +6,8 @@ import {
 import {
   type Drive,
   type Found,
+  getSearchInsideQueryKey,
+  type Inside,
   type Item,
   type Listing,
   openFolder,
@@ -110,13 +112,25 @@ const listing = ({ state }: { state: QueryState }) => state.data as Listing | un
 export const isList = ([key]: readonly unknown[]) =>
   typeof key === "string" && /^\/api\/(shared|starred|recent|links|search)$/.test(key);
 
+/** Files with the words of a search in their text. */
+const [INSIDE] = getSearchInsideQueryKey();
+
 /** Something changed. Every folder that we know gets these lines as they are now, and no others. */
 export function patch(changed: Iterable<string>, items: Found[]) {
   const ids = new Set(changed);
   const now = new Map(items.map((item) => [item.id, item]));
   for (const news of late) for (const id of ids) news.set(id, now.get(id));
-  client.setQueriesData<Found[]>({ predicate: ({ queryKey }) => isList(queryKey) }, (known) =>
-    known?.flatMap((line) => (ids.has(line.id) ? (now.get(line.id) ?? []) : line)),
+  const fresh = <T extends Found>(lines: T[]) =>
+    lines
+      .filter(({ id }) => !ids.has(id) || now.has(id))
+      .map((line) => (ids.has(line.id) ? { ...line, ...now.get(line.id) } : line));
+  client.setQueriesData<Found[]>(
+    { predicate: ({ queryKey }) => isList(queryKey) },
+    (known) => known && fresh(known),
+  );
+  client.setQueriesData<Inside>(
+    { queryKey: [INSIDE] },
+    (known) => known && { ...known, files: fresh(known.files) },
   );
   for (const query of folders()) {
     const known = listing(query);

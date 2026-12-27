@@ -6,6 +6,7 @@
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
   import { dateOf, type Place } from "./entries.ts";
+  import Excerpt from "./Excerpt.svelte";
   import Mark from "./Mark.svelte";
   import Name from "./Name.svelte";
   import State from "./State.svelte";
@@ -37,6 +38,7 @@
     <bdi class="truncate">{about}</bdi>
     <State {item} {place} />
   </span>
+  {#if item.text}<Excerpt pieces={item.text} />{/if}
 </span>
 <span
   role="gridcell"

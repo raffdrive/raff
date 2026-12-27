@@ -28,8 +28,13 @@
     about,
     keepsOrder = false,
     isWhole = true,
+    inside = [],
+    isOld = false,
+    isInsideOld = false,
+    isLooking = false,
     head,
     empty,
+    foot,
     beside,
   }: {
     /** What this list is, for a screen reader. */
@@ -46,24 +51,56 @@
     keepsOrder?: boolean;
     /** Nothing more of it is on its way. */
     isWhole?: boolean;
+    /** Files that a search found by their text. They stand below the others. */
+    inside?: Line[];
+    /** The answer to a question from before. The new one is on its way. */
+    isOld?: boolean;
+    isInsideOld?: boolean;
+    /** The search is still looking inside files. */
+    isLooking?: boolean;
     /** The title, and whatever else stands above the list. */
     head: Snippet;
     /** Instead of a list without lines. */
     empty: Snippet;
+    /** Below the list. */
+    foot?: Snippet;
     /** What stands beside the list as long as nothing is selected. */
     beside?: Snippet<[Place]>;
   } = $props();
 
-  const all = $derived(
+  const first = $derived(
     keepsOrder || !items ? (items ?? []) : sorted(items, choices.sort, choices.down),
   );
-  const folders = $derived(all.filter((item) => item.isFolder));
+  const all = $derived([...first, ...inside]);
   const files = $derived(all.filter((item) => !item.isFolder));
   const isList = $derived(choices.view === "list");
 
   let width = $state(0);
   // At least 170 wide, and on the phone always two beside each other.
-  const columns = $derived(isList ? 1 : Math.max(2, Math.floor((width + 10) / 180)));
+  const columns = $derived(Math.max(2, Math.floor((width + 10) / 180)));
+
+  /** What stands below each other, each with its own kind of lines. */
+  const blocks = $derived.by(() => {
+    const folders = first.filter((item) => item.isFolder);
+    const others = first.filter((item) => !item.isFolder);
+    const list = { lines: first, isRows: true, across: 1, height: "var(--row)", title: "", isOld };
+    const tile = { isRows: false, across: columns, isOld };
+    const tiles = [
+      { ...tile, lines: folders, height: "3.625rem", title: m.folders() },
+      { ...tile, lines: others, height: "13rem", title: m.files() },
+    ];
+    const text = {
+      ...list,
+      lines: inside,
+      height: "var(--row-text)",
+      title: m.inside_files(),
+      isOld: isInsideOld,
+    };
+    let count = 0;
+    return [...(isList ? [list] : tiles), text]
+      .filter(({ lines }) => lines.length)
+      .map((block) => ({ ...block, from: (count += block.lines.length) - block.lines.length }));
+  });
 
   // svelte-ignore state_referenced_locally (it asks again each time)
   const picked = new Picked(() => all);
@@ -184,40 +221,40 @@
     showMenu(item, isMouse || !line ? { x: event.clientX, y: event.clientY } : line);
   }
 
-  let lists: Record<"folders" | "files", ReturnType<typeof Virtual> | undefined> = $state({
-    folders: undefined,
-    files: undefined,
-  });
+  let lists: (ReturnType<typeof Virtual> | undefined)[] = $state([]);
+  const blockOf = (index: number) =>
+    blocks.findIndex(({ from, lines }) => index < from + lines.length);
 
-  /** One line up or down. In tiles, folders and files are two blocks below each other. */
-  function step(from: number, down: number): number {
-    const isFolder = from < folders.length;
-    const start = isList || isFolder ? 0 : folders.length;
-    const end = isList || !isFolder ? all.length : folders.length;
-    const next = from + down * columns;
-    if (next >= start && next < end) return next;
-    const column = (from - start) % columns;
-    if (down < 0) {
-      if (isFolder || !folders.length) return from;
-      const last = Math.floor((folders.length - 1) / columns) * columns;
-      return Math.min(last + column, folders.length - 1);
-    }
-    if (isFolder && files.length) return Math.min(folders.length + column, all.length - 1);
+  /** One line up or down, also from one block into the next. */
+  function step(index: number, down: number): number {
+    const number = blockOf(index);
+    const block = blocks[number];
+    if (!block) return index;
+    const { from, lines, across } = block;
+    const next = index + down * across;
+    const end = from + lines.length - 1;
+    if (next >= from && next <= end) return next;
     // The last line can be shorter than the one above.
-    return Math.floor((from - start) / columns) < Math.floor((end - 1 - start) / columns)
-      ? end - 1
-      : from;
+    const isLast = Math.floor((index - from) / across) === Math.floor((end - from) / across);
+    if (down > 0 && !isLast) return end;
+    const other = blocks[number + down];
+    if (!other) return index;
+    const last = other.lines.length - 1;
+    const start = down > 0 ? 0 : last - (last % other.across);
+    const column = Math.min((index - from) % across, other.across - 1);
+    return other.from + Math.min(start + column, last);
   }
 
   function goTo(index: number, isMore: boolean) {
-    const item = all[Math.max(0, Math.min(index, all.length - 1))];
+    const wanted = Math.max(0, Math.min(index, all.length - 1));
+    const item = all[wanted];
     if (!item) return;
     if (isMore) picked.until(item.id);
     else picked.only(item.id);
     const isWide = innerWidth >= 600;
     const margin = { top: isWide ? 130 : 70, bottom: isWide ? 60 : 130 };
-    if (isList || item.isFolder) lists.folders?.show(all.indexOf(item), margin);
-    else lists.files?.show(files.indexOf(item), margin);
+    const number = blockOf(wanted);
+    lists[number]?.show(wanted - blocks[number]!.from, margin);
   }
 
   // Typing the first letters goes to the file that begins with them.
@@ -323,7 +360,7 @@
 
 <svelte:document {ondragover} {ondrop} {ondragend} />
 
-{#snippet line(item: Line, index: number)}
+{#snippet line(item: Line, index: number, isRow: boolean)}
   {const isPicked = $derived(picked.ids.has(item.id))}
   <div
     role="row"
@@ -338,14 +375,14 @@
     draggable={!isVisitor}
     class={[
       "group/line flex min-w-0 items-center outline-offset-[-3px] outline-accent select-none hover:bg-panel aria-selected:bg-selected data-over:bg-selected data-over:outline-3 group-focus-visible/list:data-active:outline-3",
-      isList
+      isRow
         ? "relative -mx-3 gap-3.5 rounded-control ps-3 after:absolute after:start-14.5 after:end-3 after:bottom-0 after:h-px after:bg-line aria-selected:after:hidden max-tablet:after:start-17"
         : item.isFolder
           ? "mb-2.5 rounded-card border border-line"
           : "mb-2 rounded-panel",
     ]}
   >
-    {#if isList}
+    {#if isRow}
       <Row {item} {isPicked} {place} />
     {:else}
       <Tile {item} {isPicked} {place} />
@@ -363,10 +400,14 @@
       {@render head()}
       {#if !items}
         <Shapes />
-      {:else if all.length}
+      {:else if !all.length && !isLooking}
+        {@render empty()}
+      {:else}
         <Head {keepsOrder} {place}>
           {#if picked.ids.size}<PickedBar {picked} {place} />{/if}
         </Head>
+      {/if}
+      {#if items && all.length}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (the whole list is one stop for the keyboard) -->
         <div
           role="grid"
@@ -392,36 +433,35 @@
           }
           {ondragstart}
         >
-          {#if isList}
-            <Virtual bind:this={lists.folders} items={all} height="var(--row)" children={line} />
-          {:else}
-            {#if folders.length}
-              <div class="mb-2 font-medium text-mute" aria-hidden="true">{m.folders()}</div>
-              <div role="rowgroup" aria-label={m.folders()} class="-me-2.5 [&_[role=row]]:me-2.5">
-                <Virtual
-                  bind:this={lists.folders}
-                  items={folders}
-                  {columns}
-                  height="3.625rem"
-                  children={line}
-                />
+          {#each blocks as { lines, from, isRows, across, height, title, isOld }, number (title)}
+            {#if title}
+              <div class="mb-1 font-medium text-mute not-first:mt-4" aria-hidden="true">
+                {title}
               </div>
             {/if}
-            {#if files.length}
-              <div class="mt-4 mb-1 font-medium text-mute" aria-hidden="true">{m.files()}</div>
-              <div role="rowgroup" aria-label={m.files()} class="-mx-2">
-                <Virtual bind:this={lists.files} items={files} {columns} height="13rem">
-                  {#snippet children(item, index)}
-                    {@render line(item, folders.length + index)}
-                  {/snippet}
-                </Virtual>
-              </div>
-            {/if}
-          {/if}
+            <div
+              role={title ? "rowgroup" : "presentation"}
+              aria-label={title || undefined}
+              aria-busy={isOld || undefined}
+              class={[
+                "aria-busy:opacity-50 aria-busy:transition-opacity aria-busy:delay-150",
+                title === m.folders() && "-me-2.5 pt-1 [&_[role=row]]:me-2.5",
+                title === m.files() && "-mx-2",
+              ]}
+            >
+              <Virtual bind:this={lists[number]} items={lines} columns={across} {height}>
+                {#snippet children(item, index)}
+                  {@render line(item, from + index, isRows)}
+                {/snippet}
+              </Virtual>
+            </div>
+          {/each}
         </div>
-      {:else}
-        {@render empty()}
       {/if}
+      {#if items && isLooking}
+        <div class={all.length ? "mt-4" : undefined}><Shapes isInside /></div>
+      {/if}
+      {@render foot?.()}
     </div>
 
     <aside

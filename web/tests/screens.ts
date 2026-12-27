@@ -129,6 +129,12 @@ export async function putFiles(
   expect(answer.ok(), await answer.text()).toBe(true);
 }
 
+/** Until the search finds what is written in all files of this person. */
+export const areRead = (page: Page) =>
+  expect
+    .poll(async () => (await (await page.request.get("/api/search/inside?text=aa")).json()).unread)
+    .toBe(0);
+
 /** Picks files or one whole folder, like somebody with a mouse or a finger. */
 export async function upload(
   page: Page,

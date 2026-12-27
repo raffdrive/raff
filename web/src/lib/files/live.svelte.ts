@@ -58,7 +58,7 @@ async function ask() {
 
 /** What is starred, shared, found or deleted, how full a drive is, and who may open what. */
 export function askListsAgain() {
-  const details = /^(trash|\/api\/(drives|items|files))/;
+  const details = /^(trash|\/api\/(drives|items|files|search))/;
   void client.invalidateQueries({
     predicate: ({ queryKey }) => isList(queryKey) || details.test(String(queryKey[0])),
   });

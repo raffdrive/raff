@@ -89,7 +89,7 @@ test("a press next to a menu closes it, and does nothing else", async ({ page, i
   await page.goto("/");
   await page.getByRole("button", { name: isMobile ? "More" : "Upload", exact: true }).click();
   await expect(page.getByRole("menu")).toBeVisible();
-  const search = page.getByRole(isMobile ? "link" : "searchbox", { name: "Search by name" });
+  const search = page.getByRole(isMobile ? "link" : "searchbox", { name: "Search files" });
   const { x, y, width, height } = (await search.boundingBox())!;
   await page.mouse.click(x + width / 2, y + height / 2);
   await expect(page.getByRole("menu")).toHaveCount(0);

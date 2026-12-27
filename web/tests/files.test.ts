@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { type Browser, expect, test } from "@playwright/test";
-import { checkScreen, choose, goTo, line, newPerson, putFiles } from "./screens.ts";
+import { areRead, checkScreen, choose, goTo, line, newPerson, putFiles } from "./screens.ts";
 
 /** Somebody new, with a few files and a folder. */
 async function withFiles(browser: Browser) {
@@ -111,7 +112,7 @@ test("move into a new folder, and back", async ({ browser }) => {
 test("search finds a part of a name everywhere", async ({ browser, isMobile }) => {
   const page = await withFiles(browser);
   if (isMobile) await page.getByRole("link", { name: "Search" }).click();
-  const field = page.getByRole("searchbox", { name: "Search by name" });
+  const field = page.getByRole("searchbox", { name: "Search files" });
   await field.fill("EA.t");
   await expect(line(page, "Sea.txt")).toBeVisible();
   await expect(line(page, "Sea.txt")).toContainText("Photos");
@@ -127,6 +128,96 @@ test("search finds a part of a name everywhere", async ({ browser, isMobile }) =
   await page.reload();
   await expect(field).toHaveValue("sea");
   await expect(line(page, "Sea.txt")).toBeVisible();
+});
+
+test("search finds what is written in a file", async ({ browser, isMobile }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    "Harbour.txt": "The boats leave at nine.",
+    "Letter.pdf": readFileSync("../server/helper/tests/files/letter.pdf"),
+    "Plan.txt": "First the harbour, then the lighthouse. The harbour is small.",
+  });
+  await page.reload();
+  if (isMobile) await page.getByRole("link", { name: "Search" }).click();
+  const field = page.getByRole("searchbox", { name: "Search files" });
+  await field.fill("harb");
+  const inside = page.getByRole("rowgroup", { name: "Inside files" });
+  await expect(inside.getByRole("row"), "each file is there once").toHaveCount(1);
+  await expect(inside.locator("mark")).toHaveText(["harbour", "harbour"]);
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await checkScreen(page);
+  await page.getByRole("grid").focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(line(page, "Plan.txt"), "from one part into the next").toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Plan.txt" })).toBeVisible();
+  await page.goBack();
+
+  await field.fill("lighthouse lease");
+  await expect(line(page, "Letter.pdf")).toContainText("A lease for the lighthouse");
+  await field.fill("no such words");
+  await expect(page.getByText("Nothing found for “no such words”")).toBeVisible();
+
+  // The answer takes a while: nobody says that there is nothing, and what is old looks like it.
+  let answer = Promise.withResolvers<void>();
+  await page.route(/search\/inside/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await field.fill("small harbour");
+  await expect(page.getByRole("status", { name: "Loading" })).toBeVisible();
+  await expect(page.getByText("Inside files")).toBeVisible();
+  await expect(page.getByText("Nothing found")).toBeHidden();
+  answer.resolve();
+  await expect(inside.getByRole("row")).toHaveCount(1);
+  await expect(inside).not.toHaveAttribute("aria-busy");
+  answer = Promise.withResolvers<void>();
+  await field.fill("boats leave");
+  await expect(inside).toHaveAttribute("aria-busy", "true");
+  await expect(line(page, "Plan.txt")).toBeVisible();
+  answer.resolve();
+  await expect(line(page, "Harbour.txt")).toBeVisible();
+  await expect(inside).not.toHaveAttribute("aria-busy");
+  await page.unroute(/search\/inside/);
+
+  // What the search says about itself: it is not done yet, or it does not answer.
+  await page.route(/search\/inside/, async (route) =>
+    route.fulfill({ json: { files: [], unread: 1234 } }),
+  );
+  await field.fill("harbour master");
+  await expect(page.getByText("1234 are left")).toBeVisible();
+  await page.unroute(/search\/inside/);
+  await page.route(/search\/inside/, async (route) => route.fulfill({ status: 500 }));
+  await field.fill("harbours");
+  await expect(page.getByRole("alert").getByText("does not answer")).toBeVisible();
+  await expect(page.getByText("No name with “harbours”")).toBeVisible();
+  await checkScreen(page);
+});
+
+test("what the search finds later does not move the rest away", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  const files = { "1.txt": "a barn owl", "2.txt": "an owl", "3.txt": "owl, owl, owl" };
+  await putFiles(page, files);
+  await areRead(page);
+  const names = page.getByRole("rowgroup", { name: "Inside files" }).getByRole("link");
+  await page.goto("/search?text=owl");
+  await expect(names).toHaveCount(3);
+  const all = await names.allTextContents();
+  let times = 0;
+  await page.route(/search\/inside/, async (route) => {
+    const answer = await route.fetch();
+    const { files: found } = await answer.json();
+    // The first time, the best one is still being read.
+    const json = times++ ? { files: found, unread: 0 } : { files: found.slice(1), unread: 1 };
+    await route.fulfill({ json });
+  });
+  await page.reload();
+  await expect(names).toHaveText(all.slice(1));
+  await expect(names).toHaveText([...all.slice(1), all[0]!], { timeout: 8000 });
 });
 
 test("as tiles or as a list, in any order", async ({ browser, isMobile }) => {

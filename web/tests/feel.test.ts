@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { goTo } from "./screens.ts";
+import { areRead, goTo, newPerson, putFiles } from "./screens.ts";
 
 declare global {
   interface Window {
@@ -45,20 +45,33 @@ const places = ["/", "/recent", "/starred", "/shared", "/links", "/trash", "/set
 places.push("/admin", "/admin/groups", "/admin/drives", "/admin/server");
 
 for (const path of places) {
-  test(`${path} comes without a jump, also from a slow server`, async ({ page }) => {
-    await watch(page);
-    await page.route("/api/**", async (route) => {
-      await new Promise((later) => setTimeout(later, 250));
-      await route.continue();
-    });
-    // The first time nobody knows how much is coming. From then on the skeleton has its size.
-    for (const time of ["first", "second"]) {
-      await page.goto(path, { waitUntil: "networkidle" });
-      await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
-      expect(await page.evaluate(() => window.blinked), `blinks, ${time} time`).toBe(0);
-    }
-    expect(await page.evaluate(() => window.moved)).toEqual([]);
+  test(`${path} comes without a jump, also from a slow server`, ({ page }) => isCalm(page, path));
+}
+
+test("a search comes without a jump, also from a slow server", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "Owl.txt": "It flies at night.", "Birds.txt": "The barn owl is one." });
+  await areRead(page);
+  await isCalm(page, "/search?text=owl");
+  // Without a name above them, what was found inside stands in the place of its skeleton too.
+  await isCalm(page, "/search?text=barn");
+});
+
+async function isCalm(page: Page, path: string) {
+  await watch(page);
+  await page.route("/api/**", async (route) => {
+    // The search inside files is the slower one.
+    const wait = route.request().url().includes("/inside") ? 500 : 250;
+    await new Promise((later) => setTimeout(later, wait));
+    await route.continue();
   });
+  // The first time nobody knows how much is coming. From then on the skeleton has its size.
+  for (const time of ["first", "second"]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+    await expect(page.getByRole("status", { name: "Loading" })).toHaveCount(0);
+    expect(await page.evaluate(() => window.blinked), `blinks, ${time} time`).toBe(0);
+  }
+  expect(await page.evaluate(() => window.moved)).toEqual([]);
 }
 
 test("going around shows no skeleton at all", async ({ page }) => {
