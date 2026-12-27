@@ -39,12 +39,17 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.raffdrive.downloads.DownloadLine
+import app.raffdrive.downloads.MaySave
 import app.raffdrive.files.Asked
 import app.raffdrive.files.BinScreen
 import app.raffdrive.files.ChooseFolder
 import app.raffdrive.files.FolderScreen
+import app.raffdrive.files.HandLine
+import app.raffdrive.files.KeptScreen
 import app.raffdrive.files.ListScreen
 import app.raffdrive.files.Lists
+import app.raffdrive.files.LocalHere
 import app.raffdrive.files.MoreScreen
 import app.raffdrive.files.SearchScreen
 import app.raffdrive.login.Who
@@ -82,6 +87,9 @@ sealed interface Place : NavKey {
 
     @Serializable
     data object Bin : Place
+
+    @Serializable
+    data object Kept : Place
 
     @Serializable
     data object More : Place
@@ -183,6 +191,8 @@ fun Places(who: Who.Somebody) {
                 NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
             }
             if (isOffline) OfflineLine(isLast = isWide)
+            HandLine(isLast = isWide)
+            DownloadLine(isLast = isWide)
             UploadLine(isLast = isWide)
             // Whoever types needs the room.
             if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
@@ -194,6 +204,7 @@ fun Places(who: Who.Somebody) {
     }
     val asked by raff.asked.collectAsStateWithLifecycle()
     asked?.let { it -> Asked(it, { raff.asked.value = it }) { gone -> ways.leave(gone.map { it.id }) } }
+    MaySave()
     val shared by raff.shared.collectAsStateWithLifecycle()
     if (shared.isNotEmpty()) {
         ChooseFolder(
@@ -219,5 +230,6 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
         entry<Place.Search> { SearchScreen(open, back) }
         entry<Place.Bin> { BinScreen(back) }
+        entry<Place.Kept> { KeptScreen(open, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

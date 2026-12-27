@@ -52,7 +52,7 @@ class CopiesTest {
     @After fun stop() = server.close()
 
     private fun copies(most: Long = 10_000_000) =
-        Copies(home.root.resolve("copies"), { Api(server.url("/"), OkHttpClient()) }, most)
+        Copies(home.root.resolve("copies"), home.root.resolve("kept"), { Api(server.url("/"), OkHttpClient()) }, most)
 
     private fun entry(version: String, name: String = "Boat.pdf") = Entry(
         "id", name, name, false, "top", "d", Level.view, bytes.size.toLong(), 0, null, version, null, null,
@@ -82,11 +82,26 @@ class CopiesTest {
         val copies = copies(most = 700_000)
         copies.get(entry("1"))
         copies.get(entry("2"))
+        home.root.resolve("copies/1").setLastModified(2)
         home.root.resolve("copies/2").setLastModified(1)
         copies.get(entry("3"))
         assertNotNull(copies.have(entry("1")))
         assertNull(copies.have(entry("2")))
         assertNotNull(copies.have(entry("3")))
+    }
+
+    @Test fun whatStaysIsNeverTidiedAway() = runBlocking {
+        val copies = copies(most = 1)
+        copies.get(entry("1"))
+        assertEquals(home.root.resolve("kept/1/Boat.pdf"), copies.keep(entry("1")))
+        copies.keep(entry("2"))
+        copies.get(entry("3"))
+        // The first one only moved.
+        assertEquals(3, asked.size)
+        assertNotNull(copies.have(entry("1")))
+        copies.keepOnly(listOf(entry("2")))
+        assertNull(copies.have(entry("1")))
+        assertNotNull(copies.have(entry("2")))
     }
 
     @Test fun aNoIsAskedOnce() {

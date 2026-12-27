@@ -102,6 +102,7 @@ private fun Marks(line: Line, isShort: Boolean = false) {
         Mark(Icons.notChecked, text, text = text.takeIf { !isShort })
     }
     if (line.listed?.list == Lists.Links.id) LinkMarks(line.listed)
+    if (item.id in LocalHere.current) Mark(Icons.kept, stringResource(R.string.kept))
     if (item.isStarred) Mark(Icons.star, stringResource(R.string.state_starred))
     if (item.hasLink) Mark(Icons.link, stringResource(R.string.state_public))
     if (item.sharedWith > 0) {

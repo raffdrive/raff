@@ -8,7 +8,10 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
 
 /** What this phone remembers. Everything the screens show comes from here, so it is there at once. */
 @Database(
-    entities = [Setting::class, Entry::class, Known::class, Listed::class, Upload::class, Photo::class],
+    entities = [
+        Setting::class, Entry::class, Known::class, Listed::class, Upload::class, Photo::class, Download::class,
+        KeptItem::class
+    ],
     version = 1
 )
 abstract class Store : RoomDatabase() {
@@ -16,6 +19,8 @@ abstract class Store : RoomDatabase() {
     abstract fun entries(): Entries
     abstract fun waiting(): Waiting
     abstract fun photos(): Photos
+    abstract fun downloads(): Downloads
+    abstract fun kept(): KeptItems
 }
 
 fun openStore(context: Context): Store =

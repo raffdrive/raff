@@ -1,5 +1,6 @@
 package app.raffdrive.files
 
+import android.webkit.MimeTypeMap
 import app.raffdrive.api.models.FileKind
 import app.raffdrive.store.Entry
 
@@ -56,3 +57,7 @@ fun kindOf(name: String, fileKind: FileKind?): Kind {
 }
 
 val Entry.what: Kind get() = kindOf(name, kind)
+
+/** What other apps call this kind of file. */
+fun typeOf(name: String): String =
+    MimeTypeMap.getSingleton().getMimeTypeFromExtension(endingOf(name)) ?: "application/octet-stream"

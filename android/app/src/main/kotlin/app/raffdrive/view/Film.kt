@@ -20,6 +20,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.TimestampAdjuster
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -51,9 +52,10 @@ private const val LATER = 1000L
  */
 @Stable
 class Film(
-    context: Context,
+    private val context: Context,
     http: OkHttpClient,
-    private val original: HttpUrl,
+    /** Its address on the server, or where it is on this phone. */
+    private val original: Uri,
     /** From this second on, converted. With `all`, also what most phones know. */
     private val converted: (from: Double, all: Boolean) -> HttpUrl,
     private val isVideo: Boolean,
@@ -123,16 +125,20 @@ class Film(
                 arrayOf(FragmentedMp4Extractor(DefaultSubtitleParserFactory(), 0, shift, null, emptyList(), null))
             }
             // It would begin from the front again by itself. We know where somebody was.
-            source(converted(from / 1000.0, way == Way.Converted), pieces, DefaultLoadErrorHandlingPolicy(0))
+            source(
+                "${converted(from / 1000.0, way == Way.Converted)}".toUri(),
+                pieces,
+                DefaultLoadErrorHandlingPolicy(0)
+            )
         }
         if (way == Way.AsItIs) player.setMediaSource(source, from) else player.setMediaSource(source)
         player.prepare()
     }
 
-    private fun source(address: HttpUrl, reader: ExtractorsFactory, rules: DefaultLoadErrorHandlingPolicy?) =
-        ProgressiveMediaSource.Factory(connection, reader)
+    private fun source(address: Uri, reader: ExtractorsFactory, rules: DefaultLoadErrorHandlingPolicy?) =
+        ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context, connection), reader)
             .apply { if (rules != null) setLoadErrorHandlingPolicy(rules) }
-            .createMediaSource(MediaItem.fromUri(address.toString().toUri()))
+            .createMediaSource(MediaItem.fromUri(address))
 
     fun toggle() {
         when {

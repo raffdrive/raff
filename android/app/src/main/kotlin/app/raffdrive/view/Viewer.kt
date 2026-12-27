@@ -114,7 +114,7 @@ fun Raff.view(lines: List<Line>, line: Line) {
 
 /** What a page tells the frame around it, and the other way round. */
 @Stable
-class Frame(private val scope: CoroutineScope, private val raff: Raff) {
+class Frame {
     /** The bars above and below. A tap hides them, so nothing is in the way. */
     var hasBars by mutableStateOf(true)
 
@@ -126,41 +126,6 @@ class Frame(private val scope: CoroutineScope, private val raff: Raff) {
 
     /** The picture that somebody changes right now. */
     var editing by mutableStateOf<Entry?>(null)
-
-    /** How far a file is on its way to this phone, for another app. */
-    var bringing by mutableStateOf<Float?>(null)
-        private set
-    private var job: Job? = null
-
-    /** Another app gets a copy, and may only read it. */
-    fun openWith(context: Context, item: Entry) {
-        if (job?.isActive == true) return
-        job = scope.launch {
-            try {
-                bringing = 0f
-                val file = raff.copies.get(item) { bringing = it.toFloat() / item.bytes.coerceAtLeast(1) }
-                context.openElsewhere(file, item.name)
-            } catch (error: IOException) {
-                raff.notices.tell(context.resources.explain(error))
-            } catch (_: ActivityNotFoundException) {
-                raff.notices.tell(context.getString(R.string.no_app_for))
-            } finally {
-                bringing = null
-            }
-        }
-    }
-
-    fun stop() {
-        job?.cancel()
-    }
-}
-
-private fun Context.openElsewhere(file: File, name: String) {
-    val address = FileProvider.getUriForFile(this, "$packageName.outbox", file)
-    val type = MimeTypeMap.getSingleton().getMimeTypeFromExtension(endingOf(name)) ?: "application/octet-stream"
-    startActivity(
-        Intent(Intent.ACTION_VIEW).setDataAndType(address, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    )
 }
 
 /** Over everything else, so the list below stays exactly as it was. */
@@ -171,7 +136,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
     val files = remember(viewing) { viewing.files.toMutableStateList() }
     val pager = rememberPagerState(viewing.first) { files.size }
     val scope = rememberCoroutineScope()
-    val frame = remember { Frame(scope, raff) }
+    val frame = remember { Frame() }
     BackHandler(onBack = onClose)
     SystemBars(frame.hasBars)
 
@@ -179,7 +144,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
     LaunchedEffect(here.id) {
         frame.note = null
         frame.canSwipe = true
-        frame.stop()
+        raff.handing.stop()
         raff.files.wasOpened(here.id)
     }
     val now by remember(here.id) { raff.files.item(here.id) }.collectAsStateWithLifecycle(here)
@@ -310,23 +275,29 @@ private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
 
 @Composable
 private fun Below(item: Entry, frame: Frame) {
-    val context = LocalContext.current
+    val raff = LocalContext.current.raff
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Column(Modifier.fillMaxWidth().background(Look.colours.night.glass).windowInsetsPadding(sides)) {
-        val part = frame.bringing
-        if (part != null) Mosaic(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), isOnDark = true) { part }
+        val coming by raff.handing.now.collectAsStateWithLifecycle()
+        coming?.run { Mosaic(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), isOnDark = true) { part } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
             if (may(item.level, Level.manage)) {
                 Action(Icons.shared, stringResource(R.string.share)) {
-                    context.raff.asked.value = Asked(listOf(item), Question.Share)
+                    raff.asked.value = Asked(listOf(item), Question.Share)
                 }
             }
             if (canEdit(item)) Action(Icons.edit, stringResource(R.string.edit)) { frame.editing = item }
-            if (item.scan != Scan.infected) {
-                Action(Icons.openWith, stringResource(R.string.open_with)) { frame.openWith(context, item) }
+            val stays by raff.kept.now.collectAsStateWithLifecycle()
+            val isKept = item.id in stays.chosen
+            // If it stays because of its folder, there is nothing to choose.
+            if (item.scan != Scan.infected && (isKept || item.id !in stays.here)) {
+                Action(
+                    if (isKept) Icons.keptNot else Icons.kept,
+                    stringResource(if (isKept) R.string.keep_not else R.string.keep)
+                ) { raff.life.launch { raff.kept.run { if (isKept) leave(listOf(item)) else keep(listOf(item)) } } }
             }
             if (may(item.level, Level.edit)) {
-                Action(Icons.bin, stringResource(R.string.remove_file)) { context.raff.actions.remove(listOf(item)) }
+                Action(Icons.bin, stringResource(R.string.remove_file)) { raff.actions.remove(listOf(item)) }
             }
         }
     }
@@ -366,7 +337,7 @@ private fun Page(item: Entry, frame: Frame, isHere: Boolean, isFirst: Boolean, r
 /** A file that cannot be shown here, and what somebody can do about it. */
 @Composable
 fun Closed(item: Entry, frame: Frame, why: String, canOpen: Boolean = true, tryAgain: (() -> Unit)? = null) {
-    val context = LocalContext.current
+    val raff = LocalContext.current.raff
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         Arrangement.spacedBy(18.dp, Alignment.CenterVertically),
@@ -383,7 +354,7 @@ fun Closed(item: Entry, frame: Frame, why: String, canOpen: Boolean = true, tryA
         if (tryAgain != null) {
             Button(stringResource(R.string.try_again), look = ButtonLook.Main, onClick = tryAgain)
         } else if (canOpen) {
-            Button(stringResource(R.string.open_with), look = ButtonLook.Main) { frame.openWith(context, item) }
+            Button(stringResource(R.string.open_with), look = ButtonLook.Main) { raff.handing.open(item) }
         }
     }
 }

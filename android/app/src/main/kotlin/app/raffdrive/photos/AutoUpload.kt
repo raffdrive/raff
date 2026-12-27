@@ -9,6 +9,7 @@ import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.os.Build
 import androidx.room3.withWriteTransaction
 import app.raffdrive.api.models.IfExists
+import app.raffdrive.going.Going
 import app.raffdrive.login.Account
 import app.raffdrive.net.json
 import app.raffdrive.store.Batch
@@ -16,7 +17,6 @@ import app.raffdrive.store.Photo
 import app.raffdrive.store.Setting
 import app.raffdrive.store.Store
 import app.raffdrive.store.Upload
-import app.raffdrive.uploads.Going
 import app.raffdrive.uploads.Uploads
 import java.time.Instant
 import java.time.ZoneId

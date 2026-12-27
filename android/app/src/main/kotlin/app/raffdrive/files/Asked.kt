@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
 import app.raffdrive.api.models.Level
+import app.raffdrive.api.models.Scan
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Drawer
@@ -95,6 +96,8 @@ private fun Menu(
     }
     val isStarred = items.all { it.isStarred }
     val mayEdit = items.all { may(it.level, Level.edit) }
+    val isSafe = items.none { it.scan == Scan.infected }
+    val stays by raff.kept.now.collectAsStateWithLifecycle()
     val title = one?.name ?: pluralStringResource(R.plurals.selected, items.size, items.size)
     Drawer(title, onClose, one?.let { { Picture(it, Modifier.size(42.dp)) } }) { close ->
         if (mayShare) {
@@ -102,6 +105,32 @@ private fun Menu(
             if (one.hasLink) {
                 DrawerItem(Icons.link, stringResource(R.string.copy_link)) {
                     close { actions.copyLink(one) }
+                }
+            }
+        }
+        if (items.none { it.isFolder } && isSafe) {
+            DrawerItem(Icons.send, stringResource(R.string.send_copy)) { close { raff.handing.send(items) } }
+        }
+        if (one != null && !one.isFolder && isSafe) {
+            DrawerItem(Icons.openWith, stringResource(R.string.open_with)) { close { raff.handing.open(one) } }
+        }
+        if (isSafe) {
+            DrawerItem(Icons.download, stringResource(R.string.download)) {
+                close {
+                    actions.save(items)
+                    onDone(emptyList())
+                }
+            }
+            val isKept = items.all { it.id in stays.chosen }
+            // Something in a folder that stays also stays, until the folder does not.
+            val byFolder = !isKept && items.all { it.id in stays.here }
+            if (!byFolder) {
+                val keep = stringResource(if (isKept) R.string.keep_not else R.string.keep)
+                DrawerItem(if (isKept) Icons.keptNot else Icons.kept, keep) {
+                    close {
+                        raff.life.launch { if (isKept) raff.kept.leave(items) else raff.kept.keep(items) }
+                        onDone(emptyList())
+                    }
                 }
             }
         }

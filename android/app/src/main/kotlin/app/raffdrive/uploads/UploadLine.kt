@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
 import app.raffdrive.api.models.IfExists
+import app.raffdrive.going.FailedDrawer
+import app.raffdrive.going.Going
+import app.raffdrive.going.GoingLine
+import app.raffdrive.going.more
 import app.raffdrive.raff
 import app.raffdrive.store.Upload
 import app.raffdrive.ui.Button
@@ -62,30 +66,6 @@ fun Resources.title(now: Going): String {
     }
 }
 
-/** How much, how fast and how long, or why it stands still. */
-fun Resources.more(now: Going, words: Words): String {
-    fun some(plural: Int, count: Int) = getQuantityString(plural, count, count)
-    val size = getString(R.string.upload_size, words.size(now.arrived), words.size(now.bytes))
-    return when {
-        now.isOver -> listOfNotNull(
-            now.same.takeIf { it in 1..<now.all }?.let { some(R.plurals.upload_same, it) },
-            now.skipped.takeIf { it > 0 }?.let { some(R.plurals.upload_skipped, it) }
-        ).joinToString(", ")
-
-        now.reading != null -> ""
-
-        now.isPaused -> "${getString(R.string.upload_paused)}, $size"
-
-        now.isWaiting -> "${getString(R.string.upload_offline)}, $size"
-
-        else -> listOfNotNull(
-            size,
-            now.speed?.let { getString(R.string.upload_speed, words.size(it)) },
-            now.secondsLeft?.let { getString(R.string.upload_left, words.roughly(it)) }
-        ).joinToString(", ")
-    }
-}
-
 /** What is on its way stands together in one line at the bottom, wherever somebody is. */
 @Composable
 fun UploadLine(isLast: Boolean) {
@@ -106,49 +86,21 @@ fun UploadLine(isLast: Boolean) {
             raff.life.launch { uploads.clear() }
         }
     }
-    HorizontalDivider(color = Look.colours.line)
-    Column(
-        Modifier.fillMaxWidth().background(Look.colours.paper)
-            .then(if (isLast) Modifier.navigationBarsPadding() else Modifier).padding(bottom = 12.dp)
-    ) {
-        Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(
-                Modifier.weight(1f).padding(vertical = 6.dp).clearAndSetSemantics {
-                    contentDescription = title
-                    stateDescription = more
-                    if (!now.isOver) progressBarRangeInfo = ProgressBarRangeInfo(now.part, 0f..1f)
-                }
-            ) {
-                Text(title, color = Look.colours.ink, style = Look.strong)
-                if (more.isNotEmpty()) {
-                    Text(
-                        more,
-                        color = Look.colours.mute,
-                        style = Look.small,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            if (!now.isOver && now.reading == null) {
-                val name = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
-                IconButton(if (now.isPaused) Icons.play else Icons.pause, name) {
-                    raff.life.launch { if (now.isPaused) uploads.goOn() else uploads.pause() }
-                }
-            }
-            IconButton(Icons.close, stringResource(if (now.isOver) R.string.close else R.string.upload_stop)) {
-                if (now.isOver) raff.life.launch { uploads.clear() } else isStopping = true
+    val failed = pluralStringResource(R.plurals.upload_failed, now.failed, now.failed)
+    val part = if (now.isOver) {
+        (now.finished - now.failed + now.folders).toFloat() / (now.all + now.folders)
+    } else {
+        now.part
+    }
+    GoingLine(title, more, part, now.isOver, isLast, (failed to { showsFailed = true }).takeIf { now.failed > 0 }) {
+        if (!now.isOver && now.reading == null) {
+            val name = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
+            IconButton(if (now.isPaused) Icons.play else Icons.pause, name) {
+                raff.life.launch { if (now.isPaused) uploads.goOn() else uploads.pause() }
             }
         }
-        if (now.failed > 0) {
-            Button(
-                pluralStringResource(R.plurals.upload_failed, now.failed, now.failed),
-                Modifier.padding(start = 4.dp),
-                ButtonLook.PlainDanger
-            ) { showsFailed = true }
-        }
-        Mosaic(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            if (now.isOver) (now.finished - now.failed + now.folders).toFloat() / (now.all + now.folders) else now.part
+        IconButton(Icons.close, stringResource(if (now.isOver) R.string.close else R.string.upload_stop)) {
+            if (now.isOver) raff.life.launch { uploads.clear() } else isStopping = true
         }
     }
 
@@ -167,7 +119,7 @@ fun UploadLine(isLast: Boolean) {
     }
     if (now.taken > 0 && now.reading == null) Taken(now) { how -> raff.life.launch { uploads.answer(how) } }
     if (showsFailed) {
-        FailedDrawer(uploads, now) { showsFailed = false }
+        FailedUploads(uploads, now) { showsFailed = false }
     }
 }
 
@@ -201,15 +153,12 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
     }
 }
 
-/** Which ones did not work, and why. */
 @Composable
-fun FailedDrawer(uploads: Uploads, now: Going, onClose: () -> Unit) {
+fun FailedUploads(uploads: Uploads, now: Going, onClose: () -> Unit) {
     val life = LocalContext.current.raff.life
-    val failed by produceState(emptyList<Upload>(), now.failed) { value = uploads.failed() }
-    Drawer(pluralStringResource(R.plurals.upload_failed, now.failed, now.failed), onClose) { close ->
-        Button(stringResource(R.string.try_again), Modifier.fillMaxWidth().padding(20.dp, 8.dp)) {
-            close { life.launch { uploads.tryAgain() } }
-        }
-        for (it in failed) DrawerItem(Icons.failed, it.path, it.why) {}
+    val some by produceState(emptyList<Pair<String, String?>>(), now.failed) {
+        value = uploads.failed().map { it.path to it.why }
     }
+    val title = pluralStringResource(R.plurals.upload_failed, now.failed, now.failed)
+    FailedDrawer(title, some, onClose) { life.launch { uploads.tryAgain() } }
 }

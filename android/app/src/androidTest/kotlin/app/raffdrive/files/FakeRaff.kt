@@ -11,9 +11,12 @@ import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.NewPlace
 import app.raffdrive.net.json
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit.SECONDS
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
+import okio.Buffer
 
 /** A server with folders in memory, which counts what it is asked. */
 class FakeRaff : Dispatcher() {
@@ -34,7 +37,14 @@ class FakeRaff : Dispatcher() {
     /** Runs once, before the second part of a folder is sent. */
     var between: () -> Unit = {}
 
-    fun put(id: String, name: String, folder: String = "top", isFolder: Boolean = false, bytes: Long = 1) {
+    fun put(
+        id: String,
+        name: String,
+        folder: String = "top",
+        isFolder: Boolean = false,
+        bytes: Long = 1,
+        version: String = "v"
+    ) {
         items[id] = Found(
             bytes = bytes,
             changedAt = "2026-01-02T03:04:05Z",
@@ -49,7 +59,7 @@ class FakeRaff : Dispatcher() {
             name = name,
             scan = null,
             sharedWith = 0,
-            version = "v",
+            version = version,
             drive = "d",
             folder = Above(folder, folder),
             level = Level.owner,
@@ -76,9 +86,28 @@ class FakeRaff : Dispatcher() {
             path == "search/inside" -> say(inside())
             path == "recent" -> say(recent.map(items::getValue))
             path == "drives" -> say(emptyList<String>())
+            path.endsWith("/content") -> content(path.split('/')[1], request)
             path.startsWith("folders/") -> folder(path.substringAfter('/'), request)
             else -> MockResponse(code = 404)
         }
+    }
+
+    /** So many bytes come until the connection breaks, once. */
+    var breaksAfter: Int? = null
+
+    /** What is in a file, as many bytes as it has. */
+    fun contentOf(id: String) = items.getValue(id).let { file -> ByteArray(file.bytes.toInt()) { (it * 7).toByte() } }
+
+    private fun content(id: String, request: RecordedRequest): MockResponse {
+        if (id !in items) return MockResponse(code = 404)
+        if (id in refused) return MockResponse(code = 403, body = """{"error":"no","message":"Not yours."}""")
+        val from = request.headers["Range"]?.filter(Char::isDigit)?.toInt()
+        asked += "$id from ${from ?: 0}"
+        val rest = contentOf(id).drop(from ?: 0).toByteArray()
+        val answer = MockResponse.Builder().code(if (from == null) 200 else 206).body(Buffer().write(rest))
+        breaksAfter?.let { answer.onResponseBody(SocketEffect.CloseSocket()).throttleBody(it.toLong(), 1, SECONDS) }
+        breaksAfter = null
+        return answer.build()
     }
 
     private val bin = HashMap<String, Found>()

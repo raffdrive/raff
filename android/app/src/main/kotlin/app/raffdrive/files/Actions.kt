@@ -8,12 +8,17 @@ import app.raffdrive.R
 import app.raffdrive.api.models.Back
 import app.raffdrive.api.models.NewPlace
 import app.raffdrive.api.models.PublicLink
+import app.raffdrive.api.models.Version
+import app.raffdrive.downloads.Downloads
+import app.raffdrive.downloads.Outside
 import app.raffdrive.net.Api
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Notices
 import app.raffdrive.ui.explain
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 
 /**
@@ -25,7 +30,9 @@ class Actions(
     private val files: Files,
     private val life: CoroutineScope,
     private val api: () -> Api,
-    private val notices: Notices
+    private val notices: Notices,
+    private val outside: Outside,
+    private val downloads: Downloads
 ) {
     private suspend fun place(id: String, new: NewPlace) =
         api().run { ask<Unit>("PATCH", "items/$id", say(new)) }
@@ -71,6 +78,31 @@ class Actions(
             api().ask<Unit>(if (isStarred) "PUT" else "DELETE", "items/${it.id}/star")
         }
         files.inBackground { files.load(Lists.Starred) }
+    }
+
+    /** What waits until somebody allowed it. */
+    val toSave = MutableStateFlow<(suspend () -> Unit)?>(null)
+
+    fun save(items: List<Entry>) = saveIfAllowed { downloads.save(items) }
+
+    fun saveVersion(item: Entry, version: Version) =
+        saveIfAllowed { downloads.saveVersion(item, version.id, version.bytes) }
+
+    private fun saveIfAllowed(save: suspend () -> Unit) {
+        toSave.value = save
+        if (outside.isAllowed) maySave(true)
+    }
+
+    fun maySave(isAllowed: Boolean) {
+        val save = toSave.getAndUpdate { null } ?: return
+        if (!isAllowed) return notices.tell(context.resources.getString(R.string.save_not_allowed))
+        life.launch {
+            try {
+                save()
+            } catch (error: IOException) {
+                notices.tell(context.resources.explain(error))
+            }
+        }
     }
 
     fun copyLink(item: Entry) = life.launch {

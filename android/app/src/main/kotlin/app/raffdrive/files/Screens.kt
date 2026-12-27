@@ -262,6 +262,8 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
         TopBar(stringResource(R.string.more_places), actions = { Me(who) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             PhotoRows()
+            val stays by LocalContext.current.raff.kept.now.collectAsStateWithLifecycle()
+            MoreRow(Icons.kept, stringResource(R.string.kept), aboutStays(stays)) { open(Place.Kept) }
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
             MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin) }

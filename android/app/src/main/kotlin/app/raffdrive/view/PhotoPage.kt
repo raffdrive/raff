@@ -12,6 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import app.raffdrive.files.pictureHere
 import app.raffdrive.files.pictureOf
 import app.raffdrive.files.wholePictureOf
 import app.raffdrive.raff
@@ -33,7 +34,7 @@ fun PhotoPage(item: Entry, frame: Frame, isHere: Boolean) {
     var trouble by remember(item.version) { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     val request = remember(item.version, item.hasLarge, tries) {
-        val address = wholePictureOf(item, login)
+        val address = pictureHere(item, context.raff.copies)?.path ?: wholePictureOf(item, login)
         ImageRequest.Builder(context).data(address).memoryCacheKey(address)
             .placeholderMemoryCacheKey(pictureOf(item, login))
             .listener(onError = { _, result -> trouble = result.throwable }).build()

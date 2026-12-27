@@ -7,6 +7,7 @@ import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
 import app.raffdrive.api.models.IfExists
+import app.raffdrive.going.Going
 import app.raffdrive.net.Api
 import app.raffdrive.store.Batch
 import app.raffdrive.store.Store

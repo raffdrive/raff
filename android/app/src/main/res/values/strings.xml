@@ -315,6 +315,41 @@
     <string name="delete_title">Delete %1$s forever?</string>
     <string name="delete_text">Nobody can bring it back.</string>
 
+    <string name="downloads">Downloads</string>
+    <string name="download">Download</string>
+    <string name="download_reading">Looking through the folder</string>
+    <plurals name="download_now">
+        <item quantity="one">%1$,d of %2$,d downloaded</item>
+        <item quantity="other">%1$,d of %2$,d downloaded</item>
+    </plurals>
+    <plurals name="download_done">
+        <item quantity="one">%1$,d file downloaded</item>
+        <item quantity="other">%1$,d files downloaded</item>
+    </plurals>
+    <plurals name="download_failed">
+        <item quantity="one">%1$,d could not be downloaded</item>
+        <item quantity="other">%1$,d could not be downloaded</item>
+    </plurals>
+    <string name="download_none">Nothing was downloaded</string>
+    <string name="download_show">Show</string>
+    <string name="download_stop">Cancel download</string>
+    <string name="download_stop_title">Cancel the download?</string>
+    <string name="download_stop_text">What is downloaded already stays.</string>
+    <string name="download_go_on">Keep downloading</string>
+    <string name="save_not_allowed">Raff may not save files on this phone. You can allow it in the settings of the phone.</string>
+    <string name="send_copy">Send a copy</string>
+    <string name="handing">Getting %1$s ready</string>
+    <string name="keep">Keep on this phone</string>
+    <string name="keep_not">Remove from this phone</string>
+    <string name="kept">On this phone</string>
+    <plurals name="kept_files">
+        <item quantity="one">%1$,d file, %2$s</item>
+        <item quantity="other">%1$,d files, %2$s</item>
+    </plurals>
+    <string name="empty_kept">Nothing is on this phone yet</string>
+    <string name="empty_kept_text">Keep files and folders on this phone, and they open without a connection.</string>
+
+    <string name="phone_full">There is no room left on this phone.</string>
     <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
     <string name="slow_problem">Raff does not answer. Try again in a moment.</string>
     <string name="too_old">This app and the server don\'t understand each other. Update the app.</string>

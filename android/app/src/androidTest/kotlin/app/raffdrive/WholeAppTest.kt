@@ -63,7 +63,7 @@ class WholeAppTest {
         server.file(folder, "5 words.txt", "These are only words.".toByteArray())
         press(name)
         press("1 red.jpg")
-        says("Open in another app")
+        says("Keep on this phone")
 
         val middle = phone.displayWidth / 2 to phone.displayHeight / 2
         fun photo() = see(By.desc("1 red.jpg"))
@@ -193,6 +193,47 @@ class WholeAppTest {
         press("Files")
         press(name)
         see(By.text("three.txt"))
+    }
+
+    @Test fun savesAndKeepsFiles() {
+        val name = own("Phone")
+        val folder = server.folder(name)
+        val inside = server.folder("Letters", folder)
+        server.file(folder, "red.jpg", picture(Color.RED))
+        server.file(inside, "one.txt", "Dear phone".toByteArray())
+        press(name)
+
+        more("red.jpg")
+        press("Download")
+        see(By.desc("1 file downloaded"))
+        press(By.desc("Close"))
+
+        press(By.desc("More options for $name"))
+        press("Keep on this phone")
+        see(By.desc("2 files downloaded"))
+        press(By.desc("Close"))
+        check(phone.findObjects(By.desc("On this phone")).size >= 2)
+
+        server.lose(true)
+        try {
+            see(By.text("Offline. You see what this phone knows."))
+            press("Letters")
+            press("one.txt")
+            see(By.text("Dear phone"))
+            phone.pressBack()
+            phone.pressBack()
+            press("red.jpg")
+            see(By.desc("red.jpg"))
+            check(!phone.wait(Until.hasObject(By.text("Try again")), 1_500))
+            phone.pressBack()
+        } finally {
+            server.lose(false)
+        }
+        press("More")
+        press("On this phone")
+        more(name)
+        press("Remove from this phone")
+        see(By.text("Nothing is on this phone yet"))
     }
 
     private fun type(words: String) = press(By.clazz("android.widget.EditText")) { text = words }

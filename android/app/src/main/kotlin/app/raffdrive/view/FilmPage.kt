@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.util.UnstableApi
@@ -77,8 +78,8 @@ import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import app.raffdrive.R
 import app.raffdrive.files.FileIcon
 import app.raffdrive.files.Kind
-import app.raffdrive.files.contentOf
 import app.raffdrive.files.what
+import app.raffdrive.net.contentOf
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.IconButton
@@ -108,7 +109,8 @@ fun FilmPage(item: Entry, frame: Frame, isHere: Boolean, isFirst: Boolean, room:
                 api.at("files/${item.id}/film").newBuilder().addQueryParameter("version", item.version)
                     .addQueryParameter("from", "$from").addQueryParameter("convert", "$all").build()
             }
-            film = Film(context, raff.asMe, api.contentOf(item), address, isVideo, scope) { error, at ->
+            val original = raff.copies.have(item)?.toUri() ?: "${api.contentOf(item.id, item.version)}".toUri()
+            film = Film(context, raff.asMe, original, address, isVideo, scope) { error, at ->
                 start = at
                 trouble = error
             }.apply { begin(start) }

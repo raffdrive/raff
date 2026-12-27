@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.raffdrive.files.LocalHere
 import app.raffdrive.login.LocalAccount
 import app.raffdrive.login.LoginScreen
 import app.raffdrive.login.Who
@@ -54,9 +55,17 @@ class MainActivity : ComponentActivity() {
                 val who by raff.login.who.collectAsStateWithLifecycle()
                 when (val now = who) {
                     Who.Unknown -> Unit
+
                     Who.Nobody -> LoginScreen(raff.login, null, problem, ::logInAt)
+
                     is Who.LoggedOut -> LoginScreen(raff.login, now.account, problem, ::logInAt)
-                    is Who.Somebody -> CompositionLocalProvider(LocalAccount provides now.account) { Places(now) }
+
+                    is Who.Somebody -> {
+                        val stays by raff.kept.now.collectAsStateWithLifecycle()
+                        CompositionLocalProvider(LocalAccount provides now.account, LocalHere provides stays.here) {
+                            Places(now)
+                        }
+                    }
                 }
             }
         }
@@ -69,6 +78,7 @@ class MainActivity : ComponentActivity() {
             override fun onAvailable(network: Network) {
                 raff.files.lookAgain()
                 raff.uploads.lookAgain()
+                raff.downloads.lookAgain()
             }
             override fun onLost(network: Network) = raff.files.lookAgain()
         }

@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.raffdrive.api.models.Scan
 import app.raffdrive.login.Login
 import app.raffdrive.login.Who
+import app.raffdrive.net.contentOf
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Look
@@ -28,6 +29,7 @@ import coil3.gif.GifDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import java.io.File
 import okhttp3.OkHttpClient
 
 /** The key of this phone goes to our server and to nobody else. */
@@ -68,8 +70,18 @@ fun wholePictureOf(item: Entry, login: Login): String? {
     val who = login.who.value as? Who.Somebody ?: return null
     if (item.scan == Scan.infected) return null
     val isDrawn = item.what == Kind.Picture && endingOf(item.name) in drawn
-    return pictureOf(item, login, true) ?: if (isDrawn) who.api.contentOf(item).toString() else pictureOf(item, login)
+    if (isDrawn && !item.hasLarge) return who.api.contentOf(item.id, item.version).toString()
+    return pictureOf(item, login, true) ?: pictureOf(item, login)
 }
+
+/** The picture itself, if it is on this phone and the phone can draw it. */
+fun pictureHere(item: Entry, copies: Copies): File? {
+    val ending = endingOf(item.name)
+    val canDraw = ending in drawn || (ending in iPhone && Build.VERSION.SDK_INT >= 28)
+    return if (canDraw && item.scan != Scan.infected) copies.have(item) else null
+}
+
+private val iPhone = setOf("heic", "heif")
 
 /** What every phone since Android 8 can draw. */
 private val drawn = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")

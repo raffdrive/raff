@@ -4,8 +4,11 @@ import android.net.Uri
 import androidx.core.net.toUri
 import app.raffdrive.api.models.IfExists
 import app.raffdrive.api.models.Outcome
+import app.raffdrive.going.Going
+import app.raffdrive.going.Meter
 import app.raffdrive.login.NotLoggedIn
 import app.raffdrive.net.Api
+import app.raffdrive.net.LoggedOut
 import app.raffdrive.net.Refused
 import app.raffdrive.store.Batch
 import app.raffdrive.store.Entries
@@ -37,47 +40,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-
-/** What there is to say about all uploads of one [Batch]. */
-data class Going(
-    val all: Int = 0,
-    val done: Int = 0,
-    val same: Int = 0,
-    val skipped: Int = 0,
-    val failed: Int = 0,
-    /** These have the name of something that is there. Somebody has to say what happens. */
-    val taken: Int = 0,
-    val takenNames: List<String> = emptyList(),
-    /** So many folders are there now. */
-    val folders: Int = 0,
-    val bytes: Long = 0,
-    val arrived: Long = 0,
-    /** Bytes in a second. */
-    val speed: Long? = null,
-    val secondsLeft: Long? = null,
-    /** So many files were found, and there may be more. */
-    val reading: Int? = null,
-    val isPaused: Boolean = false,
-    /** The server does not answer. It goes on by itself. */
-    val isWaiting: Boolean = false
-) {
-    val isShown get() = all + folders > 0 || reading != null
-    val finished get() = done + same + skipped + failed
-
-    /** Everything is done, and only the last sentence is still there. */
-    val isOver get() = isShown && reading == null && finished >= all
-
-    /** From 0 to 1. How long it takes goes by the bytes, and a little for every file, however small. */
-    val part: Float
-        get() {
-            val cost = bytes + (all - failed) * PER_FILE
-            return if (cost <= 0) 1f else ((arrived + (finished - failed) * PER_FILE).toFloat() / cost).coerceIn(0f, 1f)
-        }
-
-    companion object {
-        const val PER_FILE = 20_000L
-    }
-}
 
 /**
  * Everything that is on its way to the server. What waits stands in the store, so it goes on where
@@ -460,7 +422,7 @@ class Uploads(
             try {
                 return run().also { hasAnswer() }
             } catch (error: IOException) {
-                if (error is Unreadable || error is NotLoggedIn || (error is Refused && isFinal(error))) throw error
+                if (error is Unreadable || error is NotLoggedIn || (error is Refused && error.isFinal)) throw error
             }
             before()
             fill = max(0.01, fill / 2)
@@ -471,10 +433,6 @@ class Uploads(
     }
 
     private fun hasAnswer() = going.update { if (it.isWaiting) it.copy(isWaiting = false) else it }
-
-    /** Asking again would not change this answer. */
-    private fun isFinal(error: Refused) =
-        (error.status < 500 || error.status == 507) && error.status !in setOf(423, 429)
 
     private fun learn(bundle: List<Upload>, millis: Long) {
         val factor = (GOOD_TIME.toDouble() / max(1, millis)).coerceIn(0.3, 2.0)
@@ -510,14 +468,9 @@ class Uploads(
         }
     }
 
-    /** Counts how fast it is and how long it still takes. */
+    /** Counts what arrived, how fast it is and how long it still takes. */
     private suspend fun watch() {
-        var last = sent.get()
-        var lastFiles = now.value.finished
-        var speed = 0.0
-        var perSecond = 0.0
-        // The first second only fills the memory of the phone, and says nothing about the connection.
-        var seconds = -1
+        val meter = Meter(sent.get(), now.value.finished)
         var turns = 0
         while (true) {
             repeat(4) {
@@ -526,28 +479,10 @@ class Uploads(
             }
             // What arrived already shows in the folder.
             if (++turns % 5 == 0) life.launch { onNews() }
-            val going = now.value
-            val bytes = sent.get() - last
-            val files = max(0, going.finished - lastFiles)
-            last += bytes
-            lastFiles = going.finished
-            if (going.isWaiting) {
-                this.going.update { it.copy(speed = null, secondsLeft = null) }
-                continue
-            }
-            seconds += 1
-            if (seconds == 0) continue
-            val weight = 1.0 / min(seconds, 10)
-            speed += (bytes - speed) * weight
-            perSecond += (bytes + files * Going.PER_FILE - perSecond) * weight
-            if (seconds < 3) continue
-            val left = going.bytes - going.arrived + (going.all - going.finished) * Going.PER_FILE
-            val time = if (perSecond > 0) (left / perSecond).toLong() else null
-            this.going.update { it.copy(speed = speed.toLong(), secondsLeft = time?.takeIf { it < 30 * 86_400 }) }
+            val new = meter.look(now.value, sent.get())
+            going.update { it.copy(speed = new.speed, secondsLeft = new.secondsLeft) }
         }
     }
-
-    private class LoggedOut : Exception()
 
     private companion object {
         /** Bigger ones go alone, and go on where they stopped. */

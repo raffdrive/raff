@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.raffdrive.R
 import app.raffdrive.Raff
-import app.raffdrive.files.contentOf
+import app.raffdrive.net.contentOf
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Look
@@ -37,6 +37,8 @@ import java.io.IOException
 import java.nio.charset.Charset
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okio.buffer
+import okio.source
 
 /** Nobody reads more than this on a phone, and it is there at once. */
 private const val MOST = 1_000_000
@@ -82,8 +84,11 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
 
 private suspend fun read(raff: Raff, item: Entry): ByteArray {
     if (item.bytes <= MOST) return raff.copies.get(item).readBytes()
+    raff.copies.have(item)?.let { file ->
+        return withContext(Dispatchers.IO) { file.source().buffer().use { it.readByteArray(MOST.toLong()) } }
+    }
     val api = raff.login.api
-    val request = api.request(api.contentOf(item)).header("Range", "bytes=0-${MOST - 1}").build()
+    val request = api.request(api.contentOf(item.id, item.version)).header("Range", "bytes=0-${MOST - 1}").build()
     return api.send(request) { it.peekBody(MOST.toLong()).bytes() }
 }
 

@@ -36,6 +36,7 @@ import app.raffdrive.store.Entry
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Drawer
+import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.IconRow
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LineIcon
@@ -67,6 +68,7 @@ fun Versions(item: Entry, onClose: () -> Unit) {
             val name = if (one.isNewest) stringResource(R.string.version_now) else date
             val about = listOfNotNull(date.takeIf { one.isNewest }, one.createdBy, words.size(one.bytes))
             IconRow({ LineIcon(Icons.versions) }, name, hint = about.joinToString(" · ")) {
+                IconButton(Icons.download, stringResource(R.string.download)) { raff.actions.saveVersion(item, one) }
                 if (!one.isNewest && may(item.level, Level.edit)) {
                     Button(
                         stringResource(R.string.restore),

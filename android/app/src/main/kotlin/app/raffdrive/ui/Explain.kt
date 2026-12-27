@@ -3,6 +3,7 @@ package app.raffdrive.ui
 import android.content.res.Resources
 import app.raffdrive.R
 import app.raffdrive.login.NoRaff
+import app.raffdrive.net.NoRoom
 import app.raffdrive.net.Refused
 import app.raffdrive.net.Strange
 import app.raffdrive.uploads.Unreadable
@@ -26,6 +27,8 @@ fun Resources.explain(error: Throwable): String = when (error) {
     }
 
     is Unreadable -> getString(R.string.upload_unreadable)
+
+    is NoRoom -> getString(R.string.phone_full)
 
     is SocketTimeoutException -> getString(R.string.slow_problem)
 

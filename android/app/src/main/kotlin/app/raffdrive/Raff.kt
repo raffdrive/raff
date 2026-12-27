@@ -2,15 +2,24 @@ package app.raffdrive
 
 import android.content.Context
 import android.content.res.Resources
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import app.raffdrive.downloads.BringWork
+import app.raffdrive.downloads.Downloads
+import app.raffdrive.downloads.KeepWork
+import app.raffdrive.downloads.Kept
+import app.raffdrive.downloads.Outside
+import app.raffdrive.downloads.makeRoom
 import app.raffdrive.files.Actions
 import app.raffdrive.files.Asked
 import app.raffdrive.files.Copies
 import app.raffdrive.files.Files
+import app.raffdrive.files.Handing
 import app.raffdrive.files.Search
 import app.raffdrive.files.pictureLoader
+import app.raffdrive.files.pictureOf
 import app.raffdrive.files.signed
 import app.raffdrive.login.Login
 import app.raffdrive.login.Safe
@@ -19,6 +28,7 @@ import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
 import app.raffdrive.photos.AutoUpload
 import app.raffdrive.store.Batch
+import app.raffdrive.store.Entry
 import app.raffdrive.store.openStore
 import app.raffdrive.ui.ChoiceStore
 import app.raffdrive.ui.Notices
@@ -28,11 +38,13 @@ import app.raffdrive.uploads.Source
 import app.raffdrive.uploads.Uploads
 import app.raffdrive.view.Viewing
 import coil3.SingletonImageLoader
+import coil3.request.ImageRequest
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /** Everything that lives as long as the app. Made once, and handed to whoever needs a part of it. */
@@ -47,14 +59,24 @@ class Raff(private val context: Context) {
     val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})")
     val login: Login = Login(store.settings(), http, Safe(), life, ::forgetAll)
     val files = Files(store, life, { login.api }, login::wasLoggedOut)
-    val copies = Copies(context.cacheDir.resolve("copies"), { login.api })
+    val copies =
+        Copies(context.cacheDir.resolve("copies"), context.filesDir.resolve("kept"), {
+            login.api
+        }, makeRoom = context::makeRoom)
     val search = Search(store.entries(), { login.api }, files::keep)
 
     val answers = Answers { login.api }
     val resources: Resources get() = context.resources
 
     val notices = Notices()
-    val actions = Actions(context, files, life, { login.api }, notices)
+    private val outside = Outside(context)
+    val downloads = Downloads(
+        store, files, copies, outside, life, login::apiOnceKnown, { context.resources.explain(it) },
+        login::wasLoggedOut, ::showOffline
+    ) { BringWork.enqueue(context) }
+    val kept = Kept(store, files, copies, downloads, ::isCheap) { KeepWork.turn(context, it) }
+    val actions = Actions(context, files, life, { login.api }, notices, outside, downloads)
+    val handing = Handing(context, copies, life, notices)
     val source = Source(context)
     val uploads = uploads(Batch.Mine) { SendWork.enqueue(context, Batch.Mine) }
     val photos: AutoUpload = AutoUpload(
@@ -64,6 +86,8 @@ class Raff(private val context: Context) {
         uploads(Batch.Photos) { SendWork.enqueue(context, Batch.Photos, wantsWifi(), it) },
         login::accountOnceKnown
     )
+
+    private fun isCheap() = !context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     private fun wantsWifi() = photos.choice.value?.onlyWifi != false
 
@@ -89,18 +113,34 @@ class Raff(private val context: Context) {
 
     init {
         SingletonImageLoader.setSafe { pictureLoader(it, asMe) }
-        life.launch { login.who.collect { if (it is Who.Somebody) wakeUp() } }
+        life.launch {
+            login.who.collectLatest {
+                if (it !is Who.Somebody) return@collectLatest
+                wakeUp()
+                kept.follow()
+            }
+        }
+    }
+
+    /** Its small picture is for the lists. */
+    private fun showOffline(item: Entry) {
+        val address = pictureOf(item, login) ?: return
+        SingletonImageLoader.get(context).enqueue(ImageRequest.Builder(context).data(address).build())
     }
 
     private suspend fun wakeUp() {
         uploads.wakeUp()
         photos.uploads.wakeUp()
+        downloads.wakeUp()
         photos.look()
     }
 
     private suspend fun forgetAll() {
         uploads.cancel()
         photos.forgetAll()
+        downloads.clear()
+        kept.forgetAll()
+        handing.stop()
         files.forgetAll()
         search.forgetAll()
         copies.forgetAll()

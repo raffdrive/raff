@@ -56,17 +56,25 @@ class Server(private val raff: Raff) {
         assumeTrue("needs a real Raff", address != null)
         val web = Api(address!!.toHttpUrl(), OkHttpClient.Builder().cookieJar(cookies).build())
         web.post<JsonObject, _>("login", Credentials(given.getString("email")!!, given.getString("password")!!))
-        val page = raff.login.leave(raff.login.find(address))
+        // The app goes through something that a test can switch off.
+        val way = address.toHttpUrl().run { Relay(host, port) }.also { relay = it }
+        val page = raff.login.leave(raff.login.find(way.address))
         val code = web.post<JsonObject, _>("app/let-in", LetIn("Test", page.getQueryParameter("secret")!!))
         raff.login.comeBack("app.raffdrive:/login?code=${code.getValue("code").jsonPrimitive.content}".toUri())
         raff.login.who.first { it is Who.Somebody }
         web
     }
 
+    /** As if the phone had no network. */
+    fun lose(isLost: Boolean) {
+        relay!!.isLost = isLost
+    }
+
     fun top() = (raff.login.who.value as Who.Somebody).account.folder
 
     private companion object {
         var known: Api? = null
+        var relay: Relay? = null
     }
 
     private val made = ArrayList<String>()

@@ -91,6 +91,9 @@ class Files(
     /** Counts up whenever something in a folder or a list is different. */
     private val stamps = MutableStateFlow(mapOf<String, Long>())
 
+    /** Says something whenever this phone learned something new. */
+    val news: Flow<Any> = stamps
+
     /** What somebody did a moment ago, until the server says it too. Nothing means that it is gone. */
     private val soon = MutableStateFlow(mapOf<String, Entry?>())
 
@@ -247,14 +250,42 @@ class Files(
         return Changed(items.filter { it.id !in failed }, failed.values.firstOrNull())
     }
 
+    /** These files and folders as they are now, in this order. */
+    fun following(ids: List<String>): Flow<List<Line>> = combine(stamps, soon) { _, soon ->
+        val known = these(ids).associateBy { it.id }
+        ids.mapNotNull { if (it in soon) soon[it] else known[it] }.map(::Line)
+    }.conflate().distinctUntilChanged().flowOn(Dispatchers.Default)
+
     /** These lines as they are now, for a list that nobody asks again. What is gone is missing. */
     fun live(lines: List<Line>): Flow<List<Line>> = combine(stamps, soon) { _, soon ->
-        val known = lines.map { it.item.id }.chunked(Entries.MANY).flatMap { entries.these(it) }.associateBy { it.id }
+        val known = these(lines.map { it.item.id }).associateBy { it.id }
         lines.mapNotNull { line ->
             val id = line.item.id
             (if (id in soon) soon[id] else known[id])?.let { line.copy(item = it) }
         }
     }.conflate().distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    /** As this phone knows them. */
+    suspend fun these(ids: List<String>) = ids.chunked(Entries.MANY).flatMap { entries.these(it) }
+
+    /** Everything in a folder and below it, each with the way to it: `Day 1/Morning`. What is not known yet, it asks. */
+    suspend fun below(folder: String, mayAsk: Boolean = true): List<Pair<String, Entry>> {
+        val all = ArrayList<Pair<String, Entry>>()
+        val turns = Semaphore(TOGETHER)
+        var level = listOf("" to folder)
+        while (level.isNotEmpty()) {
+            coroutineScope {
+                for ((_, id) in level) launch { if (mayAsk && !isKnown(id)) turns.withPermit { load(id) } }
+            }
+            val here = level.flatMap { (way, id) -> entries.inFolder(id, Int.MAX_VALUE).map { way to it } }
+            all += here
+            level = here.filter { (_, it) -> it.isFolder }
+                .map { (way, it) -> (if (way.isEmpty()) it.name else "$way/${it.name}") to it.id }
+        }
+        return all
+    }
+
+    private suspend fun isKnown(id: String) = entries.known(id)?.let { it.isWhole && it.askedAt > 0 } == true
 
     /** The folders from the top of a drive down to this one, as far as this phone knows them. The top has no name. */
     suspend fun wayTo(folder: String?): List<Pair<String, String>> {
@@ -376,7 +407,7 @@ class Files(
         val ids = news.changes.map { it.item }.distinct()
         val now = news.items.map(::entry)
         val here = now.map { it.id }.toSet()
-        val before = ids.chunked(Entries.MANY).flatMap { entries.these(it) }
+        val before = these(ids)
         val levels = before.associate { it.id to it.level }
         store.withWriteTransaction {
             if (news.startAgain) entries.makeAllOld()

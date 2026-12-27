@@ -24,7 +24,13 @@ import okhttp3.Response
 import okhttp3.coroutines.executeAsync
 
 /** The server got the question and said no. */
-class Refused(val status: Int, message: String) : IOException(message)
+class Refused(val status: Int, message: String) : IOException(message) {
+    /** Asking again would not change this answer. */
+    val isFinal get() = (status < 500 || status == 507) && status !in setOf(423, 429)
+}
+
+/** This phone may not ask any more. Whatever goes on in the background stops. */
+class LoggedOut : Exception()
 
 /** An answer that this app cannot read: no Raff, or a much newer one. */
 class Strange(cause: Throwable) : IOException(cause)
