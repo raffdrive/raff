@@ -1,6 +1,7 @@
 import type { UploadOptions } from "tus-js-client";
 import { type NewFile, type Outcome } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
+import { part } from "#lib/part.ts";
 import { at, type Upload } from "./uploads.svelte.ts";
 
 /** Nothing moves for so long: the connection is dead, even if the browser does not know it yet. */
@@ -47,7 +48,7 @@ export function sendBundle(uploads: Upload[], signal: AbortSignal, onprogress: P
 /** A big file goes in pieces, so it can go on after a break, tomorrow too. */
 async function inPieces(upload: Upload, on: Partial<UploadOptions> = {}) {
   const { file, path, folder, ifExists, twin } = upload;
-  const { Upload: Resumable } = await import("tus-js-client");
+  const { Upload: Resumable } = await part(() => import("tus-js-client"));
   const sending = new Resumable(file, {
     endpoint: `/api/folders/${folder}/uploads`,
     chunkSize: PIECE,

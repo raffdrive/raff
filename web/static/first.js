@@ -4,6 +4,12 @@ try {
 } catch {
   // Nothing chosen on this device yet.
 }
+// A part of the app itself can get lost, for example when a phone changes its network. Nobody has
+// done anything here yet, so it simply starts again.
+addEventListener("unhandledrejection", ({ reason }) => {
+  const starts = () => reason instanceof TypeError && document.getElementById("frame");
+  if (starts()) setTimeout(() => starts() && location.reload(), 2000);
+});
 // The letters too, so the first words do not change their look a moment later.
 void document.fonts.load('1em "Readex Pro Variable"');
 // And what will be on the screen, while the app itself is still on its way. The address has to be

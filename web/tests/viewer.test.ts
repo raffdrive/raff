@@ -410,3 +410,31 @@ test("nothing turns while a film or a picture is on its way", async ({ browser }
   answer.resolve();
   await expect(dialog.getByText("This file is damaged")).toBeVisible();
 });
+
+test("the part that shows a PDF gets lost, or is gone after an update", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "plan.pdf": pdf(["Garden"]) });
+  let isLost = true;
+  let asked = 0;
+  await page.route("**/_app/immutable/chunks/*.js", async (route) => {
+    const answer = await route.fetch();
+    if (!(await answer.text()).includes("getDocument")) return route.fulfill({ response: answer });
+    asked++;
+    return isLost ? route.abort() : route.fulfill({ response: answer });
+  });
+  await page.reload();
+  await line(page, "plan.pdf").getByRole("link").first().click();
+  const dialog = page.getByRole("dialog", { name: "plan.pdf" });
+  await expect(dialog.getByText("Can't reach Raff")).toBeVisible();
+  expect(asked, "it does not give up at once").toBeGreaterThan(2);
+
+  // Raff was updated. Then only the new page knows the new parts.
+  await page.route("**/_app/version.json", (route) => {
+    isLost = false;
+    return route.fulfill({ json: { version: "new" } });
+  });
+  const fresh = page.waitForEvent("load");
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await fresh;
+  await expect(dialog.getByText("Garden")).toBeVisible();
+});

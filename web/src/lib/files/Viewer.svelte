@@ -16,6 +16,7 @@
   import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { part } from "#lib/part.ts";
   import Button from "#lib/ui/Button.svelte";
   import Notice from "#lib/ui/Notice.svelte";
   import Skeleton from "#lib/ui/Skeleton.svelte";
@@ -144,8 +145,8 @@
   }
 
   /** A part of Raff itself may not arrive either. */
-  const bring = <T>(part: Promise<T>) =>
-    part.catch(() => {
+  const bring = <T>(load: () => Promise<T>) =>
+    part(load).catch(() => {
       editing = undefined;
       void fail(m.problem_no_answer(), true);
       return new Promise<never>(() => undefined);
@@ -262,7 +263,7 @@
   class="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col bg-panel text-ink transition-opacity starting:opacity-0"
 >
   {#if isEditing && item}
-    {#await bring(import("./EditPhoto.svelte")) then { default: EditPhoto }}
+    {#await bring(() => import("./EditPhoto.svelte")) then { default: EditPhoto }}
       <EditPhoto {item} source={place.source} onclose={endEdit} />
     {/await}
   {/if}
@@ -353,7 +354,7 @@
           {/if}
         </div>
       {:else if kind === "video" || kind === "sound"}
-        {#await bring(import("./Player.svelte"))}
+        {#await bring(() => import("./Player.svelte"))}
           <div class={["absolute inset-0", kind === "video" && "bg-night"]}></div>
         {:then { default: Player }}
           <Player
@@ -366,7 +367,7 @@
           />
         {/await}
       {:else if kind === "pdf"}
-        {#await bring(import("./Pdf.svelte")) then { default: Pdf }}
+        {#await bring(() => import("./Pdf.svelte")) then { default: Pdf }}
           <Pdf {src} {reading} {zoom} onfail={fail} />
         {/await}
         {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}

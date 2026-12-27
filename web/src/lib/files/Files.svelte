@@ -5,7 +5,9 @@
   import { createMyDrives, type Level } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { menu } from "#lib/menu.svelte.ts";
+  import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { part } from "#lib/part.ts";
   import { type At, type Line, mine, move, remove, type Source } from "./actions.ts";
   import Details from "./Details.svelte";
   import { type About, entriesFor, may, type Place, type Question } from "./entries.ts";
@@ -382,6 +384,12 @@
     versions: () => import("./Versions.svelte"),
     details: () => import("./DetailsDialog.svelte"),
   };
+  const bring = (what: keyof typeof loadQuestion) =>
+    part(async () => loadQuestion[what]()).catch((error: Error) => {
+      question = undefined;
+      tell({ error });
+      return new Promise<never>(() => undefined);
+    });
 </script>
 
 <svelte:document {ondragover} {ondrop} {ondragend} onclick={unselect} />
@@ -517,7 +525,7 @@
 {#if question}
   {#key question}
     {const { what, items } = $derived(question)}
-    {#await loadQuestion[what]() then { default: Question }}
+    {#await bring(what) then { default: Question }}
       <Question {items} {place} onclose={() => (question = undefined)} />
     {/await}
   {/key}

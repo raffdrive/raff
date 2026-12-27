@@ -187,3 +187,14 @@ test("dark colours are remembered", async ({ page }) => {
   await page.reload();
   await expect(page.locator("body")).toHaveCSS("background-color", "rgb(16, 20, 31)");
 });
+
+test("a part of the app gets lost on the way", async ({ page }) => {
+  let starts = 0;
+  await page.route("/", (route) => (starts++, route.continue()));
+  await page.route("**/_app/immutable/entry/app.*.js", (route) =>
+    starts > 1 ? route.continue() : route.abort(),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
+  expect(starts).toBe(2);
+});
