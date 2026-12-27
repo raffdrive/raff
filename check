@@ -4,6 +4,7 @@
 #   ./check server    one part: web, server, android, libraries, secrets, rules, start, backup, browser
 #   ./check speed     not part of everything: run these two alone, before a phase is reviewed
 #   ./check safety
+#   ./check phone     needs an Android emulator: the app on it, with a real Raff
 #   ./check update    not a check: run it after you changed a query or an address of the API
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -46,6 +47,10 @@ web() (
 # The app. Needs a JDK and the Android SDK, see android/README.md.
 android() (
   cd android
+  if grep -rnE '(Circular|Linear|Loading)[A-Za-z]*Indicator' app/src/main; then
+    echo "error: skeletons and tiles show that something is coming, never a circle or a line"
+    exit 1
+  fi
   ./gradlew --quiet style lintDebug testDebugUnitTest assembleRelease
 )
 
@@ -53,6 +58,8 @@ android() (
 libraries() (
   (cd server && cargo deny --locked check)
   (cd web && bun install --frozen-lockfile && bun audit)
+  docker run --rm --security-opt label=disable --volume "$PWD/android/app:/app:ro" \
+    ghcr.io/google/osv-scanner:v2.8.1 scan source --lockfile /app/gradle.lockfile --licenses=Apache-2.0,MIT
   bun tests/libraries.ts
 )
 
@@ -80,6 +87,11 @@ browser() (
 # Answers of a full Raff with many asking at once, and what a slow phone feels.
 speed() (
   tests/speed.sh
+)
+
+# Uses the app on every emulator that is running.
+phone() (
+  tests/phone.sh
 )
 
 # Kills, power cuts, a full disk, and a real virus scanner.

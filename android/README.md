@@ -8,6 +8,11 @@ Kotlin and Jetpack Compose, for Android 8 and newer. [DESIGN.md](../DESIGN.md) s
 | `store` | What the phone remembers, with all SQL |
 | `login` | Which server, and who |
 | `files` | Lists of files and what one can do with them |
+| `view` | Pictures, films, PDFs and texts |
+| `uploads`, `photos` | What goes to the server, also while the app is closed |
+| `downloads` | What comes to the phone, and what stays there |
+| `phone` | Raff inside the Files app of the phone |
+| `settings` | Settings and the lock |
 | `ui` | Colours, letters, buttons |
 
 ## Build
@@ -18,6 +23,7 @@ You need a JDK 17 and the Android SDK, for example from Android Studio, with `AN
 ./gradlew installDebug   # puts it on the phone that is connected
 ./gradlew format         # tidies the code
 ../check android         # style, mistakes, tests, and a finished app
+../check phone           # uses the app on every running emulator, with a real Raff
 ```
 
 A finished app needs a key of its own, or no phone takes it:

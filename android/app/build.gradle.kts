@@ -25,10 +25,6 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
-        debug {
-            // Lives next to the real one on the same phone.
-            isDebuggable = true
-        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -97,6 +93,10 @@ androidComponents.onVariants { variant ->
     variant.sources.kotlin?.addGeneratedSourceDirectory(api, GenerateTask::outputDir)
 }
 
+// Exactly what is in the finished app, for the search for known security holes and licences.
+// After a change of a library: ./gradlew :app:dependencies --write-locks
+configurations.configureEach { if (name == "releaseRuntimeClasspath") resolutionStrategy.activateDependencyLocking() }
+
 // One style of writing. `./gradlew format` puts it right.
 val ktlint = configurations.create("ktlint")
 for ((name, options) in mapOf("style" to emptyList(), "format" to listOf("--format"))) {
@@ -133,6 +133,8 @@ dependencies {
     implementation(libs.work)
     implementation(libs.zoom)
     ksp(libs.room.compiler)
+    // We do not use it ourselves. Media3 asks for one with a known hole (GHSA-xxph-c9ww-hj94).
+    constraints { implementation(libs.guava) }
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.server)

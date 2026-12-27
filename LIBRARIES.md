@@ -127,6 +127,7 @@ What Google makes for Android counts as a part of the phone. Everything else has
 | `androidx.media3:media3-exoplayer` | Plays films and songs | Google's own, and every phone maker has other bugs |
 | `androidx.media3:media3-datasource-okhttp` | Lets it use our connection | Same project |
 | `androidx.media3:media3-ui-compose` | The area a film is drawn on. The buttons are ours | Same project |
+| `com.google.guava:guava` | Nothing of ours. Media3 brings it, and we only say which version | The one Media3 asks for has a known hole |
 | `com.composables:icons-lucide-android` | The icons of the website | Only the ones we use reach the phone |
 | `com.pinterest.ktlint:ktlint-cli` | One style of writing | The usual one for Kotlin |
 | `junit:junit` | Runs tests | Everyone uses it |

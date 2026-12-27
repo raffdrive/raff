@@ -71,4 +71,14 @@ stopped "A loading circle" "import is restricted" "cd web && bun run lint"
 echo 'const a = {b:1}' >web/src/size.ts
 stopped "Untidy web code" "size.ts" "cd web && bun run format --check"
 
+app=android/app/src/main/kotlin/app/raffdrive
+echo 'val a = androidx.compose.material3.CircularProgressIndicatorDefaults' >$app/Circle.kt
+stopped "A loading circle on the phone" "never a circle" "./check android"
+echo 'fun a( ){}' >$app/Untidy.kt
+stopped "Untidy Kotlin" "Untidy.kt" "cd android && ./gradlew -q style"
+printf 'package app.raffdrive\n\nfun length(text: String) = text!!.length\n' >$app/Warning.kt
+stopped "A warning in Kotlin" "warnings found" "cd android && ./gradlew -q compileDebugKotlin"
+sed -i 's/guava:33[^=]*/guava:33.3.1-android/' android/app/gradle.lockfile
+stopped "An app library with a known hole" "GHSA-xxph-c9ww-hj94" "./check libraries"
+
 exit $missed
