@@ -22,9 +22,13 @@
   });
 </script>
 
-<div class="h-full overflow-auto overscroll-contain p-4 tablet:p-8">
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (a long text can be scrolled with the keyboard) -->
-  <div tabindex="0" class="mx-auto max-w-220 rounded-card bg-paper p-5">
+<!-- svelte-ignore a11y_no_noninteractive_tabindex (a long text can be scrolled with the keyboard) -->
+<div
+  tabindex="0"
+  data-scrolls
+  class="h-full overflow-auto overscroll-contain p-4 outline-offset-[-3px] tablet:p-8"
+>
+  <div class="mx-auto max-w-220 rounded-card bg-paper p-5">
     {#if text.data !== undefined}
       <pre dir="auto" class="font-mono text-small whitespace-pre-wrap wrap-anywhere">{
         text.data

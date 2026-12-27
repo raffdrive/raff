@@ -27,10 +27,12 @@ export class Zoom {
   #how: How | undefined;
   #box: HTMLElement | undefined;
   #frame = 0;
+  /** What it will be in a moment. Whoever presses quickly goes on from there. */
+  #aim = 1;
 
   /** For the element that scrolls. */
   begin = (how: How) => (box: HTMLElement) => {
-    [this.#how, this.#box, this.now, this.isOn] = [how, box, 1, true];
+    [this.#how, this.#box, this.isOn] = [how, box, true];
     const ended = new AbortController();
     const { signal } = ended;
     const hears = <K extends keyof HTMLElementEventMap>(
@@ -95,15 +97,13 @@ export class Zoom {
       cancelAnimationFrame(this.#frame);
       this.isOn = false;
       this.#how = this.#box = undefined;
+      this.now = this.#aim = 1;
     };
   };
 
-  in = () => this.to(this.now * STEP);
-  out = () => this.to(this.now / STEP);
+  in = () => this.to(this.#aim * STEP);
+  out = () => this.to(this.#aim / STEP);
   fit = () => this.to(1);
-
-  /** The keyboard is in it, and it is wider than the screen. Then the arrows move it. */
-  hasArrows = (at: Element) => at === this.#box && at.scrollWidth > at.clientWidth;
 
   /** Slowly enough to see where it goes. */
   to(zoom: number, at?: Point) {
@@ -113,21 +113,26 @@ export class Zoom {
     const middle = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
     if (!this.#how?.isPicture || matchMedia("(prefers-reduced-motion: reduce)").matches)
       return this.#to(zoom, at ?? middle);
-    const [from, by, began] = [this.now, zoom / this.now, performance.now()];
+    const aim = this.#within(zoom);
+    const [from, by, began] = [this.now, aim / this.now, performance.now()];
     const next = (now: number) => {
       const part = Math.min(1, Math.max(0, now - began) / 160);
-      this.#to(part < 1 ? from * by ** (1 - (1 - part) ** 3) : zoom, at ?? middle);
+      this.#to(part < 1 ? from * by ** (1 - (1 - part) ** 3) : aim, at ?? middle);
+      this.#aim = aim;
       if (part < 1) this.#frame = requestAnimationFrame(next);
     };
+    this.#aim = aim;
     this.#frame = requestAnimationFrame(next);
   }
 
+  #within = (zoom: number) => Math.min(MOST, Math.max(this.#how?.least ?? 1, zoom));
+
   #to(zoom: number, at: Point) {
-    const next = Math.min(MOST, Math.max(this.#how?.least ?? 1, zoom));
+    const next = this.#within(zoom);
     // Close to it is it. Otherwise nobody gets back to exactly there.
     const near = Math.abs(next - 1) < 0.02 && zoom !== this.now ? 1 : next;
     this.#how?.show(near, at);
-    this.now = near;
+    this.now = this.#aim = near;
   }
 }
 

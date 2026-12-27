@@ -24,12 +24,14 @@
   import { download, type Line } from "./actions.ts";
   import { entriesFor, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
+  import FirstPage from "./FirstPage.svelte";
   import type { Moment } from "./film.ts";
   import { isEditable, isShown, kindOf } from "./kinds.ts";
   import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
   import TextFile from "./TextFile.svelte";
+  import { Reading } from "./reading.svelte.ts";
   import { Zoom } from "./zoom.svelte.ts";
 
   let {
@@ -102,9 +104,10 @@
   });
 
   const zoom = new Zoom();
-  /** Which page of it somebody reads. */
-  let reads = $state.raw<{ id: string; number: number; count: number }>();
-  let isSearching = $state(false);
+  const reading = $derived.by(() => {
+    void id;
+    return new Reading();
+  });
   /** The picture that somebody changes right now. */
   let editing = $state<string>();
   const isEditing = $derived(editing === id);
@@ -154,6 +157,19 @@
   }
 
   let dialog: HTMLDialogElement;
+  const across = ["ArrowLeft", "ArrowRight"];
+  const down = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
+  /** Is it bigger than the screen? Then the keys move it, wherever the keyboard was. */
+  function scrolls(key: string, target: Element) {
+    const box = dialog.querySelector<HTMLElement>("[data-scrolls]");
+    if (!box) return false;
+    const isBigger =
+      (across.includes(key) && box.scrollWidth > box.clientWidth) ||
+      ((down.includes(key) || (key === " " && !target.closest("button"))) &&
+        box.scrollHeight > box.clientHeight);
+    if (isBigger && !box.contains(target)) box.focus({ preventScroll: true, focusVisible: false });
+    return isBigger;
+  }
   function onkeydown(event: KeyboardEvent) {
     if (isEditing) return;
     const target = event.target as Element;
@@ -162,7 +178,7 @@
     // Whoever has the keyboard may use these for something else.
     if (event.defaultPrevented || target.closest("input, [role=menu], [role=slider]")) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key.startsWith("Arrow") && zoom.hasArrows(target)) return;
+    if (scrolls(event.key, target)) return;
     const forward = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
     const back = forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
     if (event.key === forward) goBy(1);
@@ -257,10 +273,10 @@
     <IconButton icon={X} size={21} label={m.close()} class="hover:bg-soft" onclick={close} />
     {#if item}
       <span class="w-7 shrink-0"><FileIcon {...item} /></span>
-      <div class="ms-2 min-w-0 flex-1">
+      <div class="ms-2 min-w-14 flex-1">
         <h2 class="truncate text-name font-semibold"><bdi>{item.name}</bdi></h2>
         <p class="truncate text-small text-mute">
-          {size(item.bytes)}{#if reads?.id === id}, {m.pdf_page(reads)}{/if}
+          {size(item.bytes)}{#if reading.page}, {m.pdf_page(reading.page)}{/if}
         </p>
       </div>
       {#if zoom.isOn}
@@ -279,7 +295,9 @@
         </div>
       {/if}
       {#if kind === "pdf" && zoom.isOn}
-        {@render tool(Search, m.pdf_search(), () => (isSearching = !isSearching))}
+        {@render tool(Search, m.pdf_search(), () => {
+          reading.isSearching = !reading.isSearching;
+        })}
       {/if}
       {#if mayEdit}
         {@render tool(CropIcon, m.edit_picture(), () => (editing = id))}
@@ -349,15 +367,9 @@
         {/await}
       {:else if kind === "pdf"}
         {#await bring(import("./Pdf.svelte")) then { default: Pdf }}
-          <Pdf
-            {src}
-            first={smallOf(item, place.source)}
-            {zoom}
-            bind:isSearching
-            onpage={(number, count) => (reads = { id, number, count })}
-            onfail={fail}
-          />
+          <Pdf {src} {reading} {zoom} onfail={fail} />
         {/await}
+        {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}
       {:else if kind === "text"}
         <TextFile {src} bytes={item.bytes} onfail={fail} />
       {:else}

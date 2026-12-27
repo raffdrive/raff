@@ -122,6 +122,10 @@ test("a picture gets bigger and smaller", async ({ browser, isMobile }) => {
   await times(1.25);
   await page.keyboard.press("0");
   await times(1);
+  for (let press = 0; press < 4; press++) await page.keyboard.press("+");
+  await times(1.25 ** 4); // each of them counts, although it moves slowly
+  await page.keyboard.press("0");
+  await times(1);
 
   // The wheel makes bigger what is under the mouse, and that stays where it is.
   const { x, y, height } = await boxOf(page, image);
@@ -156,9 +160,18 @@ test("a picture gets bigger and smaller", async ({ browser, isMobile }) => {
     await checkScreen(page);
     await dialog.getByRole("button", { name: "Zoom out" }).click();
     await times(2);
+    await dialog.getByRole("button", { name: "Zoom in" }).click();
+    await times(2.5);
+    // The keyboard is on that button now, and it still does not leave the picture.
+    const { x: before } = await boxOf(page, image);
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(async () => (await boxOf(page, image)).x).toBeLessThan(before);
+    await expect(dialog).toHaveAccessibleName("1.png");
     await dialog.getByTitle("Fit to screen").click();
     await times(1);
   }
+  await page.keyboard.press("0");
+  await times(1);
   await next(page, "2.png");
   await expect(dialog.getByText("100 %")).toBeAttached();
 });
@@ -168,12 +181,24 @@ test("a long PDF: pages, zoom and search", async ({ browser, isMobile }) => {
   const words = Array.from({ length: 40 }, (_, n) =>
     n % 13 === 5 ? "a whale" : `number ${n + 1}`,
   );
-  await putFiles(page, { "book.pdf": pdf(words) });
+  await putFiles(page, { "book.pdf": pdf(words), "next.pdf": pdf(["Another"]) });
   await page.reload();
+  const answer = Promise.withResolvers<void>();
+  await page.route(/content/, (route) => answer.promise.then(() => route.continue()));
   await line(page, "book.pdf").getByRole("link").click();
   const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("status", { name: "Loading" }).or(dialog.locator("img")),
+  ).toBeAttached();
+  answer.resolve();
   await expect(dialog.getByText("Page 1 of 40")).toBeVisible();
   await expect(dialog.getByText("number 1", { exact: true })).toBeVisible();
+  const top = async () => (await boxOf(page, ".page")).y;
+  const start = await top();
+  await page.keyboard.press("PageDown");
+  await expect.poll(top, "it can be read at once").toBeLessThan(start - 100);
+  await page.keyboard.press("Home");
+  await expect.poll(top).toBe(start);
   const { width } = await boxOf(page, ".page");
   const times = (zoom: number) =>
     expect.poll(async () => (await boxOf(page, ".page")).width / width).toBeCloseTo(zoom, 1);
@@ -211,9 +236,26 @@ test("a long PDF: pages, zoom and search", async ({ browser, isMobile }) => {
   await checkScreen(page);
   await field.fill("shark");
   await expect(says).toHaveText("No matches");
+  // With letters twice as big there is still a name, and room to type.
+  const letters = (size: string) =>
+    page.evaluate((now) => void (document.documentElement.style.fontSize = now), size);
+  await letters("200%");
+  expect((await dialog.getByRole("heading").boundingBox())!.width).toBeGreaterThan(100);
+  expect((await field.boundingBox())!.width).toBeGreaterThan(100);
+  await letters("");
   await page.keyboard.press("Escape");
   await expect(field).toHaveCount(0);
   await expect(dialog, "only the search is closed").toBeVisible();
+  const before = await top();
+  await page.keyboard.press("PageDown");
+  await expect.poll(top, "the pages have the keyboard again").toBeLessThan(before);
+
+  await dialog.getByRole("button", { name: "Search in this file" }).click();
+  await expect(field).toBeFocused();
+  await dialog.getByRole("heading").click();
+  await next(page, "next.pdf");
+  await expect(dialog.getByText("Page 1 of 1")).toBeVisible();
+  await expect(field, "only the last one was searched").toHaveCount(0);
 });
 
 test("a PDF with a password", async ({ browser }) => {
@@ -225,12 +267,15 @@ test("a PDF with a password", async ({ browser }) => {
   const field = dialog.getByLabel("Password", { exact: true });
   await expect(field).toBeFocused();
   await checkScreen(page);
+  const search = dialog.getByRole("button", { name: "Search in this file" });
+  await expect(search, "nothing to search yet").toHaveCount(0);
   await field.fill("wrong");
   await page.keyboard.press("Enter");
-  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("alert")).toHaveText("This password is wrong.");
   await field.fill("open sesame");
   await page.keyboard.press("Enter");
   await expect(dialog.getByText("Behind the lock")).toBeVisible();
+  await expect(search).toBeVisible();
 });
 
 test("back closes it, and the list stands where it was", async ({ browser }) => {

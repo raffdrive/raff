@@ -54,8 +54,9 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (a large picture is moved with the arrow keys) -->
   <div
     tabindex={zoom.now > 1 ? 0 : undefined}
+    data-scrolls
     class={[
-      "grid size-full touch-pan-x touch-pan-y overflow-auto [scrollbar-width:none]",
+      "grid size-full touch-pan-x touch-pan-y overflow-auto outline-offset-[-3px] [scrollbar-width:none]",
       zoom.now > 1 && "cursor-grab active:cursor-grabbing",
     ]}
     {@attach zoom.begin({ show, isPicture: true })}

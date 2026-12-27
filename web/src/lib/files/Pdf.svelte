@@ -23,29 +23,20 @@
     PDFViewer,
   } from "pdfjs-dist/web/pdf_viewer.mjs";
   import { onDestroy } from "svelte";
+  import { Refused } from "#lib/ask.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
-  import Skeleton from "#lib/ui/Skeleton.svelte";
+  import type { Reading } from "./reading.svelte.ts";
   import type { Zoom } from "./zoom.svelte.ts";
 
   let {
     src,
-    first,
+    reading,
     zoom,
-    isSearching = $bindable(),
-    onpage,
     onfail,
-  }: {
-    src: string;
-    /** A small picture of the first page, until it is drawn. */
-    first?: string;
-    zoom: Zoom;
-    isSearching: boolean;
-    onpage: (number: number, count: number) => void;
-    onfail: () => void;
-  } = $props();
+  }: { src: string; reading: Reading; zoom: Zoom; onfail: () => void } = $props();
 
   GlobalWorkerOptions.workerSrc = worker;
   // svelte-ignore state_referenced_locally (another file is another viewer)
@@ -70,6 +61,7 @@
   loading.onPassword = (send: (password: string) => void, reason: number) => {
     isWrong = reason === PasswordResponses.INCORRECT_PASSWORD;
     unlock = send;
+    reading.isReady = true;
   };
 
   let isThere = $state(false);
@@ -96,15 +88,17 @@
     };
     viewer = new PDFViewer(how);
     links.setViewer(viewer);
+    const turn = ({ pageNumber: number }: { pageNumber: number }) =>
+      (reading.page = { number, count: viewer.pagesCount });
     bus.on("pagesinit", () => {
       measure();
       box.scrollTop = 0; // it goes to the first page, and leaves out the margin above it
-      onpage(1, viewer.pagesCount);
+      turn({ pageNumber: 1 });
       isThere = true;
     });
-    bus.on("pagechanging", ({ pageNumber }: { pageNumber: number }) =>
-      onpage(pageNumber, viewer.pagesCount),
-    );
+    bus.on("pagechanging", turn);
+    // Before that, the page is only white.
+    bus.on("pagerendered", () => (reading.isReady = true));
     type Matches = { matchesCount: NonNullable<typeof found>; state?: number };
     const count = ({ matchesCount, state = FindState.PENDING }: Matches) => {
       if (state !== FindState.PENDING || matchesCount.total) found = matchesCount;
@@ -114,6 +108,7 @@
     loading.promise
       .then((pdf) => {
         unlock = undefined;
+        reading.isReady = false;
         viewer.setDocument(pdf);
         links.setDocument(pdf, null);
       })
@@ -152,7 +147,7 @@
     search();
   }
   function closeSearch() {
-    isSearching = false;
+    reading.isSearching = false;
     words = "";
     searchNew();
   }
@@ -163,11 +158,11 @@
   onkeydown={(event) => {
     if (!(event.ctrlKey || event.metaKey) || event.key !== "f") return;
     event.preventDefault();
-    isSearching = true;
+    reading.isSearching = true;
   }}
 />
 
-{#if isSearching && isThere}
+{#if reading.isSearching && isThere}
   <form
     role="search"
     onsubmit={(event) => {
@@ -194,7 +189,7 @@
           closeSearch();
         }
       }}
-      class="h-11.5 min-w-0 flex-1 bg-transparent px-2 outline-none [&::-webkit-search-cancel-button]:hidden"
+      class="h-11.5 min-w-16 flex-1 bg-transparent px-2 outline-none [&::-webkit-search-cancel-button]:hidden"
     />
     <p role="status" class="shrink-0 text-mute">
       {#if words && found}
@@ -223,9 +218,10 @@
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (the pages can be scrolled with the keyboard) -->
   <div
     tabindex="0"
-    class="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain"
+    data-scrolls
+    class="absolute inset-0 touch-pan-x touch-pan-y overflow-auto overscroll-contain outline-offset-[-3px]"
     {@attach pages}
-    {@attach zoom.begin({ show, least: 0.5 })}
+    {@attach isThere && zoom.begin({ show, least: 0.5 })}
   >
     <div class="pdfViewer"></div>
   </div>
@@ -236,7 +232,7 @@
         <Form
           button={m.open()}
           busy={false}
-          error={isWrong ? new Error(m.pdf_wrong_password()) : null}
+          error={isWrong ? new Refused(403, m.pdf_wrong_password()) : null}
           onsend={() => unlock?.(password)}
         >
           <Field
@@ -249,14 +245,6 @@
           />
         </Form>
       </div>
-    </div>
-  {:else if !isThere}
-    <div class="absolute inset-x-3 top-3 mx-auto max-w-220">
-      {#if first}
-        <img src={first} alt="" class="w-full bg-white shadow-float" />
-      {:else}
-        <Skeleton><span class="bone aspect-[1/1.414] rounded-none!"></span></Skeleton>
-      {/if}
     </div>
   {/if}
 </div>
