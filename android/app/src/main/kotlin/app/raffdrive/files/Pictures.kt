@@ -1,6 +1,7 @@
 package app.raffdrive.files
 
 import android.content.Context
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -22,28 +23,33 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.disk.DiskCache
 import coil3.disk.directory
+import coil3.gif.AnimatedImageDecoder
+import coil3.gif.GifDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import okhttp3.OkHttpClient
 
+/** The key of this phone goes to our server and to nobody else. */
+fun signed(http: OkHttpClient, login: Login): OkHttpClient = http.newBuilder().addInterceptor { chain ->
+    val request = chain.request()
+    val api = (login.who.value as? Who.Somebody)?.api
+    val isOurs = api != null && request.url.toString().startsWith(api.address.toString())
+    chain.proceed(if (isOurs) api.sign(request.newBuilder()).build() else request)
+}.build()
+
 /** Loads the pictures of files. A version never changes, so what this phone has once is good for ever. */
-fun pictureLoader(context: Context, http: OkHttpClient, login: Login): ImageLoader {
-    val asMe = http.newBuilder().addInterceptor { chain ->
-        val request = chain.request()
-        val api = (login.who.value as? Who.Somebody)?.api
-        // The key of this phone goes to our server and to nobody else.
-        val isOurs = api != null && request.url.toString().startsWith(api.address.toString())
-        chain.proceed(if (isOurs) api.sign(request.newBuilder()).build() else request)
-    }.build()
-    return ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { asMe })) }
-        .diskCache {
-            DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).maxSizeBytes(250_000_000).build()
-        }
-        .crossfade(120)
-        .build()
-}
+fun pictureLoader(context: Context, http: OkHttpClient): ImageLoader = ImageLoader.Builder(context)
+    .components {
+        add(OkHttpNetworkFetcherFactory(callFactory = { http }))
+        // Pictures that move. Before Android 9, the phone itself cannot do that.
+        add(if (Build.VERSION.SDK_INT >= 28) AnimatedImageDecoder.Factory() else GifDecoder.Factory())
+    }
+    .diskCache {
+        DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).maxSizeBytes(250_000_000).build()
+    }
+    .crossfade(120)
+    .build()
 
 /** Others wait until the virus scanner is done, and nobody sees a virus. */
 private fun isReady(item: Entry, who: Who): Boolean =
@@ -57,6 +63,17 @@ fun pictureOf(item: Entry, login: Login, isLarge: Boolean = false): String? {
         .addQueryParameter("large", "$isLarge").build().toString()
 }
 
+/** The address of a picture for the whole screen: a large one, or the file itself if this phone can draw it. */
+fun wholePictureOf(item: Entry, login: Login): String? {
+    val who = login.who.value as? Who.Somebody ?: return null
+    if (item.scan == Scan.infected) return null
+    val isDrawn = item.what == Kind.Picture && endingOf(item.name) in drawn
+    return pictureOf(item, login, true) ?: if (isDrawn) who.api.contentOf(item).toString() else pictureOf(item, login)
+}
+
+/** What every phone since Android 8 can draw. */
+private val drawn = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+
 /** What is in a file, small. Whatever has no picture shows its icon. */
 @Composable
 fun Picture(item: Entry, modifier: Modifier = Modifier, isSmall: Boolean = true, shape: Shape = Look.icon) {
@@ -66,7 +83,7 @@ fun Picture(item: Entry, modifier: Modifier = Modifier, isSmall: Boolean = true,
         if (isSmall && item.what == Kind.Pdf) null else pictureOf(item, context.raff.login)
     }
     if (address == null) return FileIcon(item, modifier)
-    val request = remember(address) { ImageRequest.Builder(context).data(address).build() }
+    val request = remember(address) { ImageRequest.Builder(context).data(address).memoryCacheKey(address).build() }
     val waits = Look.colours.line
     AsyncImage(
         request,

@@ -1,5 +1,6 @@
 package app.raffdrive
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -53,6 +54,7 @@ import app.raffdrive.ui.OfflineLine
 import app.raffdrive.ui.SideBar
 import app.raffdrive.ui.Tab
 import app.raffdrive.uploads.UploadLine
+import app.raffdrive.view.Viewer
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -174,6 +176,11 @@ fun Places(who: Who.Somebody) {
             if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
         }
     }
+    // Over everything, so the list below stays where it is. It goes away softly, with what it showed.
+    val viewing by raff.viewing.collectAsStateWithLifecycle()
+    AnimatedContent(viewing, transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }) {
+        if (it != null) Viewer(it) { raff.viewing.value = null }
+    }
     val shared by raff.shared.collectAsStateWithLifecycle()
     if (shared.isNotEmpty()) {
         ChooseFolder(
@@ -197,6 +204,6 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Mine> { FolderScreen(who, who.account.folder, null, open, null) }
         entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
-        entry<Place.Search> { SearchScreen(open, { _, _ -> }, back) }
+        entry<Place.Search> { SearchScreen(open, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

@@ -2,6 +2,7 @@ package app.raffdrive
 
 import android.app.Application
 import android.content.Context
+import android.os.Process
 import kotlin.concurrent.thread
 
 class App : Application() {
@@ -9,6 +10,8 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // The process that reads PDFs has nothing of this, and may not.
+        if (Process.myUid() != applicationInfo.uid) return
         // Also when the phone wakes us up for a new photo. WorkManager puts its own things in order
         // first, and may forget why it was woken. What waits goes on either way.
         thread { raff }

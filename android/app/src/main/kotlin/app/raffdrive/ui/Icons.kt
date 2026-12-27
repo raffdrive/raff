@@ -42,5 +42,10 @@ object Icons {
     val wifi = R.drawable.lucide_ic_wifi
     val albums = R.drawable.lucide_ic_gallery_horizontal_end
     val offline = R.drawable.lucide_ic_cloud_off
+    val openWith = R.drawable.lucide_ic_external_link
+    val edit = R.drawable.lucide_ic_crop
+    val again = R.drawable.lucide_ic_rotate_ccw
+    val whole = R.drawable.lucide_ic_maximize
+    val small = R.drawable.lucide_ic_minimize
     val drive = R.drawable.lucide_ic_hard_drive
 }

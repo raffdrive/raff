@@ -23,6 +23,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,6 +54,7 @@ import app.raffdrive.ui.SearchButton
 import app.raffdrive.ui.Switch
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.explain
+import app.raffdrive.view.view
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -104,9 +106,7 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
     val (listing, choices) = follow(id, true) { files.folder(id) }
     val trouble = ask(id) { files.open(id) }
     ReportDrawnWhen { listing != null } // for measuring how long it takes until the files are there
-    val doing = remember(open) {
-        Doing({ if (it.item.isFolder) open(Place.Folder(it.item.id, it.item.name)) }, {})
-    }
+    val doing = doing(listing, open)
     val find = @Composable { SearchButton { open(Place.Search) } }
     Column(Modifier.fillMaxSize()) {
         TopBar(listing?.itself?.name ?: name ?: stringResource(R.string.my_files), back, {
@@ -128,6 +128,22 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
     }
 }
 
+/** A folder opens in its place, and a file on top of everything. */
+@Composable
+private fun doing(listing: Listing?, open: (Place) -> Unit): Doing {
+    val raff = LocalContext.current.raff
+    val now by rememberUpdatedState(listing)
+    return remember(open) {
+        Doing({ line ->
+            if (line.item.isFolder) {
+                open(Place.Folder(line.item.id, line.item.name))
+            } else {
+                raff.view(now?.lines.orEmpty(), line)
+            }
+        }, {})
+    }
+}
+
 @Composable
 fun Me(who: Who.Somebody) = Badge(who.account.name, Modifier.padding(end = 12.dp))
 
@@ -139,9 +155,7 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
     val trouble = ask(which.id) { files.load(which) }
     val drives by files.drives.collectAsStateWithLifecycle()
     val others = if (which == Lists.Shared) drives.filter { !it.isMine } else emptyList()
-    val doing = remember(open) {
-        Doing({ if (it.item.isFolder) open(Place.Folder(it.item.id, it.item.name)) }, {})
-    }
+    val doing = doing(listing, open)
     val (title, none, noneText) = when (which) {
         Lists.Shared -> Triple(R.string.shared, R.string.empty_shared, R.string.empty_shared_text)
         Lists.Recent -> Triple(R.string.recent, R.string.empty_recent, R.string.empty_recent_text)

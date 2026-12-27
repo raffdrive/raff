@@ -1,0 +1,98 @@
+package app.raffdrive
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
+import androidx.test.platform.app.InstrumentationRegistry
+import app.raffdrive.api.models.Added
+import app.raffdrive.api.models.LetIn
+import app.raffdrive.api.models.Login as Credentials
+import app.raffdrive.api.models.NewFolder
+import app.raffdrive.api.models.Outcome
+import app.raffdrive.login.Who
+import app.raffdrive.net.Api
+import java.io.ByteArrayOutputStream
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.Cookie
+import okhttp3.CookieJar
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MultipartBody
+import okhttp3.OkHttpClient
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.Assume.assumeTrue
+
+/** A real Raff, for tests that use the whole app. Run them with `-e server http://… -e email … -e password …`. */
+class Server(private val raff: Raff) {
+    private val given = InstrumentationRegistry.getArguments()
+    private val cookies = object : CookieJar {
+        val all = CopyOnWriteArrayList<Cookie>()
+        override fun loadForRequest(url: HttpUrl) = all.toList()
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            all += cookies
+        }
+    }
+
+    /** Asks like the website does. */
+    lateinit var web: Api
+        private set
+
+    /** The browser is not a part of this. What the page for apps does in it, this does here. */
+    fun logIn() = runBlocking {
+        val address = given.getString("server")
+        assumeTrue("needs a real Raff", address != null)
+        web = Api(address!!.toHttpUrl(), OkHttpClient.Builder().cookieJar(cookies).build())
+        web.post<JsonObject, _>("login", Credentials(given.getString("email")!!, given.getString("password")!!))
+        val page = raff.login.leave(raff.login.find(address))
+        val code = web.post<JsonObject, _>("app/let-in", LetIn("Test", page.getQueryParameter("secret")!!))
+        raff.login.comeBack("app.raffdrive:/login?code=${code.getValue("code").jsonPrimitive.content}".toUri())
+        raff.login.who.first { it is Who.Somebody }
+    }
+
+    fun top() = (raff.login.who.value as Who.Somebody).account.folder
+
+    private val made = ArrayList<String>()
+
+    fun folder(name: String, inside: String = top()) =
+        runBlocking { web.post<Added, _>("folders/$inside/folders", NewFolder(name)).id }.also { made += it }
+
+    fun clean() = runBlocking { for (id in made) runCatching { web.delete<Unit>("items/$id") } }
+
+    fun file(folder: String, name: String, bytes: ByteArray): String = runBlocking {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("files", """[{"path":"$name"}]""").addFormDataPart("file", name, bytes.toRequestBody())
+            .build()
+        web.ask<List<Outcome>>("POST", "folders/$folder/files", body).single().id!!
+    }
+}
+
+/** A new name for every run, and at the top of the list. */
+fun own(name: String) = "0 $name ${System.nanoTime() % 1_000_000}"
+
+fun picture(ink: Int, width: Int = 1200, height: Int = 900) = ByteArrayOutputStream().also {
+    val image = createBitmap(width, height)
+    image.eraseColor(ink)
+    image.compress(Bitmap.CompressFormat.JPEG, 80, it)
+}.toByteArray()
+
+fun pdf(pages: Int) = ByteArrayOutputStream().also { out ->
+    val pdf = PdfDocument()
+    val ink = Paint().apply {
+        color = Color.BLACK
+        textSize = 40f
+    }
+    for (number in 1..pages) {
+        val page = pdf.startPage(PdfDocument.PageInfo.Builder(595, 842, number).create())
+        page.canvas.drawText("This is page $number", 60f, 120f, ink)
+        pdf.finishPage(page)
+    }
+    pdf.writeTo(out)
+    pdf.close()
+}.toByteArray()

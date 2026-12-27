@@ -45,6 +45,7 @@ android {
         }
     }
     buildFeatures {
+        aidl = true
         compose = true
         buildConfig = true
     }
@@ -111,10 +112,14 @@ dependencies {
     implementation(libs.activity)
     implementation(libs.browser)
     implementation(libs.coil)
+    implementation(libs.coil.gif)
     implementation(libs.coil.okhttp)
     implementation(libs.icons)
     implementation(libs.lifecycle)
     implementation(libs.material)
+    implementation(libs.media.okhttp)
+    implementation(libs.media.player)
+    implementation(libs.media.surface)
     implementation(libs.navigation)
     implementation(libs.okhttp)
     implementation(libs.okhttp.coroutines)
@@ -123,6 +128,7 @@ dependencies {
     implementation(libs.splash)
     implementation(libs.sqlite)
     implementation(libs.work)
+    implementation(libs.zoom)
     ksp(libs.room.compiler)
 
     testImplementation(libs.junit)

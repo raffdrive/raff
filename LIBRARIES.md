@@ -121,6 +121,11 @@ What Google makes for Android counts as a part of the phone. Everything else has
 | `com.squareup.okhttp3:mockwebserver3` | Only in tests: a server that breaks on command | Same project |
 | `io.coil-kt.coil3:coil-compose` | Loads, shrinks and keeps pictures | The usual one for Compose |
 | `io.coil-kt.coil3:coil-network-okhttp` | Lets it use our connection | Same project |
+| `io.coil-kt.coil3:coil-gif` | Pictures that move | Same project |
+| `me.saket.telephoto:zoomable-image-coil3` | Two fingers and a double tap make a picture bigger, and huge ones come in parts | The feel of a good photo app is a year of work |
+| `androidx.media3:media3-exoplayer` | Plays films and songs | Google's own, and every phone maker has other bugs |
+| `androidx.media3:media3-datasource-okhttp` | Lets it use our connection | Same project |
+| `androidx.media3:media3-ui-compose` | The area a film is drawn on. The buttons are ours | Same project |
 | `com.composables:icons-lucide-android` | The icons of the website | Only the ones we use reach the phone |
 | `com.pinterest.ktlint:ktlint-cli` | One style of writing | The usual one for Kotlin |
 | `junit:junit` | Runs tests | Everyone uses it |

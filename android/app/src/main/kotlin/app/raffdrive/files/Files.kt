@@ -107,6 +107,11 @@ class Files(
     /** A folder, now and whenever something in it changes. Nothing as long as this phone never saw it. */
     fun folder(id: String): Flow<Listing?> = follow(id) { read(id, it) }
 
+    /** One file. Nothing means that it is gone. */
+    fun item(id: String): Flow<Entry?> = combine(stamps, soon) { _, soon ->
+        if (id in soon) soon[id] else entries.these(listOf(id)).firstOrNull()
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
     fun list(which: Lists): Flow<Listing?> = follow(which.id) { readList(which, it) }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -199,6 +204,12 @@ class Files(
 
     /** Files that somebody found. The next time they are here already. */
     suspend fun keep(found: List<Found>) = entries.save(found.map(::entry))
+
+    /** For the list of what was opened last. Nothing depends on it. */
+    fun wasOpened(id: String) = inBackground {
+        api().ask<Unit>("PUT", "items/$id/opened")
+        load(Lists.Recent)
+    }
 
     suspend fun loadDrives() = settings.set(Setting(DRIVES, json.encodeToString(api().drives())))
 

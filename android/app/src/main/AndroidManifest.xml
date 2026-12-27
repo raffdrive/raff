@@ -33,6 +33,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -61,7 +62,14 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
-        <!-- The camera app puts its photo into our folder for uploads, and sees nothing else. -->
+        <!-- PDFs of others are read in here. It can reach no file and no network, and if it breaks the app goes on. -->
+        <service
+            android:name=".view.PdfService"
+            android:exported="false"
+            android:isolatedProcess="true"
+            android:process=":pdf" />
+
+        <!-- The camera app puts its photo into our folder for uploads, and sees nothing else. Files for other apps go out here too. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.outbox"

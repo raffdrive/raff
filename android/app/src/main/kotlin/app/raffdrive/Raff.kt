@@ -4,9 +4,11 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import app.raffdrive.files.Copies
 import app.raffdrive.files.Files
 import app.raffdrive.files.Search
 import app.raffdrive.files.pictureLoader
+import app.raffdrive.files.signed
 import app.raffdrive.login.Login
 import app.raffdrive.login.Safe
 import app.raffdrive.login.Who
@@ -20,6 +22,7 @@ import app.raffdrive.ui.explain
 import app.raffdrive.uploads.SendWork
 import app.raffdrive.uploads.Source
 import app.raffdrive.uploads.Uploads
+import app.raffdrive.view.Viewing
 import coil3.SingletonImageLoader
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +43,7 @@ class Raff(private val context: Context) {
     val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})")
     val login: Login = Login(store.settings(), http, Safe(), life, ::forgetAll)
     val files = Files(store, life, { login.api }, login::wasLoggedOut)
+    val copies = Copies(context.cacheDir.resolve("copies"), { login.api })
     val search = Search(store.entries(), { login.api }, files::keep)
 
     val notices = Notices()
@@ -60,6 +64,12 @@ class Raff(private val context: Context) {
         { runCatching { files.askNow() } }, login::wasLoggedOut, stayAwake
     )
 
+    /** For pictures and films, which have their own ways to load. */
+    val asMe = signed(http, login)
+
+    /** The files that somebody goes through in the viewer, if it is open. */
+    val viewing = MutableStateFlow<Viewing?>(null)
+
     /** What came from another app with Share, until somebody says where it goes. */
     val shared = MutableStateFlow(emptyList<Uri>())
 
@@ -67,7 +77,7 @@ class Raff(private val context: Context) {
     @Volatile var isSeen = false
 
     init {
-        SingletonImageLoader.setSafe { pictureLoader(it, http, login) }
+        SingletonImageLoader.setSafe { pictureLoader(it, asMe) }
         life.launch { login.who.collect { if (it is Who.Somebody) wakeUp() } }
     }
 
@@ -82,6 +92,8 @@ class Raff(private val context: Context) {
         photos.forgetAll()
         files.forgetAll()
         search.forgetAll()
+        copies.forgetAll()
+        viewing.value = null
         SingletonImageLoader.get(context).run {
             memoryCache?.clear()
             diskCache?.clear()

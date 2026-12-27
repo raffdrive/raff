@@ -37,6 +37,7 @@ import app.raffdrive.ui.SearchBar
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.explain
+import app.raffdrive.view.view
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -47,8 +48,9 @@ import kotlinx.coroutines.flow.transformLatest
 /** Finds while somebody types: first what this phone knows, then what the server knows. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @Composable
-fun SearchScreen(open: (Place) -> Unit, show: (List<Line>, Line) -> Unit, back: () -> Unit) {
-    val search = LocalContext.current.raff.search
+fun SearchScreen(open: (Place) -> Unit, back: () -> Unit) {
+    val raff = LocalContext.current.raff
+    val search = raff.search
     val typed = rememberTextFieldState()
     var found by remember { mutableStateOf(search.last?.takeIf { it.first == typed.text.trim().toString() }) }
     LaunchedEffect(Unit) {
@@ -83,7 +85,7 @@ fun SearchScreen(open: (Place) -> Unit, show: (List<Line>, Line) -> Unit, back: 
             if (line.item.isFolder) {
                 open(Place.Folder(line.item.id, line.item.name))
             } else {
-                show(names + inside.map { it.first }, line)
+                raff.view(names + inside.map { it.first }, line)
             }
         }, null)
     }

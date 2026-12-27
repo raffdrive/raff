@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -16,8 +17,10 @@ import kotlin.math.roundToInt
  * done, for uploads and wherever other apps let a circle turn.
  */
 @Composable
-fun Mosaic(modifier: Modifier = Modifier, done: () -> Float) {
+fun Mosaic(modifier: Modifier = Modifier, isOnDark: Boolean = false, done: () -> Float) {
     val colours = Look.colours
+    val track = if (isOnDark) Color.White.copy(alpha = 0.22f) else colours.track
+    val inks = if (isOnDark) Color.White to colours.gold else colours.accent to colours.second
     Canvas(modifier.height(7.dp)) {
         val gap = 3.dp.toPx()
         val count = (size.width / 23.dp.toPx()).roundToInt().coerceAtLeast(1)
@@ -28,10 +31,10 @@ fun Mosaic(modifier: Modifier = Modifier, done: () -> Float) {
             val corner = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - from - width else from, 0f)
             val shape = Size(width, size.height)
             val round = CornerRadius(2.dp.toPx())
-            drawRoundRect(colours.track, corner, shape, round)
+            drawRoundRect(track, corner, shape, round)
             // The one that is on its way comes slowly, so also a big file shows that it moves.
             val part = (filled - tile).coerceIn(0f, 1f)
-            val ink = if (tile % 3 == 2) colours.second else colours.accent
+            val ink = if (tile % 3 == 2) inks.second else inks.first
             if (part > 0) drawRoundRect(ink, corner, shape, round, alpha = part)
         }
     }
