@@ -68,9 +68,10 @@ class DoorsTest {
     }
 
     @Test fun `what is at home`() {
-        val here = listOf("192.168.1.5", "10.0.0.2", "172.20.1.1", "100.100.1.1", "127.0.0.1", "nas", "nas.local")
+        val here = listOf("192.168.1.5", "10.0.0.2", "172.20.1.1", "100.100.1.1", "127.0.0.1", "nas", "nas.local") +
+            listOf("::1", "fd12:3456::1", "fe80::1")
         for (host in here) assertTrue(host, isAtHome(host))
-        val outside = listOf("files.example.com", "8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.1.1")
+        val outside = listOf("files.example.com", "8.8.8.8", "172.32.0.1", "100.128.0.1", "192.169.1.1", "2001:db8::1")
         for (host in outside) assertFalse(host, isAtHome(host))
     }
 }

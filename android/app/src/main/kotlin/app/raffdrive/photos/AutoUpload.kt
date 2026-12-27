@@ -75,6 +75,11 @@ class AutoUpload(
     private suspend fun chosen() = choice.first { it != null }!!
 
     suspend fun change(how: (PhotoChoice) -> PhotoChoice) {
+        turn.withLock { changeNow(how) }
+        look()
+    }
+
+    private suspend fun changeNow(how: (PhotoChoice) -> PhotoChoice) {
         val before = chosen()
         val next = how(before)
         settings.set(Setting(NAME, json.encodeToString(next)))
@@ -83,11 +88,9 @@ class AutoUpload(
         if (!next.isOn) LookWork.end(context)
         if (next.isOn != before.isOn || next.albums != before.albums) {
             // Those that did not go yet are found again, if they are still wanted.
-            known.forgetUnfinished()
-            uploads.cancel()
+            uploads.cancel { known.forgetUnfinished() }
         }
         if (next.onlyWifi != before.onlyWifi) uploads.beginAgain()
-        look()
     }
 
     /** Which of the photos on this phone may we see? */
@@ -133,7 +136,7 @@ class AutoUpload(
         )
     }
 
-    suspend fun forgetAll() {
+    suspend fun forgetAll() = turn.withLock {
         LookWork.end(context)
         settings.forget(NAME)
         uploads.cancel()

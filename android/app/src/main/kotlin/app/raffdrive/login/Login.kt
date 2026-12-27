@@ -82,8 +82,13 @@ class Login(
             val account = known?.let { json.decodeFromString<Account>(it) }
             when {
                 account == null -> Who.Nobody
+
                 account.key == null -> Who.LoggedOut(account)
-                else -> Who.Somebody(account, Api(account.address.toHttpUrl(), http, safe.open(account.key)))
+
+                else -> safe.open(account.key)?.let {
+                    Who.Somebody(account, Api(account.address.toHttpUrl(), http, it))
+                }
+                    ?: Who.LoggedOut(account)
             }
         }
         .stateIn(life, SharingStarted.Eagerly, Who.Unknown)

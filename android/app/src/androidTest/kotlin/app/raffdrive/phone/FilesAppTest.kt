@@ -80,6 +80,8 @@ class FilesAppTest {
         assertEquals(server.top(), all(roots) { it.text(Root.COLUMN_DOCUMENT_ID) }.first())
         lock(true)
         assertEquals(emptyList<String>(), all(roots) { it.text(Root.COLUMN_DOCUMENT_ID) })
+        // Also for another app that still knows the file from before.
+        assertThrows(FileNotFoundException::class.java) { read(uri(red)) }
         lock(false)
 
         assertEquals("image/jpeg", resolver.getType(uri(red)))
@@ -129,6 +131,12 @@ class FilesAppTest {
         soon("the last one is there") { runBlocking { server.contentOf(file) } == words.last() }
         soon("nothing waits") { context.raff.uploads.now.value.run { finished == all && failed == 0 } }
         assertEquals(words.last(), runBlocking { server.contentOf(file) })
+
+        // Everything deleted and saved: it is empty now.
+        resolver.openOutputStream(note, "wt")!!.close()
+        soon("it is empty") { runBlocking { server.contentOf(file) }.isEmpty() }
+        resolver.openOutputStream(note, "wt")!!.use { it.write(words.last().toByteArray()) }
+        soon("it is full again") { runBlocking { server.contentOf(file) } == words.last() }
 
         DocumentsContract.renameDocument(resolver, note, "letter.txt")
         assertEquals(listOf("letter.txt"), names(folder))

@@ -79,6 +79,8 @@ class FilesApp : DocumentsProvider() {
     private fun <T> answer(signal: CancellationSignal? = null, work: suspend () -> T): T = try {
         runBlocking(Dispatchers.Default) {
             signal?.setOnCancelListener { cancel() }
+            // Another app may still remember a file from before the lock.
+            if (isLocked()) throw FileNotFoundException()
             work()
         }
     } catch (error: FileNotFoundException) {
@@ -89,13 +91,18 @@ class FilesApp : DocumentsProvider() {
         throw OperationCanceledException()
     }
 
-    override fun queryRoots(projection: Array<String>?): Cursor = answer {
+    /** Behind the lock of the app there is no other door. */
+    private suspend fun isLocked() = raff.choices.now.filterNotNull().first().isLocked
+
+    override fun queryRoots(projection: Array<String>?): Cursor {
         val rows = MatrixCursor(projection ?: ROOT)
         rows.setNotificationUri(here.contentResolver, tops(here))
         wasAsked = true
-        val account = raff.login.accountOnceKnown()
-        // Behind the lock of the app there is no other door.
-        if (account == null || raff.choices.now.filterNotNull().first().isLocked) return@answer rows
+        return if (runBlocking { isLocked() }) rows else answer { addRoots(rows) }
+    }
+
+    private suspend fun addRoots(rows: MatrixCursor): Cursor {
+        val account = raff.login.accountOnceKnown() ?: return rows
         val drives = files.drivesOnceKnown()
         val mine = drives.find { it.isMine }
         fun add(id: String, about: Int, folder: String) = rows.newRow()
@@ -109,7 +116,7 @@ class FilesApp : DocumentsProvider() {
             .add(Root.COLUMN_AVAILABLE_BYTES, mine?.run { limitBytes?.let { maxOf(0, it - usedBytes) } })
         val isShared = drives.any { !it.isMine } || files.asItIs(SHARED)?.lines.orEmpty().isNotEmpty()
         if (isShared) add(SHARED, R.string.shared, SHARED).add(Root.COLUMN_FLAGS, FLAGS)
-        rows
+        return rows
     }
 
     private suspend fun find(id: String): Thing {
@@ -269,7 +276,8 @@ class FilesApp : DocumentsProvider() {
                 }
             }
         }
-        file.setLastModified(LONG_AGO)
+        // Emptied and closed again: then empty is what they saved.
+        if (!isNew || item.bytes == 0L) file.setLastModified(LONG_AGO)
         return opened
     }
 

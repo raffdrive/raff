@@ -58,13 +58,13 @@ private class Bytes(
 
 private val KIND = "application/offset+octet-stream".toMediaType()
 
-/** The server confirms so much at once. Bigger ones do not go through every proxy. */
-private const val PIECE = 64L * 1024 * 1024
+/** The server confirms so much of a big one at once. More does not go through every proxy. */
+const val PIECE = 64L * 1024 * 1024
 
 private fun date(millis: Long?) = millis?.let { "${Instant.ofEpochMilli(it)}" }
 
 /** The questions for uploads. A disk that turns can take a while until everything is saved. */
-class Sending(api: Api, private val source: Source) {
+class Sending(api: Api, private val source: Source, private val piece: Long = PIECE) {
     private val api = Api(api, patient(api.http))
 
     suspend fun compare(folder: String, some: List<Upload>): Compared =
@@ -98,7 +98,7 @@ class Sending(api: Api, private val source: Source) {
         var (address, arrived) = whereIsIt(upload) ?: (begin(upload) to 0L)
         onSaved(address, arrived)
         while (arrived < upload.bytes) {
-            val count = minOf(PIECE, upload.bytes - arrived)
+            val count = minOf(piece, upload.bytes - arrived)
             val request = api.request(api.at("uploads/$address")).header("Tus-Resumable", "1.0.0")
                 .header("Upload-Offset", "$arrived").patch(Bytes(source, upload, arrived, count, onSent)).build()
             arrived = api.send(request) { it.header("Upload-Offset")?.toLong() } ?: (arrived + count)

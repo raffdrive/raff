@@ -61,7 +61,10 @@ class UploadsTest {
         life.cancel()
         life = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val api = Api(server.url("/"), OkHttpClient())
-        return Uploads(Batch.Mine, store, Source(context), life, { api }, { "$it" }, {}, { loggedOut += 1 }, {})
+        return Uploads(
+            Batch.Mine, store, Source(context), life, { api }, { "$it" }, {}, { loggedOut += 1 }, {},
+            8L * 1024 * 1024
+        )
             .also { runBlocking { it.wakeUp() } }
     }
 
@@ -122,15 +125,15 @@ class UploadsTest {
         var pieces = 0
         raff.problem = { path -> if (path == "uploads/u0" && ++pieces == 2) MockResponse(code = 503) else null }
         val big = file("film.mp4", 0)
-        big.toFile().outputStream().use { film -> repeat(70) { part.write(film) } }
-        val sum = CRC32().apply { repeat(70) { update(part.asByteBuffer()) } }.value
+        big.toFile().outputStream().use { film -> repeat(20) { part.write(film) } }
+        val sum = CRC32().apply { repeat(20) { update(part.asByteBuffer()) } }.value
         uploads.add("top", listOf(big))
-        until { it.arrived >= 64L * 1024 * 1024 }
+        until { it.arrived >= 8L * 1024 * 1024 }
         big.toFile().delete() // our copy goes on
 
         uploads = begin()
         assertEquals(1, until(Going::isOver).done)
-        assertEquals(Saved("film.mp4", 70L * 1024 * 1024, sum), raff.saved.single())
+        assertEquals(Saved("film.mp4", 20L * 1024 * 1024, sum), raff.saved.single())
         assertEquals(1, raff.asked.count { it == "POST folders/top/uploads" })
     }
 
@@ -167,6 +170,17 @@ class UploadsTest {
         uploads.add("top", listOf(file("a.txt", 10)))
         withTimeout(5000) { while (loggedOut == 0) kotlinx.coroutines.delay(20) }
         assertEquals(1, loggedOut)
+    }
+
+    @Test fun aFileWithoutASizeIsNotEmpty() {
+        val source = Source(context)
+        val uri = file("words.txt", 10)
+        for (size in listOf(null, 0L)) {
+            val picked = source.withSize(Picked(uri, "Trip/words.txt", false, size, null))
+            assertEquals("Trip/words.txt" to 10L, picked.path to picked.bytes)
+        }
+        uri.toFile().delete()
+        assertTrue(source.withSize(Picked(uri, "words.txt", false, null, null)).hasNoSize)
     }
 
     @Test fun nothingStaysOnThePhone() = runBlocking {

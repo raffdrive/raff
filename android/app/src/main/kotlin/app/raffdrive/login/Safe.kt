@@ -10,31 +10,38 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Locks the key of this phone. Only the phone's own safe can open it, so a copy of our files is worth nothing. */
-class Safe {
+class Safe(private val name: String = "device") {
     private val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 
     fun lock(text: String): String {
-        val cipher = Cipher.getInstance(KIND).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        fun cipher() = Cipher.getInstance(KIND).apply { init(Cipher.ENCRYPT_MODE, key()) }
+        // The phone can lose what is in its safe, for example with an update. Then a new one has to do.
+        val cipher = runCatching { cipher() }.getOrElse {
+            store.deleteEntry(name)
+            cipher()
+        }
         return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
     }
 
-    /** Some phones fail here now and then, for no reason. The next try works. */
-    fun open(locked: String): String {
-        val bytes = Base64.decode(locked, Base64.NO_WRAP)
-        val open = {
-            val cipher = Cipher.getInstance(KIND)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
-            String(cipher.doFinal(bytes, IV, bytes.size - IV))
+    /** Some phones fail here now and then, for no reason. The next try works. Nothing if the safe was lost. */
+    fun open(locked: String): String? {
+        repeat(4) { tries ->
+            runCatching {
+                val bytes = Base64.decode(locked, Base64.NO_WRAP)
+                val cipher = Cipher.getInstance(KIND)
+                cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV))
+                return String(cipher.doFinal(bytes, IV, bytes.size - IV))
+            }
+            Thread.sleep(50L shl tries)
         }
-        repeat(2) { tries -> runCatching { return open() }.onFailure { Thread.sleep(50L shl tries) } }
-        return open()
+        return null
     }
 
-    private fun key(): SecretKey = store.getKey(NAME, null) as SecretKey? ?: KeyGenerator
+    private fun key(): SecretKey = store.getKey(name, null) as SecretKey? ?: KeyGenerator
         .getInstance(KeyProperties.KEY_ALGORITHM_AES, store.provider)
         .apply {
             init(
-                KeyGenParameterSpec.Builder(NAME, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                KeyGenParameterSpec.Builder(name, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                     .setKeySize(256)
@@ -44,7 +51,6 @@ class Safe {
         .generateKey()
 
     private companion object {
-        const val NAME = "device"
         const val KIND = "AES/GCM/NoPadding"
         const val IV = 12
     }

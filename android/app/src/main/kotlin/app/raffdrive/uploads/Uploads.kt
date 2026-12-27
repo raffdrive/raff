@@ -57,7 +57,8 @@ class Uploads(
     private val onNews: suspend () -> Unit,
     private val onLoggedOut: suspend () -> Unit,
     /** The phone keeps the app awake as long as there is something to do. */
-    private val stayAwake: (hasNewRules: Boolean) -> Unit
+    private val stayAwake: (hasNewRules: Boolean) -> Unit,
+    private val piece: Long = PIECE
 ) {
     private val waiting = store.waiting()
     private val photos = store.photos()
@@ -108,7 +109,7 @@ class Uploads(
         val twins = picked.groupingBy { (it, _) -> it.path }.eachCount().filterValues { it > 1 }.keys
         fun toUpload(it: Picked) =
             upload(folder, it, if (it.path in twins) IfExists.keepBoth else IfExists.newVersion)
-        val (copied, kept) = picked.partition { (it, isCopied) -> isCopied || it.bytes == null }
+        val (copied, kept) = picked.partition { (it, isCopied) -> isCopied || (it.bytes ?: 0) == 0L }
         if (kept.isNotEmpty()) put(kept.map { (it, _) -> toUpload(it) })
         for (some in copied.chunked(20)) put(some.map { (it, _) -> toUpload(source.copy(it)) })
     }
@@ -116,7 +117,7 @@ class Uploads(
     /** A whole folder, with everything in it. */
     suspend fun addTree(folder: String, tree: Uri) = reading {
         source.keep(tree)
-        source.walk(tree).chunked(200).forEach { some -> put(some.map { upload(folder, it) }) }
+        source.walk(tree).map(source::withSize).chunked(200).forEach { some -> put(some.map { upload(folder, it) }) }
     }
 
     /** What another app wrote is the new version of the file with this name. Nobody is asked. */
@@ -139,7 +140,9 @@ class Uploads(
         isFolder = it.isFolder,
         bytes = it.bytes ?: 0,
         changedAt = it.changedAt,
-        ifExists = ifExists
+        ifExists = ifExists,
+        step = if (it.hasNoSize) Step.Failed else Step.New,
+        why = if (it.hasNoSize) words(Unreadable(0)) else null
     )
 
     private suspend fun reading(read: suspend () -> Unit) {
@@ -189,13 +192,14 @@ class Uploads(
         news.value += 1
     }
 
-    /** What arrived completely stays there. */
-    suspend fun cancel() {
+    /** What arrived completely stays there. `before` still sees what did not. */
+    suspend fun cancel(before: suspend () -> Unit = {}) {
         stop()
+        before()
         val begun = waiting.begun(batch)
         clear()
         life.launch {
-            for (it in begun) runCatching { Sending(api(), source).forget(it.address!!) }
+            for (it in begun) runCatching { sending().forget(it.address!!) }
             onNews()
         }
     }
@@ -305,7 +309,13 @@ class Uploads(
             val new = waiting.next(batch, Step.New, 0, Long.MAX_VALUE, Entries.MANY)
             if (new.isNotEmpty()) {
                 isComparing = true
-                return { compare(new) }
+                return {
+                    try {
+                        compare(new)
+                    } finally {
+                        isComparing = false
+                    }
+                }
             }
         }
         val small = waiting.next(batch, Step.Ready, 0, BIG, max(1, (MOST_FILES * fill).toInt()))
@@ -325,27 +335,23 @@ class Uploads(
 
     /** Folders are made, and nothing goes that is there already. */
     private suspend fun compare(some: List<Upload>) = orFail(some) {
-        try {
-            val (folders, files) = some.partition { it.isFolder }
-            val sending = Sending(api(), source)
-            val folder = some.first().folder
-            if (folders.isNotEmpty()) {
-                val tree = untilItWorks { sending.addTree(folder, folders.map { it.path }) }
-                val failed = tree.failed.associate { folders[it.at] to it.why }
-                set(folders.filter { it !in failed }, Step.Done)
-                // Its files say it too, but an empty folder has none.
-                for ((it, why) in failed) set(listOf(it), Step.Failed, why)
-            }
-            if (files.isNotEmpty()) {
-                val there = untilItWorks { sending.compare(folder, files) }
-                val same = there.same.map { files[it.toInt()] }
-                val taken = there.taken.map { files[it.toInt()] }.filter { it.ifExists == IfExists.newVersion }
-                set(same, Step.Same)
-                set(taken, Step.Asked)
-                set(files - same.toSet() - taken.toSet(), Step.Ready)
-            }
-        } finally {
-            isComparing = false
+        val (folders, files) = some.partition { it.isFolder }
+        val sending = sending()
+        val folder = some.first().folder
+        if (folders.isNotEmpty()) {
+            val tree = untilItWorks { sending.addTree(folder, folders.map { it.path }) }
+            val failed = tree.failed.associate { folders[it.at] to it.why }
+            set(folders.filter { it !in failed }, Step.Done)
+            // Its files say it too, but an empty folder has none.
+            for ((it, why) in failed) set(listOf(it), Step.Failed, why)
+        }
+        if (files.isNotEmpty()) {
+            val there = untilItWorks { sending.compare(folder, files) }
+            val same = there.same.map { files[it.toInt()] }
+            val taken = there.taken.map { files[it.toInt()] }.filter { it.ifExists == IfExists.newVersion }
+            set(same, Step.Same)
+            set(taken, Step.Asked)
+            set(files - same.toSet() - taken.toSet(), Step.Ready)
         }
     }
 
@@ -354,7 +360,7 @@ class Uploads(
         val key = bundle.first().id
         val outcomes = untilItWorks({ onItsWay.remove(key) }) {
             var bytes = 0L
-            Sending(api(), source).bundle(bundle) { count ->
+            sending().bundle(bundle) { count ->
                 bytes += count
                 sent.addAndGet(count)
                 // The last bit is for the server, until it says that everything is saved.
@@ -371,7 +377,7 @@ class Uploads(
     private suspend fun sendBig(first: Upload) = orFail(listOf(first)) {
         var upload = first
         untilItWorks({ onItsWay.remove(upload.id) }) {
-            Sending(api(), source).big(
+            sending().big(
                 upload,
                 { address, arrived ->
                     hasAnswer()
@@ -451,6 +457,8 @@ class Uploads(
         val isFull = bundle.size >= MOST_FILES * fill * 0.9 || bundle.sumOf { it.bytes } >= MOST_BYTES * fill * 0.7
         if (factor < 1 || isFull) fill = (fill * factor).coerceIn(0.01, 1.0)
     }
+
+    private suspend fun sending() = Sending(api(), source, piece)
 
     private suspend fun set(some: List<Upload>, step: Step, why: String? = null) {
         for (part in some.chunked(Entries.MANY)) waiting.set(part.map { it.id }, step, why)

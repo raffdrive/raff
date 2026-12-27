@@ -17,9 +17,13 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.ConcurrentHashMap
 
 /** What there is to know about a file on this phone before it goes. */
-data class Picked(val uri: Uri, val path: String, val isFolder: Boolean, val bytes: Long?, val changedAt: Long?)
+data class Picked(val uri: Uri, val path: String, val isFolder: Boolean, val bytes: Long?, val changedAt: Long?) {
+    /** Then it cannot go: an empty file would arrive instead of this one. */
+    val hasNoSize get() = !isFolder && bytes == null
+}
 
 /** It was moved, changed or deleted on this phone since it was picked. */
 class Unreadable(val id: Long, cause: Throwable? = null) : IOException(cause)
@@ -30,6 +34,9 @@ class Source(private val context: Context) {
 
     /** Our copies of what other apps lend us only for a moment. */
     private val outbox = File(context.filesDir, "outbox")
+
+    /** Kept a moment ago, and nobody waits for them yet: they are still being read. */
+    private val coming = ConcurrentHashMap.newKeySet<String>()
 
     fun look(uri: Uri): Picked? {
         if (uri.scheme == ContentResolver.SCHEME_FILE) {
@@ -98,6 +105,7 @@ class Source(private val context: Context) {
     /** So the file can still be read after a restart of the phone. Phones only keep so many of these. */
     fun keep(uri: Uri): Boolean {
         if (resolver.persistedUriPermissions.size >= MOST_KEPT) return false
+        coming += "$uri"
         return runCatching { resolver.takePersistableUriPermission(uri, READ) }.isSuccess
     }
 
@@ -108,8 +116,9 @@ class Source(private val context: Context) {
     fun forget(needed: Collection<String>, gone: Collection<String>) {
         val still = needed.toSet()
         val trees = still.mapNotNull { treeOf(it.toUri()) }.toSet()
+        coming -= still + trees
         for (kept in resolver.persistedUriPermissions) {
-            if ("${kept.uri}" !in still && "${kept.uri}" !in trees) {
+            if ("${kept.uri}" !in still && "${kept.uri}" !in trees && "${kept.uri}" !in coming) {
                 runCatching { resolver.releasePersistableUriPermission(kept.uri, READ) }
             }
         }
@@ -129,7 +138,7 @@ class Source(private val context: Context) {
     fun copy(picked: Picked): Picked {
         val size = picked.bytes ?: 0
         if (room() < size + ROOM_LEFT) return picked
-        val file = place(picked.path)
+        val file = place(picked.path.substringAfterLast('/'))
         return try {
             resolver.openInputStream(picked.uri)?.use { from -> file.outputStream().use(from::copyTo) } ?: return picked
             val changedAt = picked.changedAt ?: System.currentTimeMillis()
@@ -143,6 +152,16 @@ class Source(private val context: Context) {
             picked
         }
     }
+
+    /** Some apps do not say how big a file is, or say 0 instead. A copy knows. */
+    fun withSize(picked: Picked): Picked = when {
+        picked.isFolder || (picked.bytes ?: 0) > 0 -> picked
+        picked.bytes == 0L && isEmpty(picked.uri) -> picked
+        else -> copy(picked)
+    }
+
+    private fun isEmpty(uri: Uri) =
+        runCatching { resolver.openInputStream(uri)?.use(InputStream::read) }.getOrNull() == -1
 
     /** With what the phone would clear away for us. */
     private fun room() = runCatching {

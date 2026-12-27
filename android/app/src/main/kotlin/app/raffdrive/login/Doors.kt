@@ -49,6 +49,8 @@ private suspend fun knock(http: OkHttpClient, url: HttpUrl): Door {
     }
 }
 
+private val HOME_6 = Regex("::1|f[cd].*|fe[89ab].*")
+
 /** The name of a computer in the same house, or an address that the internet does not know. */
 fun isAtHome(host: String): Boolean {
     val parts = host.split('.').map { it.toIntOrNull() }
@@ -62,6 +64,7 @@ fun isAtHome(host: String): Boolean {
             else -> false
         }
     }
-    return host.contains(':') || !host.contains('.') ||
+    if (host.contains(':')) return HOME_6.matches(host)
+    return !host.contains('.') ||
         listOf(".local", ".lan", ".home", ".internal", ".home.arpa").any(host::endsWith)
 }
