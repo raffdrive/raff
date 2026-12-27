@@ -199,6 +199,9 @@ Shown in the row as icon plus words: checking for viruses, shared with a count, 
 ### Buttons
 Filled blue for the main one, soft blue for others, only words in the lines of a list. Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
 
+### Drawer
+On the phone, menus and everything that is only for looking or choosing come from below: a small handle on top, a title, and then the list. Pull it down, press next to it, or go back, and it is gone. What is behind it can never be pressed, on no screen. Where somebody types or decides something, the window stays in the middle, and a press next to it does nothing.
+
 ### Settings
 What belongs together stands on one panel with a title above. Every line: icon, name, how it is now, and one button that says what happens. What belongs to the line above has no icon. A list that can grow ends with the button for one more. What the server fixes with environment variables is shown without a button, and says so. Lists that are the page itself, such as files and people, stand on paper without a panel.
 

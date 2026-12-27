@@ -85,6 +85,53 @@ test("the gesture line and the camera of a phone cover nothing", async ({ page, 
   expect(title.y).toBeGreaterThan(40);
 });
 
+test("a press next to a menu closes it, and does nothing else", async ({ page, isMobile }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: isMobile ? "More" : "Upload", exact: true }).click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  const search = page.getByRole(isMobile ? "link" : "searchbox", { name: "Search by name" });
+  const { x, y, width, height } = (await search.boundingBox())!;
+  await page.mouse.click(x + width / 2, y + height / 2);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(search).not.toBeFocused();
+  await expect(page).toHaveURL("/");
+});
+
+test("a drawer follows the finger", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "only phones have drawers");
+  await page.goto("/");
+  const more = page.getByRole("button", { name: "More", exact: true });
+  const title = page.getByRole("dialog").getByRole("heading", { name: "More" });
+  const finger = await page.context().newCDPSession(page);
+  const touch = (type: string, ...touchPoints: { x: number; y: number }[]) =>
+    finger.send("Input.dispatchTouchEvent", { type: type as "touchMove", touchPoints });
+  async function pull(far: number) {
+    const { x, y } = (await title.boundingBox())!;
+    await touch("touchStart", { x: x + 5, y });
+    for (let part = 1; part <= 10; part++) {
+      await touch("touchMove", { x: x + 5, y: y + (far * part) / 10 });
+      await page.waitForTimeout(20);
+    }
+    const now = (await title.boundingBox())!.y - y;
+    await page.waitForTimeout(100);
+    await touch("touchEnd");
+    return now;
+  }
+  await more.click();
+  await expect(title).toBeInViewport();
+  await checkScreen(page);
+  const { width } = page.viewportSize()!;
+  expect((await page.getByRole("menu").boundingBox())!.width).toBe(width);
+
+  const { y } = (await title.boundingBox())!;
+  expect(await pull(60)).toBeGreaterThan(30);
+  await expect.poll(async () => (await title.boundingBox())!.y, "it springs back").toBe(y);
+  await pull(300);
+  await expect(title).toHaveCount(0);
+  await more.click();
+  await expect(title).toBeInViewport();
+});
+
 test("the side bar switch is remembered, and does not move away", async ({ page, isMobile }) => {
   test.skip(isMobile, "phones have the places at the bottom");
   await page.goto("/");

@@ -22,7 +22,7 @@
   const mayRestore = $derived(may(item.level ?? place.level, "edit"));
 </script>
 
-<Dialog title={m.versions_of({ name: item.name })} {onclose}>
+<Dialog kind="drawer" title={m.versions_of({ name: item.name })} {onclose}>
   <Loaded name="versions" query={versions} rows={2}>
     {#snippet children(versions)}
       <ul>

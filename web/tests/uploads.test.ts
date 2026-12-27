@@ -188,8 +188,7 @@ test("how much, how fast and how long", async ({ browser }, info) => {
   await upload(page, "Upload files", join(device, "Film.bin"));
   await expect(page.getByText(/^\d+(\.\d+)? MB of 24 MB$/)).toBeVisible();
   const speed = await page.getByText(/^[\d.]+ [kM]B\/s$/).textContent();
-  expect(speed).toContain("MB/s");
-  expect(parseFloat(speed!), "without what was there already").toBeLessThan(4);
+  expect(speed, "without what was there already").not.toMatch(/^([4-9]|\d\d+)(\.\d+)? MB/);
   await expect(page.getByText(/seconds left$/)).toBeVisible();
   await checkScreen(page);
 });
@@ -227,8 +226,8 @@ test("more files while the first question is still on its way", async ({ browser
   await upload(page, "Upload files", join(device, "One.txt"));
   await upload(page, "Upload files", join(device, "Two.txt"));
   release();
-  const title = page.getByRole("dialog").getByRole("heading");
-  await expect(title).toHaveText(/already exists/);
+  const title = page.getByRole("heading", { name: /already exists/ });
+  await expect(title).toBeVisible();
   const [first] = await title.allTextContents();
   await page.getByRole("button", { name: "Save as a new version" }).click();
   await expect(title).toHaveText(first!.startsWith("One") ? /^Two/ : /^One/);

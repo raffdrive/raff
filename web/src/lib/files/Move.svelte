@@ -50,7 +50,7 @@
 </script>
 
 {#snippet lines(folders: { id: string; name: string }[])}
-  <ul class="-mx-2">
+  <ul>
     {#each folders as { id, name } (id)}
       <li>
         <button
@@ -74,7 +74,7 @@
   </ul>
 {/snippet}
 
-<Dialog title={m.move_title({ count: items.length, name: items[0]!.name })} {onclose}>
+<Dialog kind="drawer" title={m.move_title({ count: items.length, name: items[0]!.name })} {onclose}>
   <div class="flex items-center gap-1">
     <IconButton
       icon={ArrowUp}

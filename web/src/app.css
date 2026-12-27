@@ -189,7 +189,8 @@
     outline-offset: 2px;
   }
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    ::backdrop {
       transition-duration: 0s !important;
       animation-duration: 0s !important;
     }

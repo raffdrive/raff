@@ -15,7 +15,7 @@ export async function checkScreen(page: Page) {
       const all = document.documentElement;
       all.dir = dir;
       all.style.fontSize = letters;
-      const boxes = [all, ...document.querySelectorAll("dialog")];
+      const boxes = [all, ...document.querySelectorAll("dialog, dialog .overflow-y-auto")];
       return Math.max(...boxes.map((box) => box.scrollWidth - box.clientWidth));
     }, look);
     expect(tooWide, `cut off at the side with ${JSON.stringify(look)}`).toBeLessThanOrEqual(0);
@@ -35,7 +35,13 @@ export async function goTo(page: Page, name: string) {
   const link = places.getByRole("link", { name, exact: true });
   if (await link.isVisible()) return link.click();
   await places.getByRole("button", { name: "More" }).click();
-  await page.getByRole("menuitem", { name }).click();
+  await pick(page, name, false);
+}
+
+/** One line of the open menu. Until the menu is gone, nothing else can be pressed. */
+async function pick(page: Page, name: string, exact = true) {
+  await page.getByRole("menuitem", { name, exact }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
 /** Something went wrong, and the screen says so. */
@@ -132,7 +138,7 @@ export async function upload(
   // The phone has one gold button for everything that can be added.
   await page.getByRole("button", { name: /^(Upload|Add)$/ }).click();
   const asked = page.waitForEvent("filechooser");
-  await page.getByRole("menuitem", { name: what }).click();
+  await pick(page, what);
   await (await asked).setFiles(files);
 }
 
@@ -151,7 +157,7 @@ export async function choose(page: Page, name: string, what: string) {
   await line(page, name)
     .getByRole("button", { name: `More options for ${name}` })
     .click();
-  await page.getByRole("menuitem", { name: what, exact: true }).click();
+  await pick(page, what);
 }
 
 /** Shares this file or folder with somebody, or with a group. */
