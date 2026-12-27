@@ -21,6 +21,9 @@ use crate::words::{Word, words};
 const MEGABYTES: usize = 1024 * 1024;
 /// Whoever holds this file is the only one.
 const LOCK: &str = "lock";
+/// So much text may wait for its words to be kept. A second thread does that, and it is slower than
+/// whoever brings the texts.
+const WAITING: usize = 16 * MEGABYTES;
 pub const KEY: &str = "key";
 
 #[derive(Deserialize)]
@@ -80,10 +83,16 @@ pub fn run(folder: &Path, tasks: impl BufRead, mut out: impl Write) -> Result<()
     let _alone = alone(folder)?;
     let (mut writer, name) = open(folder)?;
     let fields = Fields::of(writer.index())?;
+    let mut waiting = 0;
     for task in tasks.lines() {
         match serde_json::from_str(&task?)? {
             Task::Name => {}
             Task::Add { key, drive, text } => {
+                if waiting + text.len() > WAITING {
+                    save(&mut writer, &name)?;
+                    waiting = 0;
+                }
+                waiting += text.len();
                 writer.delete_term(Term::from_field_text(fields.key, &key));
                 let Fields { key: k, drive: d, text: t } = fields;
                 writer.add_document(doc!(k => key, d => drive, t => text))?;
@@ -93,7 +102,10 @@ pub fn run(folder: &Path, tasks: impl BufRead, mut out: impl Write) -> Result<()
                     writer.delete_term(Term::from_field_text(fields.key, &key));
                 }
             }
-            Task::Save => save(&mut writer, &name)?,
+            Task::Save => {
+                save(&mut writer, &name)?;
+                waiting = 0;
+            }
         }
         serde_json::to_writer(&mut out, &Answer { name: &name })?;
         out.write_all(b"\n")?;

@@ -31,7 +31,7 @@ strip = "symbols"
 lto = "thin"
 
 # Checking a password is slow on purpose, and without this a hundred times slower in tests. So are
-# photos.
+# photos and long texts.
 [profile.dev.package]
 argon2.opt-level = 3
 blake2.opt-level = 3
@@ -40,5 +40,9 @@ image.opt-level = 3
 image-webp.opt-level = 3
 jpeg-decoder.opt-level = 3
 libwebp-sys.opt-level = 3
+lz4_flex.opt-level = 3
 moxcms.opt-level = 3
+serde_json.opt-level = 3
+tantivy.opt-level = 3
+tantivy-stacker.opt-level = 3
 zune-jpeg.opt-level = 3

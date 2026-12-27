@@ -257,3 +257,13 @@ fn a_damaged_index_becomes_a_new_and_empty_one() {
     index.ask(&json!("save"));
     assert_eq!(find.find("house"), json!(["again"]));
 }
+
+/// Long texts can come faster than their words are kept, above all when the computer is busy.
+#[test]
+fn it_never_takes_more_than_it_can_carry() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut index = Helper::start("index", folder.path());
+    let long = "boat                                            ".repeat(200_000);
+    (0..25).for_each(|n| index.add(&n.to_string(), "mine", &long));
+    index.end();
+}
