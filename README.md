@@ -120,6 +120,21 @@ It also names files that came after the backup. You can delete them, nobody can 
 
 `raff check` can also run at any other time. By itself, Raff reads every file again once a month, and writes into its log if one is damaged. Such a file comes back from a backup: copy it to where it was. Uploading the same file again works too.
 
+## Bring your files
+
+From OpenCloud, Nextcloud or any other folder. It copies, and changes nothing there:
+
+```sh
+docker compose run --rm --volume /path/to/the/folder:/import:ro raff raff import /import you@example.com
+```
+
+They come into the drive of this person, with their folders and dates. It can run while people work, and as often as you like: the next time only what is new comes. So first take everything, try Raff for some days, and then take the rest.
+
+- A file that was changed in Raff meanwhile stays as it is. One that was moved, renamed or deleted there comes again.
+- OpenCloud has the files of a person in `storage/users/users/<id>`, Nextcloud in `<name>/files`.
+- Raff has to be allowed to read them. They belong to the user `RAFF_USER`, or everybody may read them.
+- Older versions, shares, links and what is in the bin stay behind.
+
 ## Take everything out
 
 On the disk, small files are packed together. This writes everything as normal files and folders, one folder for every person and every shared drive:

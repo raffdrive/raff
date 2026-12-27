@@ -20,6 +20,7 @@ raff-db = { version = "0.1.0", path = "../db" }
 futures-util = { version = "0.3", default-features = false }
 governor = { version = "0.10", default-features = false, features = ["std", "dashmap"] }
 http-range-header = "1"
+indicatif = "0.18"
 mime_guess = { version = "2", default-features = false }
 openidconnect = { version = "4", default-features = false, features = ["reqwest"] }
 percent-encoding = "2"
@@ -32,6 +33,7 @@ tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-uti
 tokio-util = { version = "0.7", features = ["io"] }
 tracing = "0.1"
 uuid = "1"
+walkdir = "2"
 webauthn-rs = { version = "0.6", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }
 webauthn-rs-proto = "0.6"
 

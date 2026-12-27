@@ -1,7 +1,7 @@
 //! Who is asking? The database says so on every request, so a device that was logged out is out
 //! with its very next request.
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 
 use axkit::axum::extract::{ConnectInfo, FromRequestParts};
 use axkit::axum::http::{HeaderMap, header, request::Parts};
@@ -27,6 +27,26 @@ pub struct LoggedIn {
 }
 
 impl LoggedIn {
+    /// Whoever can start programs on the server may do everything there, in the name of everybody.
+    pub fn on_the_server(person: Uuid) -> Self {
+        let client = Client {
+            ip: Ipv4Addr::LOCALHOST.into(),
+            user_agent: String::new(),
+            https: false,
+            origin: None,
+        };
+        let session = sessions::Session {
+            id: Uuid::nil(),
+            person,
+            name: String::new(),
+            email: String::new(),
+            is_admin: false,
+            confirmed: false,
+            write_use: false,
+        };
+        Self { session, client }
+    }
+
     /// Before something that would give a thief at an open laptop the whole account.
     pub fn must_be_confirmed(&self) -> ApiResult<()> {
         let again = || ApiError::new(StatusCode::PRECONDITION_REQUIRED, "Please log in again.");
@@ -52,7 +72,7 @@ impl LoggedIn {
     pub fn who(&self) -> actions::Who {
         actions::Who {
             person: Some(self.session.person),
-            session: Some(self.session.id),
+            session: Some(self.session.id).filter(|id| !id.is_nil()),
             ip: Some(self.client.ip),
         }
     }

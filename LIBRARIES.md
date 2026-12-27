@@ -34,6 +34,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `tar` | The headers inside a tar file | Every tar program must be able to read them |
 | `rustix` | How much room is left on the disk, and how much memory the helper may take | Rust itself cannot say it, and asking the system needs unsafe code |
 | `icu_normalizer` | One way to write "é" in a file name, and none at all when searching | The rules of Unicode, from its own makers; already inside |
+| `walkdir` | Goes through all folders of an import | No limit in depth or number, and it knows what can go wrong; already inside |
+| `indicatif` | How far an import is: size, speed, time left | Every terminal is different, and a good guess of the time is hard |
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
 | `mime_guess` | Tells the browser that a file is a picture or a video, by its ending | A long list; already inside |
 | `crc32fast` | The checksums in a zip | Uses what the processor has for it; already inside |

@@ -11,16 +11,16 @@ use crate::browser::disk;
 use crate::sharing::three;
 
 /// An empty folder that is gone afterwards.
-struct Folder(PathBuf);
+pub struct Folder(pub PathBuf);
 
 impl Folder {
-    fn new() -> Self {
+    pub fn new() -> Self {
         let name = raff_core::key::new().unwrap();
         Self(Path::new(env!("CARGO_TARGET_TMPDIR")).join("exports").join(name))
     }
 
     /// Everything in it: the path, and what is in the file.
-    fn all(&self) -> Vec<String> {
+    pub fn all(&self) -> Vec<String> {
         let (mut folders, mut all) = (vec![self.0.clone()], Vec::new());
         while let Some(folder) = folders.pop() {
             for entry in fs::read_dir(folder).unwrap() {
@@ -45,7 +45,7 @@ impl Drop for Folder {
     }
 }
 
-async fn export(db: &Db, to: &Folder) -> Result<Done, String> {
+pub async fn export(db: &Db, to: &Folder) -> Result<Done, String> {
     Export { db: db.clone(), disk: disk() }.all(&to.0).await
 }
 

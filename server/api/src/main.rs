@@ -6,6 +6,7 @@ use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
 use raff_api::export::Export;
+use raff_api::import::{Done, Import};
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::looking::Looking;
 use raff_api::people::link_for;
@@ -146,10 +147,31 @@ async fn main() -> Result<(), String> {
                 missing => Err(format!("{missing} things are missing, see above")),
             };
         }
+        ["import", folder, email] => {
+            let import = Import::new(db, config.disk()?, folder.as_ref(), email).await?;
+            let mut done = Done::default();
+            let all = import.all(&mut done).await;
+            done.missing.iter().for_each(|missing| println!("missing: {missing}"));
+            println!("{} files are new. {} were there already.", done.files, done.before);
+            if done.newer > 0 {
+                println!("{} were changed in Raff since then, and stay as they are.", done.newer);
+            }
+            all.map_err(|e| e.message)?;
+            return match done.missing.len() {
+                0 => Ok(()),
+                missing => Err(format!("{missing} things are missing, see above")),
+            };
+        }
         _ => {
-            let words =
-                "raff, raff health, raff check, raff export <folder>, or raff link <email>";
-            return Err(format!("use: {words}"));
+            let words = [
+                "raff",
+                "raff health",
+                "raff check",
+                "raff link <email>",
+                "raff export <folder>",
+                "raff import <folder> <email>",
+            ];
+            return Err(format!("use: {}", words.join(", or ")));
         }
     }
     let update = raff_db::update(&db).await;

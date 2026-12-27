@@ -87,6 +87,20 @@ pub async fn save(
     Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Too many changes at once. Try again."))
 }
 
+/// Makes these folders below this one, if they are missing.
+pub async fn save_folders(
+    db: &Db,
+    me: &LoggedIn,
+    folder: Uuid,
+    ways: &[Vec<String>],
+) -> ApiResult<()> {
+    let (mut tx, folder) = hold_folder(db, me, folder).await?;
+    let room = room_below(&mut tx, folder.id).await?;
+    let ways = ways.iter().map(Vec::as_slice).filter(|way| way.len() <= room).collect();
+    make_folders(&mut tx, me.session.person, &folder, ways).await?;
+    Ok(tx.commit().await?)
+}
+
 /// Says no before the bytes come, not after.
 pub async fn must_fit(
     db: impl PgExecutor<'_>,
@@ -236,48 +250,16 @@ impl Step<'_> {
         files: &'f [New],
         outcomes: &mut [Outcome],
     ) -> Result<HashMap<&'f [String], Uuid>, Error> {
-        let mut found = HashMap::from([(&[][..], self.folder.id)]);
-        if files.iter().all(|file| file.folders.is_empty()) {
-            return Ok(found);
-        }
-        let room = DEEPEST - files::depth(&mut *self.tx, self.folder.id).await?;
+        let room = room_below(self.tx, self.folder.id).await?;
         let mut ways = BTreeSet::new();
         for (file, outcome) in files.iter().zip(outcomes) {
-            if file.folders.len() as i64 > room {
+            if file.folders.len() > room {
                 outcome.problem = Some(too_deep());
             } else {
                 ways.insert(file.folders.as_slice());
             }
         }
-        let deepest = ways.iter().map(|way| way.len()).max().unwrap_or(0);
-        for depth in 1..=deepest {
-            // Always in the same order, so that two uploads do not wait for each other.
-            let here: BTreeSet<_> = ways.iter().filter_map(|way| way.get(..depth)).collect();
-            let (mut ways, mut above, mut names) = (Vec::new(), Vec::new(), Vec::new());
-            for way in here {
-                if let Some((name, before)) = way.split_last()
-                    && let Some(&parent) = found.get(before)
-                {
-                    ways.push(way);
-                    above.push(parent);
-                    names.push(name.clone());
-                }
-            }
-            let mut there = saving::folders(&mut *self.tx, &above, &names).await?;
-            if there.len() < ways.len() {
-                let (person, drive) = (self.me.session.person, self.folder.drive);
-                let new = saving::add_folders(&mut *self.tx, drive, person, &above, &names).await?;
-                changes::add(&mut *self.tx, drive, &new, Kind::Saved).await?;
-                there = saving::folders(&mut *self.tx, &above, &names).await?;
-            }
-            for folder in there.into_iter().filter(|there| there.is_folder) {
-                let at = usize::try_from(folder.at - 1).unwrap_or(usize::MAX);
-                if let Some(way) = ways.get(at) {
-                    found.insert(way, folder.id);
-                }
-            }
-        }
-        Ok(found)
+        make_folders(self.tx, self.me.session.person, &self.folder, ways).await
     }
 
     /// What is there already with the names of these files.
@@ -340,6 +322,50 @@ impl Step<'_> {
         }
         Ok(saved.iter().any(|content| content.is_here))
     }
+}
+
+/// So many levels of folders can still be below this one.
+async fn room_below(db: &mut PgConnection, folder: Uuid) -> Result<usize, Error> {
+    Ok(usize::try_from(DEEPEST - files::depth(db, folder).await?).unwrap_or(0))
+}
+
+/// The ID of each of these folders below `top`. The missing ones are made. Nothing for those that
+/// cannot be there.
+async fn make_folders<'f>(
+    db: &mut PgConnection,
+    person: Uuid,
+    top: &Node,
+    ways: BTreeSet<&'f [String]>,
+) -> Result<HashMap<&'f [String], Uuid>, Error> {
+    let mut found = HashMap::from([(&[][..], top.id)]);
+    let deepest = ways.iter().map(|way| way.len()).max().unwrap_or(0);
+    for depth in 1..=deepest {
+        // Always in the same order, so that two uploads do not wait for each other.
+        let here: BTreeSet<_> = ways.iter().filter_map(|way| way.get(..depth)).collect();
+        let (mut ways, mut above, mut names) = (Vec::new(), Vec::new(), Vec::new());
+        for way in here {
+            if let Some((name, before)) = way.split_last()
+                && let Some(&parent) = found.get(before)
+            {
+                ways.push(way);
+                above.push(parent);
+                names.push(name.clone());
+            }
+        }
+        let mut there = saving::folders(&mut *db, &above, &names).await?;
+        if there.len() < ways.len() {
+            let new = saving::add_folders(&mut *db, top.drive, person, &above, &names).await?;
+            changes::add(&mut *db, top.drive, &new, Kind::Saved).await?;
+            there = saving::folders(&mut *db, &above, &names).await?;
+        }
+        for folder in there.into_iter().filter(|there| there.is_folder) {
+            let at = usize::try_from(folder.at - 1).unwrap_or(usize::MAX);
+            if let Some(way) = ways.get(at) {
+                found.insert(way, folder.id);
+            }
+        }
+    }
+    Ok(found)
 }
 
 /// The name itself, "Boat (2).jpg", or with the first number that is free.

@@ -322,6 +322,8 @@ pub struct There {
     pub at: i64,
     /// It looks like the same file: as many bytes, and changed at the same moment.
     pub is_same: bool,
+    /// It was changed after the other one.
+    pub is_newer: bool,
 }
 
 /// Looks for files by their path below this folder, such as `Trip/boat.jpg`.
@@ -345,7 +347,9 @@ pub async fn there(
            )
            select way.at as "at!",
              coalesce(n.kind = 'file' and n.bytes = ($3::bigint[])[way.at] and not c.is_damaged
-               and n.changed_at = ($4::timestamptz[])[way.at], false) as "is_same!"
+               and n.changed_at = ($4::timestamptz[])[way.at], false) as "is_same!",
+             coalesce(n.kind = 'file' and not c.is_damaged
+               and n.changed_at > ($4::timestamptz[])[way.at], false) as "is_newer!"
            from way join nodes n on n.parent_id = way.folder
              and n.name collate "C" = names[depth] and n.trashed_at is null
            left join versions v on v.id = n.version_id
