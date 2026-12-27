@@ -87,18 +87,26 @@ pub async fn save(
     Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Too many changes at once. Try again."))
 }
 
-/// Makes these folders below this one, if they are missing.
+/// Makes these folders below this one, with all above them, if they are missing. Says how many are
+/// new, and for each one that cannot be there why.
 pub async fn save_folders(
     db: &Db,
     me: &LoggedIn,
     folder: Uuid,
     ways: &[Vec<String>],
-) -> ApiResult<()> {
+) -> ApiResult<(usize, Vec<(usize, String)>)> {
     let (mut tx, folder) = hold_folder(db, me, folder).await?;
     let room = room_below(&mut tx, folder.id).await?;
-    let ways = ways.iter().map(Vec::as_slice).filter(|way| way.len() <= room).collect();
-    make_folders(&mut tx, me.session.person, &folder, ways).await?;
-    Ok(tx.commit().await?)
+    let possible = ways.iter().map(Vec::as_slice).filter(|way| way.len() <= room).collect();
+    let (found, new) = make_folders(&mut tx, me.session.person, &folder, possible).await?;
+    let missing = ways.iter().enumerate().filter(|(_, way)| !found.contains_key(way.as_slice()));
+    let why = |way: &[String]| match way.len() > room {
+        true => too_deep(),
+        false => "There is a file where this folder should be.".into(),
+    };
+    let missing = missing.map(|(at, way)| (at, why(way))).collect();
+    tx.commit().await?;
+    Ok((new, missing))
 }
 
 /// Says no before the bytes come, not after.
@@ -259,7 +267,7 @@ impl Step<'_> {
                 ways.insert(file.folders.as_slice());
             }
         }
-        make_folders(self.tx, self.me.session.person, &self.folder, ways).await
+        Ok(make_folders(self.tx, self.me.session.person, &self.folder, ways).await?.0)
     }
 
     /// What is there already with the names of these files.
@@ -329,15 +337,16 @@ async fn room_below(db: &mut PgConnection, folder: Uuid) -> Result<usize, Error>
     Ok(usize::try_from(DEEPEST - files::depth(db, folder).await?).unwrap_or(0))
 }
 
-/// The ID of each of these folders below `top`. The missing ones are made. Nothing for those that
-/// cannot be there.
+/// The ID of each of these folders below `top`, and how many of them are new, because the missing
+/// ones are made. Nothing for those that cannot be there.
 async fn make_folders<'f>(
     db: &mut PgConnection,
     person: Uuid,
     top: &Node,
     ways: BTreeSet<&'f [String]>,
-) -> Result<HashMap<&'f [String], Uuid>, Error> {
+) -> Result<(HashMap<&'f [String], Uuid>, usize), Error> {
     let mut found = HashMap::from([(&[][..], top.id)]);
+    let mut count = 0;
     let deepest = ways.iter().map(|way| way.len()).max().unwrap_or(0);
     for depth in 1..=deepest {
         // Always in the same order, so that two uploads do not wait for each other.
@@ -356,6 +365,7 @@ async fn make_folders<'f>(
         if there.len() < ways.len() {
             let new = saving::add_folders(&mut *db, top.drive, person, &above, &names).await?;
             changes::add(&mut *db, top.drive, &new, Kind::Saved).await?;
+            count += new.len();
             there = saving::folders(&mut *db, &above, &names).await?;
         }
         for folder in there.into_iter().filter(|there| there.is_folder) {
@@ -365,7 +375,7 @@ async fn make_folders<'f>(
             }
         }
     }
-    Ok(found)
+    Ok((found, count))
 }
 
 /// The name itself, "Boat (2).jpg", or with the first number that is free.

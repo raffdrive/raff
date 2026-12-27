@@ -1265,6 +1265,23 @@
         ],
         "type": "object"
       },
+      "NotMade": {
+        "properties": {
+          "at": {
+            "description": "Which of the asked ones it is, counted from 0.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "why"
+        ],
+        "type": "object"
+      },
       "OnDevice": {
         "properties": {
           "bytes": {
@@ -1966,6 +1983,26 @@
           "name",
           "trashedAt",
           "trashedBy"
+        ],
+        "type": "object"
+      },
+      "Tree": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/NotMade"
+            },
+            "type": "array"
+          },
+          "new": {
+            "description": "So many were not there before.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "failed",
+          "new"
         ],
         "type": "object"
       },
@@ -4651,6 +4688,76 @@
           }
         ],
         "summary": "Makes a new folder.",
+        "tags": [
+          "folders"
+        ]
+      }
+    },
+    "/api/folders/{id}/tree": {
+      "post": {
+        "operationId": "add_tree",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tree"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Makes up to 5000 folders with all folders above them, such as `Trip/Day 1`. What is there already\nstays as it is.",
         "tags": [
           "folders"
         ]

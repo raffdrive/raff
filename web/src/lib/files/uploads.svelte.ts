@@ -1,4 +1,4 @@
-import { compare, IfExists, type Outcome } from "#lib/api/index.ts";
+import { addTree, compare, IfExists, type Outcome } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { tell } from "#lib/notices.svelte.ts";
 import { explain } from "#lib/problem.ts";
@@ -20,8 +20,8 @@ export interface Upload {
   arrived?: number;
 }
 
-/** A file that was picked, with the folders it is in. Nothing if it cannot be read. */
-export type Found = [path: string, file: File | undefined];
+/** What was picked, with the folders it is in. Nothing if it cannot be read. */
+export type Found = [path: string, file: File | "folder" | undefined];
 
 export interface Failed {
   path: string;
@@ -66,6 +66,11 @@ class Uploads {
   /** Of those done: their name was taken, and somebody chose to leave them out. */
   skipped = $state(0);
   failed = $state.raw<Failed[]>([]);
+  /** How many folders come with the files, and how many of them were not there before. */
+  folders = $state(0);
+  newFolders = $state(0);
+  /** The browser gave only files, so nobody knows whether there were empty folders. */
+  isWithoutEmpty = $state(false);
   /** From 0 to 1. */
   part = $derived.by(() => {
     const all = costOf(this.#load);
@@ -83,9 +88,10 @@ class Uploads {
   question = $state.raw<{ paths: string[]; answer: (ifExists: IfExists) => void }>();
   /** Everything is done, and only the last sentence is still there. */
   isOver = $derived.by(
-    () => this.all > 0 && !this.#adding && this.done + this.failed.length >= this.all,
+    () => this.isShown && !this.#adding && this.done + this.failed.length >= this.all,
   );
-  isBusy = $derived(this.all > 0 && !this.isOver);
+  isShown = $derived(this.all + this.folders > 0);
+  isBusy = $derived(this.isShown && !this.isOver);
 
   #load = $state.raw(NOTHING);
   #arrived = $state.raw(NOTHING);
@@ -104,21 +110,23 @@ class Uploads {
   #screen: WakeLockSentinel | undefined;
 
   /** Uploads all of them into this folder, but nothing that is there already. */
-  async add(folder: string, found: AsyncIterable<Found>) {
+  async add(folder: string, found: AsyncIterable<Found>, isWithoutEmpty = false) {
     if (this.isOver) this.clear();
     const { signal } = this.#cancelled;
     this.#adding += 1;
     this.isReading = true;
     const uploads: Upload[] = [];
+    const folders = new Set<string>();
     let count = 0;
     for await (const [path, file] of found) {
       if (signal.aborted) return;
       count += 1;
-      this.all += 1;
-      if (file) uploads.push({ file, path, folder, ifExists: "newVersion" });
-      else this.failed = [...this.failed, { path, why: m.upload_unreadable() }];
+      if (file === "folder") folders.add(path);
+      else if (file) uploads.push({ file, path, folder, ifExists: "newVersion" });
+      else this.#leaveOut(path, m.upload_unreadable());
+      if (file instanceof File) this.all += 1;
       // The page stays alive while a folder with 50,000 files is read.
-      if (uploads.length % 500 === 0) await new Promise((next) => setTimeout(next));
+      if (count % 500 === 0) await new Promise((next) => setTimeout(next));
     }
     this.isReading = false;
     if (!count) {
@@ -127,7 +135,10 @@ class Uploads {
     }
     keepTwins(uploads);
     this.#load = plus(this.#load, loadOf(uploads));
+    this.isWithoutEmpty ||= isWithoutEmpty;
     this.#follow();
+    await this.#makeFolders(folder, folders, uploads, signal);
+    if (signal.aborted) return;
 
     const taken: Upload[] = [];
     let known = 0;
@@ -163,6 +174,35 @@ class Uploads {
     }
     this.#adding -= 1;
     this.#endIfOver();
+  }
+
+  /** They go first. The files would bring theirs along, but an empty folder has none. */
+  async #makeFolders(to: string, folders: Set<string>, uploads: Upload[], signal: AbortSignal) {
+    const full = new Set<string>();
+    for (const { path } of uploads) {
+      for (let up = above(path); up && !full.has(up); up = above(up)) full.add(up);
+    }
+    const all = [...new Set([...folders, ...full])].map((path) => ({ path }));
+    this.folders += all.length;
+    // If a full one cannot be there, its files say so.
+    const leaveOut = ({ path }: { path: string }, why: string) =>
+      full.has(path) || this.#leaveOut(path, why);
+    for (const part of parts(all)) {
+      const paths = part.map(({ path }) => path);
+      try {
+        const tree = await this.#untilItWorks(signal, () => addTree(to, paths, { signal }));
+        this.newFolders += tree.new;
+        for (const { at, why } of tree.failed) leaveOut(part[at]!, why);
+      } catch (error) {
+        if (signal.aborted) return;
+        for (const it of part) leaveOut(it, explain(error as Error));
+      }
+    }
+  }
+
+  #leaveOut(path: string, why: string) {
+    this.all += 1;
+    this.failed = [...this.failed, { path, why }];
   }
 
   /** One question after the other: somebody can add more files before they answered. */
@@ -218,6 +258,8 @@ class Uploads {
 
   clear() {
     this.all = this.done = this.skipped = this.#adding = 0;
+    this.folders = this.newFolders = 0;
+    this.isWithoutEmpty = false;
     this.#load = this.#arrived = NOTHING;
     this.failed = [];
     this.same = [];
@@ -428,9 +470,12 @@ const canRead = (some: Upload[]) =>
 
 export const at = (file: File) => new Date(file.lastModified).toISOString();
 
-/** The server compares 5000 at once, and reads at most a megabyte. */
-function* parts(all: Upload[]) {
-  let [part, letters]: [Upload[], number] = [[], 0];
+/** The folder it is in. */
+const above = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+
+/** The server takes 5000 at once, and reads at most a megabyte. */
+function* parts<T extends { path: string }>(all: T[]) {
+  let [part, letters]: [T[], number] = [[], 0];
   for (const upload of all) {
     letters += upload.path.length * 3 + 80;
     if (part.length === 5000 || (part.length && letters > 900_000)) {

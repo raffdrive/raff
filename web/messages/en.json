@@ -448,6 +448,29 @@
       }
     }
   ],
+  "upload_folders_now": "Making the folders",
+  "upload_folders": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} folder uploaded",
+        "many=other": "{number} folders uploaded"
+      }
+    }
+  ],
+  "upload_new_folders": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} new folder",
+        "many=other": "{number} new folders"
+      }
+    }
+  ],
+  "upload_no_empty": "Your browser leaves out empty folders.",
+  "upload_drop_instead": "Drop the folder here to get them too.",
   "upload_nothing": "Already there",
   "upload_same": [
     {
@@ -471,14 +494,14 @@
       }
     }
   ],
-  "upload_empty": "There are no files in it",
+  "upload_empty": "There is nothing in it",
   "upload_failed": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
       "selectors": ["many"],
       "match": {
-        "many=one": "{number} file could not be uploaded",
-        "many=other": "{number} files could not be uploaded"
+        "many=one": "{number} could not be uploaded",
+        "many=other": "{number} could not be uploaded"
       }
     }
   ],

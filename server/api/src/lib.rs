@@ -51,6 +51,7 @@ mod sso;
 mod step;
 pub mod tasks;
 pub mod trash;
+mod tree;
 mod uploads;
 mod visitors;
 mod web;

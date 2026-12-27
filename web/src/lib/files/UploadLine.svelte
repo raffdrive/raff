@@ -20,18 +20,23 @@
   const failed = $derived(uploads.failed.length);
   const same = $derived(uploads.same.length);
   const arrived = $derived(uploads.done - same - uploads.skipped);
-  const part = $derived(uploads.isOver ? uploads.done / uploads.all : uploads.part);
+  const part = $derived(
+    uploads.isOver ? (uploads.all ? uploads.done / uploads.all : 1) : uploads.part,
+  );
   const text = $derived.by(() => {
-    const { all, done, isOver, isReading } = uploads;
+    const { all, done, isOver, isReading, newFolders } = uploads;
+    if (!isOver && !all) return m.upload_folders_now();
     if (isReading) return m.upload_reading({ count: all });
     if (!isOver) return m.upload_now({ done, all });
     if (arrived) return m.upload_done({ count: arrived });
+    if (newFolders) return m.upload_folders({ count: newFolders });
     return same === all ? m.upload_nothing() : m.upload_none();
   });
   const more = $derived.by(() => {
-    const { isPaused, isWaiting, secondsLeft, isOver, skipped, all } = uploads;
+    const { isPaused, isWaiting, secondsLeft, isOver, skipped, all, newFolders } = uploads;
     if (isOver) {
       const others = [
+        arrived && newFolders && m.upload_new_folders({ count: newFolders }),
         skipped && m.upload_skipped({ count: skipped }),
         same && same < all && m.upload_same({ count: same }),
       ];
@@ -50,7 +55,7 @@
   // Nothing to do and nothing to read any more: it goes away by itself.
   $effect(() => {
     if (!uploads.isOver || failed) return;
-    const time = setTimeout(() => uploads.clear(), same ? 12_000 : 6000);
+    const time = setTimeout(() => uploads.clear(), same || uploads.isWithoutEmpty ? 12_000 : 6000);
     return () => clearTimeout(time);
   });
 
@@ -68,7 +73,7 @@
 <!-- Closing the page would stop it. The browser asks with its own words. -->
 <svelte:window onbeforeunload={(event) => uploads.isBusy && event.preventDefault()} />
 
-{#if uploads.all}
+{#if uploads.isShown}
   <section
     aria-label={m.upload()}
     class="border-t border-line bg-paper px-4 pt-1 pb-3.5 transition-opacity tablet:px-8 starting:opacity-0"
@@ -84,7 +89,15 @@
           </p>
           <p class="min-w-0 truncate text-mute">{more}</p>
         </div>
-        {#if !uploads.isOver}
+        {#if uploads.isOver}
+          {#if uploads.isWithoutEmpty}
+            <p class="text-small text-mute">
+              {m.upload_no_empty()}
+              <!-- A finger cannot drop anything. -->
+              <span class="pointer-coarse:hidden">{m.upload_drop_instead()}</span>
+            </p>
+          {/if}
+        {:else}
           <div class="flex h-lh justify-between gap-x-2 text-small whitespace-nowrap text-mute">
             <p class="min-w-0 truncate">{sizes}</p>
             {#if uploads.speed !== undefined}
@@ -102,7 +115,7 @@
           </Button>
         </div>
       {/if}
-      {#if uploads.isOver && same === uploads.all}
+      {#if uploads.isOver && same && same === uploads.all}
         <Button look="plain" onclick={() => uploads.sendSame()}>{m.upload_same_anyway()}</Button>
       {/if}
       <span class="-me-3 flex shrink-0">

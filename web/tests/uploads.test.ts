@@ -5,10 +5,14 @@ import { expect, test, type TestInfo } from "@playwright/test";
 import { slowNetwork } from "./network.ts";
 import { checkScreen, choose, line, newPerson, progress, putFiles, upload } from "./screens.ts";
 
-/** Files on this device, all from last Monday. */
+/** Files on this device, all from last Monday. What ends with a slash is an empty folder. */
 async function onDevice(info: TestInfo, files: Record<string, string | Buffer>) {
   const folder = info.outputPath("device");
   for (const [path, content] of Object.entries(files)) {
+    if (path.endsWith("/")) {
+      await mkdir(join(folder, path), { recursive: true });
+      continue;
+    }
     await mkdir(dirname(join(folder, path)), { recursive: true });
     await writeFile(join(folder, path), content);
     await utimes(join(folder, path), 1_790_000_000, 1_790_000_000);
@@ -119,6 +123,43 @@ test("files and folders dropped onto the page", async ({ browser, isMobile }, in
   await expect(line(page, "boat.txt")).toBeVisible();
 });
 
+test("empty folders come too", async ({ browser, isMobile }, info) => {
+  test.skip(isMobile, "phones cannot drop");
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "Taken/note": "a file" });
+  await page.reload();
+  const device = await onDevice(info, {
+    "Trip/Day 1/boat.txt": "a",
+    "Trip/Day 2/Evening/": "",
+    "Plans/Next year/": "",
+    "note/": "",
+  });
+  const mouse = await page.context().newCDPSession(page);
+  const drop = async (name: string, below = 300) => {
+    const { x, y } = (await line(page, "Taken").boundingBox())!;
+    const data = { items: [], files: [join(device, name)], dragOperationsMask: 1 };
+    for (const type of ["dragEnter", "dragOver", "drop"] as const)
+      await mouse.send("Input.dispatchDragEvent", { type, x: x + 300, y: y + below, data });
+  };
+  await drop("Trip");
+  await expect(page.getByText("1 file uploaded")).toBeVisible();
+  await expect(page.getByText("4 new folders")).toBeVisible();
+  await drop("Plans");
+  await expect(page.getByText("2 folders uploaded")).toBeVisible();
+  await expect(line(page, "Plans")).toBeVisible();
+  await checkScreen(page);
+  await drop("Trip");
+  await expect(page.getByText("Already there")).toBeVisible();
+  await drop("note", 20);
+  await page.getByRole("button", { name: "1 could not be uploaded" }).click();
+  const why = "There is a file where this folder should be.";
+  await expect(page.getByRole("dialog").getByText(why)).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "Close" }).first().click();
+
+  for (const name of ["Trip", "Day 2"]) await line(page, name).getByRole("link").click();
+  await expect(line(page, "Evening")).toBeVisible();
+});
+
 test("an empty folder takes files and whole folders", async ({ browser }, info) => {
   const { page } = await newPerson(browser);
   await checkScreen(page);
@@ -128,6 +169,8 @@ test("an empty folder takes files and whole folders", async ({ browser }, info) 
   await page.getByRole("main").getByRole("button", { name: "Upload folder" }).click();
   await (await asked).setFiles(join(device, "Trip"));
   await expect(page.getByText("2 files uploaded")).toBeVisible();
+  await expect(page.getByText("Your browser leaves out empty folders.")).toBeVisible();
+  await checkScreen(page);
   await line(page, "Trip").getByRole("link").click();
   await expect(line(page, "plan.txt")).toBeVisible();
   await line(page, "Day 1").getByRole("link").click();
@@ -228,7 +271,7 @@ test("a file that is gone, and no room left", async ({ browser }, info) => {
   await upload(page, "Upload files", files);
   await expect(page.getByText("Nothing was uploaded")).toBeVisible();
   await expect.poll(progress(page)).toBe(0);
-  const failed = page.getByRole("button", { name: "2 files could not be uploaded" });
+  const failed = page.getByRole("button", { name: "2 could not be uploaded" });
   await failed.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("There is no room left.")).toHaveCount(2);

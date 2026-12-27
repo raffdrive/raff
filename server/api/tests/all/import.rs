@@ -120,6 +120,7 @@ async fn what_cannot_come_does_not_stop_the_others() {
     let expected = [
         "/file: There is a folder with this name.",
         "/folder/b: There is a file where its folder should be.",
+        "/folder: There is a file where this folder should be.",
         "/link: It is a link, or no file at all.",
         "/locked: Permission denied (os error 13)",
     ];

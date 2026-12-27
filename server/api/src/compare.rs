@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
-use crate::bundles::way;
+use crate::bundles::names;
 use crate::device::LoggedIn;
 use crate::files::need_folder;
 
@@ -49,11 +49,7 @@ async fn compare(
     let (mut paths, mut bytes, mut changed_at) = (vec![], vec![], vec![]);
     for file in files {
         // The names as they would be saved. An impossible one is never there, just like an empty one.
-        let path = way(&file.path).map(|(mut way, name)| {
-            way.push(name);
-            way.join("/")
-        });
-        paths.push(path.unwrap_or_default());
+        paths.push(names(&file.path).unwrap_or_default().join("/"));
         bytes.push(file.bytes);
         changed_at.push(file.changed_at);
     }

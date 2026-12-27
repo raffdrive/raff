@@ -33,7 +33,7 @@ function pick(folder: string, webkitdirectory: boolean) {
   document.body.append(input);
   input.addEventListener("cancel", () => input.remove());
   input.addEventListener("change", () => {
-    void uploads.add(folder, picked([...(input.files ?? [])]));
+    void uploads.add(folder, picked([...(input.files ?? [])]), webkitdirectory);
     input.remove();
   });
   input.click();
@@ -61,6 +61,7 @@ async function* inside(entries: (FileSystemEntry | File)[]): AsyncIterable<Found
       yield [path, await answerOf<File>(file.bind(entry))];
       continue;
     }
+    yield [path, "folder"];
     const reader = (entry as FileSystemDirectoryEntry).createReader();
     let some: FileSystemEntry[] | undefined;
     do {

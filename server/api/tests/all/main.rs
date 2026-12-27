@@ -27,5 +27,6 @@ mod scanning;
 mod sharing;
 mod sso;
 mod trash;
+mod tree;
 mod uploads;
 mod zips;

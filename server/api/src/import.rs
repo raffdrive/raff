@@ -106,7 +106,11 @@ impl Import {
 
         let mut walk = self.walk();
         while let Some((folders, some)) = self.next(&mut walk, to, done).await? {
-            patient(async || save_folders(&self.db, &self.me, to, &folders).await).await?;
+            let save = async || save_folders(&self.db, &self.me, to, &folders).await;
+            for (at, why) in patient(save).await?.1 {
+                let way = folders.get(at).map(|way| way.join("/"));
+                done.missing(&self.from.join(way.unwrap_or_default()), &why);
+            }
             for pack in packs(some) {
                 self.take(pack, to, done, &bar).await?;
                 say(done.files);

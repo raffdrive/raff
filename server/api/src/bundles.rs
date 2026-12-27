@@ -170,7 +170,12 @@ fn unreadable() -> ApiError {
 /// Splits `Trip/Day 1/boat.jpg` into its folders and its name. Nothing if one of them is not
 /// possible.
 pub fn way(path: &str) -> Option<(Vec<String>, String)> {
-    let mut folders = path.split('/').map(name::checked).collect::<Option<Vec<_>>>()?;
+    let mut folders = names(path)?;
     let name = folders.pop()?;
     Some((folders, name))
+}
+
+/// All names in a path, as they are saved.
+pub fn names(path: &str) -> Option<Vec<String>> {
+    path.split('/').map(name::checked).collect()
 }
