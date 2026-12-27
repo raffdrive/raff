@@ -73,9 +73,8 @@ class WholeAppTest {
         see(By.text("1 red.jpg"))
         photo().pinchClose(0.9f)
         phone.waitForIdle()
-        next()
-        see(By.text("2 blue.jpg"))
-        next()
+        next("2 blue.jpg")
+        next("3 paper.pdf")
         says("Page 1 of 7")
 
         val page = see(By.desc("Page 1 of 7"))
@@ -85,11 +84,14 @@ class WholeAppTest {
         assertTrue(see(By.desc("Page 1 of 7")).visibleBounds.width() >= before)
         repeat(3) { phone.swipe(middle.first, middle.second + 500, middle.first + 60, middle.second - 500, 8) }
         says("Page [2-7] of 7")
-        see(By.desc(Pattern.compile("Page [2-7] of 7"))).pinchClose(0.9f)
-        phone.waitForIdle()
-        next()
+        // Once is not always enough to have all of it again.
+        repeat(2) {
+            press(By.desc(Pattern.compile("Page [2-7] of 7"))) { pinchClose(0.9f) }
+            phone.waitForIdle()
+        }
+        next("4 broken.pdf")
         says("may be damaged")
-        next()
+        next("5 words.txt")
         see(By.text("These are only words."))
         phone.pressBack()
         see(By.text("5 words.txt"))
@@ -115,7 +117,38 @@ class WholeAppTest {
         press("Undo")
         see(By.text("Edit"))
         phone.pressBack()
-        see(By.text(name))
+        more("boat.jpg")
+        press("Versions")
+        see(By.text("Current version"))
+        see(By.text("Restore"))
+        phone.pressBack()
+        more("boat.jpg")
+        press("Details")
+        see(By.text("3 versions"))
+    }
+
+    @Test fun sharesWithEverybody() {
+        val name = own("Share")
+        server.file(server.folder(name), "plan.txt", "Our plan".toByteArray())
+        press(name)
+        more("plan.txt")
+        press("Share")
+        press("Create a link")
+        see(By.text("Copy link"))
+        press("Password")
+        type("secret 123")
+        press("Save")
+        see(By.text("Set"))
+        press("Expires")
+        press("Cancel")
+        press(By.desc("Close"))
+        see(By.desc("Public"))
+        more("plan.txt")
+        press("Share")
+        press("Remove link")
+        see(By.text("Create a link"))
+        press(By.desc("Close"))
+        check(phone.wait(Until.gone(By.desc("Public")), 12_000))
     }
 
     @Test fun putsFilesInOrder() {
@@ -127,7 +160,7 @@ class WholeAppTest {
 
         more("one.txt")
         press("Rename")
-        see(By.clazz("android.widget.EditText")).text = "first.txt"
+        type("first.txt")
         press("Save")
         see(By.text("first.txt"))
         more("first.txt")
@@ -162,13 +195,19 @@ class WholeAppTest {
         see(By.text("three.txt"))
     }
 
+    private fun type(words: String) = press(By.clazz("android.widget.EditText")) { text = words }
+
     private fun more(name: String) = press(By.desc("More options for $name"))
 
     private fun gone(name: String) = check(phone.wait(Until.gone(By.text(name)), 12_000)) { "still there: $name" }
 
-    private fun next() {
+    /** On a busy computer, a finger can be so slow that it is none. */
+    private fun next(name: String) {
         val (wide, high) = phone.displayWidth to phone.displayHeight
-        phone.swipe(wide * 9 / 10, high / 2, wide / 10, high / 2, 12)
-        phone.waitForIdle()
+        repeat(3) {
+            phone.swipe(wide * 9 / 10, high / 2, wide / 10, high / 2, 12)
+            if (phone.wait(Until.hasObject(By.text(name)), 4_000)) return
+        }
+        see(By.text(name))
     }
 }

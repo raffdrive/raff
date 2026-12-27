@@ -55,5 +55,8 @@ object Icons {
     val unstar = R.drawable.lucide_ic_star_off
     val bin = R.drawable.lucide_ic_trash_2
     val all = R.drawable.lucide_ic_list_checks
+    val person = R.drawable.lucide_ic_user
+    val look = R.drawable.lucide_ic_eye
+    val about = R.drawable.lucide_ic_info
     val drive = R.drawable.lucide_ic_hard_drive
 }

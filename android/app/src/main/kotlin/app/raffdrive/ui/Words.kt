@@ -52,6 +52,9 @@ class Words(private val context: Context) {
         return measures.format(Measure(count, unit))
     }
 
+    /** "21 Dec 2024" */
+    fun day(millis: Long): String = medium.format(Instant.ofEpochMilli(millis).atZone(zone))
+
     /** "21 Dec 2024, 14:02" */
     fun exactly(millis: Long): String {
         val then = Instant.ofEpochMilli(millis).atZone(zone)

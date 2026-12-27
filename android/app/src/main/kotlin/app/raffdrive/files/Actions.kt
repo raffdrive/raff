@@ -1,13 +1,18 @@
 package app.raffdrive.files
 
-import android.content.res.Resources
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Build
 import app.raffdrive.R
 import app.raffdrive.api.models.Back
 import app.raffdrive.api.models.NewPlace
+import app.raffdrive.api.models.PublicLink
 import app.raffdrive.net.Api
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Notices
 import app.raffdrive.ui.explain
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -16,10 +21,10 @@ import kotlinx.coroutines.launch
  * a way back, and it also goes on when somebody leaves the screen.
  */
 class Actions(
+    private val context: Context,
     private val files: Files,
     private val life: CoroutineScope,
     private val api: () -> Api,
-    private val resources: () -> Resources,
     private val notices: Notices
 ) {
     private suspend fun place(id: String, new: NewPlace) =
@@ -34,7 +39,7 @@ class Actions(
     /** What worked. If something did not, a line says why. */
     private suspend fun change(items: List<Entry>, now: (Entry) -> Entry?, send: suspend (Entry) -> Unit) =
         files.change(items, now, send).run {
-            if (trouble != null) notices.tell(resources().explain(trouble))
+            if (trouble != null) notices.tell(context.resources.explain(trouble))
             done
         }
 
@@ -42,10 +47,10 @@ class Actions(
         val moving = items.filter { it.id != to && it.folder != to }
         val done = change(moving, { it.copy(folder = to) }) { place(it.id, NewPlace(to)) }
         if (done.isEmpty()) return@launch
-        val text = resources().getQuantityString(R.plurals.moved, done.size, done.size, done[0].name, name)
+        val text = context.resources.getQuantityString(R.plurals.moved, done.size, done.size, done[0].name, name)
         // Whoever may not see where it was cannot put it back.
         if (done.any { it.folder == null }) return@launch notices.tell(text)
-        notices.tell(text, resources().getString(R.string.undo)) {
+        notices.tell(text, context.resources.getString(R.string.undo)) {
             life.launch { change(done, { it }) { place(it.id, NewPlace(it.folder)) } }
         }
     }
@@ -53,8 +58,8 @@ class Actions(
     fun remove(items: List<Entry>) = life.launch {
         val done = change(items, { null }) { api().delete<Unit>("items/${it.id}") }
         if (done.isEmpty()) return@launch
-        val text = resources().getQuantityString(R.plurals.removed, done.size, done.size, done[0].name)
-        notices.tell(text, resources().getString(R.string.undo)) {
+        val text = context.resources.getQuantityString(R.plurals.removed, done.size, done.size, done[0].name)
+        notices.tell(text, context.resources.getString(R.string.undo)) {
             life.launch { change(done, { it }) { bringBack(it.id) } }
         }
     }
@@ -66,5 +71,20 @@ class Actions(
             api().ask<Unit>(if (isStarred) "PUT" else "DELETE", "items/${it.id}/star")
         }
         files.inBackground { files.load(Lists.Starred) }
+    }
+
+    fun copyLink(item: Entry) = life.launch {
+        try {
+            val link = api().get<PublicLink?>("items/${item.id}/link") ?: return@launch
+            copy(link.address)
+        } catch (error: IOException) {
+            notices.tell(context.resources.explain(error))
+        }
+    }
+
+    fun copy(text: String) {
+        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, text))
+        // Newer phones say it themselves.
+        if (Build.VERSION.SDK_INT < 33) notices.tell(context.resources.getString(R.string.link_copied))
     }
 }

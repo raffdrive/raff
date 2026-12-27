@@ -1,0 +1,168 @@
+package app.raffdrive.files
+
+import android.icu.text.ListFormatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.raffdrive.R
+import app.raffdrive.api.models.Access
+import app.raffdrive.api.models.Level
+import app.raffdrive.api.models.Scan
+import app.raffdrive.login.LocalAccount
+import app.raffdrive.raff
+import app.raffdrive.store.Entry
+import app.raffdrive.ui.Button
+import app.raffdrive.ui.ButtonLook
+import app.raffdrive.ui.Drawer
+import app.raffdrive.ui.IconRow
+import app.raffdrive.ui.Icons
+import app.raffdrive.ui.LineIcon
+import app.raffdrive.ui.LocalWords
+import app.raffdrive.ui.Look
+import app.raffdrive.ui.Skeleton
+import app.raffdrive.ui.explain
+import java.io.IOException
+import java.time.Instant
+import kotlinx.coroutines.launch
+
+/** What was in this file before. Any of it can come back, as the newest one. */
+@Composable
+fun Versions(item: Entry, onClose: () -> Unit) {
+    val raff = LocalContext.current.raff
+    val words = LocalWords.current
+    val scope = rememberCoroutineScope()
+    val answer = remember(item.id) { raff.answers.versions(item.id) }
+    LaunchedEffect(answer, item.version) { answer.load() }
+    var restoring by remember { mutableStateOf<String?>(null) }
+    Drawer(stringResource(R.string.versions_of, item.name), onClose) {
+        val versions = answer.now
+        if (versions == null) {
+            if (answer.trouble != null) Again(answer) else Skeleton { Column { repeat(2) { RowBones(it) } } }
+            return@Drawer
+        }
+        for (one in versions) {
+            val date = words.exactly(Instant.parse(one.createdAt).toEpochMilli())
+            val name = if (one.isNewest) stringResource(R.string.version_now) else date
+            val about = listOfNotNull(date.takeIf { one.isNewest }, one.createdBy, words.size(one.bytes))
+            IconRow({ LineIcon(Icons.versions) }, name, hint = about.joinToString(" · ")) {
+                if (!one.isNewest && may(item.level, Level.edit)) {
+                    Button(
+                        stringResource(R.string.restore),
+                        look = ButtonLook.Plain,
+                        isBusy = restoring == one.id
+                    ) {
+                        if (restoring != null) return@Button
+                        restoring = one.id
+                        scope.launch {
+                            try {
+                                raff.login.api.ask<Unit>("POST", "files/${item.id}/versions/${one.id}/restore")
+                                raff.files.askNow()
+                                answer.load()
+                            } catch (error: IOException) {
+                                raff.notices.tell(raff.resources.explain(error))
+                            } finally {
+                                restoring = null
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Everything that Raff knows about a file. */
+@Composable
+fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
+    val raff = LocalContext.current.raff
+    val words = LocalWords.current
+    val mayShare = may(item.level, Level.manage)
+    val versions = remember(item.id) { raff.answers.versions(item.id) }
+    val access = remember(item.id) { raff.answers.access(item.id) }
+    LaunchedEffect(item.version) { if (!item.isFolder) versions.load() }
+    LaunchedEffect(access) { if (mayShare) access.load() }
+    val myFiles = stringResource(R.string.my_files)
+    val way by produceState(emptyList<Pair<String, String>>(), item.folder) { value = raff.files.wayTo(item.folder) }
+    Drawer(item.name, onClose) { close ->
+        if (!item.isFolder) {
+            Picture(
+                item,
+                Modifier.fillMaxWidth().padding(20.dp, 4.dp, 20.dp, 12.dp).height(190.dp)
+                    .background(Look.colours.panel, Look.control),
+                false,
+                Look.control
+            )
+        }
+        val date = words.exactly(item.changedAt)
+        Fact(
+            stringResource(R.string.changed),
+            item.changedBy?.let { stringResource(R.string.when_by, date, it) } ?: date
+        )
+        if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
+        Fact(stringResource(R.string.place), way.joinToString(" / ") { it.second.ifEmpty { myFiles } })
+        if (!item.isFolder) {
+            val count = versions.now?.size
+            Fact(
+                stringResource(R.string.versions),
+                count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
+            ) { close(onVersions) }
+        }
+        if (mayShare) Fact(stringResource(R.string.seen_by), seenBy(access.now))
+        val check = when (item.scan) {
+            Scan.clean -> R.string.check_clean
+            Scan.infected -> R.string.check_virus
+            Scan.not_scannable -> R.string.check_impossible
+            else -> R.string.check_waiting.takeIf { LocalAccount.current.scansFiles }
+        }
+        if (check != null && !item.isFolder) Fact(stringResource(R.string.virus_check), stringResource(check))
+    }
+}
+
+/** One line keeps its place also while its answer is on its way, so nothing jumps. */
+@Composable
+private fun Fact(name: String, value: String, open: (() -> Unit)? = null) = Row(
+    (if (open == null) Modifier else Modifier.clickable(onClick = open)).fillMaxWidth()
+        .semantics(mergeDescendants = true) {}.padding(20.dp, if (open == null) 7.dp else 12.dp),
+    Arrangement.spacedBy(16.dp)
+) {
+    Text(name, Modifier.width(112.dp), Look.colours.mute, style = Look.body)
+    val ink = if (open == null) Look.colours.ink else Look.colours.accent
+    Text(value, Modifier.weight(1f), ink, style = if (open == null) Look.body else Look.strong, minLines = 1)
+}
+
+@Composable
+private fun seenBy(all: List<Access>?): String {
+    if (all == null) return ""
+    val me = LocalAccount.current.id
+    val names = all.filter { it.person != me && !it.isLink }.map { it.name }.distinct()
+    val isPublic = all.any { it.isLink }
+    val locale = LocalConfiguration.current.locales[0]
+    val people = when {
+        names.isEmpty() -> if (isPublic) null else stringResource(R.string.only_you)
+        names.size > 3 -> pluralStringResource(R.plurals.you_and_others, names.size, names.size)
+        else -> ListFormatter.getInstance(locale).format(listOf(stringResource(R.string.you)) + names)
+    }
+    return listOfNotNull(stringResource(R.string.anyone_with_link).takeIf { isPublic }, people).joinToString("\n")
+}

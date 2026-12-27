@@ -5,7 +5,11 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.raffdrive.api.models.Access
+import app.raffdrive.api.models.PublicLink
 import app.raffdrive.api.models.Trash
+import app.raffdrive.api.models.Version
+import app.raffdrive.files.LinkNow
 import java.io.IOException
 
 /** What the server said about something. The last answer stays until there is a new one. */
@@ -37,6 +41,13 @@ class Answers(private val api: () -> Api) {
 
     suspend fun binAfter(drive: String, after: String?): Trash =
         api().ask("GET", "drives/$drive/trash", null, "after" to after, "most" to "200")
+
+    /** Who may open it. */
+    fun access(item: String) = of<List<Access>>("access to $item") { api().get("items/$item/access") }
+
+    fun link(item: String) = of("link of $item") { LinkNow(api().get<PublicLink?>("items/$item/link")) }
+
+    fun versions(file: String) = of<List<Version>>("versions of $file") { api().get("files/$file/versions") }
 
     fun forgetAll() = known.evictAll()
 }

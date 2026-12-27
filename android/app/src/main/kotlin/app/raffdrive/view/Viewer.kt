@@ -77,6 +77,7 @@ import app.raffdrive.api.models.Scan
 import app.raffdrive.files.Asked
 import app.raffdrive.files.FileIcon
 import app.raffdrive.files.Kind
+import app.raffdrive.files.Question
 import app.raffdrive.files.endingOf
 import app.raffdrive.files.may
 import app.raffdrive.files.what
@@ -315,6 +316,11 @@ private fun Below(item: Entry, frame: Frame) {
         val part = frame.bringing
         if (part != null) Mosaic(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), isOnDark = true) { part }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            if (may(item.level, Level.manage)) {
+                Action(Icons.shared, stringResource(R.string.share)) {
+                    context.raff.asked.value = Asked(listOf(item), Question.Share)
+                }
+            }
             if (canEdit(item)) Action(Icons.edit, stringResource(R.string.edit)) { frame.editing = item }
             if (item.scan != Scan.infected) {
                 Action(Icons.openWith, stringResource(R.string.open_with)) { frame.openWith(context, item) }

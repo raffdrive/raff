@@ -44,19 +44,30 @@ class Server(private val raff: Raff) {
     lateinit var web: Api
         private set
 
+    /** Once for all tests: the server does not like it when somebody tries very often. */
+    fun logIn() {
+        if (known == null) known = comeIn()
+        web = known!!
+    }
+
     /** The browser is not a part of this. What the page for apps does in it, this does here. */
-    fun logIn() = runBlocking {
+    private fun comeIn(): Api = runBlocking {
         val address = given.getString("server")
         assumeTrue("needs a real Raff", address != null)
-        web = Api(address!!.toHttpUrl(), OkHttpClient.Builder().cookieJar(cookies).build())
+        val web = Api(address!!.toHttpUrl(), OkHttpClient.Builder().cookieJar(cookies).build())
         web.post<JsonObject, _>("login", Credentials(given.getString("email")!!, given.getString("password")!!))
         val page = raff.login.leave(raff.login.find(address))
         val code = web.post<JsonObject, _>("app/let-in", LetIn("Test", page.getQueryParameter("secret")!!))
         raff.login.comeBack("app.raffdrive:/login?code=${code.getValue("code").jsonPrimitive.content}".toUri())
         raff.login.who.first { it is Who.Somebody }
+        web
     }
 
     fun top() = (raff.login.who.value as Who.Somebody).account.folder
+
+    private companion object {
+        var known: Api? = null
+    }
 
     private val made = ArrayList<String>()
 

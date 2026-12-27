@@ -41,6 +41,7 @@ import app.raffdrive.api.models.Scan
 import app.raffdrive.login.LocalAccount
 import app.raffdrive.store.Entry
 import app.raffdrive.store.Line
+import app.raffdrive.store.Listed
 import app.raffdrive.ui.Bone
 import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.Icons
@@ -87,7 +88,8 @@ private fun about(line: Line, list: Lists?, isShort: Boolean = false): String {
 
 /** What is special about a file, if anything. */
 @Composable
-private fun Marks(item: Entry, isShort: Boolean = false) {
+private fun Marks(line: Line, isShort: Boolean = false) {
+    val item = line.item
     val isChecked = item.isFolder || item.scan != null
     if (item.scan == Scan.infected) {
         val text = stringResource(R.string.state_virus)
@@ -99,11 +101,26 @@ private fun Marks(item: Entry, isShort: Boolean = false) {
         val text = stringResource(R.string.state_not_checked)
         Mark(Icons.notChecked, text, text = text.takeIf { !isShort })
     }
+    if (line.listed?.list == Lists.Links.id) LinkMarks(line.listed)
     if (item.isStarred) Mark(Icons.star, stringResource(R.string.state_starred))
     if (item.hasLink) Mark(Icons.link, stringResource(R.string.state_public))
     if (item.sharedWith > 0) {
         val count = item.sharedWith.toInt()
         Mark(Icons.shared, pluralStringResource(R.plurals.state_shared, count, count), text = "$count")
+    }
+}
+
+/** What somebody needs for a public link, and how long it works. */
+@Composable
+private fun LinkMarks(link: Listed) {
+    if (link.hasPassword) Mark(Icons.password, stringResource(R.string.password))
+    val end = link.expiresAt ?: return
+    if (end < System.currentTimeMillis()) {
+        val text = stringResource(R.string.link_expired)
+        Mark(Icons.expired, text, Look.colours.danger, text)
+    } else {
+        val text = stringResource(R.string.link_until, LocalWords.current.short(end))
+        Mark(Icons.expires, text, text = text)
     }
 }
 
@@ -118,7 +135,7 @@ private fun Second(line: Line, list: Lists?, isShort: Boolean = false) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        Marks(line.item, isShort)
+        Marks(line, isShort)
     }
 }
 

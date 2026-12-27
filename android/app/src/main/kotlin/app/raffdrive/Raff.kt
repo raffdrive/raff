@@ -54,7 +54,7 @@ class Raff(private val context: Context) {
     val resources: Resources get() = context.resources
 
     val notices = Notices()
-    val actions = Actions(files, life, { login.api }, { resources }, notices)
+    val actions = Actions(context, files, life, { login.api }, notices)
     val source = Source(context)
     val uploads = uploads(Batch.Mine) { SendWork.enqueue(context, Batch.Mine) }
     val photos: AutoUpload = AutoUpload(

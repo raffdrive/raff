@@ -2,6 +2,7 @@ package app.raffdrive.files
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -19,8 +20,9 @@ import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.NameDialog
+import kotlinx.coroutines.launch
 
-enum class Question { Menu, Rename, Move }
+enum class Question { Menu, Share, Rename, Move, Versions, Details }
 
 /** Something about one file or several that is open over everything else. */
 class Asked(
@@ -47,6 +49,12 @@ fun Asked(asked: Asked, ask: (Asked?) -> Unit, onGone: (List<Entry>) -> Unit) {
             asked.onDone()
             onGone(gone)
         }
+
+        Question.Share -> Share(item, close)
+
+        Question.Versions -> Versions(item, close)
+
+        Question.Details -> Details(item, close) { ask(asked.then(Question.Versions)) }
 
         Question.Rename -> NameDialog(
             stringResource(R.string.rename_title, item.name),
@@ -76,12 +84,27 @@ private fun Menu(
     onClose: () -> Unit,
     onDone: (gone: List<Entry>) -> Unit
 ) {
-    val actions = LocalContext.current.raff.actions
+    val raff = LocalContext.current.raff
+    val actions = raff.actions
     val one = items.singleOrNull()
+    val mayShare = one != null && may(one.level, Level.manage)
+    // Whoever opens this often wants to share next. Then it is there already.
+    LaunchedEffect(Unit) {
+        if (mayShare) launch { raff.answers.access(one.id).load() }
+        if (mayShare) launch { raff.answers.link(one.id).load() }
+    }
     val isStarred = items.all { it.isStarred }
     val mayEdit = items.all { may(it.level, Level.edit) }
     val title = one?.name ?: pluralStringResource(R.plurals.selected, items.size, items.size)
     Drawer(title, onClose, one?.let { { Picture(it, Modifier.size(42.dp)) } }) { close ->
+        if (mayShare) {
+            DrawerItem(Icons.shared, stringResource(R.string.share)) { close { ask(Question.Share) } }
+            if (one.hasLink) {
+                DrawerItem(Icons.link, stringResource(R.string.copy_link)) {
+                    close { actions.copyLink(one) }
+                }
+            }
+        }
         if (one != null && mayEdit) {
             DrawerItem(Icons.rename, stringResource(R.string.rename)) { close { ask(Question.Rename) } }
         }
@@ -93,6 +116,10 @@ private fun Menu(
                 onDone(emptyList())
             }
         }
+        if (one != null && !one.isFolder) {
+            DrawerItem(Icons.versions, stringResource(R.string.versions)) { close { ask(Question.Versions) } }
+        }
+        if (one != null) DrawerItem(Icons.about, stringResource(R.string.details)) { close { ask(Question.Details) } }
         if (mayEdit) {
             DrawerItem(Icons.bin, stringResource(R.string.remove_file), isDanger = true) {
                 close {
