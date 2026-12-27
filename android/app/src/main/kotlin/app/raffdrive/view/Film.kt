@@ -64,7 +64,7 @@ class Film(
 ) : Player.Listener {
     private enum class Way { AsItIs, Packed, Converted }
 
-    private var way = Way.AsItIs
+    @Volatile private var way = Way.AsItIs
     private var from = 0L
     private var shift = TimestampAdjuster(0)
     private var tries = 0
@@ -89,8 +89,10 @@ class Film(
     val isConverted get() = way != Way.AsItIs
 
     private val connection = OkHttpDataSource.Factory(
-        http.newBuilder().readTimeout(60, TimeUnit.SECONDS).addInterceptor { chain ->
-            chain.proceed(chain.request()).also { answer ->
+        http.newBuilder().addInterceptor { chain ->
+            // Converting may take a while before it begins. Silence at any other time means a lost connection.
+            val patience = if (way == Way.AsItIs) 10 else 60
+            chain.withReadTimeout(patience, TimeUnit.SECONDS).proceed(chain.request()).also { answer ->
                 val seconds = answer.header("raff-seconds")?.toDoubleOrNull() ?: 0.0
                 if (seconds > 0) scope.launch { length = (seconds * 1000).toLong() }
             }
@@ -117,7 +119,7 @@ class Film(
         at = from
         hasEnded = false
         val source = if (way == Way.AsItIs) {
-            source(original, DefaultExtractorsFactory(), null)
+            source(original, DefaultExtractorsFactory(), 1)
         } else {
             val shift = TimestampAdjuster(0).also { shift = it }
             // Our own pieces of MP4, moved to where the player counts from.
@@ -125,19 +127,16 @@ class Film(
                 arrayOf(FragmentedMp4Extractor(DefaultSubtitleParserFactory(), 0, shift, null, emptyList(), null))
             }
             // It would begin from the front again by itself. We know where somebody was.
-            source(
-                "${converted(from / 1000.0, way == Way.Converted)}".toUri(),
-                pieces,
-                DefaultLoadErrorHandlingPolicy(0)
-            )
+            source("${converted(from / 1000.0, way == Way.Converted)}".toUri(), pieces, 0)
         }
         if (way == Way.AsItIs) player.setMediaSource(source, from) else player.setMediaSource(source)
         player.prepare()
     }
 
-    private fun source(address: Uri, reader: ExtractorsFactory, rules: DefaultLoadErrorHandlingPolicy?) =
+    /** It tries so many times without a word. After that, a line says that the connection is lost, and we go on trying. */
+    private fun source(address: Uri, reader: ExtractorsFactory, silently: Int) =
         ProgressiveMediaSource.Factory(DefaultDataSource.Factory(context, connection), reader)
-            .apply { if (rules != null) setLoadErrorHandlingPolicy(rules) }
+            .setLoadErrorHandlingPolicy(DefaultLoadErrorHandlingPolicy(silently))
             .createMediaSource(MediaItem.fromUri(address))
 
     fun toggle() {
