@@ -332,6 +332,21 @@ test("a photo shows itself, also one that no browser can open", async ({ browser
   await checkScreen(page);
 });
 
+test("a black drawing can be seen in the dark", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await page.emulateMedia({ colorScheme: "dark" });
+  const drawing = '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"><path d="M0 0h9"/>';
+  await putFiles(page, { "plan.svg": `${drawing}</svg>` });
+  await page.reload();
+  await expect(line(page, "plan.svg").locator("img")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await line(page, "plan.svg").getByRole("link").click();
+  const paper = page.getByRole("dialog").getByRole("img", { name: "plan.svg" }).locator("..");
+  await expect(paper).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
+
 test("nothing turns while a film or a picture is on its way", async ({ browser }) => {
   const { page } = await newPerson(browser);
   await putFiles(page, { "1.png": picture, "2.mp4": "on its way" });

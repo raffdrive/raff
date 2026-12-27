@@ -12,7 +12,7 @@
     onfail,
   }: { item: Line; source: Source; zoom: Zoom; onfail: () => void } = $props();
 
-  const src = $derived(source.file(item.id));
+  const src = $derived(source.file(item.id, item.version));
   /** The large picture is not there. Then the file itself has to do. */
   let isLost = $state(false);
   const large = $derived(isLost ? src : largeOf(item, source));

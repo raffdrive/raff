@@ -29,6 +29,7 @@ mod compare;
 pub mod device;
 mod downloads;
 pub mod drives;
+mod edits;
 pub mod env;
 pub mod export;
 mod files;
@@ -155,6 +156,7 @@ pub fn server(
         .state(looking)
         .state(uploads::Running::default())
         .state(bundles::Places::default())
+        .state(edits::Turn::default())
         .state(oidc);
     Ok(server)
 }

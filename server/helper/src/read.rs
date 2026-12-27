@@ -9,7 +9,7 @@ use image::ImageFormat;
 
 use crate::Result;
 use crate::documents::{self, Found};
-use crate::pictures::{self, NoPicture, Picture};
+use crate::pictures::{self, LARGE, NoPicture, Picture};
 
 /// Enough to tell what kind of file it is.
 const START: usize = 8 * 1024;
@@ -34,7 +34,7 @@ pub enum Part {
 }
 
 /// By what is in it: its name can say anything.
-enum Kind {
+pub enum Kind {
     Pdf,
     /// Word, Excel and PowerPoint from before 2007.
     OldOffice,
@@ -51,17 +51,21 @@ enum Kind {
 }
 
 pub fn read(file: &File, out: impl Write) -> Result<()> {
-    let mut start = vec![0; START];
-    let bytes = file.read_at(&mut start, 0)?;
-    start.truncate(bytes);
     let mut answer = Answer(out);
-    match answer.about(file, &kind(&start)) {
+    match answer.about(file, &kind_of(file)?) {
         Ok(()) => answer.send(Part::End, &[]),
         Err(error) => {
             let part = if error.is::<NoPicture>() { Part::NeedsMore } else { Part::Failed };
             answer.send(part, why(&error.to_string()).as_bytes())
         }
     }
+}
+
+pub fn kind_of(file: &File) -> Result<Kind> {
+    let mut start = vec![0; START];
+    let bytes = file.read_at(&mut start, 0)?;
+    start.truncate(bytes);
+    Ok(kind(&start))
 }
 
 /// In words that everybody understands. What a library says is for the one who looks into it.
@@ -120,7 +124,7 @@ impl<Out: Write> Answer<Out> {
                 };
                 if is_needed { self.send(Part::Large, &large) } else { Ok(()) }
             }
-            Kind::Heic => self.both(pictures::heic(file)?),
+            Kind::Heic => self.both(pictures::heic(file, LARGE)?),
             Kind::Film => self.both(pictures::film(file)?),
             // Many songs have no cover, and nothing is wrong with them.
             Kind::Sound => pictures::film(file).map_or(Ok(()), |cover| self.both(cover)),

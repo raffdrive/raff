@@ -18,17 +18,25 @@ pub fn checked(name: &str) -> Option<String> {
     is_fine.then_some(name)
 }
 
-/// Another name for a file whose own is taken: "Boat.jpg" becomes "Boat (2).jpg".
-pub fn numbered(name: &str, number: usize) -> String {
-    // A name can begin with a dot, and that is no ending.
-    let (first, ending) = match name.rsplit_once('.') {
+/// "Boat.jpg" is "Boat" and "jpg". A name can begin with a dot, and that is no ending.
+pub fn split(name: &str) -> (&str, Option<&str>) {
+    match name.rsplit_once('.') {
         Some((first, ending)) if !first.is_empty() && ending.len() < 20 => (first, Some(ending)),
         _ => (name, None),
-    };
+    }
+}
+
+/// Another name for a file whose own is taken: "Boat.jpg" becomes "Boat (2).jpg".
+pub fn numbered(name: &str, number: usize) -> String {
+    let (first, ending) = split(name);
     let ending = ending.map(|ending| format!(".{ending}")).unwrap_or_default();
-    let ending = format!(" ({number}){ending}");
-    let room = first.floor_char_boundary(255_usize.saturating_sub(ending.len()));
-    first.get(..room).unwrap_or(first).to_owned() + &ending
+    with_end(first, &format!(" ({number}){ending}"))
+}
+
+/// Both together. If that is too long for a name, the beginning gets shorter.
+pub fn with_end(first: &str, end: &str) -> String {
+    let room = first.floor_char_boundary(255_usize.saturating_sub(end.len()));
+    first.get(..room).unwrap_or(first).to_owned() + end
 }
 
 #[cfg(test)]

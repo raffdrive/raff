@@ -36,7 +36,7 @@
             error={restore.variables?.version === id ? restore.error : undefined}
           >
             <a
-              href="{place.source.file(item.id)}?version={id}"
+              href={place.source.file(item.id, id)}
               download={item.name}
               aria-label="{m.download()}: {exactly(createdAt)}"
               title={m.download()}

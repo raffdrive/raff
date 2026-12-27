@@ -175,13 +175,14 @@ export function download(items: Line[], source: Source) {
 
 /** Where the bytes come from: from the files of a person, or through a public link. */
 export interface Source {
-  file: (id: string) => string;
+  /** With its version, the browser never shows the picture that was there before. */
+  file: (id: string, version?: string | null) => string;
   /** What is in it. The same address always has the same picture, so the browser keeps it. */
   picture: (item: Line, isLarge?: boolean) => string;
   zip: string;
 }
 export const sourceAt = (at: string): Source => ({
-  file: (id) => `${at}/files/${id}/content`,
+  file: (id, version) => `${at}/files/${id}/content` + (version ? `?version=${version}` : ""),
   picture: ({ id, version }, isLarge = false) =>
     `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
   zip: `${at}/zip`,

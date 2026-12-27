@@ -82,6 +82,13 @@ impl Helper {
         Ok(inside)
     }
 
+    /// Changes a picture, and says nothing but the new one. That only counts if it ends well.
+    pub fn edit(&self, picture: File, megabytes: u32, how: &str) -> io::Result<Child> {
+        let mut helper = self.command("edit");
+        helper.args([&megabytes.to_string(), how]);
+        helper.stdin(picture).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
+    }
+
     /// One that stays, and answers every line with one line.
     pub fn talk(&self, job: &'static str, folder: PathBuf, patience: Duration) -> Talk {
         Talk { helper: self.clone(), job, folder, patience, with: Mutex::default() }

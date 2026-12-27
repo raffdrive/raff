@@ -340,6 +340,34 @@
         ],
         "type": "object"
       },
+      "Crop": {
+        "description": "Parts of the width and the height, all from 0 to 1.",
+        "properties": {
+          "height": {
+            "format": "double",
+            "type": "number"
+          },
+          "left": {
+            "format": "double",
+            "type": "number"
+          },
+          "top": {
+            "format": "double",
+            "type": "number"
+          },
+          "width": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "left",
+          "top",
+          "width",
+          "height"
+        ],
+        "type": "object"
+      },
       "Device": {
         "description": "A line in the list of devices, as the website and the app get it.",
         "properties": {
@@ -469,6 +497,66 @@
           "limitBytes",
           "name",
           "usedBytes"
+        ],
+        "type": "object"
+      },
+      "Edit": {
+        "description": "All of it happens in this order.",
+        "properties": {
+          "crop": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Crop",
+                "description": "What stays of it, as it stands then."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "isMirrored": {
+            "description": "Left and right change places.",
+            "type": "boolean"
+          },
+          "turns": {
+            "description": "So many quarters to the right.",
+            "format": "int32",
+            "maximum": 3,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "description": "The version that somebody was looking at.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "width": {
+            "description": "So many pixels wide in the end. It never gets bigger than it was.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "version",
+          "isMirrored",
+          "turns"
+        ],
+        "type": "object"
+      },
+      "Edited": {
+        "properties": {
+          "id": {
+            "description": "The same file, or the new one beside it.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
@@ -4246,6 +4334,73 @@
           }
         ],
         "summary": "Downloads a file. With the `Range` header only a part of it, so a download that broke off goes on\nwhere it stopped.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{id}/edit": {
+      "post": {
+        "operationId": "edit_picture",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Edited"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Turns, mirrors, cuts or shrinks a picture. The result is a new version of the file, and keeps the\ndate and the place of a photo. A picture that no browser shows, such as HEIC, stays as it is, and\nthe result is a JPEG next to it.",
         "tags": [
           "files"
         ]

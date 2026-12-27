@@ -60,6 +60,11 @@ export const isPage = (file: Named) => kindOf(file) === "pdf";
 /** Drawn with lines. The server makes no pictures of these, and the browser needs none. */
 export const isDrawing = ({ name }: Named) => /^(svg|ico)$/.test(endingOf(name));
 
+/** What can be turned and cut. Not what moves or is drawn with lines, and not the raw data of a camera. */
+export const isEditable = (file: Named) =>
+  kindOf(file) === "picture" &&
+  /^(|jpe?g|png|webp|avif|bmp|hei[cf]|tiff?)$/.test(endingOf(file.name));
+
 /** What opens here. Everything else can only be downloaded. */
 export const isShown = (file: Named & { hasLarge: boolean }) => {
   const kind = kindOf(file);

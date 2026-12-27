@@ -24,9 +24,10 @@ use crate::Result;
 /// The longer side, in pixels. Enough for a tile on a phone with a very sharp screen.
 const SMALL: u32 = 512;
 /// Enough to fill a big screen. A photo of 5 MB has 300 KB then.
-const LARGE: u32 = 2048;
+pub const LARGE: u32 = 2048;
+const QUALITY: f32 = 78.0;
 
-pub struct Picture(DynamicImage);
+pub struct Picture(pub DynamicImage);
 
 /// Nothing came out of ffmpeg: the file is damaged, or ffmpeg had not enough memory.
 #[derive(Debug)]
@@ -41,17 +42,22 @@ impl Display for NoPicture {
 }
 
 impl Picture {
-    /// Not wider and not higher than this. Never bigger than it was.
+    /// Not wider and not higher than this.
     fn shrink(self, most: u32) -> Result<Self> {
+        let longer = self.0.width().max(self.0.height());
+        self.scale(f64::from(most) / f64::from(longer))
+    }
+
+    /// Never bigger than it was.
+    pub fn scale(self, by: f64) -> Result<Self> {
         let Self(image) = self;
-        let (width, height) = (image.width(), image.height());
-        let by = f64::from(most) / f64::from(width.max(height));
         if by >= 1.0 {
             return Ok(Self(image));
         }
-        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "0 to `most`")]
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "0 to `side`")]
         let side = |side: u32| (f64::from(side) * by).round().max(1.0) as u32;
-        let mut smaller = DynamicImage::new(side(width), side(height), image.color());
+        let mut smaller =
+            DynamicImage::new(side(image.width()), side(image.height()), image.color());
         let how = ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::CatmullRom));
         Resizer::new().resize(&image, &mut smaller, &how)?;
         Ok(Self(smaller))
@@ -59,7 +65,7 @@ impl Picture {
 
     /// Every phone has colours of its own, but a small picture is for all screens. Whatever is
     /// strange about them: a photo with slightly wrong colours is better than none.
-    fn usual_colours(self, of_file: Option<&[u8]>) -> Self {
+    pub fn usual_colours(self, of_file: Option<&[u8]>) -> Self {
         let Self(image) = self;
         let has_holes = image.color().has_alpha();
         let layout = if has_holes { Layout::Rgba } else { Layout::Rgb };
@@ -87,7 +93,7 @@ impl Picture {
         Self(image)
     }
 
-    fn webp(&self) -> Result<Vec<u8>> {
+    pub fn webp(&self, quality: f32) -> Result<Vec<u8>> {
         let Self(image) = self;
         let (pixels, width, height) = (image.as_bytes(), image.width(), image.height());
         let encoder = if image.color().has_alpha() {
@@ -95,18 +101,18 @@ impl Picture {
         } else {
             webp::Encoder::from_rgb(pixels, width, height)
         };
-        let webp = encoder.encode_simple(false, 78.0).map_err(|e| format!("no WebP: {e:?}"))?;
+        let webp = encoder.encode_simple(false, quality).map_err(|e| format!("no WebP: {e:?}"))?;
         Ok(webp.to_vec())
     }
 
     /// The large one first, then the small one out of it.
     pub fn both(self) -> Result<(Vec<u8>, Vec<u8>)> {
-        let large = self.webp()?;
+        let large = self.webp(QUALITY)?;
         Ok((large, self.small()?))
     }
 
     pub fn small(self) -> Result<Vec<u8>> {
-        self.shrink(SMALL)?.webp()
+        self.shrink(SMALL)?.webp(QUALITY)
     }
 }
 
@@ -128,9 +134,8 @@ pub fn photo(file: &File, format: ImageFormat) -> Result<Picture> {
 
 /// Reads it at a half, a quarter or an eighth of its size. 50 megapixels need 40 MB this way,
 /// and not 200.
-fn big_jpeg(mut file: &File) -> Result<DynamicImage> {
-    file.rewind()?;
-    let mut decoder = jpeg_decoder::Decoder::new(BufReader::new(file));
+fn big_jpeg(file: &File) -> Result<DynamicImage> {
+    let mut decoder = jpeg_decoder::Decoder::new(BufReader::new(again(file)?));
     let most = u16::try_from(LARGE)?;
     decoder.scale(most, most)?;
     let pixels = decoder.decode()?;
@@ -142,13 +147,17 @@ fn big_jpeg(mut file: &File) -> Result<DynamicImage> {
     Ok(image.ok_or("too short")?.into())
 }
 
-/// What needs ffmpeg: photos of iPhones.
-pub fn heic(file: &File) -> Result<Picture> {
-    let picture = ffmpeg(file, &[])?;
-    let mut start = Vec::new();
-    let mut file = file;
+/// From its beginning.
+pub fn again(mut file: &File) -> Result<&File> {
     file.rewind()?;
-    file.take(64 * 1024).read_to_end(&mut start)?;
+    Ok(file)
+}
+
+/// What needs ffmpeg: photos of iPhones. Not wider and not higher than this.
+pub fn heic(file: &File, most: u32) -> Result<Picture> {
+    let picture = ffmpeg(file, &[], most)?;
+    let mut start = Vec::new();
+    again(file)?.take(64 * 1024).read_to_end(&mut start)?;
     // Its colours are in a box that begins with these letters, and before them its length.
     let colours = start.windows(8).position(|bytes| bytes == b"colrprof").and_then(|at| {
         let length = start.get(at.checked_sub(4)?..at)?.try_into().ok()?;
@@ -160,22 +169,21 @@ pub fn heic(file: &File) -> Result<Picture> {
 /// A moment of the film. The very first one is often black. A song has only its cover, at no time.
 pub fn film(file: &File) -> Result<Picture> {
     for moment in ["10", "1"] {
-        match ffmpeg(file, &["-ss", moment]) {
+        match ffmpeg(file, &["-ss", moment], LARGE) {
             Err(error) if error.is::<NoPicture>() => {} // it is shorter
             done => return done,
         }
     }
-    ffmpeg(file, &[])
+    ffmpeg(file, &[], LARGE)
 }
 
-fn ffmpeg(mut file: &File, moment: &[&str]) -> Result<Picture> {
-    file.rewind()?;
+fn ffmpeg(file: &File, moment: &[&str], most: u32) -> Result<Picture> {
     // An iPhone photo is 48 small ones, each with threads of its own. Together their stacks would
     // be more than all the memory we have.
     let stack = Rlimit { current: Some(1024 * 1024), maximum: Some(1024 * 1024) };
     setrlimit(Resource::Stack, stack)?;
     let size = format!(
-        "scale='min({LARGE},iw)':'min({LARGE},ih)':force_original_aspect_ratio=decrease:flags=area"
+        "scale='min({most},iw)':'min({most},ih)':force_original_aspect_ratio=decrease:flags=area"
     );
     let mut ffmpeg = Command::new("ffmpeg")
         .args(["-nostdin", "-v", "error"])
@@ -184,7 +192,7 @@ fn ffmpeg(mut file: &File, moment: &[&str]) -> Result<Picture> {
         .args(moment)
         .args(["-fd", "0", "-i", "fd:", "-filter_complex", &size])
         .args(["-frames:v", "1", "-c:v", "ppm", "-f", "image2pipe", "pipe:1"])
-        .stdin(file.try_clone()?)
+        .stdin(again(file)?.try_clone()?)
         .stdout(Stdio::piped())
         .spawn()?;
     let mut image = Vec::new();

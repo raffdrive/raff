@@ -33,6 +33,8 @@
   --color-zip: light-dark(#4f5b73, #65738f);
   /* Behind a video. */
   --color-night: #0a0d14;
+  /* Behind a picture. */
+  --color-white: #ffffff;
   /* Behind a dialog, and the shadow of what floats. */
   --color-shade: rgb(6 14 34 / 0.5);
   --shadow-*: initial;

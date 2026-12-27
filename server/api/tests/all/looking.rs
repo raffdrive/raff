@@ -28,12 +28,12 @@ use crate::folders::allow;
 const LETTER: &str = include_str!("../../../helper/tests/files/letter.pdf");
 
 /// No browser shows it, so it has a large picture too.
-const PHOTO: &[u8] = include_bytes!("../../../helper/tests/files/phone.heic");
+pub const PHOTO: &[u8] = include_bytes!("../../../helper/tests/files/phone.heic");
 
-struct Lit {
-    ida: Browser,
-    db: Db,
-    top: String,
+pub struct Lit {
+    pub ida: Browser,
+    pub db: Db,
+    pub top: String,
     drive: String,
     looking: Looking,
     cache: PathBuf,
@@ -44,7 +44,7 @@ fn open(cache: &Path) -> Looking {
     Looking::new(Cache::new(cache.into(), 0), Some(Helper::find().unwrap()))
 }
 
-async fn lit() -> Lit {
+pub async fn lit() -> Lit {
     let cache = std::env::temp_dir().join(key::new().unwrap());
     lit_with(cache.clone(), open(&cache)).await
 }
@@ -77,7 +77,7 @@ impl Lit {
         assert!(timeout(Duration::from_secs(30), wait).await.is_ok(), "still: {nothing}");
     }
 
-    async fn looked(&self) {
+    pub async fn looked(&self) {
         self.until("select count(*) from contents where looked is null").await;
     }
 
@@ -93,7 +93,7 @@ impl Lit {
         testing::texts(&self.db, failed).await
     }
 
-    async fn item(&mut self, name: &str) -> Value {
+    pub async fn item(&mut self, name: &str) -> Value {
         let (_, folder) = self.ida.get(&format!("/api/folders/{}", self.top)).await;
         folder["items"].as_array().unwrap().iter().find(|it| it["name"] == name).unwrap().clone()
     }
@@ -105,7 +105,7 @@ impl Lit {
 }
 
 impl Browser {
-    async fn upload_bytes(&mut self, folder: &str, name: &str, bytes: &[u8]) {
+    pub async fn upload_bytes(&mut self, folder: &str, name: &str, bytes: &[u8]) {
         let list = json!([{ "path": name, "ifExists": "newVersion" }]);
         let form = form(&list, &["HERE"]);
         let (before, after) = form.split_once("HERE").unwrap();

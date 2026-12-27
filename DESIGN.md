@@ -57,6 +57,7 @@ colors:
   zip: "#4f5b73"
   zip-dark: "#65738f"
   night: "#0a0d14"
+  white: "#ffffff"
 typography:
   title: { fontFamily: "Readex Pro Variable, Readex Pro, system-ui, sans-serif", fontSize: "27px", fontWeight: 600, lineHeight: 1.25, letterSpacing: "-0.015em" }
   title-phone: { fontFamily: "Readex Pro", fontSize: "21px", fontWeight: 600, lineHeight: 1.25, letterSpacing: "-0.01em" }
@@ -133,7 +134,8 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Skeletons** use `line`, the same grey as the lines between rows.
 - **Paper** (`paper`) is the page, **panel** the preview and quick access, **line** separates rows, **field** is the edge of inputs.
 - **Ink** (`ink`) for names, **mute** for dates and sizes.
-- **Night** (`night`) is what stands around a video, in both modes.
+- **Night** (`night`) is what stands around a video and a picture that is being changed, in both modes.
+- **White** (`white`) is behind every picture and every page of a PDF, in both modes: many are black on nothing.
 
 ### File kinds
 `pdf` red, `doc` blue, `sheet` green, `picture` ochre, `video` purple, `zip` grey. Used only inside file icons.
@@ -194,6 +196,7 @@ A photo, a film or a PDF shows itself wherever there is room for it. In a line t
 The file has the whole screen, and a bar above it has what one can do with it.
 - It is as big as there is room for. Buttons, `+` `-` `0`, Ctrl with the wheel, two fingers and two taps make it bigger, and what is under the mouse or between the fingers stays there.
 - Swipes and arrow keys go to the next file. When this one is wider than the screen, they move it instead.
+- A picture can be turned, flipped, cut and made smaller. The file gets a new version, so there is always a way back.
 - Every kind of file opens in here that can be shown at all, whatever its name says. If one cannot, a sentence says why, with a button to download it.
 
 ### Search

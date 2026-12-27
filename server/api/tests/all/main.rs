@@ -11,6 +11,7 @@ mod description;
 mod devices;
 mod doors;
 mod downloads;
+mod edits;
 mod export;
 mod fake_sso;
 mod folders;

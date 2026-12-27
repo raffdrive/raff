@@ -3,15 +3,17 @@
 //!
 //! - `raff-helper read <megabytes> < file` says what is inside one file, and ends. It takes no more
 //!   memory than that.
+//! - `raff-helper edit <megabytes> <changes> < picture` writes the changed picture.
 //! - `raff-helper index <folder>` keeps the words of all files in this folder.
 //! - `raff-helper find <folder>` looks for words in it.
 
 use std::error::Error;
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, BufWriter};
 use std::os::fd::AsFd;
 
 mod documents;
+mod edit;
 mod find;
 mod index;
 mod limits;
@@ -30,6 +32,12 @@ fn main() -> Result<()> {
             limits::only_what_is_open(megabytes.parse()?)?;
             let file = File::from(io::stdin().as_fd().try_clone_to_owned()?);
             read::read(&file, io::stdout().lock())
+        }
+        // Somebody waits for this one.
+        ["edit", megabytes, how] => {
+            limits::only_what_is_open(megabytes.parse()?)?;
+            let file = File::from(io::stdin().as_fd().try_clone_to_owned()?);
+            edit::edit(&file, how, BufWriter::new(io::stdout().lock()))
         }
         ["index", folder] => {
             limits::not_in_a_hurry()?;

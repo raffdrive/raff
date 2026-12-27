@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
-use crate::files::{drive_full, hold_folder, too_deep};
+use crate::files::{drive_full, hold_folder, hold_item, too_deep};
 
 /// A file whose bytes are on the disk.
 #[derive(Debug)]
@@ -85,6 +85,42 @@ pub async fn save(
         }
     }
     Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Too many changes at once. Try again."))
+}
+
+/// Saves the next version of one file. Whoever may change only this file may do that too.
+pub async fn save_version(
+    db: &Db,
+    disk: &Disk,
+    me: &LoggedIn,
+    id: Uuid,
+    arrived: Arrived<'_>,
+    content: &Content,
+) -> ApiResult<()> {
+    let (mut tx, file, _) = hold_item(db, me, id, None, false).await?;
+    let (person, drive, name) = (me.session.person, file.drive, file.name.clone());
+    let mut files = Files {
+        ids: vec![id],
+        versions: vec![Uuid::now_v7()],
+        hashes: vec![content.hash],
+        bytes: vec![content.bytes.cast_signed()],
+        changed_at: vec![None],
+        ..Files::default()
+    };
+    let contents = BTreeMap::from([(content.hash, content)]);
+    let mut step = Step { tx: &mut tx, me, folder: file, arrived };
+    let is_needed = step.contents(&contents, [&mut files, &mut Files::default()]).await?;
+    saving::replace(&mut *tx, person, &files).await?;
+    saving::add_versions(&mut *tx, person, &files).await?;
+    changes::add(&mut *tx, drive, &files.ids, Kind::Saved).await?;
+    actions::add_files(&mut *tx, me.who(), What::FileSaved, drive, &files.ids, &[name]).await?;
+    if is_needed {
+        saving::finish(&mut tx, arrived.on_disk.id, arrived.bytes.cast_signed()).await?;
+    }
+    tx.commit().await?;
+    if !is_needed {
+        forget(db, disk, arrived.on_disk).await;
+    }
+    Ok(())
 }
 
 /// Makes these folders below this one, with all above them, if they are missing. Says how many are

@@ -1,0 +1,127 @@
+//! Small changes to a picture become its newest version.
+
+use axkit::axum::http::StatusCode;
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
+use raff_db::testing;
+use serde_json::{Value, json};
+
+use crate::bundles::all_good;
+use crate::folders::allow;
+use crate::looking::{Lit, PHOTO, lit};
+
+/// Red on the left and blue on the right, two pixels in all.
+const TWO: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAIAAAB7QOjdAAAADUlEQVR42mM4wQAEJwAFfwGREaNFMQAAAABJRU5ErkJggg==";
+
+/// Width and height stand at the beginning of a PNG.
+fn size(png: &[u8]) -> (u8, u8) {
+    assert_eq!(&png[1..4], b"PNG");
+    (png[19], png[23])
+}
+
+impl Lit {
+    async fn edit(&mut self, item: &Value, how: Value) -> (StatusCode, Value) {
+        let mut all = json!({ "version": item["version"], "isMirrored": false, "turns": 0 });
+        all.as_object_mut().unwrap().extend(how.as_object().unwrap().clone());
+        self.ida
+            .send("POST", &format!("/api/files/{}/edit", item["id"].as_str().unwrap()), all)
+            .await
+    }
+
+    async fn bytes(&mut self, item: &Value, more: &str) -> Vec<u8> {
+        let path = format!("/api/files/{}/content{more}", item["id"].as_str().unwrap());
+        let (status, _, bytes) =
+            self.ida.ask("GET", &path, &[], axkit::axum::body::Body::empty()).await;
+        assert_eq!(status, StatusCode::OK);
+        bytes.to_vec()
+    }
+
+    async fn unused(&self) -> i64 {
+        testing::count(&self.db, "select count(*) from stored_files where saved_at is null").await
+    }
+}
+
+#[tokio::test]
+async fn a_turned_picture_is_a_new_version() {
+    let mut lit = lit().await;
+    let two = BASE64_STANDARD.decode(TWO).unwrap();
+    lit.ida.upload_bytes(&lit.top.clone(), "two.png", &two).await;
+    let old = lit.item("two.png").await;
+    let (status, edited) = lit.edit(&old, json!({ "turns": 1 })).await;
+    assert_eq!((status, &edited["id"]), (StatusCode::OK, &old["id"]));
+    let new = lit.item("two.png").await;
+    assert_ne!(new["version"], old["version"]);
+    let bytes = lit.bytes(&new, "").await;
+    assert_eq!((size(&two), size(&bytes)), ((2, 1), (1, 2)));
+    assert_eq!(new["bytes"], bytes.len());
+
+    // The old one is still there.
+    let before = format!("?version={}", old["version"].as_str().unwrap());
+    assert_eq!(lit.bytes(&new, &before).await, two);
+    let path = format!("/api/files/{}/versions", old["id"].as_str().unwrap());
+    assert_eq!(lit.ida.get(&path).await.1.as_array().unwrap().len(), 2);
+
+    // Somebody may still have the old one open. What they see is what they change.
+    let half = json!({ "left": 0, "top": 0, "width": 0.5, "height": 1 });
+    assert_eq!(lit.edit(&old, json!({ "crop": half })).await.0, StatusCode::OK);
+    assert_eq!(size(&lit.bytes(&new, "").await), (1, 1));
+
+    // Twice around, and the drive has these bytes already.
+    let now = lit.item("two.png").await;
+    assert_eq!(lit.edit(&now, json!({})).await.0, StatusCode::OK);
+    assert_eq!(lit.unused().await, 0);
+    lit.looked().await;
+    all_good(&lit.db).await;
+}
+
+#[tokio::test]
+async fn what_no_browser_shows_stays_and_gets_a_jpeg_beside_it() {
+    let mut lit = lit().await;
+    lit.ida.upload_bytes(&lit.top.clone(), "phone.heic", PHOTO).await;
+    let old = lit.item("phone.heic").await;
+    let (status, new) = lit.edit(&old, json!({ "turns": 2 })).await;
+    assert_eq!(status, StatusCode::OK, "{new}");
+    assert_eq!(lit.edit(&old, json!({ "turns": 3 })).await.0, StatusCode::OK);
+    assert_eq!(lit.item("phone.heic").await["version"], old["version"]);
+    assert_eq!(lit.item("phone.jpg").await["id"], new["id"]);
+    assert_eq!(&lit.bytes(&new, "").await[..2], b"\xff\xd8");
+    assert_ne!(lit.item("phone (2).jpg").await["id"], new["id"]);
+    all_good(&lit.db).await;
+}
+
+#[tokio::test]
+async fn what_cannot_be_changed_stays_as_it_is() {
+    let mut lit = lit().await;
+    lit.ida.upload(&lit.top.clone(), &[("words.png", "only words")]).await;
+    let words = lit.item("words.png").await;
+    let (status, why) = lit.edit(&words, json!({ "turns": 1 })).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY, "{why}");
+    assert_eq!(lit.item("words.png").await["version"], words["version"]);
+    assert_eq!(lit.unused().await, 0, "nothing stays on the disk");
+    let missing = json!({ "id": words["id"], "version": words["id"] });
+    assert_eq!(lit.edit(&missing, json!({})).await.0, StatusCode::NOT_FOUND);
+}
+
+/// It is enough to be allowed to change this one file. Looking is not.
+#[tokio::test]
+async fn only_who_may_change_the_file() {
+    let mut lit = lit().await;
+    let two = BASE64_STANDARD.decode(TWO).unwrap();
+    lit.ida.upload_bytes(&lit.top.clone(), "two.png", &two).await;
+    lit.ida.upload_bytes(&lit.top.clone(), "phone.heic", PHOTO).await;
+    let (two, phone) = (lit.item("two.png").await, lit.item("phone.heic").await);
+    let max = crate::browser::person(&lit.db, "max").await;
+    let max = crate::browser::Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
+    lit.ida = max;
+    let turn = json!({ "turns": 1 });
+    assert_eq!(lit.edit(&two, turn.clone()).await.0, StatusCode::NOT_FOUND);
+    for (item, level, expected) in [
+        (&two, 10, StatusCode::FORBIDDEN),
+        (&two, 20, StatusCode::OK),
+        (&phone, 20, StatusCode::NOT_FOUND), // nothing may be added to a folder they cannot see
+    ] {
+        allow(&lit.db, "max", item["id"].as_str().unwrap(), level).await;
+        assert_eq!(lit.edit(item, turn.clone()).await.0, expected, "{level}");
+    }
+    assert_eq!(lit.unused().await, 0);
+}

@@ -24,6 +24,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `jpeg-decoder` | Reads a very big photo at a quarter of its size | Five times less memory; made by the people of `image` |
 | `fast_image_resize` | Makes them small | Uses what the processor has for it |
 | `moxcms` | The colours of phones on every screen | Already inside `image` |
+| `kamadak-exif` | Keeps the date and the place when a photo is changed, without the small picture hidden beside them | Every camera writes them in its own way |
 | `webp` | Writes them small | Google's own code; the ones written in Rust only write big files |
 | `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
 | `tantivy` | Finds words in all files | Years of work, as fast as the big ones, and it is a library, not one more server to run |

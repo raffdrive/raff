@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import CropIcon from "@lucide/svelte/icons/crop";
   import Download from "@lucide/svelte/icons/download";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import Search from "@lucide/svelte/icons/search";
@@ -20,9 +21,9 @@
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { download, type Line } from "./actions.ts";
-  import { entriesFor, type Place } from "./entries.ts";
+  import { entriesFor, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
-  import { isShown, kindOf } from "./kinds.ts";
+  import { isEditable, isShown, kindOf } from "./kinds.ts";
   import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
@@ -45,7 +46,7 @@
   });
   const index = $derived(files.findIndex((file) => file.id === id));
   const item = $derived(files[index]);
-  const src = $derived(place.source.file(id));
+  const src = $derived(place.source.file(id, item?.version));
   const kind = $derived(item && kindOf(item));
   /** Why it cannot be shown, in the words of the server if it has some. */
   let problem = $state.raw<{ id: string; text: string; isFile?: boolean }>();
@@ -100,6 +101,23 @@
   /** Which page of it somebody reads. */
   let reads = $state.raw<{ id: string; number: number; count: number }>();
   let isSearching = $state(false);
+  let isEditing = $state(false);
+  const mayEdit = $derived(
+    !!item &&
+      !isBlocked &&
+      !place.isVisitor &&
+      isEditable(item) &&
+      may(item.level ?? place.level, "edit"),
+  );
+  $effect(() => {
+    if (mayEdit) void import("./EditPhoto.svelte");
+  });
+  function endEdit(became?: string) {
+    isEditing = false;
+    const next = became !== id && files.find((file) => file.id === became);
+    if (next) void goto(hrefOf(next), { replace: true, reset: false, state: page.state });
+    dialog.focus();
+  }
 
   /**
    * Some browsers turn a circle on a film until it is loaded, so its buttons come together with it.
@@ -123,6 +141,7 @@
 
   let dialog: HTMLDialogElement;
   function onkeydown(event: KeyboardEvent) {
+    if (isEditing) return;
     const target = event.target as Element;
     // Nothing has the keyboard any more when a page of a PDF is drawn again.
     if (target !== document.body && !dialog.contains(target)) return;
@@ -190,12 +209,19 @@
   aria-label={item?.name}
   oncancel={(event) => {
     event.preventDefault();
-    close();
+    if (isEditing) endEdit();
+    else close();
   }}
   tabindex="-1"
   class="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col bg-panel text-ink transition-opacity starting:opacity-0"
 >
+  {#if isEditing && item}
+    {#await import("./EditPhoto.svelte") then { default: EditPhoto }}
+      <EditPhoto {item} source={place.source} onclose={endEdit} />
+    {/await}
+  {/if}
   <div
+    inert={isEditing}
     class="flex min-h-[calc(3.5rem+var(--safe-top))] flex-wrap items-center gap-x-1 bg-paper px-2 pt-(--safe-top) tablet:min-h-19 tablet:px-4"
   >
     <IconButton icon={X} size={21} label={m.close()} class="hover:bg-soft" onclick={close} />
@@ -225,6 +251,9 @@
       {#if kind === "pdf" && zoom.isOn}
         {@render tool(Search, m.pdf_search(), () => (isSearching = !isSearching))}
       {/if}
+      {#if mayEdit}
+        {@render tool(CropIcon, m.edit_picture(), () => (isEditing = true))}
+      {/if}
       {@render tool(Download, m.download(), () => download([item], place.source))}
       <IconButton
         icon={EllipsisVertical}
@@ -243,7 +272,12 @@
     </p>
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions (a swipe, with buttons and keys for the same) -->
-  <div class="relative flex min-h-0 flex-1 flex-col pb-(--safe-bottom)" {ontouchstart} {ontouchend}>
+  <div
+    inert={isEditing}
+    class="relative flex min-h-0 flex-1 flex-col pb-(--safe-bottom)"
+    {ontouchstart}
+    {ontouchend}
+  >
     {#if index > 0}{@render arrow(-1, ChevronLeft, m.previous(), "start-4")}{/if}
     {#if index >= 0 && index < files.length - 1}
       {@render arrow(1, ChevronRight, m.next(), "end-4")}
