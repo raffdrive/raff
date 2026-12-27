@@ -185,7 +185,13 @@ pub fn play(file: &File, from: f64, film: &Film) -> Result<()> {
         ffmpeg.args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", "120"]);
         ffmpeg.args(["-maxrate", "8M", "-bufsize", "16M"]);
     }
-    ffmpeg.args(["-c:a", "aac", "-ac", "2", "-ar", "48000", "-b:a", "160k"]);
+    // A browser waits for ever where there is only a picture. So where the sound is missing, it is
+    // silent. In two steps, because the beginning is counted in what comes in.
+    let sound = format!(
+        "aresample=48000,aresample=async=1:first_pts={}",
+        (begin.max(0.0) * 48_000.0).round()
+    );
+    ffmpeg.args(["-c:a", "aac", "-af", &sound, "-ac", "2", "-b:a", "160k"]);
     // The only way to have the right times in it without a list of edits, which some browsers do not
     // read.
     ffmpeg.args(["-output_ts_offset", &later.to_string(), "-avoid_negative_ts", "disabled"]);

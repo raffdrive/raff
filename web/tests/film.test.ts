@@ -65,6 +65,69 @@ test("an old film plays, also from the middle on", async ({ browser, isMobile })
   await checkScreen(page);
 });
 
+test("a film goes on where the connection broke", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "old.avi": old });
+  await page.reload();
+  await start(page, "old.avi");
+  const dialog = page.getByRole("dialog");
+  const jump = (second: number) =>
+    film(page).evaluate((it: HTMLMediaElement, at) => (it.currentTime = at), second);
+
+  // For a short time. It says so, and goes on by itself.
+  await page.context().setOffline(true);
+  await jump(80);
+  await expect(dialog.getByText("Can't reach Raff right now")).toBeVisible();
+  await page.context().setOffline(false);
+  await expect.poll(() => colour(film(page))).toBe("blue");
+  await expect(dialog.getByText("Can't reach Raff right now")).toHaveCount(0);
+
+  // Or until somebody presses the button.
+  await page.reload();
+  await start(page, "old.avi");
+  await page.route(/\/film\?/, (route) => route.fulfill({ status: 503, json: {} }));
+  await jump(80);
+  await expect(dialog.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.unroute(/\/film\?/);
+  await press(page, "Try again");
+  await expect.poll(() => now(film(page))).toBeGreaterThan(75);
+  await expect(film(page), "it played before").toHaveJSProperty("paused", false);
+});
+
+test("nothing happens to a film before somebody wants to see it", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    "blind.mkv": read("blind.mkv"),
+    "late.mkv": read("late.mkv"),
+    "theatre.mkv": theatre,
+  });
+  await page.reload();
+  // Its sound begins after four seconds. Some browsers would begin there.
+  await line(page, "late.mkv").getByRole("link").click();
+  await expect.poll(() => now(film(page))).toBe(0);
+  await film(page).evaluate((it: HTMLMediaElement) => (it.muted = true));
+  await press(page, "Play");
+  await expect.poll(() => now(film(page))).toBeGreaterThan(0.3);
+  expect(await now(film(page)), "it did not leave out the beginning").toBeLessThan(3);
+
+  // Here the picture begins after three seconds. It does not wait for ever.
+  await page.keyboard.press("Escape");
+  await start(page, "blind.mkv");
+  await expect.poll(() => now(film(page))).toBeGreaterThan(3.3);
+
+  // Whoever goes on does not leave a question behind.
+  const asked = page.waitForRequest(/\/film\?/);
+  await page.route(/\/film\?/, () => undefined);
+  await page.keyboard.press("Escape");
+  await line(page, "theatre.mkv").getByRole("link").click();
+  await film(page).evaluate((it: HTMLMediaElement) => (it.muted = true));
+  await press(page, "Play");
+  const question = await asked;
+  const gone = page.waitForEvent("requestfailed", (it) => it === question);
+  await page.keyboard.press("Escape");
+  await gone;
+});
+
 test("a film with a sound that no browser knows is not silent", async ({ browser }) => {
   const { page } = await newPerson(browser);
   await putFiles(page, { "theatre.mkv": theatre });
@@ -82,6 +145,11 @@ test("a song shows its buttons all the time", async ({ browser }) => {
   await page.reload();
   await start(page, "Song.ac3");
   await checkScreen(page);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 800, height: 340 }); // a phone held sideways
+  const button = page.getByRole("dialog").getByRole("button", { name: "Pause", exact: true });
+  await expect(button).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(size);
   await press(page, "Pause");
   await expect(film(page)).toHaveJSProperty("paused", true);
 });

@@ -37,21 +37,24 @@
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import type { Snippet } from "svelte";
   import { m } from "#lib/paraglide/messages.js";
-  import { play, type Film } from "./film.ts";
+  import { type Film, play } from "./film.ts";
 
   let {
     original,
     converted,
+    start,
     poster,
     cover,
     onfail,
-  }: Pick<Film, "original" | "converted" | "onfail"> & {
+  }: Pick<Film, "original" | "converted" | "start" | "onfail"> & {
     poster?: string;
     /** Only a song has one. It is always there, and so are the buttons. */
     cover?: Snippet;
   } = $props();
 
   let isConverted = $state(false);
+  let isLost = $state(false);
+  let is = $state.raw({ paused: true, ended: false, muted: false, playbackRate: 1 });
   /**
    * It stands still although it should play. Soon the buttons are back, and the line shows that it is
    * working on it. After a while somebody also wants to know why.
@@ -66,13 +69,19 @@
     goOn();
     timers = [setTimeout(() => (waits = "short"), 500), setTimeout(() => (waits = "long"), 4000)];
   }
+  type At = { currentTarget: HTMLMediaElement };
+  function see({ currentTarget: { paused, ended, muted, playbackRate } }: At) {
+    is = { paused, ended, muted, playbackRate };
+  }
   const load = (media: HTMLMediaElement) => {
     Object.assign(media, sound);
     const stop = play(media, {
       original,
       converted,
-      onfail,
+      start,
       onconvert: () => (isConverted = true),
+      onlost: (now) => (isLost = now),
+      onfail,
     });
     return () => {
       goOn();
@@ -83,10 +92,23 @@
     preload: "metadata",
     onwaiting: wait,
     onplaying: goOn,
-    onpause: goOn,
-    onvolumechange: ({ currentTarget: { volume, muted } }: { currentTarget: HTMLMediaElement }) =>
-      Object.assign(sound, { volume, muted }),
+    onplay: see,
+    onpause: (event: At) => (goOn(), see(event)),
+    onended: see,
+    onseeked: see,
+    onratechange: see,
+    onvolumechange: (event: At) => {
+      const { volume, muted } = event.currentTarget;
+      Object.assign(sound, { volume, muted });
+      see(event);
+    },
   } as const;
+  /** The player says it to a screen reader, and the mouse shows the same. */
+  const named = (label: string) => ({ label, title: label });
+
+  const playing = $derived(
+    is.ended ? m.film_play_again() : is.paused ? m.film_play() : m.film_pause(),
+  );
 
   const button =
     "group grid h-11.5 min-w-11.5 shrink-0 place-items-center rounded-control hover:bg-current/15 [&[hidden]]:hidden";
@@ -100,7 +122,9 @@
   <media-container
     class={[
       "absolute inset-0 overflow-hidden outline-offset-[-3px] select-none has-[media-controls-content:not([data-visible])]:cursor-none",
-      cover ? "grid grid-cols-1 content-center justify-items-center p-6" : "bg-night text-white",
+      cover
+        ? "grid grid-cols-1 content-center-safe justify-items-center overflow-y-auto p-6"
+        : "bg-night text-white outline-white **:outline-white",
     ]}
   >
     {#if cover}
@@ -128,12 +152,14 @@
             : "absolute bottom-0 bg-linear-to-t from-night/85 to-transparent px-3 pt-16 pb-[calc(0.5rem+var(--safe-bottom))] not-data-visible:pointer-events-none not-data-visible:not-has-focus-visible:opacity-0 tablet:px-5",
         ]}
       >
-        {#if waits === "long" && isConverted}
+        {#if isLost && (is.paused || waits !== "no")}
+          <p role="status" class="px-2 text-balance">{m.film_lost()}</p>
+        {:else if waits === "long" && isConverted}
           <p role="status" class="px-2 text-balance">{m.film_converting()}</p>
         {/if}
         <media-time-slider
           step={10}
-          class="group relative flex h-7 cursor-pointer items-center px-2"
+          class="group relative flex h-11 cursor-pointer items-center px-2"
         >
           <media-slider-track class={track}>
             <media-slider-buffer
@@ -153,12 +179,12 @@
           ></media-slider-value>
         </media-time-slider>
         <div class="flex flex-wrap items-center">
-          <media-play-button class={button}>
+          <media-play-button {...named(playing)} class={button}>
             <Play {...icon} class="hidden group-data-paused:not-group-data-ended:block" />
             <Pause {...icon} class="group-data-paused:hidden" />
             <RotateCcw {...icon} class="hidden group-data-ended:block" />
           </media-play-button>
-          <media-mute-button class={button}>
+          <media-mute-button {...named(is.muted ? m.film_unmute() : m.film_mute())} class={button}>
             <Volume2 {...icon} class="group-data-muted:hidden" />
             <VolumeX {...icon} class="hidden group-data-muted:block" />
           </media-mute-button>
@@ -180,17 +206,17 @@
           <span class="ms-auto"></span>
           {#if !cover}
             <!-- It comes late, and pushes nothing there. -->
-            <media-pip-button title={m.film_small()} class={[button, "max-tablet:hidden"]}>
+            <media-pip-button {...named(m.film_small())} class={[button, "max-tablet:hidden"]}>
               <PictureInPicture {...icon} />
             </media-pip-button>
           {/if}
           <media-playback-rate-button
             rates="1 1.25 1.5 2 0.5"
-            title={m.film_speed()}
+            {...named(m.film_speed({ rate: is.playbackRate }))}
             class={[button, "px-2 font-semibold after:content-[attr(data-rate)_'×']"]}
           ></media-playback-rate-button>
           {#if !cover}
-            <media-fullscreen-button title={m.film_full()} class={button}>
+            <media-fullscreen-button {...named(m.film_full())} class={button}>
               <Maximize {...icon} class="group-data-fullscreen:hidden" />
               <Minimize {...icon} class="hidden group-data-fullscreen:block" />
             </media-fullscreen-button>
@@ -199,6 +225,7 @@
       </media-controls-content>
       {#if !cover}
         <media-play-button
+          {...named(playing)}
           class="group absolute top-1/2 left-1/2 grid size-18 -translate-1/2 place-items-center rounded-full bg-night/70 data-started:hidden"
         >
           <Play size={32} strokeWidth={1.75} class="translate-x-0.5" aria-hidden="true" />

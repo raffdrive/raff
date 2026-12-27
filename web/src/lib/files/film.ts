@@ -3,14 +3,25 @@
  * watches, and this here puts the pieces together.
  */
 
+import { m } from "#lib/paraglide/messages.js";
+
+export interface Moment {
+  at: number;
+  isPlaying: boolean;
+}
+
 export interface Film {
   /** The file itself. */
   original: string;
   /** From this second on, converted. With `all`, also what most browsers know. */
   converted: (from: number, all: boolean) => string;
+  /** Where somebody was when it failed the last time. */
+  start?: Moment;
   onconvert: () => void;
+  /** The connection broke, and it keeps trying. Or it is back. */
+  onlost: (isLost: boolean) => void;
   /** The server may know why, and may be only busy right now. */
-  onfail: (why?: string, isBusy?: boolean) => void;
+  onfail: (why: string | undefined, isBusy: boolean | undefined, moment: Moment) => void;
 }
 
 /** So many seconds are there before somebody needs them. Before they press "play", only a few. */
@@ -55,15 +66,25 @@ function isSilent(media: Media) {
     : false;
 }
 
-export function play(media: Media, { original, converted, onconvert, onfail }: Film) {
+export function play(media: Media, film: Film) {
+  const { original, converted, start, onconvert, onlost } = film;
   const ended = new AbortController();
   const { signal } = ended;
   let isOriginal = true;
+  let isUsed = false;
+  /** A browser pauses a film that it does not know, before it says so. */
+  let isPlaying = start?.isPlaying ?? false;
   let stop: (() => void) | undefined;
+
+  /** Some browsers begin where the sound begins by themselves, and leave out what comes before. */
+  const position = () => (isUsed ? media.currentTime : (start?.at ?? 0));
+  const onfail = (why?: string, isBusy?: boolean) =>
+    film.onfail(why, isBusy, { at: position(), isPlaying });
 
   /** Goes on at the same moment. */
   function convert(all: boolean, asked?: Asked) {
-    const { currentTime, paused, playbackRate } = media;
+    const at = position();
+    const { playbackRate } = media;
     stop?.();
     isOriginal = false;
     if (!Pieces) return onfail(""); // an iPhone from before 2023
@@ -73,6 +94,8 @@ export function play(media: Media, { original, converted, onconvert, onfail }: F
       media,
       new Pieces(),
       (from) => askFor(converted(from, all), from),
+      asked ?? askFor(converted(at, all), at),
+      onlost,
       (why, isBusy) => {
         if (hasFailed) return;
         hasFailed = true;
@@ -80,17 +103,17 @@ export function play(media: Media, { original, converted, onconvert, onfail }: F
         if (!all && why === undefined) convert(true);
         else onfail(why, isBusy);
       },
-      asked,
     );
-    if (currentTime) media.currentTime = currentTime;
+    if (at) media.currentTime = at;
     media.playbackRate = playbackRate;
-    if (!paused) media.play().catch(() => undefined); // an iPhone wants a new tap
+    if (isPlaying) media.play().catch(() => undefined); // an iPhone wants a new tap
   }
 
   /** A browser leaves out what it does not know, and says nothing. The server knows what is in it. */
   async function ask(wanted: "avc1" | "mp4a") {
-    const from = media.currentTime;
+    const from = position();
     const asked = askFor(converted(from, false), from);
+    signal.addEventListener("abort", () => asked.stop.abort());
     const answer = await asked.answer.catch(() => undefined);
     const hasIt = answer?.headers.get("content-type")?.includes(wanted);
     if (hasIt && isOriginal && !signal.aborted) convert(false, asked);
@@ -107,10 +130,21 @@ export function play(media: Media, { original, converted, onconvert, onfail }: F
     else listen();
   }
 
-  media.addEventListener("error", () => isOriginal && convert(false), { signal });
+  function onerror() {
+    if (!isOriginal) return;
+    if (media.error?.code === MediaError.MEDIA_ERR_NETWORK) onfail(m.problem_no_answer(), true);
+    else convert(false);
+  }
+  media.addEventListener("error", onerror, { signal });
+  for (const name of ["play", "seeking"])
+    media.addEventListener(name, () => (isUsed = true), { signal });
+  for (const name of ["play", "pause"])
+    media.addEventListener(name, () => (isPlaying = name === "play"), { signal });
   media.addEventListener("loadedmetadata", look, { signal });
   media.addEventListener("timeupdate", listen, { signal });
   media.src = original;
+  if (start?.at) media.currentTime = start.at;
+  if (start?.isPlaying) media.play().catch(() => undefined);
   return () => {
     ended.abort();
     stop?.();
@@ -123,28 +157,28 @@ function fromPieces(
   media: Media,
   pieces: MediaSource,
   ask: (from: number) => Asked,
-  fail: Film["onfail"],
-  first = ask(media.currentTime),
+  first: Asked,
+  tellLost: Film["onlost"],
+  fail: (why?: string, isBusy?: boolean) => void,
 ) {
   const ended = new AbortController();
   const { signal } = ended;
   let buffer: SourceBuffer | undefined;
   let seconds = 0;
   let troubles = 0;
-  /** What arrives right now: from where on, and how far it came. */
-  let arriving: (Asked & { to: number }) | undefined;
+  let isUsed = first.from > 0;
+  /** What arrives right now: from where on, how far it came, and in how many pieces. */
+  let arriving: (Asked & { to: number; count: number }) | undefined;
 
-  /** The part that is there without a gap around this moment. */
-  function around(at: number) {
+  function parts() {
     const { buffered } = media;
-    const parts = Array.from({ length: buffered.length }, (_, index) => ({
-      from: buffered.start(index),
-      to: buffered.end(index),
-    }));
-    return parts.find((part) => at < part.to && at > part.from - 1);
+    const all = { length: buffered.length };
+    return Array.from(all, (_, at) => ({ from: buffered.start(at), to: buffered.end(at) }));
   }
+  /** The part that is there without a gap around this moment. */
+  const around = (at: number) => parts().find((part) => at < part.to && at > part.from - 1);
 
-  async function add(piece: Uint8Array<ArrayBuffer>) {
+  async function add(piece: Uint8Array<ArrayBuffer>, isOver: () => boolean) {
     if (!buffer) return;
     try {
       buffer.appendBuffer(piece);
@@ -157,7 +191,7 @@ function fromPieces(
         await next(buffer, "updateend");
       }
       await pause(1000);
-      if (!arriving?.stop.signal.aborted) await add(piece);
+      if (!isOver()) await add(piece, isOver);
       return;
     }
     await next(buffer, "updateend");
@@ -166,11 +200,12 @@ function fromPieces(
   async function load(asked: Asked) {
     arriving?.stop.abort();
     const { from, stop } = asked;
-    const mine = { ...asked, to: from };
+    const mine = { ...asked, to: from, count: 0 };
     arriving = mine;
     const isOver = () => stop.signal.aborted;
     try {
       const answer = await asked.answer;
+      if (!isOver()) tellLost(false);
       if (!answer.ok || !answer.body) {
         const reason = await answer.json().catch(() => undefined);
         return isOver() || fail(reason?.message ?? "", answer.status >= 500);
@@ -192,13 +227,14 @@ function fromPieces(
         const { done, value } = await reader.read();
         if (isOver()) return;
         if (done) break;
-        await add(value);
+        await add(value, isOver);
         if (isOver()) return;
-        const { to } = around(mine.to) ?? mine;
+        const { to } = around(mine.to) ?? around(media.currentTime) ?? mine;
         mine.to = Math.max(mine.to, to);
+        mine.count += 1;
         troubles = 0;
         check(); // it may be a moment too late for where somebody is
-        const most = () => (media.played.length || !media.paused ? AHEAD : BEFORE_PLAY);
+        const most = () => (isUsed ? AHEAD : BEFORE_PLAY);
         while (mine.to - Math.max(media.currentTime, from) > most() && !isOver()) await pause(250);
       }
       arriving = undefined;
@@ -208,6 +244,7 @@ function fromPieces(
     } catch {
       if (isOver() || media.error) return;
       arriving = undefined;
+      tellLost(true);
       troubles += 1;
       if (troubles > 5) fail("");
       else setTimeout(check, troubles * 1000);
@@ -218,8 +255,11 @@ function fromPieces(
   function check() {
     if (signal.aborted) return;
     const at = media.currentTime;
-    const part = around(at);
-    if (part && at < part.from) media.currentTime = part.from;
+    // It came, and still there is nothing: only the sound begins here, and the picture later.
+    const isGap = arriving && arriving.from <= at && arriving.count > 3;
+    const part = around(at) ?? (isGap ? parts().find(({ from }) => from > at) : undefined);
+    // Until somebody watches, the picture that stands for the film stays.
+    if (part && at < part.from && isUsed) media.currentTime = part.from;
     const from = part?.to ?? at;
     const isThere = part && (part.to - at > SOON || part.to > media.duration - 1);
     const isComing = arriving && arriving.from <= from + 1 && arriving.to > from - 5;
@@ -228,12 +268,15 @@ function fromPieces(
 
   let jumped: ReturnType<typeof setTimeout>;
   function jump() {
+    isUsed = true;
     clearTimeout(jumped);
     jumped = setTimeout(check, 150); // somebody may still be pulling
   }
   media.addEventListener("seeking", jump, { signal });
   media.addEventListener("timeupdate", check, { signal });
   media.addEventListener("waiting", check, { signal });
+  media.addEventListener("play", () => ((isUsed = true), check()), { signal });
+  addEventListener("online", check, { signal });
   media.addEventListener("error", () => fail(), { signal });
   media.disableRemotePlayback = true; // an iPhone plays pieces only like this
   const url = URL.createObjectURL(pieces);

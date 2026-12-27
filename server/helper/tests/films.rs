@@ -121,6 +121,19 @@ fn a_picture_that_is_only_passed_on() {
     assert_begins("sound", played.begins.1, 2.5);
 }
 
+/// A browser waits for ever where there is only a picture.
+#[test]
+fn a_sound_that_begins_later() {
+    for how in ["-c:v mpeg4 -c:a mp3", "-c:v libx264 -pix_fmt yuv420p -g 1 -c:a ac3"] {
+        let film = film(&format!("{how} -af asetpts=PTS+2/TB"), ".mkv");
+        for (from, wanted) in [("0", 0.0), ("1", 1.0), ("2.5", 2.5)] {
+            let played = play(film.path(), from);
+            assert_begins(how, played.begins.0, wanted);
+            assert_begins(how, played.begins.1, wanted);
+        }
+    }
+}
+
 #[test]
 fn songs() {
     let song = film("-vn -c:a wmav2", ".wma");

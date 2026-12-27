@@ -23,6 +23,7 @@
   import { download, type Line } from "./actions.ts";
   import { entriesFor, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
+  import type { Moment } from "./film.ts";
   import { isEditable, isShown, kindOf } from "./kinds.ts";
   import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
@@ -119,14 +120,24 @@
     dialog.focus();
   }
 
-  async function fail(why?: string, isBusy = false) {
+  /** Where somebody was in a film that failed. "Try again" goes on from there. */
+  let stopped = $state.raw<Moment & { id: string }>();
+  async function fail(why?: string, isBusy = false, moment?: Moment) {
     const failed = id;
-    if (why) return void (problem = { id: failed, text: why, isFile: !isBusy });
+    if (moment) stopped = { ...moment, id };
+    if (why || isBusy) {
+      return void (problem = { id: failed, text: why || m.problem_server(), isFile: !isBusy });
+    }
     const answer = await fetch(src, { headers: { range: "bytes=0-0" } }).catch(() => undefined);
     if (answer?.ok) return void (problem = { id: failed, text: m.preview_broken(), isFile: true });
     const reason = await answer?.json().catch(() => undefined);
     const text = answer ? (reason?.message ?? m.problem_server()) : m.problem_no_answer();
     problem = { id: failed, text };
+  }
+
+  function tryAgain() {
+    problem = undefined;
+    dialog.focus(); // the button is gone
   }
 
   let dialog: HTMLDialogElement;
@@ -201,7 +212,7 @@
       {item}
       source={place.source}
       icon="w-20"
-      class="aspect-square w-60 max-w-full rounded-card object-cover"
+      class="aspect-square w-[clamp(4rem,100dvh-17rem,15rem)] rounded-card object-cover"
     />
   {/if}
 {/snippet}
@@ -307,7 +318,7 @@
               {m.download()}
             </Button>
           {:else if now}
-            <Button look="main" onclick={() => (problem = undefined)}>{m.try_again()}</Button>
+            <Button look="main" onclick={tryAgain}>{m.try_again()}</Button>
           {/if}
         </div>
       {:else if kind === "video" || kind === "sound"}
@@ -317,6 +328,7 @@
           <Player
             original={src}
             converted={(from, all) => place.source.film(id, item.version, from, all)}
+            start={stopped?.id === id ? stopped : undefined}
             poster={item.hasLarge ? largeOf(item, place.source) : undefined}
             cover={kind === "sound" ? cover : undefined}
             onfail={fail}
