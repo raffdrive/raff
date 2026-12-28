@@ -180,6 +180,24 @@ test("the side bar switch is remembered, and does not move away", async ({ page,
   expect(next.button!.x - next.bar!.width).toBe(32);
 });
 
+test("another colour is remembered, and can be read", async ({ page }) => {
+  const barOf = () =>
+    page.evaluate(() => document.querySelector("meta[name=theme-color]")!.getAttribute("content"));
+  await page.goto("/settings");
+  const blue = await barOf();
+  for (const name of ["Green", "Purple", "Brown", "Grey"]) {
+    await page.getByText(name, { exact: true }).click();
+    await checkScreen(page);
+  }
+  await page.getByText("Green", { exact: true }).click();
+  const green = await barOf();
+  expect(green).not.toBe(blue);
+  await page.goto("/");
+  await expect.poll(barOf).toBe(green);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "green");
+  await checkScreen(page);
+});
+
 test("dark colours are remembered", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("/settings");

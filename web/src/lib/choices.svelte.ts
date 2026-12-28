@@ -1,9 +1,12 @@
+import { MediaQuery } from "svelte/reactivity";
 import type { Sort } from "#lib/files/folder.ts";
 
 // What a person chose on this device. It stays on the device and is never sent.
 const start = {
   sideBar: "slim" as "slim" | "wide",
   colours: "auto" as "auto" | "light" | "dark",
+  /** One of those in themes.ts. */
+  theme: "blue" as "blue" | "green" | "purple" | "brown" | "grey",
   view: "list" as "list" | "tiles",
   sort: "name" as Sort,
   down: false,
@@ -21,10 +24,20 @@ function load(): typeof start {
 
 export const choices = $state(load());
 
+/** What a phone paints around the page. */
+function paintAround() {
+  const bar = getComputedStyle(document.documentElement).getPropertyValue("--color-bar").trim();
+  for (const one of document.querySelectorAll("meta[name=theme-color]"))
+    one.setAttribute("content", bar);
+}
+const dark = new MediaQuery("(prefers-color-scheme: dark)");
+
 /** Call once, in the outermost layout. */
 export function keepChoices() {
   $effect.pre(() => {
     Object.assign(document.documentElement.dataset, choices);
     localStorage.setItem("choices", JSON.stringify(choices));
+    void dark.current;
+    paintAround();
   });
 }

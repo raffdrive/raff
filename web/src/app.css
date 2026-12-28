@@ -1,7 +1,9 @@
 @import "tailwindcss";
 @import "@fontsource-variable/readex-pro";
+@import "./themes.css";
 
-/* Every value comes from DESIGN.md, as (light, dark). Other colours do not exist. */
+/* Every value comes from DESIGN.md, as (light, dark). Other colours do not exist. The other themes
+   are made from these: after a change run `bun themes.ts`. */
 @theme {
   --color-*: initial;
   --color-paper: light-dark(#ffffff, #10141f);

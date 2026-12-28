@@ -39,6 +39,7 @@ web() (
   cd web
   bun install --frozen-lockfile
   bun run format --check
+  bun themes.ts --check
   bun run lint
   bun run build # makes the texts that the types need
   bun run types

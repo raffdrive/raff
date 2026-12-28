@@ -1,5 +1,6 @@
 <script lang="ts">
   import Keyboard from "@lucide/svelte/icons/keyboard";
+  import Check from "@lucide/svelte/icons/check";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import CircleUser from "@lucide/svelte/icons/circle-user";
   import { page } from "$app/state";
@@ -31,6 +32,13 @@
   const drives = createMyDrives();
   const mine = $derived(drives.data?.find(({ isMine }) => isMine));
   const used = $derived(mine && usedOf(mine));
+  const themes = [
+    { value: "blue", name: m.theme_blue() },
+    { value: "green", name: m.theme_green() },
+    { value: "purple", name: m.theme_purple() },
+    { value: "brown", name: m.theme_brown() },
+    { value: "grey", name: m.theme_grey() },
+  ] as const;
   const colours = [
     { value: "auto", name: m.colours_auto() },
     { value: "light", name: m.colours_light() },
@@ -70,6 +78,28 @@
 <Section title={m.appearance()}>
   <div class="pb-3">
     <OneOf label={m.colours()} options={colours} bind:value={choices.colours} />
+    <fieldset>
+      <legend class="pt-4 pb-2 text-mute">{m.theme()}</legend>
+      <div class="flex flex-wrap gap-x-5 gap-y-1">
+        {#each themes as { value, name } (value)}
+          <label
+            class="flex min-h-11 cursor-pointer items-center gap-2.5 has-checked:font-semibold"
+          >
+            <input type="radio" class="peer sr-only" {value} bind:group={choices.theme} />
+            <!-- Each shows itself, whichever is on. -->
+            <span
+              data-theme={value}
+              class="grid size-8 place-items-center rounded-full bg-button text-button-ink outline-offset-2 outline-accent peer-focus-visible:outline-3"
+            >
+              {#if choices.theme === value}
+                <Check size={17} strokeWidth={2.5} aria-hidden="true" />
+              {/if}
+            </span>
+            {name}
+          </label>
+        {/each}
+      </div>
+    </fieldset>
   </div>
 </Section>
 

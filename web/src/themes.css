@@ -1,0 +1,79 @@
+/* Made by web/themes.ts from the blue theme. Change nothing here. */
+@layer components {
+  [data-theme="blue"] {
+    --color-button: light-dark(#1c3f94, #3a64d4);
+  }
+  [data-theme="green"] {
+    --color-paper: light-dark(#ffffff, #0e1712);
+    --color-panel: light-dark(#f2f8f4, #15221a);
+    --color-ink: light-dark(#0b1e13, #e6efe9);
+    --color-mute: light-dark(#4e6356, #a2b5a9);
+    --color-line: light-dark(#dee8e1, #26392e);
+    --color-field: light-dark(#84978b, #62786a);
+    --color-bar: light-dark(#005533, #003c22);
+    --color-bar-ink: light-dark(#d7ebdf, #c3dfcd);
+    --color-bar-on: light-dark(#ffffff, #036d43);
+    --color-bar-on-ink: light-dark(#00482a, #ffffff);
+    --color-button: light-dark(#005533, #038351);
+    --color-soft: light-dark(#e7f1eb, #1b3124);
+    --color-soft-ink: light-dark(#00482a, #b1d8c0);
+    --color-selected: light-dark(#deece3, #14492f);
+    --color-accent: light-dark(#005533, #82c39e);
+    --color-track: light-dark(#d3e1d8, #273c30);
+    --color-second: light-dark(#1c4e9c, #5b93e6);
+  }
+  [data-theme="purple"] {
+    --color-paper: light-dark(#ffffff, #16121d);
+    --color-panel: light-dark(#f7f5fb, #211b2b);
+    --color-ink: light-dark(#1d1429, #eeeaf5);
+    --color-mute: light-dark(#625872, #b3aac2);
+    --color-line: light-dark(#e7e2ef, #382f45);
+    --color-field: light-dark(#958ca4, #766c87);
+    --color-bar: light-dark(#572d83, #3c215a);
+    --color-bar-ink: light-dark(#eae0f9, #ddcff3);
+    --color-bar-on: light-dark(#ffffff, #6d3f9f);
+    --color-bar-on-ink: light-dark(#49266f, #ffffff);
+    --color-button: light-dark(#572d83, #834ebd);
+    --color-soft: light-dark(#f0ecf8, #30253e);
+    --color-soft-ink: light-dark(#49266f, #d6c3f4);
+    --color-selected: light-dark(#ebe4f6, #482f66);
+    --color-accent: light-dark(#572d83, #c1a0ee);
+    --color-track: light-dark(#e0d9eb, #3c314a);
+  }
+  [data-theme="brown"] {
+    --color-paper: light-dark(#ffffff, #191310);
+    --color-panel: light-dark(#f9f5f3, #251d18);
+    --color-ink: light-dark(#221610, #f1ebe8);
+    --color-mute: light-dark(#695a52, #b9aca5);
+    --color-line: light-dark(#eae3df, #3d312a);
+    --color-field: light-dark(#9b8e87, #7d6e66);
+    --color-bar: light-dark(#663b1f, #462917);
+    --color-bar-ink: light-dark(#f0e2da, #e6d2c7);
+    --color-bar-on: light-dark(#ffffff, #7e4d2e);
+    --color-bar-on-ink: light-dark(#56311a, #ffffff);
+    --color-button: light-dark(#663b1f, #975e3a);
+    --color-soft: light-dark(#f3ede9, #352820);
+    --color-soft-ink: light-dark(#56311a, #e2c7b8);
+    --color-selected: light-dark(#efe6e0, #533725);
+    --color-accent: light-dark(#663b1f, #d2a890);
+    --color-track: light-dark(#e4dbd5, #41342c);
+  }
+  [data-theme="grey"] {
+    --color-paper: light-dark(#ffffff, #141415);
+    --color-panel: light-dark(#f6f6f6, #1e1f20);
+    --color-ink: light-dark(#18191b, #ececed);
+    --color-mute: light-dark(#5c5d60, #aeafb1);
+    --color-line: light-dark(#e4e5e6, #333435);
+    --color-field: light-dark(#909193, #707174);
+    --color-bar: light-dark(#44474d, #2f3136);
+    --color-bar-ink: light-dark(#e4e5e7, #d5d7da);
+    --color-bar-on: light-dark(#ffffff, #575b62);
+    --color-bar-on-ink: light-dark(#393c41, #ffffff);
+    --color-button: light-dark(#44474d, #696e76);
+    --color-soft: light-dark(#edeeef, #2a2b2d);
+    --color-soft-ink: light-dark(#393c41, #cbcdd1);
+    --color-selected: light-dark(#e7e8e9, #3c3e42);
+    --color-accent: light-dark(#44474d, #afb2b9);
+    --color-track: light-dark(#dcddde, #363739);
+  }
+}

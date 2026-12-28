@@ -138,6 +138,9 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Night** (`night`) is what stands around a video and a picture that is being changed, in both modes.
 - **White** (`white`) is behind every picture and every page of a PDF, in both modes: many are black on nothing.
 
+### Other themes
+Green, purple, brown and grey are the blue theme turned to another hue: as light, as dark and as readable. `web/themes.ts` makes them for the web and for Android, so a colour is only ever chosen here, for blue. Gold, red and the kinds of files are the same in every theme. Where this text says blue, it means the colour of the theme.
+
 ### File kinds
 `pdf` red, `doc` blue, `sheet` green, `picture` ochre, `video` purple, `zip` grey. Used only inside file icons.
 
@@ -206,6 +209,9 @@ The file has the whole screen, and a bar above it has what one can do with it.
 ### Search
 One field for everything. Names come first, then what is written in files, with a piece of the text around the words. What was found stands out by its weight, not only by colour. If files are still being read, it says so: nobody should think that something is gone.
 
+### Keyboard
+Everything works without a mouse. Shortcuts are the ones people know from other drives, and `?` shows them all. A letter alone goes to the file that begins with it, so shortcuts have Shift or Ctrl. What the menu can do, the keys can do.
+
 ### Slim or wide sidebar
 The button is first in the top bar, always in the same spot next to the sidebar.
 - **Slim** (104px): icon above a short word. **Wide** (240px): icon, full name, storage used and account name.
@@ -253,7 +259,7 @@ Built from Google's own Compose Material 3 parts with these colours and shapes, 
 - **Do** keep both switches one press away, not inside a settings page.
 - **Do** ask before what nobody can take back, and say what will be gone. Ask too before something big begins, like all photos of a phone: say how much it is and let somebody choose. And ask before a switch ends something that goes on for hours. A folder never comes from nowhere: suggest one with a name, and somebody creates it with a press or takes another. Everything else happens at once, with a way back.
 - **Do** show more when somebody presses something that is going on. Only its own switch or button stops it. What stands in the notifications of a phone goes away as soon as nothing moves.
-- **Do** use the named colours in code, so other themes stay possible later.
+- **Do** use the named colours in code. Every one of them can be another one in another theme.
 - **Do** check every screen in light, dark, list, tiles, slim, wide and right-to-left.
 
 ### Don't:
