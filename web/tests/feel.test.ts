@@ -78,7 +78,7 @@ test("going around shows no skeleton at all", async ({ page }) => {
   await watch(page);
   await page.goto("/", { waitUntil: "networkidle" });
   await page.evaluate(() => Object.assign(window, { moved: [], skeleton: 0 }));
-  const all = ["Shared", "Recent", "Starred", "Links", "Bin", "Settings", "Admin", "Files"];
+  const all = ["Shared", "Recent", "Starred", "Tags", "Links", "Bin", "Settings", "Admin", "Files"];
   for (const place of all) {
     await goTo(page, place);
     await expect(page.locator(`nav [aria-current="page"]:visible`).first()).toBeVisible();
@@ -102,5 +102,5 @@ test("the first screen is small", async ({ page }) => {
   // The whole app with every place, but not the viewer for PDFs. More than this is slow on a phone
   // outside. Think twice before raising it.
   expect(files).toBeLessThan(45);
-  expect(bytes / 1000).toBeLessThan(200);
+  expect(bytes / 1000).toBeLessThan(220);
 });

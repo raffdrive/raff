@@ -114,7 +114,8 @@ const listing = ({ state }: { state: QueryState }) => state.data as Known | unde
 
 /** Lists of files that are no folder. Which lines belong to them, only the server knows. */
 export const isList = ([key]: readonly unknown[]) =>
-  typeof key === "string" && /^\/api\/(shared|starred|recent|links|search)$/.test(key);
+  typeof key === "string" &&
+  /^\/api\/(shared|starred|recent|links|search|tags\/.*\/items)$/.test(key);
 
 /** Files with the words of a search in their text. */
 const [INSIDE] = getSearchInsideQueryKey();

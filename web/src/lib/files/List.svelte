@@ -6,11 +6,13 @@
   import Empty from "./Empty.svelte";
   import type { About } from "./entries.ts";
   import Files from "./Files.svelte";
+  import type { Crumb } from "./folder.ts";
   import SearchLink from "./SearchLink.svelte";
   import ViewSwitch from "./ViewSwitch.svelte";
 
   let {
     title,
+    way,
     query,
     about,
     isReady = true,
@@ -18,8 +20,11 @@
     noneTitle,
     noneText,
     children,
+    buttons,
   }: {
-    title: string;
+    /** Nothing if it is still on its way. */
+    title?: string;
+    way?: Crumb[];
     query: CreateQueryResult<Found[], Error>;
     about?: About;
     /** What stands above the list is there too. */
@@ -30,17 +35,20 @@
     noneText: string;
     /** Between the title and the list. */
     children?: Snippet;
+    /** At the end of the title. */
+    buttons?: Snippet;
   } = $props();
 
   const items = $derived(isReady ? (query.data ?? (query.error ? [] : undefined)) : undefined);
 </script>
 
 <!-- Files that belong together for another reason than their folder. -->
-<Files name={title} {items} {about} {keepsOrder}>
+<Files name={title ?? ""} {items} {about} {keepsOrder}>
   {#snippet head()}
-    <Title text={title}>
+    <Title text={title} {way}>
       <SearchLink />
       <span class="max-tablet:hidden"><ViewSwitch /></span>
+      {@render buttons?.()}
     </Title>
     {@render children?.()}
   {/snippet}

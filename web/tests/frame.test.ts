@@ -38,7 +38,8 @@ test("a page that breaks says so, and why in the log of the server", async ({ pa
   await page.route(/\/api\/folders\//, async (route) => {
     const answer = await route.fetch();
     const { items: _, ...folder } = await answer.json();
-    const twice = { id: "same", name: "Twice", changedAt: "2026-05-01T10:00:00Z", bytes: 1 };
+    const changedAt = "2026-05-01T10:00:00Z";
+    const twice = { id: "same", name: "Twice", changedAt, bytes: 1, tags: [] };
     await route.fulfill({ json: { ...folder, items: [twice, twice] } });
   });
   const told = page.waitForRequest("/api/broken");

@@ -61,7 +61,7 @@ async function ask() {
 export async function askListsAgain() {
   // First whatever is about a deleted file leaves the screen. Otherwise it asks about nothing.
   await tick();
-  const details = /^(trash|\/api\/(drives|items|files|search))/;
+  const details = /^(trash|\/api\/(drives|items|files|search|tags))/;
   void client.invalidateQueries({
     predicate: ({ queryKey }) => isList(queryKey) || details.test(String(queryKey[0])),
   });

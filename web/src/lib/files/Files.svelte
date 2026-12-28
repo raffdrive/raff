@@ -368,6 +368,7 @@
       ...(isAny &&
         !isVisitor && {
           copy: () => keep(false),
+          tags: ask("tags"),
           star: () => void setStar(these, !these.every(({ isStarred }) => isStarred), at),
         }),
       ...(isAny &&
@@ -486,6 +487,7 @@
     move: () => import("./Move.svelte"),
     copy: () => import("./CopyTo.svelte"),
     share: () => import("./Share.svelte"),
+    tags: () => import("./Tags.svelte"),
     versions: () => import("./Versions.svelte"),
     details: () => import("./DetailsDialog.svelte"),
     end: () => import("./DeleteForever.svelte"),

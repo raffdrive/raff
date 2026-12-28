@@ -320,6 +320,41 @@
   "show_more": "Show more",
   "link_opened_never": "Not yet",
   "link_opened_times": "{times}, last {when}",
+  "tags_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Tags of {name}",
+        "many=other": "Tags of {number}"
+      }
+    }
+  ],
+  "tag_count": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} item",
+        "many=other": "{number} items"
+      }
+    }
+  ],
+  "tags": "Tags",
+  "tags_text": "Tags are your own words for files and folders. Only you see them.",
+  "tag_find": "Find or add a tag",
+  "tag_add": "Add “{name}”",
+  "tag_remove": "Delete tag",
+  "tag_remove_title": "Delete the tag {name}?",
+  "tag_remove_text": "The files and folders stay. They only lose this tag.",
+  "empty_tags": "No tags yet",
+  "empty_tags_text": "Give files and folders your own words, and find them here together.",
+  "empty_tag": "Nothing has this tag",
   "remove_file": "Move to bin",
   "new_folder": "New folder",
   "create": "Create",

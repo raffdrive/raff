@@ -16,6 +16,7 @@
   import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import Picture from "./Picture.svelte";
+  import { tagsOf } from "./tags.ts";
 
   let {
     item,
@@ -54,6 +55,7 @@
     () => item.id,
     () => ({ query: { enabled: isSettled && !item.isFolder && !place.isVisitor } }),
   );
+  const tags = tagsOf(() => item);
   const access = createWho(
     () => item.id,
     () => ({ query: { enabled: isSettled && mayShare } }),
@@ -167,6 +169,26 @@
               {m.versions_count({ count: versions.data.length })}
             </button>
           {/if}
+        </dd>
+      {/if}
+      {#if !place.isVisitor}
+        <dt class="text-mute">{m.tags()}</dt>
+        <dd class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {#each tags() as { id, name } (id)}
+            <a
+              href="/tags/{id}"
+              class="max-w-full truncate rounded-icon bg-soft px-2 py-0.5 text-soft-ink hover:underline"
+            >
+              <bdi>{name}</bdi>
+            </a>
+          {/each}
+          <button
+            type="button"
+            class="rounded-icon font-semibold text-accent hover:underline"
+            onclick={() => place.ask("tags", [item])}
+          >
+            {item.tags.length ? m.change() : m.add()}
+          </button>
         </dd>
       {/if}
       {#if item.sharedBy}{@render fact(m.shared_by(), item.sharedBy)}{/if}

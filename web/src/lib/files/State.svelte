@@ -8,12 +8,14 @@
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
   import Star from "@lucide/svelte/icons/star";
+  import TagIcon from "@lucide/svelte/icons/tag";
   import Users from "@lucide/svelte/icons/users";
   import { page } from "$app/state";
   import { m } from "#lib/paraglide/messages.js";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
   import type { Place } from "./entries.ts";
+  import { tagsOf } from "./tags.ts";
 
   let {
     item,
@@ -26,6 +28,8 @@
     isShort?: boolean;
   } = $props();
 
+  const tags = tagsOf(() => item);
+
   const checks = $derived(page.data.scansFiles && !item.isFolder && !item.scan);
 </script>
 
@@ -37,6 +41,19 @@
 {/snippet}
 
 <!-- What is special about a file, if anything. -->
+{#each isShort ? [] : tags().slice(0, 2) as { id, name } (id)}
+  <span class="max-w-28 truncate rounded-icon bg-soft px-2 text-small text-soft-ink">
+    <bdi>{name}</bdi>
+  </span>
+{/each}
+{#if tags().length > (isShort ? 0 : 2)}
+  {const names = $derived(
+    tags()
+      .map(({ name }) => name)
+      .join(", "),
+  )}
+  {@render state(TagIcon, isShort ? names : m.count_more({ count: tags().length - 2 }))}
+{/if}
 {#if item.scan === "infected"}
   <span class="font-medium text-danger">{@render state(Bug, m.state_virus())}</span>
 {:else if checks}

@@ -11,6 +11,7 @@
   import Settings from "@lucide/svelte/icons/settings";
   import ShieldUser from "@lucide/svelte/icons/shield-user";
   import Star from "@lucide/svelte/icons/star";
+  import Tag from "@lucide/svelte/icons/tag";
   import Trash from "@lucide/svelte/icons/trash-2";
   import Upload from "@lucide/svelte/icons/upload";
   import Users from "@lucide/svelte/icons/users";
@@ -63,6 +64,7 @@
     { href: "/shared", icon: Users, name: m.shared(), short: m.shared_short() },
     { href: "/recent", icon: Clock, name: m.recent(), short: m.recent() },
     { href: "/starred", icon: Star, name: m.starred(), short: m.starred() },
+    { href: "/tags", icon: Tag, name: m.tags(), short: m.tags() },
     { href: "/links", icon: Link, name: m.links(), short: m.links_short() },
     { href: "/trash", icon: Trash, name: m.trash(), short: m.trash_short() },
     ...((me ?? data.me).isAdmin

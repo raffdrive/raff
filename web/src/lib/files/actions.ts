@@ -9,11 +9,13 @@ import {
   type Item,
   moveItem,
   star,
+  tagItem,
   takeBack,
   toTrash,
   type Trash,
   type TrashItem,
   unstar,
+  untagItem,
 } from "#lib/api/index.ts";
 import { client } from "#lib/client.ts";
 import { type Notice, notices, tell } from "#lib/notices.svelte.ts";
@@ -195,6 +197,12 @@ export async function deleteForever(items: Line[]) {
 export function setStar(items: Line[], isStarred: boolean, at: At) {
   const now = items.map((item) => inFolder({ ...item, isStarred }, homeOf(item, at)));
   return change({ items, at, now, send: ({ id }) => (isStarred ? star(id) : unstar(id)) });
+}
+
+/** `now` are the same lines, with or without this tag. */
+export function setTag(items: Line[], now: Line[], tag: string, isOn: boolean, at: At) {
+  const send = ({ id }: Line) => (isOn ? tagItem(tag, id) : untagItem(tag, id));
+  return change({ items, at, now: now.map((item) => inFolder(item, homeOf(item, at))), send });
 }
 
 /** Without https the browser has no clipboard. Then `show` shows the link instead. */

@@ -10,6 +10,7 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import Star from "@lucide/svelte/icons/star";
 import StarOff from "@lucide/svelte/icons/star-off";
+import Tag from "@lucide/svelte/icons/tag";
 import Trash from "@lucide/svelte/icons/trash-2";
 import Users from "@lucide/svelte/icons/users";
 import { type Access, Level } from "#lib/api/index.ts";
@@ -26,7 +27,15 @@ import {
   type Source,
 } from "./actions.ts";
 
-export type Question = "rename" | "move" | "copy" | "share" | "versions" | "details" | "end";
+export type Question =
+  | "rename"
+  | "move"
+  | "copy"
+  | "share"
+  | "versions"
+  | "tags"
+  | "details"
+  | "end";
 
 const levels = Object.values(Level);
 export const may = (is: Level | undefined, wanted: Level) =>
@@ -118,6 +127,7 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
         text: isStarred ? m.unstar() : m.star(),
         run: () => void setStar(items, !isStarred, at),
       }),
+      ...when(own, { icon: Tag, text: m.tags(), run: question("tags") }),
       ...when(own && isOne && !item.isFolder, {
         icon: History,
         text: m.versions(),
