@@ -61,6 +61,7 @@ class FakeRaff : Dispatcher() {
             name = name,
             scan = null,
             sharedWith = 0,
+            tags = emptyList(),
             version = version,
             drive = "d",
             folder = Above(folder, folder),
@@ -184,7 +185,7 @@ class FakeRaff : Dispatcher() {
 
     private fun plain(it: Found) = Item(
         it.bytes, it.changedAt, it.changedBy, it.fileKind, it.hasLarge, it.hasLink, it.hasSmall, it.id, it.isFolder,
-        it.isStarred, it.name, it.scan, it.sharedWith, it.version
+        it.isStarred, it.name, it.scan, it.sharedWith, it.tags, it.version
     )
 
     private inline fun <reified T> say(it: T) = MockResponse(body = json.encodeToString(it))

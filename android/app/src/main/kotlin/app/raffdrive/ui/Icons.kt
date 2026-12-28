@@ -68,6 +68,7 @@ object Icons {
     val phoneLook = R.drawable.lucide_ic_sun_moon
     val light = R.drawable.lucide_ic_sun
     val dark = R.drawable.lucide_ic_moon
+    val colour = R.drawable.lucide_ic_palette
     val computer = R.drawable.lucide_ic_monitor
     val logOut = R.drawable.lucide_ic_log_out
     val drive = R.drawable.lucide_ic_hard_drive

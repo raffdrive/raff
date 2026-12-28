@@ -30,6 +30,7 @@ import app.raffdrive.login.LoginScreen
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
 import app.raffdrive.settings.Behind
+import app.raffdrive.ui.Hue
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.explain
@@ -49,13 +50,13 @@ class MainActivity : ComponentActivity() {
                 raff.choices.now.value == null
         }
         super.onCreate(savedInstanceState)
-        // The clock and the battery are always white, because the bar above is always blue.
+        // The clock and the battery are always white, because the bar above is dark in every colour.
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT))
         if (savedInstanceState == null) open(intent)
         lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { followFiles() } }
         setContent {
             val choices by raff.choices.now.collectAsStateWithLifecycle()
-            Look(choices?.theme ?: Theme.System) {
+            Look(choices?.theme ?: Theme.System, choices?.hue ?: Hue.Blue) {
                 val who by raff.login.who.collectAsStateWithLifecycle()
                 when (val now = who) {
                     Who.Unknown -> Unit

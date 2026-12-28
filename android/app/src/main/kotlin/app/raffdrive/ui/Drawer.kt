@@ -128,8 +128,25 @@ fun DrawerItem(
     isDanger: Boolean = false,
     isChosen: Boolean? = null,
     onClick: () -> Unit
+) = DrawerItem(
+    { Icon(painterResource(icon), null, Modifier.size(22.dp), Look.colours.run { if (isDanger) danger else mute }) },
+    text,
+    hint,
+    isDanger,
+    isChosen,
+    onClick
+)
+
+/** With something else than an icon before it, such as a colour. */
+@Composable
+fun DrawerItem(
+    mark: @Composable () -> Unit,
+    text: String,
+    hint: String? = null,
+    isDanger: Boolean = false,
+    isChosen: Boolean? = null,
+    onClick: () -> Unit
 ) {
-    val ink = if (isDanger) Look.colours.danger else Look.colours.ink
     Row(
         Modifier.fillMaxWidth().clickable(
             onClick = onClick
@@ -137,9 +154,9 @@ fun DrawerItem(
         Arrangement.spacedBy(18.dp),
         Alignment.CenterVertically
     ) {
-        Icon(painterResource(icon), null, Modifier.size(22.dp), if (isDanger) ink else Look.colours.mute)
+        mark()
         Column(Modifier.weight(1f)) {
-            Text(text, color = ink, style = Look.name)
+            Text(text, color = if (isDanger) Look.colours.danger else Look.colours.ink, style = Look.name)
             if (hint != null) Text(hint, color = Look.colours.mute, style = Look.small)
         }
         if (isChosen == true) {

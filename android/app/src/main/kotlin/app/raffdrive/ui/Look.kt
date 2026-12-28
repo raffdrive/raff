@@ -38,7 +38,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.raffdrive.R
 
-/** Every value comes from DESIGN.md. Other colours do not exist. */
+/** Every value comes from DESIGN.md and stands in [Hue]. Other colours do not exist. */
 @Immutable
 class Colours(
     val isDark: Boolean,
@@ -74,28 +74,8 @@ class Colours(
     val shade = Color(0x80060e22)
 }
 
-private val light = Colours(
-    isDark = false,
-    paper = Color(0xffffffff), panel = Color(0xfff3f6fd), ink = Color(0xff10182e),
-    mute = Color(0xff525d78), line = Color(0xffdfe5f2), field = Color(0xff8791a9),
-    bar = Color(0xff1c3f94), barInk = Color(0xffdbe5ff), barOn = Color(0xffffffff), barOnInk = Color(0xff17357e),
-    button = Color(0xff1c3f94), soft = Color(0xffe9eefb), softInk = Color(0xff17357e), selected = Color(0xffe0e8fa),
-    accent = Color(0xff1c3f94), second = Color(0xff0f7478), track = Color(0xffd5ddef), danger = Color(0xffb3261e),
-    pdf = Color(0xffb3412a), doc = Color(0xff1c4e9c), sheet = Color(0xff0f7478),
-    picture = Color(0xffb06a0c), video = Color(0xff5a3b86), zip = Color(0xff4f5b73)
-)
-private val dark = Colours(
-    isDark = true,
-    paper = Color(0xff10141f), panel = Color(0xff181e2e), ink = Color(0xffe8ecf7),
-    mute = Color(0xffa5afc7), line = Color(0xff2a334a), field = Color(0xff66718d),
-    bar = Color(0xff172c66), barInk = Color(0xffc9d6fb), barOn = Color(0xff2f52b3), barOnInk = Color(0xffffffff),
-    button = Color(0xff3a64d4), soft = Color(0xff202a44), softInk = Color(0xffb9ccff), selected = Color(0xff263a72),
-    accent = Color(0xff8fb0ff), second = Color(0xff45b8b4), track = Color(0xff2c3650), danger = Color(0xffff9d92),
-    pdf = Color(0xffc9563d), doc = Color(0xff3a74d0), sheet = Color(0xff1b8689),
-    picture = Color(0xffb8741a), video = Color(0xff7d57b4), zip = Color(0xff65738f)
-)
-
-private val LocalColours = staticCompositionLocalOf { light }
+private val LocalColours = staticCompositionLocalOf { Hue.Blue.light }
+private val LocalHue = staticCompositionLocalOf { Hue.Blue }
 private val LocalRoom = compositionLocalOf { DpSize.Zero }
 
 object Look {
@@ -153,13 +133,14 @@ fun TextStyle.asWritten(): TextStyle {
 
 /** For what is dark in every theme: pictures, films and all that lies on them. */
 @Composable
-fun OnDark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalColours provides dark, content)
+fun OnDark(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalColours provides LocalHue.current.dark, content)
 
 /** Google's own parts take our colours too, and never those of the wallpaper. */
 @Composable
-fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {
+fun Look(theme: Theme = Theme.System, hue: Hue = Hue.Blue, content: @Composable () -> Unit) {
     val isDark = if (theme == Theme.System) isSystemInDarkTheme() else theme == Theme.Dark
-    val colours = if (isDark) dark else light
+    val colours = if (isDark) hue.dark else hue.light
     val context = LocalContext.current
     val words = remember(LocalConfiguration.current) { Words(context) }
     val scheme = (if (isDark) darkColorScheme() else lightColorScheme()).copy(
@@ -183,6 +164,7 @@ fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {
     )
     CompositionLocalProvider(
         LocalColours provides colours,
+        LocalHue provides hue,
         LocalWords provides words,
         LocalLayoutDirection provides words.direction
     ) {

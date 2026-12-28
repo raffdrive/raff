@@ -5,12 +5,15 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +45,7 @@ import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Choices
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
+import app.raffdrive.ui.Hue
 import app.raffdrive.ui.IconRow
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LineIcon
@@ -88,6 +92,7 @@ fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
 
             Section(stringResource(R.string.this_app), inset)
             Looks()
+            Hues()
             LockRow()
 
             Section(stringResource(R.string.devices), inset)
@@ -148,6 +153,36 @@ private fun Looks() {
             DrawerItem(says.first, stringResource(says.second), isChosen = one == theme) {
                 close { store.change { it.copy(theme = one) } }
             }
+        }
+    }
+}
+
+@Composable
+private fun Hues() {
+    val store = LocalContext.current.raff.choices
+    val now by store.now.collectAsStateWithLifecycle()
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    val names = mapOf(
+        Hue.Blue to R.string.hue_blue,
+        Hue.Green to R.string.hue_green,
+        Hue.Purple to R.string.hue_purple,
+        Hue.Brown to R.string.hue_brown,
+        Hue.Grey to R.string.hue_grey
+    )
+    val hue = (now ?: Choices()).hue
+    val title = stringResource(R.string.hue)
+    MoreRow(Icons.colour, title, stringResource(names.getValue(hue)), does = stringResource(R.string.change)) {
+        isOpen = true
+    }
+    if (!isOpen) return
+    Drawer(title, { isOpen = false }) { close ->
+        for ((one, says) in names) {
+            val shows = if (Look.colours.isDark) one.dark else one.light
+            DrawerItem(
+                { Box(Modifier.size(22.dp).background(shows.button, CircleShape)) },
+                stringResource(says),
+                isChosen = one == hue
+            ) { close { store.change { it.copy(hue = one) } } }
         }
     }
 }

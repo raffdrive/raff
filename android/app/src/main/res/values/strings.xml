@@ -433,6 +433,12 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="hue">Colour</string>
+    <string name="hue_blue">Blue</string>
+    <string name="hue_green">Green</string>
+    <string name="hue_purple">Purple</string>
+    <string name="hue_brown">Brown</string>
+    <string name="hue_grey">Grey</string>
     <string name="lock">Lock with fingerprint</string>
     <string name="lock_hint">Asks for your finger, face or screen lock when you open Raff. Other apps then no longer list your files.</string>
     <string name="lock_none">This phone has no screen lock. Set one up in its settings first.</string>

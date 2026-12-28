@@ -80,7 +80,7 @@ class SearchTest {
         fun inside(id: String) = raff.items.getValue(id).run {
             FoundInside(
                 bytes, changedAt, changedBy, fileKind, hasLarge, hasLink, hasSmall, id, isFolder, isStarred, name,
-                scan, sharedWith, version, drive, folder, level, link, openedAt, sharedBy, listOf("", "word", "")
+                scan, sharedWith, tags, version, drive, folder, level, link, openedAt, sharedBy, listOf("", "word", "")
             )
         }
         var isRead = false

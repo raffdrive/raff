@@ -21,6 +21,7 @@ data class Choices(
     val isTiles: Boolean = false,
     val sort: Sort = Sort.Name,
     val theme: Theme = Theme.System,
+    val hue: Hue = Hue.Blue,
     /** Whoever opens the app has to show that this is their phone. */
     val isLocked: Boolean = false
 )

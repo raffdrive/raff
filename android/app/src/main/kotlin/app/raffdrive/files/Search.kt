@@ -145,9 +145,9 @@ class Search(
         private fun plain(it: FoundInside) = Found(
             bytes = it.bytes, changedAt = it.changedAt, changedBy = it.changedBy, fileKind = it.fileKind,
             hasLarge = it.hasLarge, hasLink = it.hasLink, hasSmall = it.hasSmall, id = it.id, isFolder = it.isFolder,
-            isStarred = it.isStarred, name = it.name, scan = it.scan, sharedWith = it.sharedWith, version = it.version,
-            drive = it.drive, folder = it.folder, level = it.level, link = it.link, openedAt = it.openedAt,
-            sharedBy = it.sharedBy
+            isStarred = it.isStarred, name = it.name, scan = it.scan, sharedWith = it.sharedWith,
+            tags = it.tags, version = it.version, drive = it.drive, folder = it.folder,
+            level = it.level, link = it.link, openedAt = it.openedAt, sharedBy = it.sharedBy
         )
     }
 }

@@ -442,6 +442,11 @@ class WholeAppTest {
         see(By.text("Dark"))
         press("Theme")
         press("System")
+        press("Colour")
+        press("Green")
+        see(By.text("Green"))
+        press("Colour")
+        press("Blue")
         phone.executeShellCommand("locksettings set-pin 1234")
         try {
             press("Lock with fingerprint")
