@@ -92,8 +92,10 @@
 
   // For the list of what was opened last. Nothing depends on it, so it may fail in silence.
   const recent = () => client.invalidateQueries({ queryKey: getRecentQueryKey() });
+  // It changes "Recent", and with that this item. Only another file may count as opened again.
+  const seen = $derived(item && !place.isVisitor ? id : undefined);
   $effect(() => {
-    if (item && !place.isVisitor) void opened(id).then(recent, () => undefined);
+    if (seen) void opened(seen).then(recent, () => undefined);
   });
 
   // The pictures before and after this one are there before somebody asks for them.

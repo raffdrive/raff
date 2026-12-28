@@ -34,6 +34,25 @@ const next = async (page: Page, name: string) => {
   await expect(page.getByRole("dialog", { name, exact: true })).toBeVisible();
 };
 
+test("the server hears once that a file is open", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "1.txt": "one", "2.txt": "two" });
+  let times = 0;
+  page.on("request", (request) => {
+    if (/\/items\/[^/]+\/opened$/.test(request.url())) times += 1;
+  });
+  for (const [list, all] of [
+    ["/", 1],
+    ["/recent", 2],
+  ] as const) {
+    await page.goto(list);
+    await line(page, "1.txt").getByRole("link").click();
+    await expect(page.getByRole("dialog", { name: "1.txt", exact: true })).toBeVisible();
+    await page.waitForTimeout(1000);
+    expect(times, list).toBe(all);
+  }
+});
+
 test("one file after the other", async ({ browser }) => {
   const { page } = await newPerson(browser);
   const errors: string[] = [];
