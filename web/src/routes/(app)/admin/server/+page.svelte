@@ -10,6 +10,7 @@
   } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
+  import Mail from "./Mail.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import More from "#lib/ui/More.svelte";
   import Row from "#lib/ui/Row.svelte";
@@ -18,6 +19,8 @@
   import Sso from "./Sso.svelte";
   import Storage from "./Storage.svelte";
   import Tasks from "./Tasks.svelte";
+
+  let { data } = $props();
 
   const address = createGetAddress();
   const move = createMoveHere();
@@ -80,6 +83,8 @@
 {#if sso.data?.fixed || sso.data?.onlyIsFixed}
   <p class="mt-3 max-w-160 px-4 text-small text-mute">{m.sso_fixed_text()}</p>
 {/if}
+
+<Mail email={data.me.email} />
 
 <Storage />
 

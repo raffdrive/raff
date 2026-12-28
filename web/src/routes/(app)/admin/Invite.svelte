@@ -15,7 +15,7 @@
 
 <Dialog title={m.invite_title()} {onclose}>
   {#if invite.data}
-    <Invited name={data.name} link={invite.data.link} {onclose} />
+    <Invited name={data.name} email={data.email} {...invite.data} {onclose} />
   {:else}
     <Form
       button={m.invite()}

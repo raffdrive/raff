@@ -1,6 +1,7 @@
 import {
   getGetAddressQueryOptions,
   getListKeepsQueryOptions,
+  getMailSettingsQueryOptions,
   getSsoSettingsQueryOptions,
   getStorageSettingsQueryOptions,
   getTasksQueryOptions,
@@ -12,6 +13,7 @@ export async function load({ parent }) {
   void askAhead(getTasksQueryOptions());
   void askAhead(getGetAddressQueryOptions());
   void askAhead(getSsoSettingsQueryOptions());
+  void askAhead(getMailSettingsQueryOptions());
   void askAhead(getStorageSettingsQueryOptions());
   void askAhead(getListKeepsQueryOptions());
 }

@@ -17,6 +17,7 @@
   import Title from "#lib/ui/Title.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
   import Devices from "./Devices.svelte";
+  import Mails from "./Mails.svelte";
   import Ways from "./Ways.svelte";
 
   let { data } = $props();
@@ -73,6 +74,10 @@
 
 <Section id="devices" title={m.devices()} text={m.devices_text()}>
   <Devices />
+</Section>
+
+<Section title={m.news()}>
+  <Mails isAdmin={me.isAdmin} />
 </Section>
 
 <Section title={m.appearance()}>

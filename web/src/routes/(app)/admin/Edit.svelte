@@ -33,7 +33,7 @@
 
 <Dialog title={name} {onclose}>
   {#if link.data}
-    <Invited {name} link={link.data.link} {onclose} />
+    <Invited {name} {email} {...link.data} {onclose} />
   {:else}
     <Form
       button={m.save()}
