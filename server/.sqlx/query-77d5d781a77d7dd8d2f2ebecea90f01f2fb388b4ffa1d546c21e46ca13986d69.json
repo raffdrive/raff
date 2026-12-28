@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select quiet as \"quiet: Vec<Topic>\" from people where id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "quiet: Vec<Topic>",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "people",
+            "name": "quiet"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "77d5d781a77d7dd8d2f2ebecea90f01f2fb388b4ffa1d546c21e46ca13986d69"
+}

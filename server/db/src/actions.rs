@@ -64,6 +64,8 @@ pub enum What {
     LimitChanged,
     KeepAdded,
     KeepRemoved,
+    MailChanged,
+    MailRemoved,
 }
 
 /// Who did it, and from where.

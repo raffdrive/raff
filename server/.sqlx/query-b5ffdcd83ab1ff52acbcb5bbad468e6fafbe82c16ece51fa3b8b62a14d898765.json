@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update people set quiet = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b5ffdcd83ab1ff52acbcb5bbad468e6fafbe82c16ece51fa3b8b62a14d898765"
+}

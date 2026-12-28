@@ -1340,13 +1340,26 @@
       },
       "Link": {
         "properties": {
+          "isMailed": {
+            "description": "They got it by mail too.",
+            "type": "boolean"
+          },
           "link": {
             "description": "Works for a week, and only once.",
             "type": "string"
+          },
+          "trouble": {
+            "description": "Why the mail was not sent. Nothing if there is no mail server.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "link"
+          "isMailed",
+          "link",
+          "trouble"
         ],
         "type": "object"
       },
@@ -1417,6 +1430,100 @@
         "required": [
           "email",
           "password"
+        ],
+        "type": "object"
+      },
+      "MailServer": {
+        "description": "The variables that start with `RAFF__MAIL__`, and also what is in the database.",
+        "properties": {
+          "from": {
+            "default": "",
+            "description": "The address that people see as the sender.",
+            "type": "string"
+          },
+          "host": {
+            "default": "",
+            "type": "string"
+          },
+          "password": {
+            "default": null,
+            "description": "Never comes back out of Raff. Without one, the one from before stays.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "port": {
+            "default": null,
+            "description": "Without one the usual one.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "security": {
+            "$ref": "#/components/schemas/Security",
+            "default": "tls"
+          },
+          "user": {
+            "default": "",
+            "description": "Nothing if the server asks for no login.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MailSettings": {
+        "properties": {
+          "isFixed": {
+            "description": "It comes from environment variables. Only there can it be changed.",
+            "type": "boolean"
+          },
+          "server": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MailServer",
+                "description": "Without its password. Nothing if there is none."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trouble": {
+            "description": "Why the last mail was not sent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "isFixed",
+          "server",
+          "trouble"
+        ],
+        "type": "object"
+      },
+      "Mails": {
+        "properties": {
+          "isPossible": {
+            "description": "Without a mail server nobody gets any.",
+            "type": "boolean"
+          },
+          "quiet": {
+            "description": "About these I get none.",
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "isPossible",
+          "quiet"
         ],
         "type": "object"
       },
@@ -2211,6 +2318,21 @@
         ],
         "type": "object"
       },
+      "Quiet": {
+        "properties": {
+          "quiet": {
+            "description": "About these I want none.",
+            "items": {
+              "$ref": "#/components/schemas/Topic"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "quiet"
+        ],
+        "type": "object"
+      },
       "Recovery": {
         "properties": {
           "recoveryCodes": {
@@ -2265,6 +2387,14 @@
           "clean",
           "infected",
           "not_scannable"
+        ],
+        "type": "string"
+      },
+      "Security": {
+        "enum": [
+          "tls",
+          "starttls",
+          "none"
         ],
         "type": "string"
       },
@@ -2753,6 +2883,15 @@
           "scanning"
         ],
         "type": "object"
+      },
+      "Topic": {
+        "description": "What somebody can switch off as mail.",
+        "enum": [
+          "shares",
+          "logins",
+          "server"
+        ],
+        "type": "string"
       },
       "Touched": {
         "properties": {
@@ -4008,6 +4147,174 @@
         "summary": "It can be deleted again. What is in the trash for too long already goes soon.",
         "tags": [
           "keeps"
+        ]
+      }
+    },
+    "/api/admin/mail": {
+      "delete": {
+        "operationId": "remove_mail",
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on nobody gets mails.",
+        "tags": [
+          "mail"
+        ]
+      },
+      "get": {
+        "operationId": "mail_settings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailSettings"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "mail"
+        ]
+      },
+      "put": {
+        "operationId": "save_mail",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MailServer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Takes this mail server, if it can send a mail to me right now.",
+        "tags": [
+          "mail"
+        ]
+      }
+    },
+    "/api/admin/mail/test": {
+      "post": {
+        "operationId": "test_mail",
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Sends a mail to me, to see whether it works.",
+        "tags": [
+          "mail"
         ]
       }
     },
@@ -9415,6 +9722,98 @@
           }
         ],
         "summary": "What I should know, from the last three months.",
+        "tags": [
+          "news"
+        ]
+      }
+    },
+    "/api/news/mails": {
+      "get": {
+        "operationId": "my_mails",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Mails"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Which mails I get.",
+        "tags": [
+          "news"
+        ]
+      },
+      "put": {
+        "operationId": "choose_mails",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Quiet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
         "tags": [
           "news"
         ]

@@ -235,3 +235,9 @@ pub async fn change(db: impl PgExecutor<'_>, person: Uuid, new: &Change) -> Resu
         Err(e) => Err(e),
     }
 }
+
+/// The name and the email of somebody who exists.
+pub async fn who(db: impl PgExecutor<'_>, person: Uuid) -> Result<(String, String)> {
+    let who = query!("select name, email from people where id = $1", person).fetch_one(db).await?;
+    Ok((who.name, who.email))
+}

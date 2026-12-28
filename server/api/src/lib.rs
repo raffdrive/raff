@@ -15,8 +15,10 @@ use crate::films::Player;
 use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::looking::Looking;
+use crate::mail::{MailServer, Post};
 use crate::oidc::Oidc;
 use crate::scanning::Scanning;
+use crate::telling::Telling;
 use crate::trash::KeepDays;
 use crate::turns::Turns;
 use crate::watch::Watch;
@@ -43,12 +45,14 @@ mod groups;
 pub mod import;
 mod inside;
 mod keeps;
+mod letters;
 mod limits;
 mod links;
 mod lists;
 pub mod login;
 pub mod looking;
 mod made;
+pub mod mail;
 mod news;
 pub mod oidc;
 mod passkeys;
@@ -63,6 +67,7 @@ mod step;
 mod storage;
 mod tags;
 pub mod tasks;
+pub mod telling;
 pub mod trash;
 mod tree;
 mod turns;
@@ -82,6 +87,13 @@ pub struct Storage {
     pub looking: Looking,
 }
 
+/// What environment variables say, and nobody can change on the website.
+#[derive(Clone, Default)]
+pub struct Env {
+    pub sso: env::Sso,
+    pub mail: MailServer,
+}
+
 /// Everything Raff answers to.
 pub fn server(
     db: Db,
@@ -89,10 +101,11 @@ pub fn server(
     Storage { disk, keep, limit, scanning, looking }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
-    sso: env::Sso,
+    Env { sso, mail }: Env,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
     let (wake, turns) = (Wake::default(), Turns::default());
+    let post = Post::new(vault.clone(), mail);
     let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
     let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
@@ -149,6 +162,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("telling", {
+            let telling = Telling { db: db.clone(), post: post.clone() };
+            |stop| async move {
+                stop.run_until_cancelled(telling.run()).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
         .task("looking", {
             let (looking, db, disk) = (looking.clone(), db.clone(), disk.clone());
             |stop| async move {
@@ -169,6 +190,7 @@ pub fn server(
         .state(turns)
         .state(db)
         .state(sso)
+        .state(post)
         .state(proxies)
         .state(setup_code)
         .state(limits)

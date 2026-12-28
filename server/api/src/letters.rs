@@ -1,0 +1,152 @@
+//! What the mails of Raff say.
+
+use std::fmt::Write;
+
+use raff_db::news::{Kind, ToMail};
+
+pub struct Letter {
+    pub title: String,
+    lines: Vec<String>,
+    /// The words on the button, and where it leads.
+    button: (&'static str, String),
+    /// Why they get it.
+    end: &'static str,
+}
+
+const CHOOSE: &str = "You can choose in the settings of Raff which mails you get.";
+
+impl Letter {
+    pub fn text(&self) -> String {
+        let Self { title, lines, button: (words, link), end } = self;
+        format!("{title}\n\n{}\n\n{words}:\n{link}\n\n--\n{end}\n", lines.join("\n"))
+    }
+
+    /// The simplest that looks right in every mail program, also in the dark.
+    pub fn html(&self) -> String {
+        let Self { title, lines, button: (words, link), end } = self;
+        let mut all = String::new();
+        for line in lines {
+            let _ = write!(all, "<p style=\"margin:0 0 12px\">{}</p>", safe(line));
+        }
+        let (title, link) = (safe(title), safe(link));
+        format!(
+            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">\
+             <meta name=\"color-scheme\" content=\"light dark\">\
+             <body style=\"margin:0;padding:24px;font:16px/1.5 system-ui,sans-serif\">\
+             <div style=\"max-width:520px;margin:0 auto\">\
+             <h1 style=\"margin:0 0 16px;font-size:20px;line-height:1.3\">{title}</h1>{all}\
+             <p style=\"margin:24px 0\"><a href=\"{link}\" style=\"display:inline-block;\
+             padding:12px 20px;border-radius:10px;background:#1c3f94;color:#ffffff;\
+             text-decoration:none;font-weight:600\">{words}</a></p>\
+             <p style=\"margin:0;font-size:13px;opacity:.7\">{end}</p></div></body></html>"
+        )
+    }
+}
+
+/// A name can have anything in it.
+fn safe(text: &str) -> String {
+    text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// To see whether the mail server works.
+pub fn test(address: &str) -> Letter {
+    Letter {
+        title: "Mails from Raff work".into(),
+        lines: vec!["From now on Raff sends invitations and news from this address.".into()],
+        button: ("Open Raff", address.into()),
+        end: "An admin of Raff asked for this mail.",
+    }
+}
+
+/// `by` invites somebody, or helps them to get in again.
+pub fn invitation(by: &str, link: &str) -> Letter {
+    Letter {
+        title: format!("{by} invites you to Raff"),
+        lines: vec![
+            "Raff is the place for your files. With this link you choose how you log in.".into(),
+            "It works once, and for a week.".into(),
+        ],
+        button: ("Open the invitation", link.into()),
+        end: "If you do not know what this is about, you can ignore this mail.",
+    }
+}
+
+/// These belong together: one kind, and from the same person.
+pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
+    let name = first.name.as_deref().unwrap_or("a file");
+    let all = format!("{address}/notifications");
+    let server = format!("{address}/admin/server");
+    let (title, lines, words, link) = match first.kind {
+        Kind::Shared => {
+            let by = first.by.as_deref().unwrap_or("Somebody");
+            let link = match first.item {
+                Some(id) if others.is_empty() && first.is_folder => {
+                    format!("{address}/folder/{id}")
+                }
+                Some(id) if others.is_empty() => format!("{address}/shared?open={id}"),
+                _ => format!("{address}/shared"),
+            };
+            let title = match others.len() {
+                0 => format!("{by} shared “{name}” with you"),
+                more => format!("{by} shared {} files and folders with you", more + 1),
+            };
+            let names = || [first].into_iter().chain(others).filter_map(|it| it.name.clone());
+            let lines = if others.is_empty() { vec![] } else { names().take(20).collect() };
+            (title, lines, "Open", link)
+        }
+        Kind::NewDevice => {
+            let place = first.ip.as_ref().map(|ip| format!("The login came from {ip}."));
+            let help = "If this was not you, log this device out and change your password.";
+            let lines = place.into_iter().chain([help.into()]).collect();
+            (format!("New login: {name}"), lines, "Show my devices", format!("{address}/settings"))
+        }
+        Kind::Virus => {
+            let title = match others.len() {
+                0 => format!("“{name}” has a virus"),
+                more => format!("{} files have a virus", more + 1),
+            };
+            (title, vec!["Nobody can open it. You can delete it.".into()], "Show", all)
+        }
+        Kind::DiskLow => (
+            "The disk of the server is nearly full".into(),
+            vec!["Delete something, or give it a bigger disk.".into()],
+            "Open Raff",
+            server,
+        ),
+        Kind::DiskFull => (
+            "The disk of the server is full".into(),
+            vec!["Nobody can upload anything until there is room again.".into()],
+            "Open Raff",
+            server,
+        ),
+        Kind::Damaged => (
+            "Files on the server are damaged".into(),
+            vec![
+                format!("So many are new: {}.", first.count.unwrap_or(1)),
+                "The disk may be breaking. Copy the folder of Raff back from the last backup."
+                    .into(),
+            ],
+            "Open Raff",
+            server,
+        ),
+        Kind::ScannerGone => (
+            "The virus scanner does not answer".into(),
+            vec!["New files can only be opened by whoever uploaded them until it is back.".into()],
+            "Open Raff",
+            server,
+        ),
+    };
+    Letter { title, lines, button: (words, link), end: CHOOSE }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_stays_a_name() {
+        let letter = invitation("<b onclick=\"x\">Ida</b> & Leo", "https://a.example/invited#key");
+        assert!(letter.html().contains("&lt;b onclick=&quot;x&quot;&gt;Ida&lt;/b&gt; &amp; Leo"));
+        assert!(letter.text().contains("Open the invitation:\nhttps://a.example/invited#key"));
+    }
+}

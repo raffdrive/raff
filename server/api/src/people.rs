@@ -1,5 +1,5 @@
-//! Admins look after people, and invite them with a link. Raff sends no emails yet, so the admin
-//! passes the link on.
+//! Admins look after people, and invite them with a link. It comes by mail if there is a mail server.
+//! In any case the admin sees it too, and can pass it on.
 
 use axkit::prelude::*;
 use axum_extra::extract::cookie::CookieJar;
@@ -10,9 +10,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Admin, Client, Proof, log_in};
+use crate::device::{Admin, Client, LoggedIn, Proof, log_in};
+use crate::letters;
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name, new_password};
+use crate::mail::{Post, Problem};
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -44,15 +46,32 @@ struct NewPerson {
 }
 
 #[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 struct Link {
     /// Works for a week, and only once.
     link: String,
+    /// They got it by mail too.
+    is_mailed: bool,
+    /// Why the mail was not sent. Nothing if there is no mail server.
+    trouble: Option<String>,
+}
+
+/// Sends the link too, if there is a mail server. If that fails, there is still the link.
+async fn send(db: &Db, post: &Post, me: &LoggedIn, person: Uuid, link: String) -> ApiResult<Link> {
+    let Some(server) = post.server(db).await? else {
+        return Ok(Link { link, is_mailed: false, trouble: None });
+    };
+    let (name, email) = people::who(db, person).await?;
+    let letter = letters::invitation(&me.session.name, &link);
+    let trouble = post.send(&server, (&name, &email), &letter).await.err().map(Problem::why);
+    Ok(Link { link, is_mailed: trouble.is_none(), trouble })
 }
 
 /// Adds somebody and makes a link for them.
-#[post("/api/admin/people")]
+#[post("/api/admin/people", timeout = none)]
 async fn invite(
     State(db): State<Db>,
+    State(post): State<Post>,
     Admin(me): Admin,
     Json(new): Json<NewPerson>,
 ) -> ApiResult<Json<Link>> {
@@ -64,13 +83,14 @@ async fn invite(
     actions::add(&mut *tx, me.who(), actions::What::PersonAdded, detail).await?;
     let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
-    Ok(Json(Link { link }))
+    Ok(Json(send(&db, &post, &me, person, link).await?))
 }
 
 /// A new link for somebody who lost the first one, or their password.
-#[post("/api/admin/people/{id}/link")]
+#[post("/api/admin/people/{id}/link", timeout = none)]
 async fn invite_again(
     State(db): State<Db>,
+    State(post): State<Post>,
     Admin(me): Admin,
     Path(person): Path<Uuid>,
 ) -> ApiResult<Json<Link>> {
@@ -83,7 +103,7 @@ async fn invite_again(
     actions::add(&mut *tx, me.who(), actions::What::PersonInvited, detail).await?;
     let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
-    Ok(Json(Link { link }))
+    Ok(Json(send(&db, &post, &me, person, link).await?))
 }
 
 /// The key comes after a `#`, so the browser never sends it and no proxy writes it down.

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update news set mailed_at = now() where id = any($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d521c74c351a21f87a64d1f3d21cf5135fb8ae34f4f41f47fbe7aa472ca6a444"
+}

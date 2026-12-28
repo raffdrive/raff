@@ -6,7 +6,6 @@ use axkit::axum::body::{Body, Bytes, to_bytes};
 use axkit::axum::extract::ConnectInfo;
 use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
 use axkit::axum::response::Response;
-use raff_api::Storage;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
 use raff_api::env::Sso;
@@ -15,6 +14,7 @@ use raff_api::looking::Looking;
 use raff_api::oidc::Oidc;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
+use raff_api::{Env, Storage};
 use raff_core::{cache::Cache, disk::Disk, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
@@ -46,7 +46,8 @@ pub async fn start_looking(db: &Db, sso: &Sso, scanning: Scanning, looking: Look
     let code = SetupCode(CODE.into());
     let limit = FixedLimit(None);
     let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning, looking };
-    let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, sso.clone());
+    let env = Env { sso: sso.clone(), ..Env::default() };
+    let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, env);
     raff.unwrap().check_responses().into_router()
 }
 

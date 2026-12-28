@@ -2,7 +2,7 @@
 
 use std::net::IpAddr;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use time::{OffsetDateTime, serde::rfc3339};
@@ -212,4 +212,76 @@ pub async fn seen(db: impl PgExecutor<'_>, person: Uuid, last: Uuid) -> Result<(
 /// After three months nobody asks for it any more.
 pub async fn forget_old(db: impl PgExecutor<'_>) -> Result<()> {
     query!("delete from news where at < now() - interval '90 days'").execute(db).await.map(drop)
+}
+
+/// What somebody can switch off as mail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, Deserialize, ToSchema)]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+#[serde(rename_all = "camelCase")]
+pub enum Topic {
+    /// Somebody shares something with me.
+    Shares,
+    /// A new device.
+    Logins,
+    /// Viruses, and for admins whatever is wrong with this Raff.
+    Server,
+}
+
+/// About these a person gets no mails.
+pub async fn quiet(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Topic>> {
+    query_scalar!(r#"select quiet as "quiet: Vec<Topic>" from people where id = $1"#, person)
+        .fetch_one(db)
+        .await
+}
+
+pub async fn set_quiet(db: impl PgExecutor<'_>, person: Uuid, quiet: &[Topic]) -> Result<()> {
+    query!("update people set quiet = $2 where id = $1", person, quiet as _)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
+/// One line for a mail.
+#[derive(Debug)]
+pub struct ToMail {
+    pub id: Uuid,
+    pub person: Uuid,
+    pub to: String,
+    pub email: String,
+    pub kind: Kind,
+    pub by: Option<String>,
+    pub item: Option<Uuid>,
+    pub is_folder: bool,
+    pub name: Option<String>,
+    pub ip: Option<String>,
+    pub count: Option<i64>,
+}
+
+/// What nobody saw for half a minute, in the order for one mail about all that belongs together.
+/// After a day it is too late.
+pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
+    query_as!(
+        ToMail,
+        r#"select w.id, p.id as person, p.name as "to", p.email, w.kind as "kind: Kind",
+             (select name from people where id = w.by_id) as by, n.id as "item?",
+             coalesce(n.kind = 'folder', false) as "is_folder!",
+             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,
+             (w.detail ->> 'count')::bigint as count
+           from news w join people p on p.id = w.person_id
+           left join lateral (
+             select id, kind, name, access_of(p.id, id) as level from nodes where id = w.node_id
+           ) n on n.level is not null
+           where w.mailed_at is null and w.seen_at is null
+             and w.at between now() - interval '1 day' and now() - interval '30 seconds'
+             and p.disabled_at is null
+             and case w.kind when 'shared' then 'shares' when 'new_device' then 'logins'
+                   else 'server' end <> all(p.quiet)
+           order by p.id, w.kind, w.by_id, w.id limit 500"#
+    )
+    .fetch_all(db)
+    .await
+}
+
+pub async fn mailed(db: impl PgExecutor<'_>, news: &[Uuid]) -> Result<()> {
+    query!("update news set mailed_at = now() where id = any($1)", news).execute(db).await.map(drop)
 }

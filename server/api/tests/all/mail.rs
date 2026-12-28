@@ -1,0 +1,183 @@
+//! Mails, with a mail server that only writes down what it gets.
+
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+
+use axkit::axum::http::StatusCode;
+use raff_api::mail::{MailServer, Post, Security};
+use raff_api::telling::Telling;
+use raff_core::vault::Vault;
+use raff_db::{Db, testing};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::net::{TcpListener, TcpStream};
+
+use crate::browser::Browser;
+use crate::sharing::three;
+
+/// Takes all mails, except those to somebody called "gone".
+#[derive(Clone, Default)]
+struct Fake {
+    port: u16,
+    mails: Arc<Mutex<Vec<String>>>,
+    is_broken: Arc<AtomicBool>,
+}
+
+impl Fake {
+    async fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let fake = Self { port: listener.local_addr().unwrap().port(), ..Self::default() };
+        let one = fake.clone();
+        tokio::spawn(async move {
+            loop {
+                let (stream, _) = listener.accept().await.unwrap();
+                let _ = one.talk(stream).await;
+            }
+        });
+        fake
+    }
+
+    async fn talk(&self, stream: TcpStream) -> std::io::Result<()> {
+        let mut stream = BufReader::new(stream);
+        if self.is_broken.load(Relaxed) {
+            return Ok(());
+        }
+        stream.write_all(b"220 hello\r\n").await?;
+        let (mut line, mut mail) = (String::new(), None);
+        while stream.read_line(&mut line).await? > 0 {
+            if let Some(text) = &mut mail {
+                if line == ".\r\n" {
+                    self.mails.lock().unwrap().push(std::mem::take(text));
+                    mail = None;
+                    stream.write_all(b"250 thanks\r\n").await?;
+                } else {
+                    *text += &line;
+                }
+            } else {
+                let answer: &[u8] = match &line {
+                    line if line.starts_with("RCPT TO:<gone") => b"550 nobody here\r\n",
+                    line if line.starts_with("DATA") => {
+                        mail = Some(String::new());
+                        b"354 go on\r\n"
+                    }
+                    _ => b"250 fine\r\n",
+                };
+                stream.write_all(answer).await?;
+            }
+            line.clear();
+        }
+        Ok(())
+    }
+
+    /// What came since the last time, each as one line without the lines that a mail breaks.
+    fn take(&self) -> Vec<String> {
+        let mails = std::mem::take(&mut *self.mails.lock().unwrap());
+        mails.into_iter().map(|mail| mail.replace("=\r\n", "").replace("=3D", "=")).collect()
+    }
+
+    fn settings(&self) -> Value {
+        json!({ "host": "127.0.0.1", "port": self.port, "security": "none", "from": "raff@example.com" })
+    }
+
+    /// Everything that is new, as if it were a minute old.
+    async fn tell(&self, db: &Db) -> bool {
+        testing::run(db, "update news set at = at - interval '1 minute'").await;
+        let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
+        let server = MailServer {
+            host: "127.0.0.1".into(),
+            port: Some(self.port),
+            security: Security::None,
+            from: "raff@example.com".into(),
+            ..MailServer::default()
+        };
+        Telling { db: db.clone(), post: Post::new(vault, server) }.all().await.unwrap()
+    }
+}
+
+#[tokio::test]
+async fn an_admin_says_which_mail_server() {
+    let (mut sam, mut ida, ..) = three().await;
+    let fake = Fake::start().await;
+    let path = "/api/admin/mail";
+    assert_eq!(ida.get(path).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(sam.get(path).await.1["server"], Value::Null);
+    assert_eq!(ida.get("/api/news/mails").await.1["isPossible"], json!(false));
+
+    // One that does not work is not taken.
+    fake.is_broken.store(true, Relaxed);
+    let (status, why) = sam.send("PUT", path, fake.settings()).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{why}");
+    assert_eq!(sam.get(path).await.1["server"], Value::Null);
+    fake.is_broken.store(false, Relaxed);
+    let mut wrong = fake.settings();
+    wrong["host"] = json!("mail.example.invalid");
+    let why = sam.send("PUT", path, wrong).await.1.to_string();
+    assert!(why.contains("There is no server called mail.example.invalid."), "{why}");
+    sam.must("PUT", path, fake.settings()).await;
+    let [mail] = &fake.take()[..] else { panic!("no mail") };
+    assert!(
+        mail.contains("To: Sam <sam@example.com>") || mail.contains("Sam@example.com"),
+        "{mail}"
+    );
+    let now = sam.get(path).await.1;
+    assert_eq!((&now["server"]["host"], &now["trouble"]), (&json!("127.0.0.1"), &Value::Null));
+    assert_eq!(ida.get("/api/news/mails").await.1["isPossible"], json!(true));
+
+    // Invitations go out by themselves. If one cannot, there is still the link.
+    let mut invite = async |email: &str| {
+        let new = json!({ "name": "Max", "email": email, "isAdmin": false });
+        sam.must("POST", "/api/admin/people", new).await
+    };
+    let good = invite("max@example.com").await;
+    assert_eq!((&good["isMailed"], &good["trouble"]), (&json!(true), &Value::Null));
+    let mails = fake.take();
+    assert!(mails[0].contains(good["link"].as_str().unwrap()), "{mails:?}");
+    let bad = invite("gone@example.com").await;
+    assert_eq!(bad["isMailed"], json!(false));
+    assert!(bad["trouble"].as_str().unwrap().contains("nobody here"), "{bad}");
+
+    sam.must("DELETE", path, Value::Null).await;
+    assert_eq!(sam.get(path).await.1["server"], Value::Null);
+}
+
+#[tokio::test]
+async fn news_come_by_mail_if_nobody_saw_them() {
+    let (_, mut ida, mut leo, db, _) = three().await;
+    let fake = Fake::start().await;
+    let id_leo = testing::id_of(&db, "leo").await.to_string();
+    let top = ida.top().await;
+    ida.upload(&top, &[("a", "a"), ("b", "b"), ("c", "c"), ("d", "d")]).await;
+    let share = async |ida: &mut Browser, name: &str| {
+        let item = ida.id_in(&top, name).await;
+        assert_eq!(ida.give(&item, "person", &id_leo, "view").await, StatusCode::NO_CONTENT);
+    };
+    share(&mut ida, "a").await;
+    share(&mut ida, "b").await;
+
+    // It waits until the mail server is back, and then all of it is one mail.
+    fake.is_broken.store(true, Relaxed);
+    assert!(!fake.tell(&db).await);
+    fake.is_broken.store(false, Relaxed);
+    assert!(fake.tell(&db).await);
+    let [mail] = &fake.take()[..] else { panic!("not one mail") };
+    assert!(mail.contains("leo@example.com") && mail.contains("ida shared 2 files"), "{mail}");
+    assert!(fake.tell(&db).await);
+    assert_eq!(fake.take().len(), 0, "only once");
+
+    // Not if they saw it already, and not if they do not want it.
+    share(&mut ida, "c").await;
+    let last = leo.bell().await.1[0]["id"].clone();
+    leo.must("POST", "/api/news/seen", json!({ "last": last })).await;
+    fake.tell(&db).await;
+    assert_eq!(fake.take().len(), 0);
+    leo.must("PUT", "/api/news/mails", json!({ "quiet": ["shares"] })).await;
+    assert_eq!(leo.get("/api/news/mails").await.1["quiet"], json!(["shares"]));
+    share(&mut ida, "d").await;
+    fake.tell(&db).await;
+    assert_eq!(fake.take().len(), 0);
+    leo.must("PUT", "/api/news/mails", json!({ "quiet": [] })).await;
+    // An address that is gone stops nobody else.
+    testing::run(&db, "update people set email = 'gone@example.com' where name = 'leo'").await;
+    assert!(fake.tell(&db).await);
+    assert_eq!(leo.bell().await.0, 1, "it is still in the list");
+}

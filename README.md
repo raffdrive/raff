@@ -84,6 +84,21 @@ Does your SSO have a certificate from your own authority? Put a file into the co
 
 If the SSO is down, everybody who is logged in stays logged in.
 
+## Mails
+
+Admin, Server, "Mail". Any mail server works, such as the one of your provider. Then invitations go out by themselves, and people hear about what they have not seen yet. Everybody chooses in Settings about what. Without a mail server you pass invitations on yourself.
+
+The same as environment variables:
+
+```sh
+RAFF__MAIL__HOST=smtp.example.com
+RAFF__MAIL__FROM=raff@example.com
+RAFF__MAIL__USER=raff@example.com
+RAFF__MAIL__PASSWORD=...
+RAFF__MAIL__SECURITY=tls      # or starttls, or none for one on the same computer
+RAFF__MAIL__PORT=465          # only if it is an unusual one
+```
+
 ## Your own folder
 
 Without any settings, Docker keeps the files in a volume of its own. If you want them in a normal folder, for example on a big disk, make one and put this into `.env` before the first start:
@@ -189,6 +204,7 @@ All of them are environment variables, and none is needed.
 | `RAFF__STORAGE__DRIVE_LIMIT_GB` | So much fits into every drive that has no limit of its own |
 | `RAFF__STORAGE__KEEP_FREE_MB` | So much stays free on the disk, 1024 if nothing is set. Before that, uploads stop |
 | `RAFF__SCANNER__CLAMAV` | See [Virus scanner](#virus-scanner) |
+| `RAFF__MAIL__...` | See [Mails](#mails) |
 | `RAFF__SSO__...` | See [Log in with your SSO](#log-in-with-your-sso) |
 
 ## Working on it

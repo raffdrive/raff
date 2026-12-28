@@ -53,6 +53,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `futures-util` | Waits for the next piece of an upload | Already inside |
 | `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
 | `openidconnect` | Logging in with any SSO | Checking the answers of an SSO is easy to get wrong |
+| `lettre` | Sends mails with the mail server of an admin | Letters, encryption and logins at a mail server have many rules. The one that everybody uses in Rust |
 | `reqwest` | Asks the SSO; trusts the certificates of the system | openidconnect is built on it |
 | `webauthn-rs` | Passkeys: finger, face or security key | Never write this yourself; made by Kanidm |
 | `webauthn-rs-proto` | The words of `webauthn-rs`, to change one wish of ours | Same project |

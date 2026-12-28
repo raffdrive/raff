@@ -43,3 +43,7 @@ pub async fn set_once(db: impl PgExecutor<'_>, name: &str, value: impl Serialize
     );
     Ok(done.execute(db).await?.rows_affected() == 1)
 }
+
+pub async fn remove(db: impl PgExecutor<'_>, name: &str) -> Result<()> {
+    query!("delete from settings where name = $1", name).execute(db).await.map(drop)
+}

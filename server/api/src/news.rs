@@ -2,12 +2,13 @@
 
 use axkit::prelude::*;
 use raff_db::Db;
-use raff_db::news::{self, News};
+use raff_db::news::{self, News, Topic};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
 use crate::files::Part;
+use crate::mail::Post;
 
 #[derive(Serialize, ToSchema)]
 struct NewsList {
@@ -55,5 +56,43 @@ async fn seen(
     Json(Seen { last }): Json<Seen>,
 ) -> ApiResult<StatusCode> {
     news::seen(&db, me.session.person, last).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct Mails {
+    /// Without a mail server nobody gets any.
+    is_possible: bool,
+    /// About these I get none.
+    quiet: Vec<Topic>,
+}
+
+/// Which mails I get.
+#[get("/api/news/mails")]
+async fn my_mails(
+    State(db): State<Db>,
+    State(post): State<Post>,
+    me: LoggedIn,
+) -> ApiResult<Json<Mails>> {
+    let is_possible = post.server(&db).await?.is_some();
+    Ok(Json(Mails { is_possible, quiet: news::quiet(&db, me.session.person).await? }))
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Quiet {
+    /// About these I want none.
+    quiet: Vec<Topic>,
+}
+
+#[put("/api/news/mails")]
+async fn choose_mails(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Json(Quiet { mut quiet }): Json<Quiet>,
+) -> ApiResult<StatusCode> {
+    quiet.dedup();
+    quiet.truncate(10);
+    news::set_quiet(&db, me.session.person, &quiet).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -14,7 +14,7 @@ impl Browser {
         (unseen, self.get("/api/news").await.1["news"].as_array().unwrap().clone())
     }
 
-    async fn id_in(&mut self, folder: &str, name: &str) -> String {
+    pub async fn id_in(&mut self, folder: &str, name: &str) -> String {
         let listing = self.get(&format!("/api/folders/{folder}")).await.1;
         let item = listing["items"].as_array().unwrap().iter().find(|it| it["name"] == name);
         item.unwrap()["id"].as_str().unwrap().into()
