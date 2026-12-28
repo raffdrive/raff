@@ -128,7 +128,12 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
                 count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
             ) { close(onVersions) }
         }
-        if (mayShare) Fact(stringResource(R.string.seen_by), seenBy(access.now))
+        if (mayShare) {
+            Fact(stringResource(R.string.seen_by), seenBy(access.now))
+            if (access.now.orEmpty().any { it.isLink }) {
+                Fact("", stringResource(R.string.copy_link)) { raff.actions.copyLink(item) }
+            }
+        }
         val check = when (item.scan) {
             Scan.clean -> R.string.check_clean
             Scan.infected -> R.string.check_virus
@@ -148,7 +153,7 @@ private fun Fact(name: String, value: String, open: (() -> Unit)? = null) {
     val style = if (open == null) Look.body else Look.strong
     if (Look.isLarge) {
         Column(modifier) {
-            Text(name, color = Look.colours.mute, style = Look.body)
+            if (name.isNotEmpty()) Text(name, color = Look.colours.mute, style = Look.body)
             Text(value, color = ink, style = style)
         }
     } else {

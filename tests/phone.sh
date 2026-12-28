@@ -34,9 +34,9 @@ try() { # <phone> <class or notClass> <which>
   echo "ok  $version: $(grep -oP '^OK \(\K[^)]+' <<<"$output")"
 }
 all() { # <phone> [class]
-  # Everybody has files of their own, so no phone moves the list of another.
+  # Everybody has files of their own, so no phone moves the list of another. Only admins make shared drives.
   local link
-  link=$(ask admin/people "{\"name\":\"Leo\",\"email\":\"$1@example.com\",\"isAdmin\":false}" | grep -oP '#\K[^"]+')
+  link=$(ask admin/people "{\"name\":\"Leo\",\"email\":\"$1@example.com\",\"isAdmin\":true}" | grep -oP '#\K[^"]+')
   ask invited "{\"key\":\"$link\",\"password\":\"correct horse\"}"
   "$adb" -s "$1" reverse "tcp:$port" "tcp:$port" >/dev/null
   if (($# > 1)); then try "$1" class "$2"; else try "$1" notClass "$whole" && try "$1" class "$whole"; fi

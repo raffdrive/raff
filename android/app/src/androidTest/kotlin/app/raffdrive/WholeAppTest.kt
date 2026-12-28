@@ -2,6 +2,7 @@ package app.raffdrive
 
 import android.content.Intent
 import android.graphics.Color
+import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -11,7 +12,9 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import java.io.File
 import java.util.regex.Pattern
+import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -165,6 +168,24 @@ class WholeAppTest {
         see(By.text("Create a link"))
         press(By.desc("Close"))
         check(phone.wait(Until.gone(By.desc("Public")), 12_000))
+    }
+
+    /** What another app hands over can go everywhere that somebody may add something. */
+    @Test fun uploadsIntoASharedDrive() {
+        val name = own("Team")
+        val folder = server.sharedDrive(name)
+        val file = File(context.cacheDir, "from another app.txt").apply { writeText("Hello team") }
+        see(By.text("My files"))
+        runBlocking { context.raff.files.loadDrives() }
+        context.raff.shared.value = listOf(file.toUri())
+        see(By.text("Shared drives"))
+        press(name)
+        press("Upload here")
+        see(By.text("My files"))
+        press("Shared")
+        press(name)
+        see(By.text(file.name))
+        assertEquals("Hello team", runBlocking { server.contentOf(server.idOf(folder, file.name)) })
     }
 
     @Test fun putsFilesInOrder() {

@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,9 +26,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
+import app.raffdrive.api.models.Drive
 import app.raffdrive.api.models.Level
 import app.raffdrive.login.LocalAccount
 import app.raffdrive.raff
+import app.raffdrive.store.Entry
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Choices
@@ -35,8 +39,10 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.NameDialog
+import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.cover
+import kotlinx.coroutines.withTimeoutOrNull
 
 fun may(level: Level?, wanted: Level) = level != null && level >= wanted
 
@@ -56,12 +62,24 @@ fun ChooseFolder(
     val files = LocalContext.current.raff.files
     val myFiles = stringResource(R.string.my_files)
     val account = LocalAccount.current
-    val drives by files.drives.collectAsStateWithLifecycle()
-    // The folders down to this one. Empty means the list of all drives.
-    val way = remember { mutableStateListOf(*start.ifEmpty { listOf(account.folder to myFiles) }.toTypedArray()) }
+    val all by files.drives.collectAsStateWithLifecycle()
+    val shared by remember { files.list(Lists.Shared) }.collectAsStateWithLifecycle(files.shown(Lists.Shared.id))
+    LaunchedEffect(Unit) { quietly { files.load(Lists.Shared) } }
+    val drives = all.filter { may(it.level, Level.edit) }
+    val others = shared?.lines.orEmpty().map { it.item }
+        .filter { it.isFolder && may(it.level, Level.edit) && it.id !in without }
+    val isOnlyMine = drives.size + others.size < 2
+    // The folders down to this one. Empty means the list of all places: my files, shared drives, shared folders.
+    val way = remember { mutableStateListOf(*start.toTypedArray()) }
+    // Whoever has only one place does not have to choose it.
+    var isReady by remember { mutableStateOf(start.isNotEmpty()) }
+    LaunchedEffect(Unit) {
+        if (!isReady && !files.hasOtherPlaces()) way += account.folder to myFiles
+        isReady = true
+    }
     var isNaming by rememberSaveable { mutableStateOf(false) }
     val here = way.lastOrNull()
-    val back = { if (way.isEmpty() || (way.size == 1 && drives.size < 2)) onClose() else way.removeAt(way.lastIndex) }
+    val back = { if (way.isEmpty() || (way.size == 1 && isOnlyMine)) onClose() else way.removeAt(way.lastIndex) }
 
     BackHandler(onBack = { back() })
     Column(Modifier.fillMaxSize().background(Look.colours.paper).cover()) {
@@ -69,13 +87,10 @@ fun ChooseFolder(
             IconButton(Icons.close, stringResource(R.string.cancel), tint = Look.colours.barInk, onClick = onClose)
         })
         var level: Level? = null
-        if (here == null) {
-            Column(Modifier.weight(1f)) {
-                for (drive in drives) {
-                    val name = if (drive.isMine) myFiles else drive.name
-                    MoreRow(if (drive.isMine) Icons.files else Icons.drive, name) { way += drive.folder to name }
-                }
-            }
+        if (!isReady) {
+            Skeleton(Modifier.weight(1f)) { Column { repeat(4) { RowBones(it) } } }
+        } else if (here == null) {
+            Places(drives, others, Modifier.weight(1f)) { id, name -> way += id to name }
         } else {
             val (id, name) = here
             val listing by remember(id) { files.folder(id) }.collectAsStateWithLifecycle(files.shown(id))
@@ -134,5 +149,33 @@ fun ChooseFolder(
             ButtonLook.Main,
             isEnabled = here != null && here.first != from && may(level, Level.edit)
         ) { here?.let { (id, name) -> onChosen(id, name) } }
+    }
+}
+
+/** May this person add something anywhere else than in their own files? If this phone never heard of it, it asks. */
+private suspend fun Files.hasOtherPlaces(): Boolean {
+    if (drivesOnceKnown().any { !it.isMine && may(it.level, Level.edit) }) return true
+    val shared = asItIs(Lists.Shared.id) ?: withTimeoutOrNull(1500) {
+        quietly { load(Lists.Shared) }
+        asItIs(Lists.Shared.id)
+    }
+    return shared?.lines.orEmpty().any { it.item.isFolder && may(it.item.level, Level.edit) }
+}
+
+/** Everywhere that somebody may add something. */
+@Composable
+private fun Places(drives: List<Drive>, others: List<Entry>, modifier: Modifier, go: (String, String) -> Unit) {
+    val myFiles = stringResource(R.string.my_files)
+    val (mine, shared) = drives.partition { it.isMine }
+    Column(modifier.verticalScroll(rememberScrollState())) {
+        for (drive in mine) MoreRow(Icons.files, myFiles) { go(drive.folder, myFiles) }
+        if (shared.isNotEmpty()) {
+            Section(stringResource(R.string.shared_drives), Modifier.padding(start = 16.dp))
+            for (drive in shared) MoreRow(Icons.drive, drive.name) { go(drive.folder, drive.name) }
+        }
+        if (others.isNotEmpty()) {
+            Section(stringResource(R.string.shared), Modifier.padding(start = 16.dp))
+            for (folder in others) MoreRow(Icons.shared, folder.name) { go(folder.id, folder.name) }
+        }
     }
 }

@@ -8,7 +8,7 @@
   import Button from "#lib/ui/Button.svelte";
   import { size } from "#lib/size.ts";
   import { exactly } from "#lib/when.ts";
-  import { download, type Line } from "./actions.ts";
+  import { copyLink, download, type Line } from "./actions.ts";
   import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import Picture from "./Picture.svelte";
@@ -127,7 +127,18 @@
     {#if mayShare}
       <dt class="text-mute">{m.seen_by()}</dt>
       <dd class="min-h-[1.4em] wrap-anywhere">
-        {#if isPublic}<p class="font-medium">{m.anyone_with_link()}</p>{/if}
+        {#if isPublic}
+          <p class="flex flex-wrap gap-x-3 font-medium">
+            {m.anyone_with_link()}
+            <button
+              type="button"
+              class="rounded-icon font-semibold text-accent hover:underline"
+              onclick={() => void copyLink(item, () => place.ask("share", [item]))}
+            >
+              {m.copy_link()}
+            </button>
+          </p>
+        {/if}
         {seenBy}
       </dd>
     {/if}

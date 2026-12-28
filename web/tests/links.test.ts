@@ -98,13 +98,30 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await choose(page, "Letter.txt", "Copy link");
   await expect(page.getByText("Link copied")).toBeVisible();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  const copied = () => page.evaluate(() => navigator.clipboard.readText());
+  expect(await copied()).toBe(link);
+  await page.evaluate(() => navigator.clipboard.writeText(""));
+  await choose(page, "Letter.txt", "Details");
+  await dialogOf(page).getByRole("button", { name: "Copy link" }).click();
+  await expect.poll(copied).toBe(link);
+  await dialogOf(page).getByRole("button", { name: "Close" }).click();
 
   const visitor = await newBrowser(browser);
   await visitor.goto(link);
   await expect(dialogOf(visitor).getByText("Dear all")).toBeVisible();
+  const details = visitor.getByRole("dialog", { name: "Details of Letter.txt" });
+  await dialogOf(visitor)
+    .getByRole("button", { name: /^More options/ })
+    .click();
+  await visitor.getByRole("menuitem", { name: "Details" }).click();
+  await expect(details.getByText("1 kB")).toBeVisible();
+  await checkScreen(visitor);
+  await details.getByRole("button", { name: "Close" }).click();
   await visitor.keyboard.press("Escape");
   await expect(visitor.getByRole("heading", { name: "Letter.txt" })).toBeVisible();
+  await visitor.getByRole("button", { name: "Details" }).click();
+  await expect(details.getByText("1 kB")).toBeVisible();
+  await details.getByRole("button", { name: "Close" }).click();
   await checkScreen(visitor);
   await visitor.goto(link.replace(/#.*/, ""));
   await expect(visitor.getByText("This link does not work")).toBeVisible();

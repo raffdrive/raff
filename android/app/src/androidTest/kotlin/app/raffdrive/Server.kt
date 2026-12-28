@@ -10,8 +10,10 @@ import androidx.test.platform.app.InstrumentationRegistry
 import app.raffdrive.api.models.Added
 import app.raffdrive.api.models.LetIn
 import app.raffdrive.api.models.Login as Credentials
+import app.raffdrive.api.models.NewDrive
 import app.raffdrive.api.models.NewFolder
 import app.raffdrive.api.models.Outcome
+import app.raffdrive.api.models.SharedDrive
 import app.raffdrive.login.Who
 import app.raffdrive.net.Api
 import java.io.ByteArrayOutputStream
@@ -84,14 +86,37 @@ class Server(private val raff: Raff) {
     }
 
     private val made = ArrayList<String>()
+    private val drives = ArrayList<NewDrive>()
 
     fun folder(name: String, inside: String = top()) =
         runBlocking { web.post<Added, _>("folders/$inside/folders", NewFolder(name)).id }.also { made += it }
 
+    /** Its folder. */
+    fun sharedDrive(name: String): String = runBlocking {
+        web.post<NewDrive, _>("admin/drives", SharedDrive(name)).run {
+            drives += this
+            folder
+        }
+    }
+
+    suspend fun idOf(folder: String, name: String) = web.folder(folder, null, 100).items.single { it.name == name }.id
+
     suspend fun contentOf(file: String): String =
         web.send(web.request(web.at("files/$file/content")).build()) { it.body.string() }
 
-    fun clean() = runBlocking { for (id in made) runCatching { web.delete<Unit>("items/$id") } }
+    fun clean() = runBlocking {
+        for (id in made) runCatching { web.delete<Unit>("items/$id") }
+        for (drive in drives) {
+            runCatching {
+                // Only an empty one can go, and its bin counts too.
+                for (item in web.folder(drive.folder, null, 100).items) {
+                    web.delete<Unit>("items/${item.id}")
+                    web.delete<Unit>("trash/${item.id}")
+                }
+                web.delete<Unit>("admin/drives/${drive.id}")
+            }
+        }
+    }
 
     fun file(folder: String, name: String, bytes: ByteArray): String = runBlocking {
         val body = MultipartBody.Builder().setType(MultipartBody.FORM)

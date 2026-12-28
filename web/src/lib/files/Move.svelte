@@ -4,7 +4,7 @@
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
   import { page } from "$app/state";
-  import { createMyDrives } from "#lib/api/index.ts";
+  import { createMyDrives, createSharedWithMe } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
@@ -27,6 +27,7 @@
 
   const folder = createQuery(() => ({ ...folderOf(here ?? ""), enabled: !!here }));
   const drives = createMyDrives();
+  const shared = createSharedWithMe();
   const way = $derived(folder.data?.way ?? []);
   const name = $derived(
     here ? way.at(-1)?.name || nameOfTop(way[0]?.id ?? here, drives.data) : m.all_drives(),
@@ -41,7 +42,13 @@
       ?.filter(({ level }) => may(level, "edit"))
       .map((one) => ({ id: one.folder, name: one.isMine ? m.my_files() : one.name })) ?? [],
   );
-  const mayGoUp = $derived(!!here && (way.length > 1 || tops.length > 1));
+  /** Folders of other people, where they let me add something. */
+  const others = $derived(
+    shared.data?.filter(
+      ({ id, isFolder, level }) => isFolder && may(level, "edit") && !ids.has(id),
+    ) ?? [],
+  );
+  const mayGoUp = $derived(!!here && (way.length > 1 || tops.length + others.length > 1));
 
   function send() {
     if (here) void move(items, { id: here, name }, place.at);
@@ -100,6 +107,10 @@
       {/key}
     {:else}
       {@render lines(tops)}
+      {#if others.length}
+        <h3 class="mt-3 mb-1 px-2 font-medium text-mute">{m.shared()}</h3>
+        {@render lines(others)}
+      {/if}
     {/if}
   </div>
   <div class="mt-5 flex flex-wrap gap-3 *:flex-1">

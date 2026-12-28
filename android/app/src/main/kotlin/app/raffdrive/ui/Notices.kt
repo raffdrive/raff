@@ -66,7 +66,7 @@ fun NoticeLine(notices: Notices, modifier: Modifier = Modifier) {
     ) {
         Text(notice.text, Modifier.weight(1f).padding(vertical = 10.dp), Look.colours.paper, style = Look.body)
         if (notice.action != null) {
-            Button(notice.action, look = ButtonLook.OnDark) {
+            Button(notice.action, look = ButtonLook.OnInk) {
                 notices.now.value = null
                 notice.act()
             }

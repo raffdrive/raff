@@ -6,6 +6,7 @@
   import { createOpenLink, openLink } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
   import { download, type Line, sourceAt } from "#lib/files/actions.ts";
+  import DetailsDialog from "#lib/files/DetailsDialog.svelte";
   import Empty, { isNo } from "#lib/files/Empty.svelte";
   import type { Place } from "#lib/files/entries.ts";
   import Picture from "#lib/files/Picture.svelte";
@@ -75,14 +76,17 @@
     shown = item.id;
     void goto(hrefOf("open", item.id), { replace: true, reset: false });
   });
+  let showsDetails = $state(false);
   const place: Place = $derived({
     at: undefined,
     source,
     isVisitor: true,
     hrefOf: (file: Line) => hrefOf("open", file.id),
+    opened: page.url.searchParams.get("open") ?? undefined,
     homeOf: () => undefined,
     open,
-    ask: () => undefined,
+    // Whoever has only the link can ask nothing else about a file.
+    ask: () => (showsDetails = true),
   });
 </script>
 
@@ -141,6 +145,7 @@
         </p>
         <div class="mt-5 flex flex-wrap justify-center gap-3">
           {#if isShown(item)}<Button onclick={() => open(item)}>{m.open()}</Button>{/if}
+          <Button onclick={() => (showsDetails = true)}>{m.details()}</Button>
           <Button look="main" onclick={() => download([item], source)}>
             <Download size={18} strokeWidth={1.75} aria-hidden="true" />
             {m.download()}
@@ -149,6 +154,9 @@
       </div>
       {#if page.url.searchParams.has("open")}
         <Viewer id={item.id} files={[item]} isWhole {place} />
+      {/if}
+      {#if showsDetails}
+        <DetailsDialog items={[item]} {place} onclose={() => (showsDetails = false)} />
       {/if}
     {:else if item && id}
       <Files

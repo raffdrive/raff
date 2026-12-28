@@ -83,7 +83,19 @@ fun Modifier.breathing(isOn: Boolean = true, from: Float = 0.75f): Modifier = if
     }
 }
 
-enum class ButtonLook { Main, Quiet, Danger, Plain, PlainDanger, OnDark }
+enum class ButtonLook {
+    Main,
+    Quiet,
+    Danger,
+    Plain,
+    PlainDanger,
+
+    /** Around an open file, which is dark in every theme. */
+    OnDark,
+
+    /** On the line that says what happened. It has the colours of the other theme. */
+    OnInk
+}
 
 /** While it works it keeps its words and its width, and breathes. */
 @Composable
@@ -102,7 +114,8 @@ fun Button(
         ButtonLook.Danger -> colours.soft to colours.danger
         ButtonLook.Plain -> Color.Transparent to colours.accent
         ButtonLook.PlainDanger -> Color.Transparent to colours.danger
-        ButtonLook.OnDark -> Color.Transparent to (if (colours.isDark) colours.bar else colours.track)
+        ButtonLook.OnDark -> Color.Transparent to Color.White
+        ButtonLook.OnInk -> Color.Transparent to (if (colours.isDark) colours.bar else colours.track)
     }
     val isPlain = back == Color.Transparent
     TextButton(

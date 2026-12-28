@@ -64,6 +64,27 @@ test("two people and one folder, both looking at it", async ({ browser }) => {
   await expect(leo.getByText("Nothing shared with you yet")).toBeVisible();
 });
 
+test("a file goes into a folder that somebody else shared", async ({ browser }) => {
+  const [{ page: ida }, { page: leo, email }] = [
+    await newPerson(browser),
+    await newPerson(browser),
+  ];
+  await putFiles(ida, { "Trip/Plan.txt": "to the sea" });
+  await ida.reload();
+  await share(ida, "Trip", email, "Can edit");
+  await putFiles(leo, { "Boat.txt": "white" });
+  await leo.goto("/");
+  await choose(leo, "Boat.txt", "Move");
+  await dialogOf(leo).getByRole("button", { name: "Up one folder" }).click();
+  await checkScreen(leo);
+  await dialogOf(leo).getByRole("button", { name: "Trip" }).click();
+  await dialogOf(leo).getByRole("button", { name: "Move here" }).click();
+  await expect(line(leo, "Boat.txt")).toHaveCount(0);
+  await done(ida);
+  await line(ida, "Trip").getByRole("link").click();
+  await expect(line(ida, "Boat.txt")).toBeVisible();
+});
+
 test("who may only look can select too", async ({ browser, isMobile }) => {
   test.skip(isMobile, "the same bar, but a finger is harder to play");
   const [{ page: ida }, { page: leo, email }] = [
