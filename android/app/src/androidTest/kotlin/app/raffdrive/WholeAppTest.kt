@@ -208,8 +208,10 @@ class WholeAppTest {
         takePhoto(context, "raff-test-1.jpg", "DCIM/Camera", picture(Color.RED))
         takePhoto(context, "raff-test-2.jpg", "Pictures/Raff test", picture(Color.BLUE))
         var uploads = "Camera uploads"
+        runBlocking { server.remove(uploads) }
         try {
             press("More")
+            press("Photo upload")
             press("Upload photos automatically")
             see(By.text("Which photos should upload?"))
             press("Camera")
@@ -247,7 +249,8 @@ class WholeAppTest {
                 takePhoto(context, "raff-test-3.jpg", "Pictures/Raff test", picture(Color.GREEN))
                 photos.look()
             }
-            says("They go to “$uploads”, 2 uploaded")
+            see(By.text("2 uploaded"))
+            see(By.text(uploads))
             val both = listOf("raff-test-2.jpg", "raff-test-3.jpg")
             assertEquals(both, runBlocking { server.namesIn(uploads).sorted() })
             assertEquals(false, runBlocking { server.has("Camera uploads") })
@@ -289,7 +292,8 @@ class WholeAppTest {
             press("Choose a folder for your photos")
             press("Create “Camera uploads”")
             uploads = "Camera uploads"
-            says("They go to “$uploads”, 3 uploaded")
+            see(By.text("3 uploaded"))
+            see(By.text(uploads))
             assertEquals(listOf("raff-test-4.jpg"), runBlocking { server.namesIn(uploads) })
 
             press(switch)

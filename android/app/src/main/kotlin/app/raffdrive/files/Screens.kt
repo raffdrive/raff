@@ -36,7 +36,7 @@ import app.raffdrive.R
 import app.raffdrive.api.models.Level
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
-import app.raffdrive.photos.PhotoRows
+import app.raffdrive.photos.PhotoLine
 import app.raffdrive.raff
 import app.raffdrive.store.Line
 import app.raffdrive.ui.Badge
@@ -276,7 +276,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.more_places), actions = { Me(who, open) })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable()) {
-            PhotoRows()
+            PhotoLine { open(Place.Photos) }
             val stays by LocalContext.current.raff.kept.now.collectAsStateWithLifecycle()
             MoreRow(Icons.kept, stringResource(R.string.kept), aboutStays(stays)) { open(Place.Kept) }
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }

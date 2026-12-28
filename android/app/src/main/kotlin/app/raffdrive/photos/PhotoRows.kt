@@ -12,11 +12,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -34,6 +40,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
+import app.raffdrive.going.Going
 import app.raffdrive.going.more
 import app.raffdrive.raff
 import app.raffdrive.ui.Dialog
@@ -42,11 +49,83 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Mosaic
+import app.raffdrive.ui.TopBar
+import app.raffdrive.ui.readable
+import app.raffdrive.uploads.title
 import kotlinx.coroutines.launch
 
-/** Everything about photos that upload by themselves: whether, when, and which ones. */
+/** In the list of all places it is one line: how it is right now. Everything about it is on its own page. */
 @Composable
-fun PhotoRows() {
+fun PhotoLine(open: () -> Unit) {
+    val photos = LocalContext.current.raff.photos
+    val known by photos.choice.collectAsStateWithLifecycle()
+    val state by photos.state.collectAsStateWithLifecycle(null)
+    val held by photos.held.collectAsStateWithLifecycle(null)
+    val maySee by rememberMaySee()
+    val choice = known ?: return
+    val now = state
+    val failed = now?.now?.failed ?: 0
+    val trouble = when {
+        !choice.isOn -> null
+        !maySee -> stringResource(R.string.photos_not_allowed)
+        choice.folder == null -> stringResource(R.string.photos_need_folder)
+        held != null -> stringResource(R.string.photos_held_title)
+        failed > 0 -> pluralStringResource(R.plurals.upload_failed, failed, failed)
+        else -> null
+    }
+    val hint = trouble ?: when {
+        !choice.isOn -> stringResource(R.string.photos_off)
+        now == null -> ""
+        now.waiting > 0 -> LocalResources.current.title(now.now)
+        else -> stringResource(R.string.photos_all_done)
+    }
+    val isGoing = choice.isOn && now != null && now.waiting > 0
+    MoreRow(
+        Icons.photos,
+        stringResource(R.string.photos),
+        hint,
+        isTrouble = trouble != null,
+        hasEnd = !isGoing,
+        open = open
+    )
+    if (isGoing) HowFar(now.now, open)
+}
+
+/** How much, how fast and how long, below the line it belongs to. */
+@Composable
+private fun HowFar(now: Going, open: () -> Unit) {
+    val press = Modifier.clickable(role = Role.Button, onClick = open)
+    Column(press.padding(start = 72.dp, end = 16.dp, top = 2.dp, bottom = 12.dp)) {
+        val far = LocalResources.current.more(now, LocalWords.current)
+        Text(far, color = Look.colours.mute, style = Look.small)
+        Mosaic(Modifier.fillMaxWidth().padding(top = 8.dp)) { now.part }
+    }
+    HorizontalDivider(Modifier.padding(start = 72.dp), color = Look.colours.line)
+}
+
+/** Somebody may come back from the settings of the phone. */
+@Composable
+private fun rememberMaySee(): MutableState<Boolean> {
+    val photos = LocalContext.current.raff.photos
+    val maySee = remember { mutableStateOf(photos.maySee()) }
+    LifecycleResumeEffect(Unit) {
+        maySee.value = photos.maySee()
+        onPauseOrDispose {}
+    }
+    return maySee
+}
+
+@Composable
+fun PhotoScreen(back: () -> Unit) = Column(Modifier.fillMaxSize()) {
+    TopBar(stringResource(R.string.photos), back)
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().readable()) {
+        PhotoRows()
+    }
+}
+
+/** Everything about photos that upload by themselves: whether, when, where to, and which ones. */
+@Composable
+private fun PhotoRows() {
     val context = LocalContext.current
     val resources = LocalResources.current
     val raff = context.raff
@@ -54,12 +133,7 @@ fun PhotoRows() {
     val known by photos.choice.collectAsStateWithLifecycle()
     val choice = known ?: return
     val state by photos.state.collectAsStateWithLifecycle(null)
-    var maySee by remember { mutableStateOf(photos.maySee()) }
-    LifecycleResumeEffect(Unit) {
-        // Somebody may come back from the settings of the phone.
-        maySee = photos.maySee()
-        onPauseOrDispose {}
-    }
+    var maySee by rememberMaySee()
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isStarting by rememberSaveable { mutableStateOf(false) }
     var asksWhy by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +171,6 @@ fun PhotoRows() {
         now == null -> ""
 
         else -> listOfNotNull(
-            stringResource(R.string.photos_where, place),
             pluralStringResource(R.plurals.photos_done, now.done, now.done),
             now.waiting.takeIf { it > 0 }?.let {
                 val isStopped = now.now.speed == null && choice.onlyWifi && context.isMetered()
@@ -106,6 +179,7 @@ fun PhotoRows() {
             }
         ).joinToString(", ")
     }
+    val isGoing = choice.isOn && now != null && now.waiting > 0
     val showAll = { raff.showsPhotos.value = true }
     val begin = { ask.launch(AutoUpload.needed.toTypedArray()) }
     MoreRow(
@@ -114,6 +188,7 @@ fun PhotoRows() {
         hint,
         choice.isOn,
         choice.isOn && (!maySee || folder == null),
+        hasEnd = !isGoing,
         turn = { if (choice.isOn) isStopping = true else begin() },
         open = {
             when {
@@ -123,6 +198,7 @@ fun PhotoRows() {
             }
         }
     )
+    if (isGoing) HowFar(now.now, showAll)
     if (isStopping) {
         StopDialog(now?.waiting ?: 0, { isStopping = false }) { change { it.copy(isOn = false) } }
     }
@@ -157,15 +233,6 @@ fun PhotoRows() {
         val waited = pluralStringResource(R.plurals.photos_held, it.count, it.count)
         MoreRow(Icons.failed, stringResource(R.string.photos_held_title), waited, isTrouble = true) { asksWhy = true }
         if (asksWhy) HeldDialog(it) { asksWhy = false }
-    }
-    if (now != null && now.waiting > 0) {
-        val far = resources.more(now.now, LocalWords.current)
-        val about = Modifier.clickable(role = Role.Button, onClick = showAll)
-            .padding(start = 72.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)
-        Column(about) {
-            Text(far, color = Look.colours.mute, style = Look.small)
-            Mosaic(Modifier.fillMaxWidth().padding(top = 8.dp)) { now.now.part }
-        }
     }
     if (now != null && now.now.failed > 0) {
         val failed = pluralStringResource(R.plurals.upload_failed, now.now.failed, now.now.failed)

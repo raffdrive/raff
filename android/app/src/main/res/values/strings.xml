@@ -199,9 +199,10 @@
 
     <string name="upload_logged_out">Log in again to go on uploading</string>
 
+    <string name="photos">Photo upload</string>
+    <string name="photos_off">Off</string>
     <string name="photos_upload">Upload photos automatically</string>
     <string name="photos_hint">Your photos and videos go to a folder of yours by themselves, also when Raff is closed.</string>
-    <string name="photos_where">They go to “%1$s”</string>
     <string name="photos_folder">Folder</string>
     <string name="photos_need_folder">Choose a folder for your photos</string>
     <string name="photos_place">Where should your photos go?</string>

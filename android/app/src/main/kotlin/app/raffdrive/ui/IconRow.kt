@@ -45,6 +45,8 @@ fun IconRow(
     hint: String? = null,
     isTrouble: Boolean = false,
     inset: Dp = 16.dp,
+    /** Without it the next one still belongs to this one. */
+    hasEnd: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {}
 ) = Box(modifier) {
     Row(
@@ -59,7 +61,9 @@ fun IconRow(
         }
         Row(Modifier.padding(end = 4.dp), Arrangement.End, Alignment.CenterVertically, actions)
     }
-    HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = inset + 56.dp), color = Look.colours.line)
+    if (hasEnd) {
+        HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = inset + 56.dp), color = Look.colours.line)
+    }
 }
 
 /**
@@ -76,6 +80,7 @@ fun MoreRow(
     inset: Dp = 16.dp,
     does: String? = null,
     turn: (() -> Unit)? = null,
+    hasEnd: Boolean = true,
     open: () -> Unit
 ) {
     val press = if (isOn == null || turn != null) {
@@ -83,7 +88,7 @@ fun MoreRow(
     } else {
         Modifier.toggleable(isOn, role = Role.Switch) { open() }
     }
-    IconRow({ LineIcon(icon) }, name, press, hint, isTrouble, inset) {
+    IconRow({ LineIcon(icon) }, name, press, hint, isTrouble, inset, hasEnd) {
         if (does != null) {
             Text(does, Modifier.padding(end = 12.dp), Look.colours.accent, style = Look.strong)
         }

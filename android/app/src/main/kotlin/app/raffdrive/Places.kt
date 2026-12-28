@@ -59,6 +59,7 @@ import app.raffdrive.files.SearchScreen
 import app.raffdrive.login.Who
 import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
+import app.raffdrive.photos.PhotoScreen
 import app.raffdrive.photos.SayHeldBack
 import app.raffdrive.settings.SettingsScreen
 import app.raffdrive.ui.BottomBar
@@ -98,6 +99,9 @@ sealed interface Place : NavKey {
 
     @Serializable
     data object Kept : Place
+
+    @Serializable
+    data object Photos : Place
 
     @Serializable
     data object Settings : Place
@@ -254,6 +258,7 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Search> { SearchScreen(open, back) }
         entry<Place.Bin> { BinScreen(back) }
         entry<Place.Kept> { KeptScreen(open, back) }
+        entry<Place.Photos> { PhotoScreen(back) }
         entry<Place.Settings> { SettingsScreen(who, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }
