@@ -403,6 +403,7 @@
               converted={(from, all) => place.source.film!(id, item.version, from, all)}
               start={stopped?.id === id ? stopped : undefined}
               poster={item.hasLarge ? largeOf(item, place.source) : undefined}
+              scenes={item.version ? place.source.scenes?.(id, item.version) : undefined}
               cover={kind === "sound" ? cover : undefined}
               onfail={fail}
             />

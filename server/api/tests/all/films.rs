@@ -140,3 +140,34 @@ async fn many_films_at_once() {
         open.push(answer);
     }
 }
+
+/// 50 small pictures in rows of ten. They are made once.
+#[tokio::test]
+async fn what_happens_in_a_film() {
+    let mut lit = lit().await;
+    lit.ida.upload_bytes(&lit.top.clone(), "Summer 2003.avi", &film("4")).await;
+    lit.ida.upload(&lit.top.clone(), &[("words.avi", "only words")]).await;
+    let (item, words) = (lit.item("Summer 2003.avi").await, lit.item("words.avi").await);
+    let at = |item: &Value| {
+        let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap());
+        format!("files/{id}/scenes?version={version}")
+    };
+    let path = format!("/api/{}", at(&item));
+    let (status, headers, first) = lit.ida.ask("GET", &path, &[], Body::empty()).await;
+    assert_eq!(
+        (status, &headers[header::CONTENT_TYPE]),
+        (StatusCode::OK, &"image/webp".parse().unwrap())
+    );
+    // Where a WebP says its size: one less than it is.
+    let side = |at: usize| u16::from_le_bytes([first[at], first[at + 1]]) & 0x3fff;
+    assert_eq!((side(26), side(28)), (10 * 240, 5 * 180));
+    let begin = std::time::Instant::now();
+    assert_eq!(lit.ida.ask("GET", &path, &[], Body::empty()).await.2, first);
+    assert!(begin.elapsed() < Duration::from_millis(500), "it is not made again");
+
+    let nothing = lit.ida.ask("GET", &format!("/api/{}", at(&words)), &[], Body::empty()).await;
+    assert_eq!(nothing.0, StatusCode::NOT_FOUND);
+    let max = person(&lit.db, "max").await;
+    let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
+    assert_eq!(max.ask("GET", &path, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
+}

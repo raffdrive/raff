@@ -283,6 +283,8 @@ export interface Source {
   file: (id: string, version?: string | null) => string;
   /** A film or a song, converted, from this second on. Nothing in a zip can be played. */
   film?: (id: string, version: string | null | undefined, from: number, all: boolean) => string;
+  /** Moments of a film, all in one picture. */
+  scenes?: (id: string, version: string) => string;
   /** What is in it. The same address always has the same picture, so the browser keeps it. */
   picture: (item: Line, isLarge?: boolean) => string;
   zip: string;
@@ -297,6 +299,7 @@ export const sourceAt = (at: string, isInside = false): Source => ({
     : (id, version, from, all) =>
         `${at}/files/${id}/film?from=${from}&convert=${all}` +
         (version ? `&version=${version}` : ""),
+  scenes: isInside ? undefined : (id, version) => `${at}/files/${id}/scenes?version=${version}`,
   picture: ({ id, version }, isLarge = false) =>
     `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
   zip: `${at}/zip`,

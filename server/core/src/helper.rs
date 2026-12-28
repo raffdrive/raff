@@ -51,7 +51,7 @@ pub struct Film {
     /// The picture only has to be passed on. Everything else is a lot of work.
     pub is_copied: bool,
     /// So much memory it needs to change the picture, about.
-    megabytes: u32,
+    pub megabytes: u32,
     #[serde(flatten)]
     how: Map<String, Value>,
 }
@@ -123,6 +123,18 @@ impl Helper {
     pub fn play(&self, file: File, megabytes: u32, from: f64, film: &Film) -> io::Result<Job> {
         let film = serde_json::to_string(film)?;
         self.give("play", file, megabytes, &[&from.to_string(), &film])
+    }
+
+    /// 50 moments of a film, as one WebP. Nothing if there is nothing to see.
+    pub async fn scenes(
+        &self,
+        file: File,
+        megabytes: u32,
+        film: &Film,
+    ) -> io::Result<Option<Vec<u8>>> {
+        let film = serde_json::to_string(film)?;
+        let (webp, _) = listen(self.give("scenes", file, megabytes, &[&film])?).await?;
+        Ok(Some(webp).filter(|webp| !webp.is_empty()))
     }
 
     /// Looks into a zip or takes something out of it: see the helper for the words.

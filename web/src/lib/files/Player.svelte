@@ -20,7 +20,9 @@
   import "@videojs/html/ui/seek-indicator-value";
   import "@videojs/html/ui/slider-buffer";
   import "@videojs/html/ui/slider-fill";
+  import "@videojs/html/ui/slider-preview";
   import "@videojs/html/ui/slider-thumb";
+  import "@videojs/html/ui/slider-thumbnail";
   import "@videojs/html/ui/slider-track";
   import "@videojs/html/ui/slider-value";
   import "@videojs/html/ui/status-announcer";
@@ -37,17 +39,20 @@
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import type { Snippet } from "svelte";
   import { m } from "#lib/paraglide/messages.js";
-  import { type Film, play } from "./film.ts";
+  import { type Film, play, scenesOf } from "./film.ts";
 
   let {
     original,
     converted,
     start,
     poster,
+    scenes,
     cover,
     onfail,
   }: Pick<Film, "original" | "converted" | "start" | "onfail"> & {
     poster?: string;
+    /** The picture with moments of the film. */
+    scenes?: string;
     /** Only a song has one. It is always there, and so are the buttons. */
     cover?: Snippet;
   } = $props();
@@ -69,11 +74,22 @@
     goOn();
     timers = [setTimeout(() => (waits = "short"), 500), setTimeout(() => (waits = "long"), 4000)];
   }
+  /** Making them is work for the server, so they come with the first look at the film. */
+  let moments = $state.raw<Awaited<ReturnType<typeof scenesOf>>>();
+  let isAsked = false;
+  async function look() {
+    const { duration } = film ?? {};
+    if (isAsked || !scenes || !duration || !Number.isFinite(duration)) return;
+    isAsked = true;
+    moments = await scenesOf(scenes, duration).catch(() => undefined);
+  }
+  let film: HTMLMediaElement | undefined;
   type At = { currentTarget: HTMLMediaElement };
   function see({ currentTarget: { paused, ended, muted, playbackRate } }: At) {
     is = { paused, ended, muted, playbackRate };
   }
   const load = (media: HTMLMediaElement) => {
+    film = media;
     Object.assign(media, sound);
     const stop = play(media, {
       original,
@@ -91,7 +107,7 @@
   const media = {
     preload: "metadata",
     onwaiting: wait,
-    onplaying: goOn,
+    onplaying: () => (goOn(), void look()),
     onplay: see,
     onpause: (event: At) => (goOn(), see(event)),
     onended: see,
@@ -157,8 +173,10 @@
         {:else if waits === "long" && isConverted}
           <p role="status" class="px-2 text-balance">{m.film_converting()}</p>
         {/if}
+        <!-- svelte-ignore a11y_no_static_element_interactions (it says itself that it is a slider) -->
         <media-time-slider
           step={10}
+          onpointerenter={look}
           class="group relative flex h-11 cursor-pointer items-center px-2"
         >
           <media-slider-track class={track}>
@@ -173,10 +191,21 @@
             ></media-buffering-indicator>
           </media-slider-track>
           <media-slider-thumb class={thumb}></media-slider-thumb>
-          <media-slider-value
-            type="pointer"
-            class="absolute bottom-full left-(--media-slider-pointer) -translate-x-1/2 rounded-icon bg-night px-2 py-1 text-small text-white opacity-0 group-data-pointing:opacity-100"
-          ></media-slider-value>
+          <!-- It stays inside of the line, so that nothing of it is cut off. -->
+          <media-slider-preview
+            class="bottom-full grid justify-items-center gap-1 opacity-0 group-data-dragging:opacity-100 group-data-pointing:opacity-100"
+          >
+            {#if moments}
+              <media-slider-thumbnail
+                thumbnails={moments}
+                class="max-h-45 max-w-45 rounded-icon border border-white/40 bg-night"
+              ></media-slider-thumbnail>
+            {/if}
+            <media-slider-value
+              type="pointer"
+              class="rounded-icon bg-night px-2 py-1 text-small text-white"
+            ></media-slider-value>
+          </media-slider-preview>
         </media-time-slider>
         <div class="flex flex-wrap items-center">
           <media-play-button {...named(playing)} class={button}>

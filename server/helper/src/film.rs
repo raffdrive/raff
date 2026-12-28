@@ -18,8 +18,8 @@ use crate::pictures::again;
 #[serde(rename_all = "camelCase", default)]
 pub struct Film {
     /// How long it is. Some do not say it.
-    seconds: Option<f64>,
-    has_picture: bool,
+    pub seconds: Option<f64>,
+    pub has_picture: bool,
     has_sound: bool,
     /// Every browser knows this kind of picture. Then the server only has to pass it on.
     is_copied: bool,

@@ -14,6 +14,8 @@ pub enum Size {
     Small,
     /// For the whole screen.
     Large,
+    /// 50 moments of a film on one picture. It is only made when somebody watches the film.
+    Scenes,
 }
 
 #[derive(Debug, Clone)]
@@ -63,7 +65,11 @@ impl Cache {
     /// The same bytes have the same picture, in whichever drive they are.
     fn path(&self, hash: &[u8], size: Size) -> PathBuf {
         let name = hex(hash);
-        let size = if size == Size::Small { "small" } else { "large" };
+        let size = match size {
+            Size::Small => "small",
+            Size::Large => "large",
+            Size::Scenes => "scenes",
+        };
         let folder = self.root.join("pictures").join(name.get(..2).unwrap_or_default());
         folder.join(format!("{name}.{size}.webp"))
     }
@@ -93,9 +99,9 @@ impl Cache {
     }
 
     pub async fn remove(&self, hash: &[u8]) -> io::Result<()> {
-        let both = [Size::Small, Size::Large].map(|size| self.path(hash, size));
+        let all = [Size::Small, Size::Large, Size::Scenes].map(|size| self.path(hash, size));
         blocking(move || {
-            for path in both {
+            for path in all {
                 match fs::remove_file(path) {
                     Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
                     _ => {}

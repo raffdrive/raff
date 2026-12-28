@@ -219,3 +219,36 @@ test("somebody hears why a film does not play", async ({ browser }) => {
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("dialog").getByText("This file is damaged")).toBeVisible();
 });
+
+test("the time line shows what happens there", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "needs a mouse");
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "old.avi": old });
+  await page.reload();
+  await start(page, "old.avi");
+  await press(page, "Pause");
+  const time = page.getByRole("dialog").locator("media-time-slider");
+  const moment = page.getByRole("dialog").locator("media-slider-thumbnail");
+  const shape = await film(page).evaluate((it: HTMLVideoElement) => it.videoWidth / it.videoHeight);
+  /** What stands above the line, there. The first half is red. */
+  const at = async (part: number) => {
+    const { width, height } = (await time.boundingBox())!;
+    await time.hover({ position: { x: width * part, y: height / 2 } });
+    await expect(moment).toBeVisible();
+    // It is a cut-out of one big picture, moved to the right place.
+    const box = (await moment.boundingBox())!;
+    expect(box.width / box.height).toBeCloseTo(shape, 1);
+    const cut = { x: box.x + box.width / 2, y: box.y + box.height / 2, width: 1, height: 1 };
+    const png = [...(await page.screenshot({ clip: cut }))];
+    return page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]));
+      const paper = new OffscreenCanvas(1, 1).getContext("2d")!;
+      paper.drawImage(bitmap, 0, 0);
+      const [red = 0, , blue = 0] = paper.getImageData(0, 0, 1, 1).data;
+      return red > blue ? "red" : "blue";
+    }, png);
+  };
+  expect(await at(0.2)).toBe("red");
+  expect(await at(0.9)).toBe("blue");
+  expect(await at(0.02)).toBe("red");
+});

@@ -288,3 +288,20 @@ function fromPieces(
     URL.revokeObjectURL(url);
   };
 }
+
+/**
+ * The server lays 50 moments of a film into one picture, ten beside each other. Nothing happens if it
+ * cannot: the time stands above the line either way.
+ */
+export async function scenesOf(address: string, seconds: number) {
+  const picture = Object.assign(new Image(), { src: address });
+  await picture.decode();
+  const [width, height] = [picture.naturalWidth / 10, picture.naturalHeight / 5];
+  return Array.from({ length: 50 }, (_, at) => ({
+    url: address,
+    startTime: (at / 50) * seconds,
+    width,
+    height,
+    coords: { x: (at % 10) * width, y: Math.floor(at / 10) * height },
+  }));
+}

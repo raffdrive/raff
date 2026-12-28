@@ -26,6 +26,7 @@ use crate::films::{Moment, Player};
 use crate::inside::{SeveralInside, Where, ZipFolder};
 use crate::limits::{Limits, network};
 use crate::login::busy;
+use crate::pictures::Version;
 use crate::scanning::Scanning;
 use crate::turns::Somebody;
 use crate::zips::{Packer, Several};
@@ -76,15 +77,17 @@ impl Visitor {
         files::find_inside(db, self.link.item, self.asked).await?.ok_or_else(gone)
     }
 
-    /// The zip that they ask for, for the helper.
-    async fn zip(
+    /// What they ask for, for the helper.
+    async fn opened(
         &self,
         db: &Db,
         scanning: &Scanning,
         client: &Client,
+        version: Option<Uuid>,
     ) -> ApiResult<(Somebody, Node, Stored)> {
         let file = self.asked(db).await?;
-        let content = files::content(db, Uuid::nil(), file.id, None, 0).await?.ok_or_else(gone)?;
+        let content = files::content(db, Uuid::nil(), file.id, version, 0).await?;
+        let content = content.ok_or_else(gone)?;
         scanning.may_open(&content)?;
         Ok(((self.link.id, Some(network(client.ip))), file, content))
     }
@@ -266,11 +269,33 @@ async fn visit_film(
     Query(moment): Query<Moment>,
 ) -> ApiResult<Response> {
     limits.one_more_visit(client.ip)?;
-    let file = visitor.asked(&db).await?;
-    let content = files::content(&db, Uuid::nil(), file.id, None, 0).await?.ok_or_else(gone)?;
-    scanning.may_open(&content)?;
-    let who = (visitor.link.id, Some(network(client.ip)));
+    let (who, file, content) = visitor.opened(&db, &scanning, &client, None).await?;
     player.play(who, &file.name, &content, &moment).await
+}
+
+/// Moments of a film that a public link opens. See `/api/files/{id}/scenes`.
+#[get(
+    "/api/links/{link}/files/{id}/scenes",
+    timeout = none,
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version),
+    responses(
+        (status = 200, content_type = "image/webp", body = Vec<u8>),
+        (status = "4XX", body = ApiError),
+        (status = "5XX", body = ApiError),
+    )
+)]
+async fn visit_scenes(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    State(scanning): State<Scanning>,
+    State(limits): State<Limits>,
+    client: Client,
+    visitor: Visitor,
+    Query(Version { version }): Query<Version>,
+) -> ApiResult<Response> {
+    limits.one_more_visit(client.ip)?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, Some(version)).await?;
+    player.scenes(who, &content).await
 }
 
 /// What is in a zip that a public link opens. See `/api/files/{id}/inside`.
@@ -288,7 +313,7 @@ async fn visit_inside(
     Query(place): Query<Where>,
 ) -> ApiResult<Json<ZipFolder>> {
     limits.one_more_visit(client.ip)?;
-    let (who, file, content) = visitor.zip(&db, &scanning, &client).await?;
+    let (who, file, content) = visitor.opened(&db, &scanning, &client, None).await?;
     let zip = lists::some(&db, visitor.link.person, &[file.id]).await?.pop().ok_or_else(gone)?;
     let way = match file.parent {
         Some(folder) if file.id != visitor.link.item => {
@@ -323,7 +348,7 @@ async fn visit_file_inside(
 ) -> ApiResult<Response> {
     let (State(scanning), State(limits)) = settings;
     limits.one_more_visit(client.ip)?;
-    let (who, _, content) = visitor.zip(&db, &scanning, &client).await?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, None).await?;
     player.take_one(who, &content, &way.2, &headers).await
 }
 
@@ -349,6 +374,6 @@ async fn visit_zip_inside(
     Form(several): Form<SeveralInside>,
 ) -> ApiResult<Response> {
     limits.one_more_visit(client.ip)?;
-    let (who, _, content) = visitor.zip(&db, &scanning, &client).await?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, None).await?;
     player.take_some(who, &content, &several.item).await
 }
