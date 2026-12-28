@@ -287,6 +287,7 @@
     <string name="link_password">Password for this link</string>
     <string name="link_password_hint">At least 6 characters. Send it separately from the link.</string>
     <string name="link_copied">Link copied</string>
+    <string name="link_none">There is no public link any more.</string>
     <string name="copy_link">Copy link</string>
     <string name="password">Password</string>
     <string name="is_set">Set</string>
@@ -366,6 +367,7 @@
     <string name="download_stop_title">Cancel the download?</string>
     <string name="download_stop_text">What is downloaded already stays.</string>
     <string name="download_go_on">Keep downloading</string>
+    <string name="save_nothing">There are no files in it to download.</string>
     <string name="save_not_allowed">Raff may not save files on this device. You can allow it in the settings of the phone.</string>
     <string name="send_copy">Send a copy</string>
     <string name="handing">Getting %1$s ready</string>

@@ -92,7 +92,9 @@ class Actions(
     /** What waits until somebody allowed it. */
     val toSave = MutableStateFlow<(suspend () -> Unit)?>(null)
 
-    fun save(items: List<Entry>) = saveIfAllowed { downloads.save(items) }
+    fun save(items: List<Entry>) = saveIfAllowed {
+        if (!downloads.save(items)) notices.tell(context.resources.getString(R.string.save_nothing))
+    }
 
     fun saveVersion(item: Entry, version: Version) =
         saveIfAllowed { downloads.saveVersion(item, version.id, version.bytes) }
@@ -116,8 +118,8 @@ class Actions(
 
     fun copyLink(item: Entry) = life.launch {
         try {
-            val link = api().get<PublicLink?>("items/${item.id}/link") ?: return@launch
-            copy(link.address)
+            val link = api().get<PublicLink?>("items/${item.id}/link")
+            if (link != null) copy(link.address) else notices.tell(context.resources.getString(R.string.link_none))
         } catch (error: IOException) {
             notices.tell(context.resources.explain(error))
         }

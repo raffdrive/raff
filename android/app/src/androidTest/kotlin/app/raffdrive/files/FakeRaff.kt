@@ -3,6 +3,7 @@ package app.raffdrive.files
 import app.raffdrive.api.models.Above
 import app.raffdrive.api.models.ChangedItem
 import app.raffdrive.api.models.Changes
+import app.raffdrive.api.models.Drive
 import app.raffdrive.api.models.Folder
 import app.raffdrive.api.models.Found
 import app.raffdrive.api.models.Inside
@@ -24,6 +25,7 @@ class FakeRaff : Dispatcher() {
     val asked = CopyOnWriteArrayList<String>()
     private val changes = ArrayList<String>()
     var recent = listOf<String>()
+    var drives = listOf<Drive>()
     var inside: () -> Inside = { Inside(emptyList(), 0) }
     var isLost = false
     var isOther = false
@@ -86,7 +88,7 @@ class FakeRaff : Dispatcher() {
             path == "search" -> say(items.values.filter { request.url.queryParameter("text")!! in it.name })
             path == "search/inside" -> say(inside())
             path == "recent" -> say(recent.map(items::getValue))
-            path == "drives" -> say(emptyList<String>())
+            path == "drives" -> say(drives)
             path.endsWith("/content") -> content(path.split('/')[1], request)
             path.startsWith("folders/") -> folder(path.substringAfter('/'), request)
             else -> no(404)
@@ -158,7 +160,8 @@ class FakeRaff : Dispatcher() {
                 } else {
                     null
                 },
-                emptyList(),
+                generateSequence(id) { items[it]?.folder?.id }.toList().reversed()
+                    .map { Above(it, items[it]?.name.orEmpty()) },
                 place,
                 "d",
                 items[id]

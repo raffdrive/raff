@@ -76,8 +76,8 @@ class Downloads(
         if (waiting.areThere()) start()
     }
 
-    /** Puts files and folders into the folder "Download" of the phone. */
-    suspend fun save(items: List<Entry>) {
+    /** Puts files and folders into the folder "Download" of the phone. False if there is no file in them. */
+    suspend fun save(items: List<Entry>): Boolean {
         clearIfOver()
         if (items.any { it.isFolder }) going.update { it.copy(reading = items.size) }
         try {
@@ -87,7 +87,8 @@ class Downloads(
                 files.below(item.id).filter { (_, it) -> !it.isFolder }
                     .map { (way, it) -> download(it, Goal.Save, "$top/$way".trimEnd('/')) }
             }
-            put(all)
+            if (all.isNotEmpty()) put(all)
+            return all.isNotEmpty()
         } finally {
             going.update { it.copy(reading = null) }
             count()

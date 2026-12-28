@@ -72,6 +72,7 @@ import app.raffdrive.R
 import app.raffdrive.Raff
 import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.Scan
+import app.raffdrive.downloads.DownloadLine
 import app.raffdrive.files.Asked
 import app.raffdrive.files.FileIcon
 import app.raffdrive.files.Kind
@@ -90,6 +91,7 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mosaic
 import app.raffdrive.ui.NoticeLine
+import app.raffdrive.ui.OnDark
 import app.raffdrive.ui.asWritten
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.under
@@ -160,7 +162,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
     val hasBelow = !(Look.isLow && here.what == Kind.Video)
     val edge = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
     val room = with(LocalDensity.current) {
-        PaddingValues(top = above.toDp(), bottom = if (hasBelow) below.toDp() else edge)
+        PaddingValues(top = above.toDp(), bottom = maxOf(below.toDp(), edge))
     }
     Box(Modifier.fillMaxSize().background(Look.colours.night)) {
         HorizontalPager(
@@ -181,8 +183,17 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
         Bar(frame.hasBars, Modifier.align(Alignment.TopCenter).under(frame.editing != null)) {
             Column(Modifier.onSizeChanged { above = it.height }) { Above(now ?: here, frame, onClose) }
         }
-        Bar(frame.hasBars && hasBelow, Modifier.align(Alignment.BottomCenter).under(frame.editing != null)) {
-            Column(Modifier.onSizeChanged { below = it.height }) { Below(now ?: here, frame) }
+        Bar(frame.hasBars, Modifier.align(Alignment.BottomCenter).under(frame.editing != null)) {
+            val sides = if (hasBelow) {
+                WindowInsetsSides.Horizontal
+            } else {
+                WindowInsetsSides.Horizontal +
+                    WindowInsetsSides.Bottom
+            }
+            Column(Modifier.onSizeChanged { below = it.height }) {
+                Coming(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+                if (hasBelow) Below(now ?: here, frame)
+            }
         }
         frame.editing?.let { picture ->
             EditPhoto(picture) { became ->
@@ -319,6 +330,13 @@ private fun Below(item: Entry, frame: Frame) {
             }
         }
     }
+}
+
+/** What is on its way to this phone. The list below says it too, but nobody sees that one now. */
+@Composable
+private fun Coming(modifier: Modifier) {
+    val now by LocalContext.current.raff.downloads.now.collectAsStateWithLifecycle()
+    if (now.isShown) Column(Modifier.background(Look.colours.night).then(modifier)) { OnDark { DownloadLine() } }
 }
 
 /** What can be done with the file: an icon, and always its name too. */

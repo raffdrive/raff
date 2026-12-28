@@ -247,10 +247,19 @@ class WholeAppTest {
         see(By.desc("1 file downloaded"))
         press(By.desc("Close"))
 
+        // The same with the file open.
+        press("red.jpg")
+        press(By.desc("More options for red.jpg"))
+        press("Download")
+        see(By.desc("1 file downloaded"))
+        press(By.desc("Close"))
+        phone.pressBack()
+
         press(By.desc("More options for $name"))
         press("Keep on this device")
         see(By.desc("2 files downloaded"))
         press(By.desc("Close"))
+        repeat(20) { if (phone.findObjects(By.desc("On this device")).size < 2) Thread.sleep(100) }
         check(phone.findObjects(By.desc("On this device")).size >= 2)
 
         server.lose(true)
@@ -334,7 +343,8 @@ class WholeAppTest {
         val (wide, high) = phone.displayWidth to phone.displayHeight
         repeat(3) {
             phone.swipe(wide * 9 / 10, high / 2, wide / 10, high / 2, 12)
-            if (phone.wait(Until.hasObject(By.text(name)), 4_000)) return
+            // Too early, and the next finger would go one file too far.
+            if (phone.wait(Until.hasObject(By.text(name)), 10_000)) return
         }
         see(By.text(name))
     }

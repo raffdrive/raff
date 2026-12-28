@@ -151,6 +151,10 @@ fun TextStyle.asWritten(): TextStyle {
     return copy(textDirection = TextDirection.Content, textAlign = if (isRight) TextAlign.Right else TextAlign.Left)
 }
 
+/** For what is dark in every theme: pictures, films and all that lies on them. */
+@Composable
+fun OnDark(content: @Composable () -> Unit) = CompositionLocalProvider(LocalColours provides dark, content)
+
 /** Google's own parts take our colours too, and never those of the wallpaper. */
 @Composable
 fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {

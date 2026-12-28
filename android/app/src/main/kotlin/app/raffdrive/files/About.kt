@@ -103,7 +103,8 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
     LaunchedEffect(item.version) { if (!item.isFolder) versions.load() }
     LaunchedEffect(access) { if (mayShare) access.load() }
     val myFiles = stringResource(R.string.my_files)
-    val way by produceState(emptyList<Pair<String, String>>(), item.folder) { value = raff.files.wayTo(item.folder) }
+    val shared = stringResource(R.string.shared)
+    val place by produceState("", item.folder) { value = raff.files.placeOf(item, myFiles, shared) }
     Drawer(item.name, onClose, isWhole = true) { close ->
         if (!item.isFolder) {
             Picture(
@@ -120,7 +121,7 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
             item.changedBy?.let { stringResource(R.string.when_by, date, it) } ?: date
         )
         if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
-        Fact(stringResource(R.string.place), way.joinToString(" / ") { it.second.ifEmpty { myFiles } })
+        Fact(stringResource(R.string.place), place)
         if (!item.isFolder) {
             val count = versions.now?.size
             Fact(

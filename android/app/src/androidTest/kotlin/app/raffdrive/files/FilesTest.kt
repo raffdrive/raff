@@ -3,8 +3,11 @@ package app.raffdrive.files
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
+import app.raffdrive.api.models.Drive
+import app.raffdrive.api.models.Level
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
+import app.raffdrive.store.Entry
 import app.raffdrive.store.Store
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -54,6 +57,26 @@ class FilesTest {
 
     private fun names(folder: String = "top", isGood: (Listing?) -> Boolean = { true }) = runBlocking {
         withTimeout(5000) { files.folder(folder).first(isGood) }?.lines?.map { it.item.name }
+    }
+
+    @Test fun knowsWhereAFileIs() = runBlocking {
+        raff.drives = listOf(Drive("top", "d", true, Level.owner, null, "", 0))
+        raff.put("trips", "Trips", isFolder = true)
+        raff.put("rome", "Rome", "trips", isFolder = true)
+        raff.put("ticket", "Ticket.pdf", "rome")
+        // Found by a search: this phone never saw the folders above it.
+        raff.recent = listOf("ticket")
+        files.load(Lists.Recent)
+        val ticket = files.these(listOf("ticket")).single()
+        suspend fun place(item: Entry) = files.placeOf(item, "My files", "Shared with me")
+        assertEquals("My files / Trips / Rome", place(ticket))
+        // Somebody else shared it, and only it.
+        assertEquals("Shared with me", place(ticket.copy(folder = null)))
+        // Or a folder above it.
+        raff.items["trips"] = raff.items.getValue("trips").copy(folder = null)
+        assertEquals("Shared with me / Trips / Rome", place(ticket))
+        raff.isLost = true
+        assertFalse("Shared with me" in place(ticket.copy(folder = "never seen")))
     }
 
     @Test fun aFolderIsThereWithoutAskingAgain() = runBlocking {

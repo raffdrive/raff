@@ -140,6 +140,16 @@ class DownloadsTest {
         assertArrayEquals(raff.contentOf("a"), saved["$name/$name a.txt"])
     }
 
+    @Test fun saysWhenThereIsNothingToSave() = runBlocking {
+        raff.put("empty", name, isFolder = true)
+        raff.put("too", "Also empty", "empty", isFolder = true)
+        files.open("top")
+        assertFalse(downloads.save(listOf(entry("empty"))))
+        raff.put("a", "$name a.txt", "too")
+        files.askNow()
+        assertTrue(downloads.save(listOf(entry("empty"))))
+    }
+
     @Test fun itGoesOnWhereItStopped() = runBlocking {
         raff.put("a", "$name.bin", bytes = 3_000_000)
         files.open("top")
