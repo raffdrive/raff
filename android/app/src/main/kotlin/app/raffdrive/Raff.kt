@@ -125,6 +125,9 @@ class Raff(private val context: Context) {
     /** The files that somebody goes through in the viewer, if it is open. */
     val viewing = MutableStateFlow<Viewing?>(null)
 
+    /** The one of them that they see. */
+    val open = MutableStateFlow<String?>(null)
+
     /** What somebody wants to do with a file, or with several. */
     val asked = MutableStateFlow<Asked?>(null)
 

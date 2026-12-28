@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -137,6 +138,11 @@ fun TextStyle.asWritten(): TextStyle {
 @Composable
 fun OnDark(content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalColours provides LocalHue.current.dark, content)
+
+/** What is in here has less room, because something else is beside it. */
+@Composable
+fun Narrower(by: Dp, content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalRoom provides Look.room.run { DpSize(width - by, height) }, content)
 
 /** Google's own parts take our colours too, and never those of the wallpaper. */
 @Composable

@@ -37,7 +37,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -114,6 +116,9 @@ class Viewing(
     val isInside: Boolean = false
 )
 
+/** The file that is open beside its list, on a screen with room for both. */
+val LocalOpen = compositionLocalOf<String?> { null }
+
 /** Opens a file, and all others of the same list are left and right of it. */
 fun Raff.view(lines: List<Line>, line: Line) {
     val files = lines.map { it.item }.filter { (!it.isFolder && !it.isZip) || it.id == line.item.id }
@@ -132,21 +137,31 @@ class Frame {
     /** Something about the page that is open, next to the size of the file. */
     var note by mutableStateOf<String?>(null)
 
+    /** Whether the list is still beside it. Only a big screen has room for that. */
+    var isBeside by mutableStateOf(false)
+
+    /** Changes between the list beside it and the whole screen, where there is room for both. */
+    var turn by mutableStateOf<(() -> Unit)?>(null)
+
     /** The picture that somebody changes right now. */
     var editing by mutableStateOf<Entry?>(null)
 }
 
-/** Over everything else, so the list below stays exactly as it was. */
+/** Over everything else, so the list below stays exactly as it was. On a big screen only over its side. */
 @Composable
-fun Viewer(viewing: Viewing, onClose: () -> Unit) {
+fun Viewer(viewing: Viewing, isBeside: Boolean, turn: (() -> Unit)?, onClose: () -> Unit) {
     val context = LocalContext.current
     val raff = context.raff
     val files = remember(viewing) { viewing.files.toMutableStateList() }
     val pager = rememberPagerState(viewing.first) { files.size }
     val scope = rememberCoroutineScope()
     val frame = remember { Frame() }
-    BackHandler(onBack = onClose)
-    SystemBars(frame.hasBars)
+    SideEffect {
+        frame.isBeside = isBeside
+        frame.turn = turn
+    }
+    BackHandler { if (turn != null && !isBeside) turn() else onClose() }
+    if (!isBeside) SystemBars(frame.hasBars)
 
     val open = openOf(pager)
     val here = files.getOrNull(open.coerceAtMost(files.lastIndex)) ?: return
@@ -154,6 +169,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
         frame.note = null
         frame.canSwipe = true
         raff.handing.stop()
+        raff.open.value = here.id
         if (!viewing.isInside) raff.files.wasOpened(here.id)
     }
 
@@ -207,7 +223,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
                     WindowInsetsSides.Bottom
             }
             Column(Modifier.onSizeChanged { below = it.height }) {
-                Coming(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
+                if (!isBeside) Coming(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
                 if (hasBelow) Below(now ?: here, frame, viewing.isInside)
             }
         }
@@ -225,7 +241,9 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
             }
         }
         val below = if (frame.editing != null) PaddingValues(bottom = 72.dp) else room
-        NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(below))
+        if (!isBeside) {
+            NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(below))
+        }
     }
 }
 
@@ -284,7 +302,8 @@ private fun Above(item: Entry, frame: Frame, isInside: Boolean, onClose: () -> U
     val size = LocalWords.current.size(item.bytes)
     Column(Modifier.fillMaxWidth().background(Look.colours.night.glass).windowInsetsPadding(sides)) {
         Row(Modifier.heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(Icons.back, stringResource(R.string.back), tint = Color.White, onClick = onClose)
+            val out = if (frame.isBeside) Icons.close to R.string.close else Icons.back to R.string.back
+            IconButton(out.first, stringResource(out.second), tint = Color.White, onClick = onClose)
             Column(Modifier.weight(1f).padding(vertical = 4.dp)) {
                 Text(
                     item.name,
@@ -300,6 +319,10 @@ private fun Above(item: Entry, frame: Frame, isInside: Boolean, onClose: () -> U
                     style = Look.small,
                     maxLines = 1
                 )
+            }
+            frame.turn?.let {
+                val name = stringResource(if (frame.isBeside) R.string.film_whole else R.string.film_small)
+                IconButton(if (frame.isBeside) Icons.whole else Icons.small, name, tint = Color.White, onClick = it)
             }
             if (!isInside) {
                 IconButton(Icons.more, stringResource(R.string.more, item.name), tint = Color.White) {

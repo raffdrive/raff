@@ -654,6 +654,31 @@ class WholeAppTest {
         server.forget()
     }
 
+    @Test fun opensAFileBesideTheListOnATablet() {
+        val name = own("Tablet")
+        val folder = server.folder(name)
+        for (file in listOf("one.txt", "two.txt")) server.file(folder, file, "Words of $file".toByteArray())
+        try {
+            phone.executeShellCommand("wm size 1600x2560")
+            phone.executeShellCommand("wm density 280")
+            press(name)
+            press("one.txt")
+            says("Words of one.txt")
+            // The list is still there, and the next file opens from it.
+            press("two.txt")
+            says("Words of two.txt")
+            press(By.desc("Full screen"))
+            gone("one.txt")
+            phone.pressBack()
+            see(By.text("one.txt"))
+            press(By.desc("Close"))
+            check(phone.wait(Until.gone(By.desc("Full screen")), 12_000)) { "still open" }
+        } finally {
+            phone.executeShellCommand("wm density reset")
+            phone.executeShellCommand("wm size reset")
+        }
+    }
+
     /** The phone itself asks for its code. */
     private fun unlock() {
         val us = By.pkg(context.packageName)

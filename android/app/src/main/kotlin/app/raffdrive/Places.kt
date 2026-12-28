@@ -16,10 +16,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,12 +85,14 @@ import app.raffdrive.ui.BottomBar
 import app.raffdrive.ui.FitLine
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.Narrower
 import app.raffdrive.ui.NoticeLine
 import app.raffdrive.ui.OfflineLine
 import app.raffdrive.ui.SideBar
 import app.raffdrive.ui.Tab
 import app.raffdrive.ui.under
 import app.raffdrive.uploads.UploadLine
+import app.raffdrive.view.LocalOpen
 import app.raffdrive.view.Viewer
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
@@ -154,11 +164,18 @@ sealed interface Place : NavKey {
 private val roots = listOf(Place.Mine, Place.Files(Lists.Shared), Place.Files(Lists.Recent), Place.More)
 
 /** The way back out of every main place. Each keeps its own, so nobody loses where they were. */
-class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val remember: (Int) -> Unit) {
+class Ways(
+    val stacks: List<NavBackStack<NavKey>>,
+    here: Int,
+    private val remember: (Int) -> Unit,
+    /** Somebody goes to another place. */
+    private val onMove: () -> Unit
+) {
     var here by mutableStateOf(here)
         private set
 
     fun change(to: Int) {
+        onMove()
         // A second press on the same place goes back to its beginning.
         if (to == here) stacks[to].run { while (size > 1) removeAt(lastIndex) }
         here = to
@@ -166,6 +183,7 @@ class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val rememb
     }
 
     fun go(place: Place) {
+        onMove()
         // Two quick presses open it once.
         if (stacks[here].last() != place) stacks[here].add(place)
     }
@@ -182,6 +200,7 @@ class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val rememb
     }
 
     fun back() {
+        onMove()
         if (stacks[here].size > 1) stacks[here].removeAt(stacks[here].lastIndex) else change(0)
     }
 }
@@ -194,7 +213,8 @@ fun Places(who: Who.Somebody) {
     val scope = rememberCoroutineScope()
     var last by rememberSaveable { mutableStateOf(0) }
     val stacks = roots.map { rememberNavBackStack(it) }
-    val ways = remember { Ways(stacks, last) { last = it } }
+    // A file beside the list belongs to that list, so it does not stay when somebody goes on.
+    val ways = remember { Ways(stacks, last, { last = it }) { raff.viewing.value = null } }
 
     val open: (Place) -> Unit = { place ->
         scope.launch {
@@ -209,7 +229,6 @@ fun Places(who: Who.Somebody) {
     val toOpen by raff.actions.toOpen.collectAsStateWithLifecycle()
     LaunchedEffect(toOpen) {
         open(raff.actions.toOpen.getAndUpdate { null } ?: return@LaunchedEffect)
-        raff.viewing.value = null
     }
     // One screen slides over the other. Nothing shines through it.
     val solid = remember {
@@ -242,52 +261,78 @@ fun Places(who: Who.Somebody) {
     // The end of the line, where a new screen comes from.
     val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val leave = EnterTransition.None togetherWith slideOutHorizontally(quick()) { it * end }
-    Row(Modifier.fillMaxSize().background(Look.colours.paper).under(viewing != null || hasPage)) {
-        if (isWide) SideBar(tabs)
-        // With the bar at the side, nothing else keeps away from the buttons of the phone.
-        Column(Modifier.weight(1f).then(if (isWide) Modifier.navigationBarsPadding() else Modifier)) {
-            Box(Modifier.weight(1f)) {
-                NavDisplay(
-                    // Back from any other main place leads to the files first, and then out.
-                    if (ways.here == 0) entries[0] else entries[0] + entries[ways.here],
-                    transitionSpec = {
-                        val isTab = targetState.key.toString() in rootKeys
-                        if (isTab) {
-                            none
-                        } else {
-                            slideInHorizontally(quick()) { it * end } togetherWith
-                                ExitTransition.KeepUntilTransitionsFinished
-                        }
-                    },
-                    popTransitionSpec = {
-                        val isTab = initialState.key.toString() in rootKeys
-                        if (isTab) none else leave
-                    },
-                    predictivePopTransitionSpec = { leave },
-                    onBack = ways::back
-                )
-                NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
+    // A phone on its side is wide too, but there both would be too low.
+    val canBeBeside = Look.room.width >= 840.dp && !Look.isLow
+    var isWhole by rememberSaveable { mutableStateOf(false) }
+    val isBeside = canBeBeside && !isWhole
+    val beside = (Look.room.width * 0.52f).coerceAtMost(Look.room.width - 440.dp)
+    val taken = if (isBeside && viewing != null) beside else 0.dp
+    val edge = WindowInsets.safeDrawing
+    val atEnd = if (taken > 0.dp) Modifier.consumeWindowInsets(edge.only(WindowInsetsSides.End)) else Modifier
+    val opened by raff.open.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalOpen provides opened.takeIf { taken > 0.dp }) {
+        Narrower(taken) {
+            Row(
+                Modifier.fillMaxSize().background(Look.colours.paper).padding(end = taken)
+                    .then(atEnd)
+                    .under((viewing != null && !isBeside) || hasPage)
+            ) {
+                if (isWide) SideBar(tabs)
+                // With the bar at the side, nothing else keeps away from the buttons of the phone.
+                Column(Modifier.weight(1f).then(if (isWide) Modifier.navigationBarsPadding() else Modifier)) {
+                    Box(Modifier.weight(1f)) {
+                        NavDisplay(
+                            // Back from any other main place leads to the files first, and then out.
+                            if (ways.here == 0) entries[0] else entries[0] + entries[ways.here],
+                            transitionSpec = {
+                                val isTab = targetState.key.toString() in rootKeys
+                                if (isTab) {
+                                    none
+                                } else {
+                                    slideInHorizontally(quick()) { it * end } togetherWith
+                                        ExitTransition.KeepUntilTransitionsFinished
+                                }
+                            },
+                            popTransitionSpec = {
+                                val isTab = initialState.key.toString() in rootKeys
+                                if (isTab) none else leave
+                            },
+                            predictivePopTransitionSpec = { leave },
+                            onBack = ways::back
+                        )
+                        NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
+                    }
+                    // Without a server that understands us we are offline as well, but this is the reason.
+                    if (fit != Fit.Fine) {
+                        FitLine(fit)
+                    } else if (isOffline) {
+                        OfflineLine()
+                    }
+                    HandLine()
+                    DownloadLine()
+                    UploadLine()
+                    // Whoever types needs the room.
+                    if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
+                }
             }
-            // Without a server that understands us we are offline as well, but this is the reason.
-            if (fit != Fit.Fine) {
-                FitLine(fit)
-            } else if (isOffline) {
-                OfflineLine()
-            }
-            HandLine()
-            DownloadLine()
-            UploadLine()
-            // Whoever types needs the room.
-            if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
         }
     }
     // Over everything, so the list below stays where it is. It goes away softly, with what it showed.
-    AnimatedContent(
-        viewing,
-        Modifier.under(hasPage),
-        transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }
-    ) {
-        if (it != null) Viewer(it) { raff.viewing.value = null }
+    val turn = { isWhole = !isWhole }.takeIf { canBeBeside }
+    Box(Modifier.fillMaxSize().under(hasPage), Alignment.CenterEnd) {
+        AnimatedContent(
+            viewing,
+            if (isBeside) {
+                Modifier.fillMaxHeight().width(
+                    beside
+                ).consumeWindowInsets(edge.only(WindowInsetsSides.Start))
+            } else {
+                Modifier
+            },
+            transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }
+        ) {
+            if (it != null) Viewer(it, isBeside, turn) { raff.viewing.value = null }
+        }
     }
     asked?.let { it -> Asked(it, { raff.asked.value = it }) { gone -> ways.leave(gone.map { it.id }) } }
     ProveDialog()

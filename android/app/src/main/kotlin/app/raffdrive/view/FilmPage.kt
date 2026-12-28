@@ -169,7 +169,13 @@ fun FilmPage(item: Entry, frame: Frame, isHere: Boolean, isFirst: Boolean, room:
     } else if (isVideo) {
         AnimatedVisibility(frame.hasBars, enter = fadeIn(), exit = fadeOut()) {
             Box(Modifier.fillMaxSize().padding(room), Alignment.BottomCenter) {
-                Buttons(now, true, scenes, Modifier.background(Look.colours.night.copy(alpha = 0.86f)))
+                Buttons(
+                    now,
+                    true,
+                    frame.turn == null,
+                    scenes,
+                    Modifier.background(Look.colours.night.copy(alpha = 0.86f))
+                )
             }
         }
     }
@@ -240,13 +246,19 @@ private fun Cover(item: Entry, film: Film?, room: PaddingValues, play: () -> Uni
             if (!known(item, Modifier.fillMaxWidth(), isLarge = true)) FileIcon(item, Modifier.size(120.dp))
         }
         Box(Modifier.widthIn(max = 480.dp).heightIn(min = 96.dp), Alignment.Center) {
-            if (film == null) BigPlay(play) else Buttons(film, false, null, Modifier)
+            if (film == null) BigPlay(play) else Buttons(film, false, false, null, Modifier)
         }
     }
 }
 
 @Composable
-private fun Buttons(film: Film, isVideo: Boolean, scenes: ImageBitmap?, modifier: Modifier) {
+private fun Buttons(
+    film: Film,
+    isVideo: Boolean,
+    canTurn: Boolean,
+    scenes: ImageBitmap?,
+    modifier: Modifier
+) {
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     var isSlow by remember { mutableStateOf(false) }
     LaunchedEffect(film.isWaiting) {
@@ -287,7 +299,7 @@ private fun Buttons(film: Film, isVideo: Boolean, scenes: ImageBitmap?, modifier
                     .semantics { contentDescription = says },
                 Alignment.Center
             ) { Text("$speed×", color = Color.White, style = Look.strong, textAlign = TextAlign.Center) }
-            if (isVideo) WholeButton()
+            if (canTurn) WholeButton()
         }
     }
 }

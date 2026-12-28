@@ -250,7 +250,7 @@ A 3px ring in `accent`, 2px away from the control. On the blue sidebar the ring 
 150 to 200 ms, easing out, and only when something changes: the sidebar width, the view switch, a new row. A finished upload tile fades in. Only waiting moves by itself: skeletons and working buttons breathe, 900 ms to and fro. With "reduce motion" on, everything switches at once.
 
 ### Android
-Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim sidebar. A wide screen gets more tiles and more columns, not a second pane: a tap always opens the file.
+Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim sidebar. From about 840 dp on, a file opens beside its list and one button gives it the whole screen. Going to another place closes it, because it belongs to that list.
 
 ## Do's and Don'ts
 

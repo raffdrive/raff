@@ -54,6 +54,7 @@ import app.raffdrive.ui.Mark
 import app.raffdrive.ui.ROW
 import app.raffdrive.ui.Words
 import app.raffdrive.ui.asWritten
+import app.raffdrive.view.LocalOpen
 
 /** The heights that skeletons take too. */
 val FOLDER_TILE = 60.dp
@@ -192,9 +193,10 @@ private fun Second(line: Line, list: Lists?, isShort: Boolean = false) {
 @Composable
 private fun Modifier.pressable(line: Line, doing: Doing): Modifier {
     val isPicked = doing.has(line)
-    return (if (isPicked) background(Look.colours.selected) else this)
+    val isOpen = LocalOpen.current == line.item.id
+    return (if (isPicked || isOpen) background(Look.colours.selected) else this)
         .combinedClickable(onLongClick = doing.picked?.let { { it.turn(line) } }, onClick = { doing.press(line) })
-        .semantics { if (doing.picked?.isOn == true) selected = isPicked }
+        .semantics { if (isOpen || doing.picked?.isOn == true) selected = isPicked || isOpen }
 }
 
 /** Over the icon of what is picked. */
