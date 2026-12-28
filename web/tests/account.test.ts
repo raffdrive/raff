@@ -113,9 +113,11 @@ test("a lost device is logged out from here", async ({ browser }) => {
   await expect(line).toBeVisible();
   await page.context().setOffline(true);
   await line.getByRole("button", { name: "Log out" }).click();
-  await expect(line).toContainText("Can't reach Raff");
+  const sure = page.getByRole("dialog", { name: /^Log out / });
+  await sure.getByRole("button", { name: "Log out" }).click();
+  await expect(sure).toContainText("Can't reach Raff");
   await page.context().setOffline(false);
-  await line.getByRole("button", { name: "Log out" }).click();
+  await sure.getByRole("button", { name: "Log out" }).click();
   await expect(line).toBeHidden();
   // Whatever it does next, it is out.
   await lost.getByRole("button", { name: "Set up" }).click();

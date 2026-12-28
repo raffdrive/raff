@@ -31,13 +31,14 @@
 
   function open() {
     const opener = document.activeElement as HTMLElement | null;
+    const around = sheet.parentElement?.closest("dialog") ?? document.getElementById("content");
     sheet.showModal();
     if (isDrawer) sheet.focus({ preventScroll: true });
     onopen?.(box);
     sheet.scrollTop = sheet.scrollHeight;
     // What opened it can be gone by now, for example the button "Remove".
     return () => {
-      const back = opener?.isConnected ? opener : document.getElementById("content");
+      const back = opener?.isConnected ? opener : around;
       back?.focus({ preventScroll: true });
     };
   }

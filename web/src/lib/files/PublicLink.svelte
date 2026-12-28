@@ -7,6 +7,7 @@
   } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
+  import Confirm from "#lib/ui/Confirm.svelte";
   import Copy from "#lib/ui/Copy.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -19,6 +20,7 @@
   const set = createSetLink();
   const remove = createRemoveLink();
 
+  let isRemoving = $state(false);
   let asking = $state<"password" | "end">();
   let password = $state("");
   let end = $state("");
@@ -27,6 +29,10 @@
   const save = (data: { password?: string; expiresAt?: string | null }, onSuccess?: () => void) =>
     set.mutate({ id, data }, { onSuccess });
   const close = () => (asking = undefined);
+  function closeRemove() {
+    isRemoving = false;
+    remove.reset();
+  }
 
   /** The whole day still counts, where this person is. */
   const endOf = (date: string) => (date ? new Date(`${date}T23:59:59`).toISOString() : null);
@@ -44,7 +50,7 @@
   <div class="flex min-h-11.5 flex-wrap items-center gap-x-3">
     <span class="min-w-22 text-mute">{name}</span>
     <span class="flex-1">{value}</span>
-    <span class="-me-3 flex">
+    <span class="-me-3 flex flex-wrap">
       {#if off}
         <Button look="plain" aria-label="{m.remove()}: {name}" onclick={off}>{m.remove()}</Button>
       {/if}
@@ -116,18 +122,26 @@
               link.expiresAt ? () => save({ expiresAt: null }) : undefined,
             )}
             <div class="-ms-3">
-              <Button
-                look="plainDanger"
-                busy={remove.isPending}
-                onclick={() => remove.mutate({ id })}
-              >
+              <Button look="plainDanger" onclick={() => (isRemoving = true)}>
                 {m.public_link_remove()}
               </Button>
             </div>
           {/if}
         </div>
       {/if}
-      <Trouble error={set.error ?? remove.error} />
+      <Trouble error={set.error} />
     {/snippet}
   </Loaded>
 </section>
+
+{#if isRemoving}
+  <Confirm
+    title={m.public_link_remove_title()}
+    text={m.public_link_remove_text()}
+    yes={m.public_link_remove()}
+    busy={remove.isPending}
+    error={remove.error}
+    onyes={() => remove.mutate({ id }, { onSuccess: closeRemove })}
+    onclose={closeRemove}
+  />
+{/if}

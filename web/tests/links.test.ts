@@ -57,6 +57,9 @@ test("a public link to a folder, with a password and an end", async ({ browser }
   await expect(line(visitor, "Sea.txt")).toBeVisible();
 
   await dialog.getByRole("button", { name: "Remove link" }).click();
+  const sure = page.getByRole("dialog", { name: "Remove the public link?" });
+  await checkScreen(page);
+  await sure.getByRole("button", { name: "Remove link" }).click();
   await expect(dialog.getByRole("button", { name: "Create a link" })).toBeVisible();
   await visitor.reload();
   await expect(visitor.getByText("This link does not work")).toBeVisible();
