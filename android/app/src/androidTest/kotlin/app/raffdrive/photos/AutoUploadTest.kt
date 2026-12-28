@@ -45,6 +45,7 @@ class AutoUploadTest {
     private val server = MockWebServer().apply { dispatcher = raff }
     private val life = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val taken = ArrayList<Uri>()
+    private val folder = PhotoFolder("f1", "Photos")
     private lateinit var store: Store
     private lateinit var uploads: Uploads
     private lateinit var photos: AutoUpload
@@ -63,7 +64,7 @@ class AutoUploadTest {
         val api = Api(server.url("/"), OkHttpClient())
         uploads = Uploads(Batch.Photos, store, Source(context), life, { api }, { "$it" }, {}, {}, {
             if (hasWifi) life.launch { uploads.finish() }
-        })
+        }, onNoFolder = { photos.lostFolder(it) })
         photos = AutoUpload(context, store, life, uploads, { System.currentTimeMillis() + later.toMillis() }) {
             Account("", "", "", "", "", "top")
         }
@@ -91,28 +92,28 @@ class AutoUploadTest {
         photos.look()
         assertEquals("off until somebody turns it on", emptyList<String>(), saved())
 
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         untilDone()
-        val first = "Camera uploads/$month/raff-test-1.jpg"
+        val first = "$month/raff-test-1.jpg"
         assertEquals(listOf(first), saved())
 
         take("raff-test-3.jpg")
         photos.look()
         photos.look()
         untilDone()
-        assertEquals(listOf(first, "Camera uploads/$month/raff-test-3.jpg"), saved())
+        assertEquals(listOf(first, "$month/raff-test-3.jpg"), saved())
 
         // Off and on again, or moved away on the server: still not a second time.
         raff.saved.clear()
         photos.change { it.copy(isOn = false) }
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         untilDone()
         assertEquals(emptyList<String>(), saved())
     }
 
     @Test fun anotherDateAloneIsNoOtherPhoto() = runBlocking {
         take("raff-test-1.jpg")
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         untilDone()
         val first = saved()
         delay(1100)
@@ -144,9 +145,9 @@ class AutoUploadTest {
         take("raff-test-1.jpg")
         take("raff-test-2.jpg", "Pictures/Other")
         val other = photos.albums().single { it.name == "Other" }
-        photos.change { it.copy(isOn = true, albums = setOf(other.id)) }
+        photos.change { it.copy(isOn = true, folder = folder, albums = setOf(other.id)) }
         untilDone()
-        assertEquals(listOf("Camera uploads/$month/raff-test-2.jpg"), saved())
+        assertEquals(listOf("$month/raff-test-2.jpg"), saved())
     }
 
     @Test fun saysHowMuchItWillBe() = runBlocking {
@@ -155,7 +156,7 @@ class AutoUploadTest {
         suspend fun other() = photos.albums().single { it.name == "Other" }
         assertEquals(listOf(2L, 800L, 2L, 800L), other().run { listOf(count.toLong(), bytes, new.toLong(), newBytes) })
         val id = other().id
-        photos.change { it.copy(isOn = true, albums = setOf(id)) }
+        photos.change { it.copy(isOn = true, folder = folder, albums = setOf(id)) }
         untilDone()
         photos.change { it.copy(isOn = false) }
         assertEquals("they do not go again", listOf(2, 0), other().run { listOf(count, new) })
@@ -164,13 +165,13 @@ class AutoUploadTest {
     @Test fun saysWhenThePhoneHeldThemBack() = runBlocking {
         take("raff-test-1.jpg")
         later = Duration.ofDays(3)
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         untilDone()
         assertNull("what was there before did not wait for us", photos.held.first())
 
         later = Duration.ZERO
         photos.change { it.copy(isOn = false) }
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         take("raff-test-2.jpg")
         later = Duration.ofMinutes(2)
         photos.look()
@@ -178,7 +179,7 @@ class AutoUploadTest {
 
         later = Duration.ZERO
         photos.change { it.copy(isOn = false) }
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         take("raff-test-3.jpg")
         take("raff-test-4.jpg")
         later = Duration.ofHours(5)
@@ -198,7 +199,7 @@ class AutoUploadTest {
         hasWifi = false
         take("raff-test-1.jpg")
         take("raff-test-2.jpg")
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         photos.state.first { it.waiting >= 2 }
         assertEquals(emptyList<String>(), saved())
 
@@ -207,17 +208,35 @@ class AutoUploadTest {
         hasWifi = true
         uploads.beginAgain()
         assertEquals(0, untilDone().now.failed)
-        assertEquals(listOf("Camera uploads/$month/raff-test-2.jpg"), saved())
+        assertEquals(listOf("$month/raff-test-2.jpg"), saved())
     }
 
     @Test fun thoseThatDidNotWorkGoAgain() = runBlocking {
         raff.problem = { if (it.endsWith("/files")) MockResponse(code = 507) else null }
         take("raff-test-1.jpg")
-        photos.change { it.copy(isOn = true) }
+        photos.change { it.copy(isOn = true, folder = folder) }
         withTimeout(10_000) { photos.state.first { it.now.failed > 0 } }
         raff.problem = { null }
         photos.look()
         untilDone()
-        assertEquals(listOf("Camera uploads/$month/raff-test-1.jpg"), saved())
+        assertEquals(listOf("$month/raff-test-1.jpg"), saved())
+    }
+
+    @Test fun withoutAFolderTheyWait() = runBlocking {
+        take("raff-test-1.jpg")
+        raff.problem = { path ->
+            if ("f1" in path) MockResponse(code = 404, body = """{"message":"Not there."}""") else null
+        }
+        photos.change { it.copy(isOn = true, folder = folder) }
+        withTimeout(10_000) { photos.choice.first { it?.folder == null } }
+        assertEquals(true, photos.needsFolder)
+        photos.look()
+        assertEquals(emptyList<String>(), saved())
+
+        // In another one all of them arrive.
+        photos.change { it.copy(folder = PhotoFolder("f2", "Others")) }
+        withTimeout(10_000) { while (saved().isEmpty()) delay(50) }
+        assertEquals(listOf("$month/raff-test-1.jpg"), saved())
+        assertEquals(true, "POST folders/f2/files" in raff.asked)
     }
 }

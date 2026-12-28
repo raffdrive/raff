@@ -57,6 +57,7 @@ import app.raffdrive.files.MoreScreen
 import app.raffdrive.files.Question
 import app.raffdrive.files.SearchScreen
 import app.raffdrive.login.Who
+import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
 import app.raffdrive.photos.SayHeldBack
 import app.raffdrive.settings.SettingsScreen
@@ -175,7 +176,9 @@ fun Places(who: Who.Somebody) {
     val asked by raff.asked.collectAsStateWithLifecycle()
     val shared by raff.shared.collectAsStateWithLifecycle()
     // A page of its own covers everything, for fingers and for screen readers.
-    val hasPage = shared.isNotEmpty() || asked?.question in setOf(Question.Share, Question.Move)
+    val placing by raff.placing.collectAsStateWithLifecycle()
+    val hasPage =
+        shared.isNotEmpty() || placing?.isElsewhere == true || asked?.question in setOf(Question.Share, Question.Move)
     // The end of the line, where a new screen comes from.
     val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val leave = EnterTransition.None togetherWith slideOutHorizontally(quick()) { it * end }
@@ -225,6 +228,7 @@ fun Places(who: Who.Somebody) {
     MaySave()
     SayHeldBack()
     PhotoDrawer()
+    placing?.let { ChoosePlace(it) }
     if (shared.isNotEmpty()) {
         ChooseFolder(
             stringResource(R.string.upload_to),

@@ -207,7 +207,7 @@ class WholeAppTest {
         removePhotos(context)
         takePhoto(context, "raff-test-1.jpg", "DCIM/Camera", picture(Color.RED))
         takePhoto(context, "raff-test-2.jpg", "Pictures/Raff test", picture(Color.BLUE))
-        val uploads = "Camera uploads"
+        var uploads = "Camera uploads"
         try {
             press("More")
             press("Upload photos automatically")
@@ -221,12 +221,36 @@ class WholeAppTest {
             press("Upload photos automatically")
             press("Camera")
             press("Raff test")
-            press("Start uploading")
+            press("Continue")
+            see(By.text("Where should your photos go?"))
+
+            // Straight into "My files" is mostly a mistake.
+            press("Choose another folder")
+            press("My files")
+            press("Upload here")
+            see(By.text("Upload straight into “My files”?"))
+            press("Choose another folder")
+            press(By.desc("Cancel"))
+            assertEquals("nothing begins without a folder", false, photos.choice.value!!.isOn)
+
+            press("Create “$uploads”")
             // Only a phone that may stop us asks.
             phone.wait(Until.findObject(By.text("Not now")), 3_000)?.click()
             says("1 uploaded")
             see(By.text("Raff test"))
             assertEquals(listOf("raff-test-2.jpg"), runBlocking { server.namesIn(uploads) })
+
+            // With another name it is still the same folder, and nothing goes twice.
+            uploads = "Raff test photos"
+            runBlocking {
+                server.rename("Camera uploads", uploads)
+                takePhoto(context, "raff-test-3.jpg", "Pictures/Raff test", picture(Color.GREEN))
+                photos.look()
+            }
+            says("They go to “$uploads”, 2 uploaded")
+            val both = listOf("raff-test-2.jpg", "raff-test-3.jpg")
+            assertEquals(both, runBlocking { server.namesIn(uploads).sorted() })
+            assertEquals(false, runBlocking { server.has("Camera uploads") })
 
             // As if the phone had not let us look since yesterday.
             val held = Held(12, System.currentTimeMillis() - 86_400_000)
@@ -255,7 +279,19 @@ class WholeAppTest {
             phone.pressBack()
             gone("All photos are uploaded")
 
+            // It is gone, so somebody has to choose again.
+            runBlocking {
+                server.remove(uploads)
+                takePhoto(context, "raff-test-4.jpg", "Pictures/Raff test", picture(Color.YELLOW))
+                photos.look()
+            }
             press("More")
+            press("Choose a folder for your photos")
+            press("Create “Camera uploads”")
+            uploads = "Camera uploads"
+            says("They go to “$uploads”, 3 uploaded")
+            assertEquals(listOf("raff-test-4.jpg"), runBlocking { server.namesIn(uploads) })
+
             press(switch)
             press("Stop uploading")
             see(switch.checked(false))
@@ -264,6 +300,7 @@ class WholeAppTest {
             runBlocking {
                 photos.change { PhotoChoice() }
                 server.remove(uploads)
+                server.remove("Camera uploads")
             }
             removePhotos(context)
         }

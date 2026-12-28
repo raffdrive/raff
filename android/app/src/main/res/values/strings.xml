@@ -200,8 +200,22 @@
     <string name="upload_logged_out">Log in again to go on uploading</string>
 
     <string name="photos_upload">Upload photos automatically</string>
-    <string name="photos_hint">Your photos and videos go to “Camera uploads” by themselves, also when Raff is closed.</string>
-    <string name="photos_where">They go to “Camera uploads”</string>
+    <string name="photos_hint">Your photos and videos go to a folder of yours by themselves, also when Raff is closed.</string>
+    <string name="photos_where">They go to “%1$s”</string>
+    <string name="photos_folder">Folder</string>
+    <string name="photos_need_folder">Choose a folder for your photos</string>
+    <string name="photos_place">Where should your photos go?</string>
+    <string name="photos_usual">Camera uploads</string>
+    <string name="photos_create">Create “%1$s”</string>
+    <string name="photos_create_hint">A new folder in “My files”</string>
+    <string name="photos_there_hint">It is there already. What is in it does not upload again.</string>
+    <string name="photos_elsewhere">Choose another folder</string>
+    <string name="photos_elsewhere_hint">Or create one with a name of your own</string>
+    <string name="photos_stays">What is uploaded already stays where it is.</string>
+    <string name="photos_to">Upload photos to</string>
+    <string name="photos_loose_title">Upload straight into “%1$s”?</string>
+    <string name="photos_loose_text">Your photos would lie between everything else in there. In a folder of their own they are easier to find and to share.</string>
+    <string name="photos_loose">Yes, into “%1$s”</string>
     <string name="photos_background_title">Keep uploading when Raff is closed</string>
     <string name="photos_background_text">Your phone asks next whether Raff may always run in the background. Without that, it stops uploading after a few days.</string>
     <string name="not_now">Not now</string>

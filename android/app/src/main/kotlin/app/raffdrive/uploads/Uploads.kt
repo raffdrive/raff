@@ -59,7 +59,9 @@ class Uploads(
     private val onLoggedOut: suspend () -> Unit,
     /** The phone keeps the app awake as long as there is something to do. */
     private val stayAwake: (hasNewRules: Boolean) -> Unit,
-    private val piece: Long = PIECE
+    private val piece: Long = PIECE,
+    /** The folder is gone, or this person may not add to it any more. */
+    private val onNoFolder: suspend (String) -> Unit = {}
 ) {
     private val waiting = store.waiting()
     private val photos = store.photos()
@@ -437,6 +439,7 @@ class Uploads(
         } catch (error: Refused) {
             if (error.status == 401) throw LoggedOut()
             if (error.status == 507) waiting.failAll(batch, words(error)) else set(some, Step.Failed, words(error))
+            if (error.status in setOf(403, 404)) onNoFolder(some.first().folder)
         }
     }
 

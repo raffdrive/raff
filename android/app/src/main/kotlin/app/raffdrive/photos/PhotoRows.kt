@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -81,15 +82,22 @@ fun PhotoRows() {
     }
 
     val now = state
+    val folder = choice.folder
+    // Somebody can give it another name.
+    val place by produceState(folder?.name ?: "", folder) {
+        if (folder != null) raff.files.item(folder.id).collect { value = it?.name ?: folder.name }
+    }
     val hint = when {
         !choice.isOn -> stringResource(R.string.photos_hint)
 
         !maySee -> stringResource(R.string.photos_not_allowed)
 
+        folder == null -> stringResource(R.string.photos_need_folder)
+
         now == null -> ""
 
         else -> listOfNotNull(
-            stringResource(R.string.photos_where),
+            stringResource(R.string.photos_where, place),
             pluralStringResource(R.plurals.photos_done, now.done, now.done),
             now.waiting.takeIf { it > 0 }?.let {
                 val isStopped = now.now.speed == null && choice.onlyWifi && context.isMetered()
@@ -105,12 +113,23 @@ fun PhotoRows() {
         stringResource(R.string.photos_upload),
         hint,
         choice.isOn,
-        choice.isOn && !maySee,
+        choice.isOn && (!maySee || folder == null),
         turn = { if (choice.isOn) isStopping = true else begin() },
-        open = { if (choice.isOn && maySee) showAll() else begin() }
+        open = {
+            when {
+                !choice.isOn || !maySee -> begin()
+                folder == null -> raff.placing.value = Placing(choice)
+                else -> showAll()
+            }
+        }
     )
     if (isStopping) {
         StopDialog(now?.waiting ?: 0, { isStopping = false }) { change { it.copy(isOn = false) } }
+    }
+    var wasOn by remember { mutableStateOf(choice.isOn) }
+    LaunchedEffect(choice.isOn) {
+        if (choice.isOn && !wasOn) isExplaining = context.mayStop()
+        wasOn = choice.isOn
     }
     if (isExplaining) {
         Dialog(
@@ -129,8 +148,8 @@ fun PhotoRows() {
     }
     albums?.takeIf { isStarting }?.let { all ->
         StartDrawer(all, choice, { isStarting = false }) { ids ->
-            change { it.copy(isOn = true, albums = ids) }
-            isExplaining = context.mayStop()
+            val next = choice.copy(isOn = true, albums = ids)
+            if (folder == null) raff.placing.value = Placing(next) else change { next }
         }
     }
     if (!choice.isOn) return
@@ -159,6 +178,9 @@ fun PhotoRows() {
         choice.onlyWifi
     ) {
         change { it.copy(onlyWifi = !it.onlyWifi) }
+    }
+    if (folder != null) {
+        MoreRow(Icons.files, stringResource(R.string.photos_folder), place) { raff.placing.value = Placing(choice) }
     }
     if (!maySee) return
     val chosen = albums?.filter { it.isChosen(choice) }

@@ -45,6 +45,7 @@ class SendWork(context: Context, work: WorkerParameters) :
         val text = when {
             raff.isSeen -> null
             raff.login.who.value is Who.LoggedOut -> resources.getString(R.string.upload_logged_out)
+            isPhotos && raff.photos.needsFolder -> resources.getString(R.string.photos_need_folder)
             now.taken > 0 -> resources.getQuantityString(R.plurals.upload_asks, now.taken, now.taken)
             now.failed > 0 -> resources.getQuantityString(R.plurals.upload_failed, now.failed, now.failed)
             else -> null

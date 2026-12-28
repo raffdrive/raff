@@ -33,6 +33,7 @@ import app.raffdrive.net.httpClient
 import app.raffdrive.phone.FilesApp
 import app.raffdrive.phone.Written
 import app.raffdrive.photos.AutoUpload
+import app.raffdrive.photos.Placing
 import app.raffdrive.settings.Lock
 import app.raffdrive.store.Batch
 import app.raffdrive.store.Entry
@@ -104,9 +105,10 @@ class Raff(private val context: Context) {
 
     private fun wantsWifi() = photos.choice.value?.onlyWifi != false
 
-    private fun uploads(batch: Batch, stayAwake: (Boolean) -> Unit) = Uploads(
+    private fun uploads(batch: Batch, stayAwake: (Boolean) -> Unit): Uploads = Uploads(
         batch, store, source, life, login::apiOnceKnown, { context.resources.explain(it) },
-        { runCatching { files.askNow() } }, login::wasLoggedOut, stayAwake
+        { runCatching { files.askNow() } }, login::wasLoggedOut, stayAwake,
+        onNoFolder = { if (batch == Batch.Photos) photos.lostFolder(it) }
     )
 
     /** For pictures and films, which have their own ways to load. */
@@ -120,6 +122,9 @@ class Raff(private val context: Context) {
 
     /** Somebody wants to know how far the photos are. */
     val showsPhotos = MutableStateFlow(false)
+
+    /** What begins once somebody said where their photos go. */
+    val placing = MutableStateFlow<Placing?>(null)
 
     /** What came from another app with Share, until somebody says where it goes. */
     val shared = MutableStateFlow(emptyList<Uri>())

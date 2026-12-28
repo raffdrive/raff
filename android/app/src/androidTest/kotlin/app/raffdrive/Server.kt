@@ -12,6 +12,7 @@ import app.raffdrive.api.models.LetIn
 import app.raffdrive.api.models.Login as Credentials
 import app.raffdrive.api.models.NewDrive
 import app.raffdrive.api.models.NewFolder
+import app.raffdrive.api.models.NewPlace
 import app.raffdrive.api.models.Outcome
 import app.raffdrive.api.models.SharedDrive
 import app.raffdrive.login.Who
@@ -107,6 +108,11 @@ class Server(private val raff: Raff) {
     private suspend fun below(folder: String): List<String> = web.folder(folder, null, 100).items.flatMap {
         if (it.isFolder) below(it.id) else listOf(it.name)
     }
+
+    suspend fun has(name: String) = web.folder(top(), null, 100).items.any { it.name == name }
+
+    suspend fun rename(name: String, new: String): Unit =
+        web.ask("PATCH", "items/${idOf(top(), name)}", web.say(NewPlace(name = new)))
 
     suspend fun remove(name: String) = runCatching { web.delete<Unit>("items/${idOf(top(), name)}") }
 

@@ -31,10 +31,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+
+/** Where they go. The ID stays the same when somebody gives the folder another name or moves it. */
+@Serializable
+data class PhotoFolder(val id: String, val name: String)
 
 /** What somebody chose. It stays on this phone. */
 @Serializable
@@ -42,7 +47,9 @@ data class PhotoChoice(
     val isOn: Boolean = false,
     val onlyWifi: Boolean = true,
     /** The IDs of the albums. Without a choice it is what the camera takes. */
-    val albums: Set<String>? = null
+    val albums: Set<String>? = null,
+    /** Without one nothing goes: nobody chose it yet, or it is gone. */
+    val folder: PhotoFolder? = null
 )
 
 /** The phone did not let us look for a long time, so these waited. */
@@ -60,7 +67,7 @@ data class PhotoState(val done: Int, val waiting: Int, val now: Going)
 class AutoUpload(
     private val context: Context,
     private val store: Store,
-    life: CoroutineScope,
+    private val life: CoroutineScope,
     val uploads: Uploads,
     private val now: () -> Long = System::currentTimeMillis,
     private val account: suspend () -> Account?
@@ -82,6 +89,8 @@ class AutoUpload(
     val state = combine(known.count(), uploads.now) { all, now ->
         PhotoState(all - now.all + now.finished - now.failed, now.all - now.finished, now)
     }
+
+    val needsFolder get() = choice.value.let { it != null && it.isOn && it.folder == null }
 
     val held = settings.follow(HELD).distinctUntilChanged().map {
         it?.let { known -> json.decodeFromString<Held>(known) }
@@ -112,11 +121,26 @@ class AutoUpload(
         if (!next.isOn) LookWork.end(context)
         // Nothing waits for us while it is off.
         if (next.isOn != before.isOn) forgetLooks()
-        if (next.isOn != before.isOn || next.albums != before.albums) {
+        if (next.isOn != before.isOn || next.albums != before.albums || next.folder?.id != before.folder?.id) {
             // Those that did not go yet are found again, if they are still wanted.
             uploads.cancel { known.forgetUnfinished() }
         }
         if (next.onlyWifi != before.onlyWifi) uploads.beginAgain()
+    }
+
+    /** The server does not take anything for this folder any more. The photos wait until there is another one. */
+    suspend fun lostFolder(id: String) {
+        turn.withLock {
+            val before = chosen()
+            if (before.folder?.id != id) return
+            val next = before.copy(folder = null)
+            settings.set(Setting(NAME, json.encodeToString(next)))
+            choice.first { it == next }
+        }
+        // Whoever says it is one of those that stop now.
+        life.launch {
+            turn.withLock { if (chosen().folder == null) uploads.cancel { known.forgetUnfinished() } }
+        }
     }
 
     /** The phone can forget to wake us, for example after an update. */
@@ -147,18 +171,18 @@ class AutoUpload(
     /** Is there a new one? Then it goes as soon as there is a network for it. */
     suspend fun look(): Unit = turn.withLock {
         val choice = chosen()
-        val account = account() ?: return
-        if (!choice.isOn) return
+        if (account() == null || !choice.isOn) return
         val lookedAt = settings.get(LOOKED)?.toLongOrNull()
         val now = now()
-        if (!maySee()) return settings.set(Setting(LOOKED, "$now"))
+        val folder = choice.folder
+        if (!maySee() || folder == null) return settings.set(Setting(LOOKED, "$now"))
         val isNew = isNew()
         val albums = choice.albums ?: gallery.albums(isNew).filter(Album::isCamera).map(Album::id).toSet()
         val new = gallery.shots().filter { it.album in albums && isNew(it) }
         for (some in new.chunked(200)) {
             // Both or none of them: then none is forgotten and none goes twice, whatever happens now.
             store.withWriteTransaction {
-                store.waiting().add(some.map { toUpload(it, account.folder) })
+                store.waiting().add(some.map { toUpload(it, folder.id) })
                 known.add(some.map { Photo("${it.uri}", it.changedAt, it.bytes) })
             }
         }
@@ -186,7 +210,7 @@ class AutoUpload(
             batch = Batch.Photos,
             uri = "${it.uri}",
             folder = folder,
-            path = "$FOLDER/$month/${it.name.replace('/', '_')}",
+            path = "$month/${it.name.replace('/', '_')}",
             bytes = it.bytes,
             changedAt = it.changedAt,
             // Many cameras begin again at 1, and nobody is there to ask.
@@ -210,8 +234,6 @@ class AutoUpload(
         /** So late is not normal any more. */
         private const val LONG = 60 * 60 * 1000L
 
-        /** In "My files". Not translated, so two phones in two languages use the same one. */
-        private const val FOLDER = "Camera uploads"
         private val MONTH = DateTimeFormatter.ofPattern("yyyy/MM", Locale.ROOT)
 
         private val toSee = if (Build.VERSION.SDK_INT >= 33) {
