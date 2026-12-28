@@ -37,6 +37,7 @@
   import { largeOf, smallOf } from "./pictures.ts";
   import SidePanel from "./SidePanel.svelte";
   import { MOST } from "./text.ts";
+  import TableFile from "./TableFile.svelte";
   import TextFile from "./TextFile.svelte";
   import { Reading } from "./reading.svelte.ts";
   import { Zoom } from "./zoom.svelte.ts";
@@ -327,7 +328,13 @@
           {@render tool(ZoomIn, m.zoom_in(), zoom.in)}
         </div>
       {/if}
-      {#if (kind === "pdf" && zoom.isOn) || (kind === "text" && !isBlocked && isCode(item))}
+      {#if
+        (kind === "pdf" && zoom.isOn) ||
+        (!isBlocked &&
+          (kind === "sheet"
+            ? !!place.source.table && isShown(item)
+            : kind === "text" && isCode(item)))
+      }
         {@render tool(Search, m.pdf_search(), () => {
           reading.isSearching = !reading.isSearching;
         })}
@@ -379,7 +386,12 @@
           </div>
         {:else if !item}
           <p class="grid h-full place-content-center p-6 text-center text-mute">{m.file_gone()}</p>
-        {:else if isBlocked || !isShown(item) || (isFilm && !place.source.film)}
+        {:else if
+          isBlocked ||
+          !isShown(item) ||
+          (isFilm && !place.source.film) ||
+          (kind === "sheet" && !place.source.table)
+        }
           <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
             <span class="w-20"><FileIcon {...item} /></span>
             <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
@@ -420,6 +432,13 @@
             bytes={item.bytes}
             {reading}
             isFormatted={isFormatted && isMarkdown(item)}
+            onfail={fail}
+          />
+        {:else if kind === "sheet"}
+          <TableFile
+            src={(sheet) => place.source.table!(id, item.version ?? "", sheet)}
+            name={item.name}
+            {reading}
             onfail={fail}
           />
         {:else}

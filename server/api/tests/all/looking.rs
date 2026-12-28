@@ -502,3 +502,29 @@ async fn about_a_photo() {
     let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
     assert_eq!(ask(&mut max, &photo).await.0, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn a_table_can_be_read() {
+    let mut lit = lit().await;
+    let top = lit.top.clone();
+    lit.ida.upload(&top, &[("costs.csv", "What;Cost\nBoat;1,50\n"), ("words.md", "")]).await;
+    let item = lit.item("costs.csv").await;
+    let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap().to_owned());
+    let path = format!("/api/files/{id}/table?version={version}");
+    let (status, headers, table) = lit.ida.ask("GET", &path, &[], Body::empty()).await;
+    assert_eq!(
+        (status, &headers[header::CONTENT_ENCODING]),
+        (StatusCode::OK, &"gzip".parse().unwrap())
+    );
+    assert_eq!(table[..2], [0x1f, 0x8b]);
+    let words = lit.item("words.md").await;
+    let [id, version] = ["id", "version"].map(|key| words[key].as_str().unwrap().to_owned());
+    let other = format!("/api/files/{id}/table?version={}", item["version"].as_str().unwrap());
+    let empty = format!("/api/files/{id}/table?version={version}&sheet=3");
+    for (path, expected) in [(other, StatusCode::NOT_FOUND), (empty, StatusCode::OK)] {
+        assert_eq!(lit.ida.ask("GET", &path, &[], Body::empty()).await.0, expected, "{path}");
+    }
+    let max = person(&lit.db, "max").await;
+    let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
+    assert_eq!(max.ask("GET", &path, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
+}

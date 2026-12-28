@@ -27,6 +27,7 @@ use crate::inside::{SeveralInside, Where, ZipFolder};
 use crate::limits::{Limits, network};
 use crate::login::busy;
 use crate::pictures::Version;
+use crate::previews::{Sheet, Table};
 use crate::scanning::Scanning;
 use crate::turns::Somebody;
 use crate::zips::{Packer, Several};
@@ -221,6 +222,31 @@ async fn visit_zip(
     let items = files::only_inside(&db, visitor.link.item, &several.item).await?;
     let found = lists::some(&db, visitor.link.person, &items).await?;
     Packer { db, disk, scanning, person: Uuid::nil() }.send(found)
+}
+
+/// A sheet of a table that a public link opens. See `/api/files/{id}/table`.
+#[get(
+    "/api/links/{link}/files/{id}/table",
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version, Sheet),
+    responses(
+        (status = 200, body = Table),
+        (status = "4XX", body = ApiError),
+        (status = "5XX", body = ApiError),
+    )
+)]
+async fn visit_table(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    settings: (State<Scanning>, State<Limits>),
+    client: Client,
+    visitor: Visitor,
+    Query(Version { version }): Query<Version>,
+    Query(Sheet { sheet }): Query<Sheet>,
+) -> ApiResult<Response> {
+    let (State(scanning), State(limits)) = settings;
+    limits.one_more_visit(client.ip)?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, Some(version)).await?;
+    player.table(who, &content, sheet).await
 }
 
 /// Downloads a file that a public link opens. See `/api/files/{id}/content`.

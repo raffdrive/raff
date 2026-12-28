@@ -20,6 +20,10 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `sha2` | Fingerprints of keys | Never write this yourself |
 | `pdf_oxide` | The words in a PDF | Thousands of ways to write a PDF. In our test of 1,134 files it found the most words, and it is small |
 | `office_oxide` | The words in Word, Excel and PowerPoint, also from before 2007 | The same people; the old formats have no other good reader |
+| `calamine` | The values in Excel and OpenDocument tables | The one that nearly everybody uses in Rust, and it reads a sheet piece by piece |
+| `ssfmt` | Shows a number as Excel would: "€ 1,234.50", "25%" | Checked against 19 million answers of SheetJS. A format has hundreds of small rules |
+| `csv` | Tables that are only text | By the author of ripgrep; quotes and line breaks in a value are easy to get wrong |
+| `flate2` | A big table travels compressed | `zip` uses it already |
 | `image` | Reads and turns photos | Every kind of photo is a book of its own |
 | `jpeg-decoder` | Reads a very big photo at a quarter of its size | Five times less memory; made by the people of `image` |
 | `fast_image_resize` | Makes them small | Uses what the processor has for it |

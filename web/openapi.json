@@ -2459,6 +2459,76 @@
         ],
         "type": "object"
       },
+      "Table": {
+        "description": "One sheet of a table, as text.",
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/TableColumn"
+            },
+            "type": "array"
+          },
+          "hasHead": {
+            "description": "The first line says what is in each column.",
+            "type": "boolean"
+          },
+          "isCut": {
+            "description": "The file has more. These are the first 200,000 lines, or fewer long ones.",
+            "type": "boolean"
+          },
+          "rows": {
+            "description": "Every line ends with its last value, and the table with its last line that has one.",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "sheet": {
+            "description": "Which of them this is.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sheets": {
+            "description": "The names of all sheets. A file without sheets has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "columns",
+          "hasHead",
+          "isCut",
+          "rows",
+          "sheet",
+          "sheets"
+        ],
+        "type": "object"
+      },
+      "TableColumn": {
+        "properties": {
+          "isNumber": {
+            "description": "Most of it are numbers.",
+            "type": "boolean"
+          },
+          "width": {
+            "description": "The letters of its longest value.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "isNumber",
+          "width"
+        ],
+        "type": "object"
+      },
       "Tag": {
         "properties": {
           "id": {
@@ -5870,6 +5940,80 @@
         ]
       }
     },
+    "/api/files/{id}/table": {
+      "get": {
+        "operationId": "read_table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Which one, from 0 on.",
+            "in": "query",
+            "name": "sheet",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Table"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "What is in a table: Excel, OpenDocument or CSV. Numbers look as the file says.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
     "/api/files/{id}/unpack": {
       "post": {
         "operationId": "unpack",
@@ -8034,6 +8178,84 @@
           }
         },
         "summary": "Moments of a film that a public link opens. See `/api/files/{id}/scenes`.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/table": {
+      "get": {
+        "operationId": "visit_table",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Which one, from 0 on.",
+            "in": "query",
+            "name": "sheet",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Table"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "A sheet of a table that a public link opens. See `/api/files/{id}/table`.",
         "tags": [
           "links"
         ]

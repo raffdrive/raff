@@ -9,6 +9,7 @@
 //! - `raff-helper play <megabytes> <second> <what film said> < film` writes it like that, from this
 //!   second on.
 //! - `raff-helper scenes <megabytes> <what film said> < film` puts 50 moments of it on one picture.
+//! - `raff-helper table <megabytes> <sheet> < file` writes one sheet of a table, as JSON in gzip.
 //! - `raff-helper zip <megabytes> list <folder> < zip` says what is in this folder of a zip. `file`
 //!   with its number writes one file of it, `some` with a list writes a new zip, and `all` writes
 //!   everything, one after the other.
@@ -30,6 +31,7 @@ mod limits;
 mod pictures;
 mod read;
 mod scenes;
+mod table;
 mod words;
 mod xml;
 mod zips;
@@ -68,6 +70,10 @@ fn main() -> Result<()> {
             limits::not_in_a_hurry()?;
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
             scenes::scenes(&input()?, &serde_json::from_str(film)?, io::stdout().lock())
+        }
+        ["table", megabytes, sheet] => {
+            limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
+            table::table(&input()?, sheet.parse()?, io::stdout().lock())
         }
         // It works as long as somebody watches.
         ["play", megabytes, from, film] => {

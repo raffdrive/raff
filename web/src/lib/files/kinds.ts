@@ -12,7 +12,7 @@ export interface Named {
 const endings: Record<Exclude<Kind, "other">, string> = {
   pdf: "pdf",
   doc: "doc docx odt rtf pages ppt pptx odp key epub",
-  sheet: "xls xlsx ods csv tsv numbers",
+  sheet: "xls xlsx xlsm xlsb ods csv tsv numbers",
   picture: "jpg jpeg png gif webp avif svg bmp ico heic heif tif tiff raw dng cr2 nef arw psd",
   video: "mp4 m4v mov webm mkv avi divx wmv mpg mpeg vob m2ts mts 3gp 3g2 flv f4v mxf ogv",
   sound: "mp3 m4a aac wav flac ogg opus oga wma mka ac3 dts amr aif aiff caf ape wv",
@@ -73,6 +73,9 @@ export const isMarkdown = ({ name }: Named) => /^(md|markdown)$/.test(endingOf(n
 export const isCode = ({ name }: Named) =>
   kinds.get(endingOf(name)) === "text" && !/^(txt|md|markdown|log|srt|vtt)$/.test(endingOf(name));
 
+/** Apple keeps its tables to itself. */
+const isTable = (file: Named) => kindOf(file) === "sheet" && endingOf(file.name) !== "numbers";
+
 /** What can be opened like a folder, whatever its name is. The other kinds of archives cannot. */
 export const isZip = (item: Named & { isFolder: boolean }) =>
   !item.isFolder &&
@@ -83,6 +86,9 @@ export const isZip = (item: Named & { isFolder: boolean }) =>
 export const isShown = (file: Named & { hasLarge: boolean }) => {
   const kind = kindOf(file);
   return (
-    file.hasLarge || /^(video|sound|pdf|text)$/.test(kind) || (kind === "picture" && isDrawn(file))
+    file.hasLarge ||
+    /^(video|sound|pdf|text)$/.test(kind) ||
+    (kind === "picture" && isDrawn(file)) ||
+    isTable(file)
   );
 };

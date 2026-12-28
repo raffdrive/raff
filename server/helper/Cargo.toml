@@ -34,6 +34,10 @@ tantivy = { version = "0.27", default-features = false, features = ["lz4-compres
 time = { version = "0.3", features = ["serde-well-known"] }
 webp = { version = "0.3", default-features = false }
 zip = { version = "9", default-features = false, features = ["deflate", "deflate64", "time"] }
+calamine = "0.41.0"
+csv = "1.4.0"
+ssfmt = "0.1.2"
+flate2 = "1.1"
 
 [dev-dependencies]
 encoding_rs = "0.8"

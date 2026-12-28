@@ -51,6 +51,7 @@ pub mod oidc;
 mod passkeys;
 pub mod people;
 mod pictures;
+mod previews;
 mod saving;
 pub mod scanning;
 mod search;

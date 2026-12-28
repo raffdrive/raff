@@ -1,5 +1,6 @@
 //! The words in a document.
 
+use std::borrow::Cow;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Write};
 use std::sync::Arc;
@@ -136,9 +137,12 @@ pub fn zip(file: &File, found: &mut Found) -> Result<()> {
 pub fn plain(file: &File, found: &mut Found) -> Result<()> {
     let mut bytes = Vec::new();
     file.take(MOST_READ as u64).read_to_end(&mut bytes)?;
+    Ok(found.write_all(decoded(&bytes, bytes.len() < MOST_READ).as_bytes())?)
+}
+
+/// Old files from Windows do not say in which alphabet they are.
+pub fn decoded(bytes: &[u8], is_whole: bool) -> Cow<'_, str> {
     let mut detector = EncodingDetector::new(Iso2022JpDetection::Deny);
-    detector.feed(&bytes, bytes.len() < MOST_READ);
-    // Old files from Windows do not say in which alphabet they are.
-    let (text, ..) = detector.guess(None, Utf8Detection::Allow).decode(&bytes);
-    Ok(found.write_all(text.as_bytes())?)
+    detector.feed(bytes, is_whole);
+    detector.guess(None, Utf8Detection::Allow).decode(bytes).0
 }
