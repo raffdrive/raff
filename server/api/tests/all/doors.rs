@@ -4,7 +4,7 @@ use serde_json::json;
 use crate::browser::{Browser, raff, person};
 
 /// These work without a login. A new line here needs a very good reason.
-const OPEN: [&str; 19] = [
+const OPEN: [&str; 25] = [
     "GET /api/start",
     "POST /api/setup",
     "POST /api/invited",
@@ -27,6 +27,12 @@ const OPEN: [&str; 19] = [
     "GET /api/links/{link}/files/{id}/content",
     "GET /api/links/{link}/files/{id}/film",
     "GET /api/links/{link}/files/{id}/picture",
+    "GET /api/links/{link}/files/{id}/scenes",
+    "GET /api/links/{link}/files/{id}/pdf",
+    "GET /api/links/{link}/files/{id}/table",
+    "GET /api/links/{link}/files/{id}/inside",
+    "GET /api/links/{link}/files/{id}/inside/files/{entry}/content",
+    "POST /api/links/{link}/files/{id}/inside/zip",
 ];
 
 const NOBODY: &str = "00000000-0000-0000-0000-000000000000";

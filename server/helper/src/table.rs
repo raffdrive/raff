@@ -298,7 +298,20 @@ fn plain(file: &File, rows: usize) -> Result<Table> {
         .from_reader(text.as_bytes());
     let mut record = ByteRecord::new();
     let mut row = 0;
-    'all: while lines.read_byte_record(&mut record)? {
+    let mut rest = text.as_bytes();
+    'all: loop {
+        // An empty line is a line too, so every value keeps its number.
+        while let Some(after) = rest.strip_prefix(b"\n").or_else(|| rest.strip_prefix(b"\r\n")) {
+            (rest, row) = (after, row + 1);
+        }
+        if !lines.read_byte_record(&mut record)? {
+            break;
+        }
+        let end = usize::try_from(lines.position().byte()).unwrap_or(usize::MAX);
+        let (done, after) = text.as_bytes().split_at_checked(end).unwrap_or_default();
+        // It stops in the middle of an end of line from Windows.
+        let half = if done.ends_with(b"\r") { after.strip_prefix(b"\n") } else { None };
+        rest = half.unwrap_or(after);
         for (column, value) in record.iter().enumerate() {
             let value = String::from_utf8_lossy(value);
             let value = value.trim();

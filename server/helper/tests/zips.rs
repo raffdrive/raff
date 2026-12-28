@@ -129,7 +129,7 @@ fn one_file_comes_out() {
 fn some_of_it_is_a_new_zip() {
     let trip = zip(&TRIP);
     let names = |wanted: &[&str]| {
-        let answer = helper(&trip, &["some", &json!(wanted).to_string()]).unwrap();
+        let answer = helper(&trip, &[&["some"], wanted].concat()).unwrap();
         let (start, bytes) = started(&answer);
         let mut zip = ZipArchive::new(Cursor::new(bytes)).unwrap();
         let mut names = Vec::new();
@@ -188,6 +188,21 @@ fn one_broken_file_says_nothing_about_the_others() {
     zip[at] = b'T';
     let good: Vec<_> = all(&zip).1.into_iter().map(|(_, bytes)| bytes.is_some()).collect();
     assert_eq!(good, [true, false, true]);
+    // And nobody gets it as if it were good.
+    assert!(helper(&zip, &["file", "0"]).is_some());
+    assert_eq!(helper(&zip, &["file", "1"]), None);
+}
+
+#[test]
+fn the_same_name_twice_gets_a_number() {
+    let zip = zip(&[("day/x.txt", b"1"), ("day//x.txt", b"2")]);
+    for (wanted, first) in [(&["some", "day/"][..], "day/x"), (&["some", "0", "1"], "x")] {
+        let answer = helper(&zip, wanted).unwrap();
+        let mut zip = ZipArchive::new(Cursor::new(started(&answer).1)).unwrap();
+        let names: Vec<_> =
+            (0..2).map(|at| zip.by_index(at).unwrap().name().unwrap().into_owned()).collect();
+        assert_eq!(names, [format!("{first}.txt"), format!("{first} (2).txt")]);
+    }
 }
 
 /// Old programs write names in the alphabet of the computer, and say nothing about it.

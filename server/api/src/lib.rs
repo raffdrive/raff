@@ -47,6 +47,7 @@ mod links;
 mod lists;
 pub mod login;
 pub mod looking;
+mod made;
 pub mod oidc;
 mod passkeys;
 pub mod people;

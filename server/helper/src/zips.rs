@@ -1,9 +1,9 @@
 //! What is in a zip, without unpacking all of it: only its list is read, and that is at the end. A
 //! zip can say anything about itself, so nothing here is more than words and bytes on their way out.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::File;
-use std::io::{self, BufReader, Read, Write, copy};
+use std::io::{self, BufReader, Read, Write};
 
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use encoding_rs::Encoding;
@@ -135,17 +135,41 @@ pub fn file(file: File, at: usize, mut out: impl Write) -> Result<()> {
     let name = entry.path.last().cloned().unwrap_or_default();
     line(&mut out, &Start { name, bytes, is_locked })?;
     if !is_locked {
-        copy(&mut zip.zip.by_index(at)?.take(bytes), &mut out)?;
+        whole(&mut zip.zip.by_index(at)?, bytes, &mut out)?;
     }
     Ok(out.flush()?)
 }
 
+/// It says at its end whether all of it was right. So the last piece waits for that, and nobody takes
+/// a damaged file for a good one.
+fn whole(file: &mut impl Read, bytes: u64, out: &mut impl Write) -> Result<()> {
+    let (mut piece, mut last, mut left) = (vec![0; PIECE], Vec::new(), bytes);
+    loop {
+        let read = file.read(&mut piece)?;
+        if read == 0 {
+            break;
+        }
+        left = left.checked_sub(read as u64).ok_or("longer than it says")?;
+        out.write_all(&last)?;
+        last.clear();
+        last.extend_from_slice(piece.get(..read).unwrap_or_default());
+    }
+    if left > 0 {
+        return Err("shorter than it says".into());
+    }
+    Ok(out.write_all(&last)?)
+}
+
 /// Some of it as a new zip: files by their number, and folders with everything in them. What is
 /// packed already stays as it is.
-pub fn some(file: File, wanted: &[String], mut out: impl Write) -> Result<()> {
+pub fn some(file: File, wanted: &[&str], mut out: impl Write) -> Result<()> {
     let mut zip = Zip::open(file)?;
-    let folders: Vec<_> =
-        wanted.iter().filter(|id| id.ends_with('/')).map(|id| clean(id)).collect();
+    let folders: Vec<_> = wanted
+        .iter()
+        .filter(|id| id.ends_with('/'))
+        .map(|id| clean(id))
+        .filter(|it| !it.is_empty())
+        .collect();
     let files: Vec<usize> = wanted.iter().filter_map(|id| id.parse().ok()).collect();
     let name = match (&*folders, &*files) {
         ([one], []) => one.last().cloned(),
@@ -154,6 +178,7 @@ pub fn some(file: File, wanted: &[String], mut out: impl Write) -> Result<()> {
     let name = name.unwrap_or_else(|| "Files".into()) + ".zip";
     line(&mut out, &Start { name, bytes: 0, is_locked: false })?;
     let mut new = ZipWriter::new_stream(out);
+    let mut names = HashMap::new();
     for entry in &zip.entries {
         // The folders above what somebody wants are not a part of it.
         let folder = folders.iter().find(|folder| entry.path.starts_with(folder));
@@ -163,11 +188,26 @@ pub fn some(file: File, wanted: &[String], mut out: impl Write) -> Result<()> {
             None => None,
         };
         let Some(path) = path.map(|path| path.join("/")) else { continue };
-        let end = if entry.is_folder { "/" } else { "" };
-        new.raw_copy_file_rename(zip.zip.by_index_raw(entry.at)?, path + end)?;
+        let path = if entry.is_folder { path + "/" } else { path };
+        // Some zips have the same name twice, and ours never do.
+        let same: &mut u32 = names.entry(path.clone()).or_default();
+        *same += 1;
+        let path = match *same {
+            1 => path,
+            _ if entry.is_folder => continue,
+            number => numbered(&path, number),
+        };
+        new.raw_copy_file_rename(zip.zip.by_index_raw(entry.at)?, path)?;
     }
     new.finish()?;
     Ok(())
+}
+
+fn numbered(path: &str, number: u32) -> String {
+    match path.rsplit_once('.') {
+        Some((first, ending)) if !ending.contains('/') => format!("{first} ({number}).{ending}"),
+        _ => format!("{path} ({number})"),
+    }
 }
 
 /// All of it, one after the other. One broken file says nothing about the others.

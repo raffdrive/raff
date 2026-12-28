@@ -18,7 +18,7 @@ use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
-use crate::files::{drive_full, hold_folder, hold_item, too_deep};
+use crate::files::{drive_full, gone, hold_folder, hold_item, too_deep};
 
 /// A file whose bytes are on the disk.
 #[derive(Debug)]
@@ -98,11 +98,18 @@ pub async fn save_version(
     (arrived, content): (Arrived<'_>, &Content),
 ) -> ApiResult<Uuid> {
     let (mut tx, file, _) = hold_item(db, me, id, None, false).await?;
-    if let Some(after) = after
-        && !versions::is_newest(&mut *tx, id, after).await?
-    {
-        let text = "Somebody else saved this file in the meantime.";
-        return Err(ApiError::new(StatusCode::CONFLICT, text));
+    if let Some(after) = after {
+        let (newest, hash) = versions::newest(&mut *tx, id).await?.ok_or_else(gone)?;
+        // They sent it before, and only the answer never came.
+        if newest != after && hash == content.hash {
+            drop(tx);
+            forget(db, disk, arrived.on_disk).await;
+            return Ok(newest);
+        }
+        if newest != after {
+            let text = "Somebody else saved this file in the meantime.";
+            return Err(ApiError::new(StatusCode::CONFLICT, text));
+        }
     }
     let (person, drive, new) = (me.session.person, file.drive, Uuid::now_v7());
     let mut files = Files {

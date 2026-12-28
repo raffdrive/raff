@@ -2473,7 +2473,7 @@
             "type": "boolean"
           },
           "isCut": {
-            "description": "The file has more. These are the first 200,000 lines, or as many as were wanted, or fewer long\nones.",
+            "description": "The file has more. These are the first 200,000 lines, or fewer if they are long or somebody\nwanted a short one.",
             "type": "boolean"
           },
           "rows": {
@@ -5737,6 +5737,16 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "An older version.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -6042,14 +6052,12 @@
             }
           },
           {
-            "description": "Only so many lines. A phone has no room for more.",
+            "description": "Only the first 20,000 lines. A phone has no room for more.",
             "in": "query",
-            "name": "most",
+            "name": "short",
             "required": false,
             "schema": {
-              "format": "int32",
-              "minimum": 0,
-              "type": "integer"
+              "type": "boolean"
             }
           }
         ],
@@ -7990,6 +7998,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "An older version.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -8052,6 +8070,16 @@
             "in": "path",
             "name": "id",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "An older version.",
+            "in": "query",
+            "name": "version",
+            "required": false,
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -8377,14 +8405,12 @@
             }
           },
           {
-            "description": "Only so many lines. A phone has no room for more.",
+            "description": "Only the first 20,000 lines. A phone has no room for more.",
             "in": "query",
-            "name": "most",
+            "name": "short",
             "required": false,
             "schema": {
-              "format": "int32",
-              "minimum": 0,
-              "type": "integer"
+              "type": "boolean"
             }
           }
         ],

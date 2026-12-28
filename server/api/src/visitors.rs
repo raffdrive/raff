@@ -20,7 +20,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::Client;
-use crate::downloads::send;
+use crate::downloads::{Which, send};
 use crate::files::{Listing, Part, listing};
 use crate::films::{Moment, Player};
 use crate::inside::{SeveralInside, Where, ZipFolder};
@@ -227,6 +227,7 @@ async fn visit_zip(
 /// A sheet of a table that a public link opens. See `/api/files/{id}/table`.
 #[get(
     "/api/links/{link}/files/{id}/table",
+    timeout = none,
     params(("link" = Uuid, Path), ("id" = Uuid, Path), Version, Sheet),
     responses(
         (status = 200, body = Table),
@@ -380,7 +381,7 @@ async fn visit_inside(
 #[get(
     "/api/links/{link}/files/{id}/inside/files/{entry}/content",
     timeout = none,
-    params(("link" = Uuid, Path), ("id" = Uuid, Path), ("entry" = String, Path)),
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), ("entry" = String, Path), Which),
     responses(
         (status = 200, content_type = "*/*", body = Vec<u8>),
         (status = 304, description = "Nothing changed since the last time"),
@@ -391,15 +392,15 @@ async fn visit_inside(
 async fn visit_file_inside(
     State(db): State<Db>,
     State(player): State<Player>,
-    settings: (State<Scanning>, State<Limits>),
-    client: Client,
+    settings: (State<Scanning>, State<Limits>, Client),
     visitor: Visitor,
     Path(way): Path<(Uuid, Uuid, String)>,
+    Query(which): Query<Which>,
     headers: HeaderMap,
 ) -> ApiResult<Response> {
-    let (State(scanning), State(limits)) = settings;
+    let (State(scanning), State(limits), client) = settings;
     limits.one_more_visit(client.ip)?;
-    let (who, _, content) = visitor.opened(&db, &scanning, &client, None).await?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, which.version).await?;
     player.take_one(who, &content, &way.2, &headers).await
 }
 
@@ -407,7 +408,7 @@ async fn visit_file_inside(
 #[post(
     "/api/links/{link}/files/{id}/inside/zip",
     timeout = none,
-    params(("link" = Uuid, Path), ("id" = Uuid, Path)),
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Which),
     request_body(content = SeveralInside, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, content_type = "application/zip", body = Vec<u8>),
@@ -418,13 +419,13 @@ async fn visit_file_inside(
 async fn visit_zip_inside(
     State(db): State<Db>,
     State(player): State<Player>,
-    State(scanning): State<Scanning>,
-    State(limits): State<Limits>,
-    client: Client,
+    settings: (State<Scanning>, State<Limits>, Client),
     visitor: Visitor,
+    Query(which): Query<Which>,
     Form(several): Form<SeveralInside>,
 ) -> ApiResult<Response> {
+    let (State(scanning), State(limits), client) = settings;
     limits.one_more_visit(client.ip)?;
-    let (who, _, content) = visitor.opened(&db, &scanning, &client, None).await?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, which.version).await?;
     player.take_some(who, &content, &several.item).await
 }

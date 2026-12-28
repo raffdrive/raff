@@ -133,6 +133,10 @@ async fn it_opens_like_a_folder() {
     assert_eq!(headers["content-disposition"], "attachment; filename*=UTF-8''Files.zip");
     let names: Vec<_> = read(&some).into_keys().collect();
     assert_eq!(names, ["day 1/boat.txt", "day 1/deep/sea.txt", "list.txt"]);
+    // A folder without a name is none.
+    let some = format!("{path}/inside/zip");
+    let (_, _, some) = lit.ida.ask("POST", &some, &FORM, Body::from("item=..%2F&item=3")).await;
+    assert_eq!(read(&some).into_keys().collect::<Vec<_>>(), ["list.txt"]);
 
     lit.ida.upload_bytes(&lit.top.clone(), "no.zip", b"PK\x03\x04 is not enough").await;
     let no = lit.item("no.zip").await["id"].as_str().unwrap().to_owned();
@@ -192,6 +196,18 @@ async fn one_bad_file_does_not_stop_the_others() {
     all_good(&lit.db).await;
 }
 
+/// Different names in the zip, but one and the same after what leads out of it is gone.
+#[tokio::test]
+async fn the_same_name_again_and_again() {
+    let mut lit = lit().await;
+    let names: Vec<_> = (0..60).map(|n| format!("{}a.txt", "./".repeat(n))).collect();
+    let files: Vec<_> = names.iter().map(|name| (&**name, &b"1"[..])).collect();
+    let id = lit.add("same.zip", &files).await;
+    let (status, done) = lit.unpack(&id).await;
+    assert_eq!((status, &done["files"], &done["failed"]), (StatusCode::OK, &json!(50), &json!(10)));
+    assert_eq!(done["problems"][0]["why"], "Too many files in the zip have this name.");
+}
+
 #[tokio::test]
 async fn only_where_i_may_and_where_it_fits() {
     let mut lit = lit().await;
@@ -233,8 +249,17 @@ async fn a_public_link_opens_it_too() {
     );
     assert_eq!(stranger.out(&path, "3").await.2, "bread");
     let some = format!("{path}/inside/zip");
-    let (_, _, some) = stranger.ask("POST", &some, &FORM, Body::from("item=3")).await;
-    assert_eq!(read(&some)["list.txt"], "bread");
+    let (_, _, bytes) = stranger.ask("POST", &some, &FORM, Body::from("item=3")).await;
+    assert_eq!(read(&bytes)["list.txt"], "bread");
+    let many = Body::from(format!("item={}/&", "x".repeat(200)).repeat(6000));
+    let (status, _, _) = stranger.ask("POST", &some, &FORM, many).await;
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    // Its numbers only mean something for the version that they saw.
+    let version = lit.item("trip.zip").await["version"].as_str().unwrap().to_owned();
+    let one = format!("{path}/inside/files/3/content?version={version}");
+    assert_eq!(stranger.ask("GET", &one, &[], Body::empty()).await.0, StatusCode::OK);
+    lit.ida.upload_bytes(&lit.top.clone(), "trip.zip", &zip(&[("a", b"1")])).await;
+    assert_eq!(stranger.ask("GET", &one, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
     let hidden = stranger.get(&format!("{at}/{other}/inside")).await;
     assert_eq!(hidden.0, StatusCode::NOT_FOUND);
 }

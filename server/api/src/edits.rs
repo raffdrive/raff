@@ -23,7 +23,7 @@ use crate::looking::{Looking, MORE_MEMORY};
 use crate::saving::{Arrived, New, disk_error, forget, must_fit, save, save_version};
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
-use crate::turns::Turns;
+use crate::turns::{Turns, Work};
 
 const PIECE: usize = 128 * 1024;
 /// No picture that fits into the memory of the helper has more bytes.
@@ -91,7 +91,7 @@ async fn edit_picture(
 
     // Whoever goes away while they wait leaves nothing behind.
     let one = turns.one_more((me.session.person, None)).await?;
-    let (memory, works) = (turns.memory(MORE_MEMORY).await?, turns.processor().await?);
+    let (memory, works) = (turns.memory(MORE_MEMORY).await?, turns.processor(Work::Now).await?);
     // On its own: if the connection breaks, the file that nobody needs then still has to go.
     let edited = tokio::spawn(async move {
         let _until_the_end = (one, memory, works);

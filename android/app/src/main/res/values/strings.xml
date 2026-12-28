@@ -93,7 +93,7 @@
     <string name="pdf_page">Page %1$,d of %2$,d</string>
     <string name="pdf_locked">This file is locked with a password. Another app can ask you for it.</string>
     <string name="text_more">This is only the beginning. Open the file in another app to see all of it.</string>
-    <string name="pages_slow">Getting the pages ready. That can take a moment.</string>
+    <string name="pages_slow">Getting it ready. That can take a moment.</string>
     <string name="table_empty">This sheet is empty.</string>
     <string name="table_more">The table goes on after row %1$,d. Open the file in another app to see all of it.</string>
     <string name="edit">Edit</string>

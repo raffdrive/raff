@@ -1,7 +1,6 @@
 //! Documents that no browser can show by itself. The helper makes something out of them that it can.
 
-use axkit::axum::http::header;
-use axkit::axum::response::{IntoResponse, Response};
+use axkit::axum::response::Response;
 use axkit::prelude::*;
 use raff_core::cache::Size;
 use raff_db::Db;
@@ -13,15 +12,17 @@ use uuid::Uuid;
 use crate::device::LoggedIn;
 use crate::files::{gone, need};
 use crate::films::Player;
-use crate::pictures::{Version, kept};
+use crate::pictures::Version;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
-use crate::turns::Somebody;
+use crate::turns::{Somebody, Turn, Work};
 
 /// So many megabytes it takes to lay out a long document.
 const PAGES: u32 = 800;
 /// So many megabytes a big table needs. Excel keeps every text that comes twice in one list.
 const TABLE: u32 = 400;
+/// So many lines a phone gets.
+const SHORT: u32 = 20_000;
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -29,8 +30,9 @@ pub struct Sheet {
     /// Which one, from 0 on.
     #[serde(default)]
     pub sheet: u32,
-    /// Only so many lines. A phone has no room for more.
-    pub most: Option<u32>,
+    /// Only the first 20,000 lines. A phone has no room for more.
+    #[serde(default)]
+    pub short: bool,
 }
 
 /// One sheet of a table, as text.
@@ -46,8 +48,8 @@ pub struct Table {
     has_head: bool,
     /// Every line ends with its last value, and the table with its last line that has one.
     rows: Vec<Vec<String>>,
-    /// The file has more. These are the first 200,000 lines, or as many as were wanted, or fewer long
-    /// ones.
+    /// The file has more. These are the first 200,000 lines, or fewer if they are long or somebody
+    /// wanted a short one.
     is_cut: bool,
 }
 
@@ -63,6 +65,7 @@ pub struct TableColumn {
 /// What is in a table: Excel, OpenDocument or CSV. Numbers look as the file says.
 #[get(
     "/api/files/{id}/table",
+    timeout = none,
     params(("id" = Uuid, Path), Version, Sheet),
     responses(
         (status = 200, body = Table),
@@ -116,47 +119,40 @@ async fn as_pdf(
 }
 
 impl Player {
+    /// The memory comes last. Whoever waits for a processor would only keep it from the films.
+    async fn document(&self, memory: u32) -> ApiResult<Vec<Turn>> {
+        let processor = self.turns.processor(Work::Document).await?;
+        Ok(vec![processor, self.turns.memory(memory).await?])
+    }
+
     pub async fn table(&self, who: Somebody, stored: &Stored, sheet: Sheet) -> ApiResult<Response> {
-        let cannot = || ApiError::not_found("This file is not a table that can be shown.");
-        let helper = self.looking.helper().ok_or_else(cannot)?;
-        let _turns = (self.turns.one_more(who).await?, self.turns.memory(TABLE).await?);
+        let Sheet { sheet, short } = sheet;
+        let size = if short { Size::ShortTable } else { Size::Table };
+        // Nearly everybody only looks at the first one.
+        let is_kept = sheet == 0;
+        if is_kept && let Some(table) = self.made(stored, size).await? {
+            return Ok(table);
+        }
+        let helper = self.looking.helper().ok_or_else(gone)?;
+        let one = self.turns.one_more(who).await?;
+        let others = self.document(TABLE).await?;
         let (position, bytes) = (stored.position.cast_unsigned(), stored.bytes.cast_unsigned());
         let file = self.disk.alone(&stored.path, position, bytes).await?;
-        let table = helper
-            .table(file, TABLE, sheet.sheet, sheet.most.unwrap_or(u32::MAX))
-            .await?
-            .ok_or_else(cannot)?;
-        let headers = [
-            (header::CONTENT_TYPE, "application/json"),
-            (header::CONTENT_ENCODING, "gzip"),
-            // A version never changes. Whoever logs in here next has to ask again.
-            (header::CACHE_CONTROL, "private, max-age=31536000, immutable"),
-            (header::VARY, "cookie"),
-        ];
-        Ok((headers, table).into_response())
+        let most = if short { SHORT } else { u32::MAX };
+        let table = async move { helper.table(file, TABLE, sheet, most).await };
+        self.make(stored, (size, is_kept), (one, others), table).await
     }
 
     pub async fn pdf(&self, who: Somebody, stored: &Stored) -> ApiResult<Response> {
-        let cannot = || ApiError::not_found("This file cannot be shown.");
-        let cache = &self.looking.cache;
-        if let Some(pdf) = cache.picture(&stored.hash, Size::Pages).await? {
-            return Ok(kept("application/pdf", pdf));
+        if let Some(pdf) = self.made(stored, Size::Pages).await? {
+            return Ok(pdf);
         }
-        let helper = self.looking.helper().ok_or_else(cannot)?;
-        let turns = (self.turns.one_more(who).await?, self.turns.memory(PAGES).await?);
-        let works = self.turns.processor().await?;
+        let helper = self.looking.helper().ok_or_else(gone)?;
+        let one = self.turns.one_more(who).await?;
+        let others = self.document(PAGES).await?;
         let (position, bytes) = (stored.position.cast_unsigned(), stored.bytes.cast_unsigned());
         let file = self.disk.alone(&stored.path, position, bytes).await?;
-        let (cache, hash) = (cache.clone(), stored.hash.clone());
-        // On its own: whoever closes it after a moment still has it the next time.
-        let pdf = tokio::spawn(async move {
-            let _until_the_end = (turns, works);
-            let pdf = helper.pdf(file, PAGES).await?.ok_or_else(cannot)?;
-            if cache.has_room()? {
-                cache.save(&hash, Size::Pages, pdf.clone()).await?;
-            }
-            Ok::<_, ApiError>(pdf)
-        });
-        Ok(kept("application/pdf", pdf.await.map_err(ApiError::internal)??))
+        let pdf = async move { helper.pdf(file, PAGES).await };
+        self.make(stored, (Size::Pages, true), (one, others), pdf).await
     }
 }

@@ -1,6 +1,9 @@
 //! Unpacks a zip into a new folder beside it. The files are saved a few at a time, and show up while
 //! the others are still on their way.
 
+use std::collections::HashMap;
+use std::hash::{BuildHasher, RandomState};
+
 use axkit::prelude::*;
 use raff_core::disk::{Content, Disk, Fingerprint, Pack};
 use raff_core::name;
@@ -29,6 +32,8 @@ use crate::trash::KeepDays;
 const SMALL: u64 = 1024 * 1024;
 const TOGETHER: u64 = 32 * 1024 * 1024;
 const MOST: usize = 1000;
+/// A zip can have the same name again and again. So many of them get a number.
+const SAME: u32 = 50;
 /// So many problems are told one by one, and the others only counted.
 const PROBLEMS: usize = 100;
 
@@ -82,7 +87,18 @@ async fn unpack(
     let name = folder.and_then(|folder| name::checked(&folder));
     let name = name.unwrap_or_else(|| name::split(&file.name).0.to_owned());
     let done = Unpacked { name, ..Unpacked::default() };
-    let work = Work { db, disk, me, parent, zip, done, together: None, folders: Vec::new() };
+    let work = Work {
+        db,
+        disk,
+        me,
+        parent,
+        zip,
+        done,
+        together: None,
+        folders: Vec::new(),
+        names: HashMap::new(),
+        hasher: RandomState::new(),
+    };
     let done = tokio::spawn(work.run()).await;
     Ok(Json(done.map_err(ApiError::internal)??))
 }
@@ -117,6 +133,9 @@ struct Work {
     together: Option<Together>,
     /// Those of the zip, because some can be empty.
     folders: Vec<Vec<String>>,
+    /// How often each name came. Half a million of them need no room this way.
+    names: HashMap<u64, u32>,
+    hasher: RandomState,
 }
 
 /// Small files that go into one file on the disk.
@@ -151,6 +170,9 @@ impl Work {
                 _ if names.is_none() => Some("No file can have this name."),
                 Entry { is_locked: true, .. } => Some("It is locked with a password."),
                 Entry { is_link: true, .. } => Some("It only leads to another file."),
+                _ if !entry.is_folder && self.count(&names) > SAME => {
+                    Some("Too many files in the zip have this name.")
+                }
                 _ => None,
             };
             if entry.is_folder && problem.is_none() {
@@ -310,6 +332,12 @@ impl Work {
             }
             tx.commit().await?;
         }
+    }
+
+    fn count(&mut self, names: &Option<Vec<String>>) -> u32 {
+        let count = self.names.entry(self.hasher.hash_one(names)).or_default();
+        *count += 1;
+        *count
     }
 
     fn fail(&mut self, path: &[String], why: &str) {

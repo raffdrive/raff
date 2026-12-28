@@ -1,7 +1,7 @@
 //! Older versions of a file. They stay for some days after a newer one replaced them.
 
 use serde::Serialize;
-use sqlx::{PgExecutor, Result, query_as, query_scalar};
+use sqlx::{PgExecutor, Result, query, query_as};
 use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -38,10 +38,16 @@ pub async fn list(db: impl PgExecutor<'_>, file: Uuid, days: i32) -> Result<Vec<
     .await
 }
 
-/// Ask inside the transaction that holds this file. Otherwise it can change a moment later.
-pub async fn is_newest(db: impl PgExecutor<'_>, file: Uuid, version: Uuid) -> Result<bool> {
-    let newest = query_scalar!("select version_id from nodes where id = $1", file);
-    Ok(newest.fetch_optional(db).await?.flatten() == Some(version))
+/// The newest version and what is in it. Ask inside the transaction that holds this file. Otherwise
+/// it can change a moment later.
+pub async fn newest(db: impl PgExecutor<'_>, file: Uuid) -> Result<Option<(Uuid, Vec<u8>)>> {
+    let newest = query!(
+        "select v.id, c.hash from nodes n
+         join versions v on v.id = n.version_id join contents c on c.id = v.content_id
+         where n.id = $1",
+        file
+    );
+    Ok(newest.fetch_optional(db).await?.map(|it| (it.id, it.hash)))
 }
 
 /// What an older version was.

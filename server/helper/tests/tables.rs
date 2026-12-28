@@ -117,6 +117,11 @@ fn values_with_something_between_them() {
     assert_eq!(rows(b"\xef\xbb\xbfName\tAge\nIda\t31\nMax; or Moritz\t5\n"), expected);
     // A value can have several lines, and Windows has its own alphabet.
     assert_eq!(rows(b"a,b\n\"1\n2\",M\xfcller\n"), json!([["a", "b"], ["1\n2", "Müller"]]));
+    // An empty line is a line too.
+    for end in ["\n", "\r\n"] {
+        let text = ["", "a", "", "", "\"b\n\nc\"", "d", ""].join(end);
+        assert_eq!(rows(text.as_bytes()), json!([[], ["a"], [], [], ["b\n\nc"], ["d"]]));
+    }
     assert_eq!(rows("الاسم,العمر\nليلى,30\n".as_bytes())[1], json!(["ليلى", "30"]));
 }
 

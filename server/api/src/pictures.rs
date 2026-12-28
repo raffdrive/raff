@@ -17,7 +17,7 @@ use crate::films::Player;
 use crate::looking::Looking;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
-use crate::turns::Somebody;
+use crate::turns::{Somebody, Work};
 use crate::visitors::Visitor;
 
 /// So many megabytes are enough for what stands at the beginning of a photo.
@@ -193,38 +193,28 @@ async fn film_scenes(
 
 impl Player {
     pub async fn scenes(&self, who: Somebody, stored: &Stored) -> ApiResult<Response> {
-        let cache = &self.looking.cache;
-        if let Some(webp) = cache.picture(&stored.hash, Size::Scenes).await? {
-            return Ok(kept("image/webp", webp));
+        if let Some(webp) = self.made(stored, Size::Scenes).await? {
+            return Ok(webp);
         }
         let helper = self.looking.helper().ok_or_else(gone)?;
         let one = self.turns.one_more(who).await?;
+        // First, so whoever waits for it has no memory that a film needs.
+        let works = self.turns.processor(Work::Scenes).await?;
         let (position, bytes) = (stored.position.cast_unsigned(), stored.bytes.cast_unsigned());
         let file = self.disk.alone(&stored.path, position, bytes).await?;
         let film = {
             let _looks = self.turns.memory(BEGINNING).await?;
             helper.film(file.try_clone()?, BEGINNING).await?.ok_or_else(gone)?
         };
-        let (cache, hash) = (cache.clone(), stored.hash.clone());
-        let needs = film.megabytes;
-        let memory = self.turns.memory(needs).await?;
-        let works = self.turns.processor().await?;
-        // On its own: whoever closes the film after a moment still has them the next time.
-        let scenes = tokio::spawn(async move {
-            let _until_the_end = (one, memory, works);
-            let limit = needs.saturating_mul(3) / 2;
-            let webp = helper.scenes(file, limit, &film).await?.ok_or_else(gone)?;
-            if cache.has_room()? {
-                cache.save(&hash, Size::Scenes, webp.clone()).await?;
-            }
-            Ok::<_, ApiError>(webp)
-        });
-        Ok(kept("image/webp", scenes.await.map_err(ApiError::internal)??))
+        let memory = self.turns.memory(film.megabytes).await?;
+        let limit = film.megabytes.saturating_mul(3) / 2;
+        let scenes = async move { helper.scenes(file, limit, &film).await };
+        self.make(stored, (Size::Scenes, true), (one, vec![memory, works]), scenes).await
     }
 }
 
 /// The browser keeps it: the address has the version in it, and a version never changes.
-pub fn kept(kind: &'static str, bytes: Vec<u8>) -> Response {
+pub fn kept(kind: &'static str, body: impl IntoResponse) -> Response {
     let headers = [
         (header::CONTENT_TYPE, kind),
         (header::CACHE_CONTROL, "private, max-age=31536000, immutable"),
@@ -234,5 +224,5 @@ pub fn kept(kind: &'static str, bytes: Vec<u8>) -> Response {
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'"),
     ];
-    (headers, bytes).into_response()
+    (headers, body).into_response()
 }

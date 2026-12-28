@@ -20,6 +20,17 @@ const WAIT: Duration = Duration::from_secs(30);
 /// A person, or whoever opens a public link from one address.
 pub type Somebody = (Uuid, Option<IpAddr>);
 
+/// What the processors do. Each kind has places of its own, so many strange documents never stop a film.
+#[derive(Clone, Copy)]
+pub enum Work {
+    /// Somebody watches it, or changes a picture.
+    Now,
+    /// A letter or a table that somebody wants to see.
+    Document,
+    /// Pictures of moments in a film. Nobody waits for them.
+    Scenes,
+}
+
 /// A place that somebody has until this goes away.
 pub type Turn = OwnedSemaphorePermit;
 
@@ -32,7 +43,9 @@ struct Inner {
     most: u32,
     /// Each film that is converted right now takes up to four processors, and a picture one. A film is
     /// converted much faster than it plays, so everybody needs this only now and then.
-    processors: Arc<Semaphore>,
+    now: Arc<Semaphore>,
+    documents: Arc<Semaphore>,
+    scenes: Arc<Semaphore>,
     /// What each of them does at the same time.
     each: Mutex<HashMap<Somebody, Arc<Semaphore>>>,
 }
@@ -49,10 +62,13 @@ impl Default for Turns {
 
 impl Turns {
     fn new(most: u32, processors: usize) -> Self {
+        let places = |most| Arc::new(Semaphore::new(most));
         Self(Arc::new(Inner {
-            memory: Arc::new(Semaphore::new(most as usize)),
+            memory: places(most as usize),
             most,
-            processors: Arc::new(Semaphore::new(processors.max(2))),
+            now: places(processors.max(2)),
+            documents: places(processors.max(2)),
+            scenes: places(1),
             each: Mutex::default(),
         }))
     }
@@ -86,8 +102,13 @@ impl Turns {
     }
 
     /// One after the other.
-    pub async fn processor(&self) -> ApiResult<Turn> {
-        in_time(async { Arc::clone(&self.0.processors).acquire_owned().await.ok() }).await
+    pub async fn processor(&self, work: Work) -> ApiResult<Turn> {
+        let places = match work {
+            Work::Now => &self.0.now,
+            Work::Document => &self.0.documents,
+            Work::Scenes => &self.0.scenes,
+        };
+        in_time(async { Arc::clone(places).acquire_owned().await.ok() }).await
     }
 }
 
@@ -146,6 +167,19 @@ mod tests {
         drop(mine);
         drop(at_once(turns.one_more((link, None))).await.unwrap());
         assert_eq!(turns.0.each.lock().unwrap().len(), 1, "everybody else is forgotten");
+    }
+
+    #[tokio::test]
+    async fn documents_never_stop_a_film() {
+        let turns = Turns::new(1536, 1);
+        let mut busy = Vec::new();
+        for work in [Work::Document, Work::Scenes] {
+            while let Some(turn) = at_once(turns.processor(work)).await {
+                busy.push(turn);
+            }
+        }
+        assert_eq!(busy.len(), 3);
+        assert!(at_once(turns.processor(Work::Now)).await.is_some());
     }
 
     #[tokio::test]

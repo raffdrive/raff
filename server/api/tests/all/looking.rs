@@ -3,7 +3,7 @@
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use axkit::axum::Router;
 use axkit::axum::body::{Body, Bytes};
@@ -524,9 +524,31 @@ async fn a_table_can_be_read() {
     for (path, expected) in [(other, StatusCode::NOT_FOUND), (empty, StatusCode::OK)] {
         assert_eq!(lit.ida.ask("GET", &path, &[], Body::empty()).await.0, expected, "{path}");
     }
+    // The second time it comes from the cache, and a short one is another one.
+    assert_eq!(lit.ida.ask("GET", &path, &[], Body::empty()).await.2, table);
+    let short = lit.ida.ask("GET", &format!("{path}&short=true"), &[], Body::empty()).await;
+    assert_eq!((short.0, short.2), (StatusCode::OK, table));
     let max = person(&lit.db, "max").await;
     let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
     assert_eq!(max.ask("GET", &path, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn what_cannot_be_made_is_not_tried_again() {
+    let mut lit = lit().await;
+    lit.ida.upload(&lit.top.clone(), &[("broken.docx", "no letter")]).await;
+    let item = lit.item("broken.docx").await;
+    let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap().to_owned());
+    let path = format!("/api/files/{id}/pdf?version={version}");
+    assert_eq!(lit.ida.get(&path).await.0, StatusCode::NOT_FOUND);
+    // The fastest of a few, because the computer may be busy.
+    let mut fastest = Duration::MAX;
+    for _ in 0..20 {
+        let began = Instant::now();
+        assert_eq!(lit.ida.get(&path).await.0, StatusCode::NOT_FOUND);
+        fastest = fastest.min(began.elapsed());
+    }
+    assert!(fastest < Duration::from_millis(15), "nobody looked at it: {fastest:?}");
 }
 
 #[tokio::test]

@@ -40,6 +40,8 @@ const MEMORY: u32 = 300;
 const USUAL: u32 = 100;
 /// The longest line, or list of a folder, that it says.
 const MOST: u64 = 16 * 1024 * 1024;
+/// So many letters the helper can be told, with room for what else belongs to it.
+const TOLD: usize = 1024 * 1024;
 /// If nothing comes for so long, nothing will come any more.
 const NOTHING: Duration = Duration::from_mins(1);
 /// Whoever takes nothing for so long does not want it any more.
@@ -159,7 +161,7 @@ async fn download_inside(
 #[post(
     "/api/files/{id}/inside/zip",
     timeout = none,
-    params(("id" = Uuid, Path)),
+    params(("id" = Uuid, Path), Which),
     request_body(content = SeveralInside, content_type = "application/x-www-form-urlencoded"),
     responses(
         (status = 200, content_type = "application/zip", body = Vec<u8>),
@@ -173,12 +175,13 @@ async fn download_some_inside(
     settings: (State<Scanning>, State<KeepDays>),
     me: LoggedIn,
     Path(id): Path<Uuid>,
+    Query(which): Query<Which>,
     Form(several): Form<SeveralInside>,
 ) -> ApiResult<Response> {
     let (State(scanning), State(KeepDays(days))) = settings;
     let person = me.session.person;
     need(&db, &me, id, Level::View).await?;
-    let content = files::content(&db, person, id, None, days).await?.ok_or_else(gone)?;
+    let content = files::content(&db, person, id, which.version, days).await?.ok_or_else(gone)?;
     scanning.may_open(&content)?;
     player.take_some((person, None), &content, &several.item).await
 }
@@ -257,8 +260,13 @@ impl Player {
         stored: &Stored,
         items: &[String],
     ) -> ApiResult<Response> {
-        let items = serde_json::to_string(items)?;
-        let mut zip = self.zip(who, stored, &["some", &items]).await?;
+        // No program can be told more than this. They are the names of folders, or only numbers.
+        if items.iter().map(|item| item.len() + 9).sum::<usize>() > TOLD {
+            let text = "These are too many at once. Download the whole zip.";
+            return Err(ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, text));
+        }
+        let words: Vec<_> = ["some"].into_iter().chain(items.iter().map(String::as_str)).collect();
+        let mut zip = self.zip(who, stored, &words).await?;
         let Start { name, .. } = zip.line().await?.ok_or_else(cannot)?;
         let kind = [(header::CONTENT_TYPE, "application/zip")];
         Ok((attachment(&name), kind, zip.send()).into_response())

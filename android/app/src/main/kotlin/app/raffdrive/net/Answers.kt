@@ -85,7 +85,7 @@ class Answers(private val api: () -> Api) {
         null,
         "version" to version,
         "sheet" to "$sheet",
-        "most" to "20000"
+        "short" to "true"
     )
 
     /** Where this person is logged in. */

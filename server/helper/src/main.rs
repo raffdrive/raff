@@ -101,9 +101,7 @@ fn main() -> Result<()> {
             match (what, more) {
                 ("list", [folder]) => zips::list(zip, folder, out),
                 ("file", [at]) => zips::file(zip, at.parse()?, out),
-                ("some", [wanted]) => {
-                    zips::some(zip, &serde_json::from_str::<Vec<_>>(wanted)?, out)
-                }
+                ("some", wanted) => zips::some(zip, wanted, out),
                 ("all", []) => zips::all(zip, out),
                 _ => Err("list, file, some or all".into()),
             }

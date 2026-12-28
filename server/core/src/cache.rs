@@ -1,14 +1,17 @@
 //! What Raff can make again at any time from the files: small pictures, and the words of all
 //! files. It does not belong in a backup, and whoever deletes it only has to wait a while.
 
-use std::fs;
+use std::collections::HashMap;
+use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use crate::disk::{blocking, cannot_use, has_room, hex};
 use crate::key;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Size {
     /// For a row or a tile.
     Small,
@@ -18,13 +21,27 @@ pub enum Size {
     Scenes,
     /// A document of Office as a PDF. It is only made when somebody opens it.
     Pages,
+    /// The first sheet of a table, as somebody sees it who opens it.
+    Table,
+    /// Its first lines, for a phone.
+    ShortTable,
 }
+
+const ALL: [Size; 6] =
+    [Size::Small, Size::Large, Size::Scenes, Size::Pages, Size::Table, Size::ShortTable];
+
+/// What could not be made is not tried again for so long.
+const HOPELESS: Duration = Duration::from_mins(10);
+
+/// Of which file, and since when.
+type Hopeless = HashMap<(Vec<u8>, Size), Instant>;
 
 #[derive(Debug, Clone)]
 pub struct Cache {
     root: PathBuf,
     /// So many bytes stay free on its disk.
     keep_free: u64,
+    hopeless: Arc<Mutex<Hopeless>>,
 }
 
 /// The folder for pictures that are not whole yet.
@@ -32,7 +49,7 @@ const NEW: &str = "new";
 
 impl Cache {
     pub fn new(root: PathBuf, keep_free: u64) -> Self {
-        Self { root, keep_free }
+        Self { root, keep_free, hopeless: Arc::default() }
     }
 
     /// Before anything is kept. Without it, everything else in Raff still works.
@@ -72,20 +89,35 @@ impl Cache {
             Size::Large => "large.webp",
             Size::Scenes => "scenes.webp",
             Size::Pages => "pdf",
+            Size::Table => "table.gz",
+            Size::ShortTable => "short.gz",
         };
         let folder = self.root.join("pictures").join(name.get(..2).unwrap_or_default());
         folder.join(format!("{name}.{ending}"))
     }
 
-    pub async fn save(&self, hash: &[u8], size: Size, picture: Vec<u8>) -> io::Result<()> {
+    pub async fn save(
+        &self,
+        hash: &[u8],
+        size: Size,
+        picture: impl AsRef<[u8]> + Send + 'static,
+    ) -> io::Result<()> {
         let path = self.path(hash, size);
         let new = self.root.join(NEW).join(key::new()?);
         blocking(move || {
-            if let Some(folder) = path.parent() {
+            // Somebody may have deleted everything while we were running.
+            for folder in [path.parent(), new.parent()].into_iter().flatten() {
                 fs::create_dir_all(folder)?;
             }
             // Nobody ever gets half of it, and if the disk is full, nothing stays.
-            let saved = fs::write(&new, picture).and_then(|()| fs::rename(&new, path));
+            let saved = fs::write(&new, picture).and_then(|()| {
+                // One can see at a small picture whether it is whole. There are too many of them to
+                // wait for the disk each time.
+                if !matches!(size, Size::Small | Size::Large) {
+                    File::open(&new)?.sync_all()?;
+                }
+                fs::rename(&new, path)
+            });
             saved.inspect_err(|_| drop(fs::remove_file(new)))
         })
         .await
@@ -95,15 +127,41 @@ impl Cache {
     pub async fn picture(&self, hash: &[u8], size: Size) -> io::Result<Option<Vec<u8>>> {
         let path = self.path(hash, size);
         match blocking(move || fs::read(path)).await {
-            Ok(picture) => Ok(is_whole(&picture, size).then_some(picture)),
+            Ok(picture) => Ok(is_whole(&picture).then_some(picture)),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
     }
 
+    /// All others are too big to be in memory for everybody who takes them slowly.
+    pub async fn open(&self, hash: &[u8], size: Size) -> io::Result<Option<(File, u64)>> {
+        let path = self.path(hash, size);
+        let open = move || {
+            let file = File::open(path)?;
+            let bytes = file.metadata()?.len();
+            Ok((file, bytes))
+        };
+        match blocking(open).await {
+            Ok(file) => Ok(Some(file)),
+            Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// It could not be made. A broken file would otherwise keep the server busy again and again.
+    pub fn give_up(&self, hash: &[u8], size: Size) {
+        let mut hopeless = self.hopeless.lock().unwrap_or_else(PoisonError::into_inner);
+        hopeless.retain(|_, since| since.elapsed() < HOPELESS);
+        hopeless.insert((hash.into(), size), Instant::now());
+    }
+
+    pub fn is_hopeless(&self, hash: &[u8], size: Size) -> bool {
+        let hopeless = self.hopeless.lock().unwrap_or_else(PoisonError::into_inner);
+        hopeless.get(&(hash.into(), size)).is_some_and(|since| since.elapsed() < HOPELESS)
+    }
+
     pub async fn remove(&self, hash: &[u8]) -> io::Result<()> {
-        let all =
-            [Size::Small, Size::Large, Size::Scenes, Size::Pages].map(|size| self.path(hash, size));
+        let all = ALL.map(|size| self.path(hash, size));
         blocking(move || {
             for path in all {
                 match fs::remove_file(path) {
@@ -117,11 +175,8 @@ impl Cache {
     }
 }
 
-/// A WebP says how long it is: "RIFF", then the number of bytes after that. A PDF says where it ends.
-fn is_whole(webp: &[u8], size: Size) -> bool {
-    if size == Size::Pages {
-        return webp.trim_ascii_end().ends_with(b"%%EOF");
-    }
+/// A WebP says how long it is: "RIFF", then the number of bytes after that.
+fn is_whole(webp: &[u8]) -> bool {
     let length = webp.get(4..8).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
     webp.starts_with(b"RIFF") && length.is_some_and(|length| length as usize + 8 == webp.len())
 }
@@ -156,6 +211,8 @@ mod tests {
         assert_eq!(cache.picture(&hash, Size::Small).await.unwrap(), None);
         cache.remove(&hash).await.unwrap();
         cache.remove(&hash).await.unwrap(); // it may be gone already
+        fs::remove_dir_all(&folder).unwrap();
+        cache.save(&hash, Size::Small, webp).await.unwrap(); // also when somebody deleted it all
         fs::remove_dir_all(folder).unwrap();
 
         let error = Cache::new("/proc/no".into(), 0).prepare().await.unwrap_err();

@@ -27,7 +27,7 @@ use crate::files::{gone, need};
 use crate::looking::Looking;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
-use crate::turns::{Somebody, Turns};
+use crate::turns::{Somebody, Turns, Work};
 
 const PIECE: usize = 128 * 1024;
 /// Enough for a film in 4K. Most need a quarter of it.
@@ -114,7 +114,8 @@ impl Player {
         let needs = film.needs();
         let memory = self.turns.memory(needs).await?;
         let is_converted = !film.is_copied;
-        let mut works = if is_converted { Some(self.turns.processor().await?) } else { None };
+        let mut works =
+            if is_converted { Some(self.turns.processor(Work::Now).await?) } else { None };
         // Programs ask for more than they use. An evil film still cannot take everything.
         let limit = needs.saturating_mul(3) / 2;
         let mut playing = helper.play(file, limit.min(MEMORY), from, &film)?;
@@ -142,7 +143,7 @@ impl Player {
                     return;
                 }
                 while is_converted && works.is_none() {
-                    works = turns.processor().await.ok();
+                    works = turns.processor(Work::Now).await.ok();
                 }
                 began = Instant::now();
             }

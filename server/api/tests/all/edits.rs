@@ -177,6 +177,9 @@ async fn a_written_text_is_a_new_version() {
     assert_eq!(lit.bytes(&now, "").await, b"bread, milk");
     let before = format!("?version={}", old["version"].as_str().unwrap());
     assert_eq!(lit.bytes(&now, &before).await, b"bread");
+    // As if the answer had not come, and the browser sent it once more.
+    assert_eq!(lit.write(&old, "bread, milk").await, (StatusCode::OK, new));
+    assert_eq!(lit.write(&old, "milk").await.0, StatusCode::CONFLICT);
     // The same as before, or nothing at all, is a text too.
     for text in ["bread", ""] {
         let now = lit.item("list.txt").await;
