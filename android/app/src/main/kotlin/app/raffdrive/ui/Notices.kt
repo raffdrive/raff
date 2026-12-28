@@ -27,7 +27,13 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** One short sentence about what just happened, sometimes with a way back. */
-class Notice(val text: String, val action: String? = null, val act: () -> Unit = {})
+class Notice(
+    val text: String,
+    val action: String? = null,
+    /** It stays and breathes until something else is said. */
+    val isGoingOn: Boolean = false,
+    val act: () -> Unit = {}
+)
 
 class Notices {
     val now = MutableStateFlow<Notice?>(null)
@@ -36,7 +42,7 @@ class Notices {
     var height by mutableIntStateOf(0)
 
     fun tell(text: String, action: String? = null, act: () -> Unit = {}) {
-        now.value = Notice(text, action, act)
+        now.value = Notice(text, action, act = act)
     }
 }
 
@@ -53,6 +59,7 @@ fun NoticeLine(notices: Notices, modifier: Modifier = Modifier) {
     val now by notices.now.collectAsStateWithLifecycle()
     val notice = now ?: return
     LaunchedEffect(notice) {
+        if (notice.isGoingOn) return@LaunchedEffect
         delay(if (notice.action == null) 5000 else 8000)
         notices.now.compareAndSet(notice, null)
     }
@@ -64,7 +71,8 @@ fun NoticeLine(notices: Notices, modifier: Modifier = Modifier) {
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically
     ) {
-        Text(notice.text, Modifier.weight(1f).padding(vertical = 10.dp), Look.colours.paper, style = Look.body)
+        val room = Modifier.weight(1f).padding(vertical = 10.dp).breathing(notice.isGoingOn)
+        Text(notice.text, room, Look.colours.paper, style = Look.body)
         if (notice.action != null) {
             Button(notice.action, look = ButtonLook.OnInk) {
                 notices.now.value = null

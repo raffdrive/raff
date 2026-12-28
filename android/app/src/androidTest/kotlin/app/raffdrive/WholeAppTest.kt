@@ -369,6 +369,14 @@ class WholeAppTest {
         gone("Keep")
 
         more("three.txt")
+        press("Copy")
+        press("Copy here")
+        see(By.text("three (2).txt copied to $name"))
+        see(By.text("three (2).txt"))
+        press("Undo")
+        gone("three (2).txt")
+
+        more("three.txt")
         press("Move to bin")
         see(By.text("three.txt moved to the bin"))
         gone("three.txt")

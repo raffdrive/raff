@@ -6,6 +6,8 @@ import android.content.Context
 import android.os.Build
 import app.raffdrive.R
 import app.raffdrive.api.models.Back
+import app.raffdrive.api.models.Copied
+import app.raffdrive.api.models.CopyInto
 import app.raffdrive.api.models.NewPlace
 import app.raffdrive.api.models.PublicLink
 import app.raffdrive.api.models.Version
@@ -13,10 +15,13 @@ import app.raffdrive.downloads.Downloads
 import app.raffdrive.downloads.Outside
 import app.raffdrive.net.Api
 import app.raffdrive.store.Entry
+import app.raffdrive.ui.Notice
 import app.raffdrive.ui.Notices
 import app.raffdrive.ui.explain
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
@@ -68,6 +73,38 @@ class Actions(
         if (done.any { it.folder == null }) return@launch notices.tell(text)
         notices.tell(text, context.resources.getString(R.string.undo)) {
             life.launch { change(done, { it }) { place(it.id, NewPlace(it.folder)) } }
+        }
+    }
+
+    fun copy(items: List<Entry>, to: String, name: String) = life.launch {
+        val say = context.resources
+        // Most of the time it takes no moment at all, and then nobody has to read about it.
+        val news = Notice(
+            say.getQuantityString(R.plurals.copying, items.size, items.size, items[0].name, name),
+            isGoingOn = true
+        )
+        val wait = launch {
+            delay(400)
+            notices.now.value = news
+        }
+        // A folder with very many files takes the server a while.
+        val patient = api().patient()
+        val copies = ConcurrentHashMap<String, Copied>()
+        val done = change(items, { it }) { copies[it.id] = patient.post("items/${it.id}/copy", CopyInto(to)) }
+        wait.cancel()
+        notices.now.compareAndSet(news, null)
+        if (done.size < items.size) return@launch
+        val first = copies.getValue(items[0].id).name
+        val text = say.getQuantityString(R.plurals.copied, items.size, items.size, first, name)
+        notices.tell(text, say.getString(R.string.undo)) {
+            life.launch {
+                try {
+                    for (it in copies.values) api().delete<Unit>("items/${it.id}")
+                } catch (error: IOException) {
+                    notices.tell(say.explain(error))
+                }
+                files.inBackground { files.askNow() }
+            }
         }
     }
 

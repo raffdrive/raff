@@ -70,7 +70,6 @@ import app.raffdrive.files.may
 import app.raffdrive.files.pictureOf
 import app.raffdrive.files.what
 import app.raffdrive.files.wholePictureOf
-import app.raffdrive.net.Api
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Button
@@ -86,7 +85,6 @@ import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -379,8 +377,7 @@ private suspend fun sizeOf(raff: Raff, item: Entry): Size? = withContext(Dispatc
 /** The ID of what it became, or nothing if it did not work. Either way, somebody hears of it. */
 private suspend fun save(context: Context, raff: Raff, item: Entry, edit: Edit): String? = try {
     // As long as the server takes at most: a large picture, or one that waits for others.
-    val http = raff.login.api.http.newBuilder().readTimeout(5, TimeUnit.MINUTES).build()
-    val id = Api(raff.login.api, http).post<Edited, _>("files/${item.id}/edit", edit).id
+    val id = raff.login.api.patient(5).post<Edited, _>("files/${item.id}/edit", edit).id
     raff.files.askNow()
     if (id == item.id) {
         // The new one is there before this closes, so nothing blinks.

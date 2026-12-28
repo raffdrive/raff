@@ -23,7 +23,7 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.NameDialog
 import kotlinx.coroutines.launch
 
-enum class Question { Menu, Share, Rename, Move, Versions, Details }
+enum class Question { Menu, Share, Rename, Move, Copy, Versions, Details }
 
 /** Something about one file or several that is open over everything else. */
 class Asked(
@@ -70,6 +70,12 @@ fun Asked(asked: Asked, ask: (Asked?) -> Unit, onGone: (List<Entry>) -> Unit) {
         Question.Move -> Move(items, close) { folder, name ->
             close()
             actions.move(items, folder, name)
+            asked.onDone()
+        }
+
+        Question.Copy -> Copy(items, close) { folder, name ->
+            close()
+            actions.copy(items, folder, name)
             asked.onDone()
         }
     }
@@ -138,6 +144,7 @@ private fun Menu(
             DrawerItem(Icons.rename, stringResource(R.string.rename)) { close { ask(Question.Rename) } }
         }
         if (mayEdit) DrawerItem(Icons.move, stringResource(R.string.move)) { close { ask(Question.Move) } }
+        DrawerItem(Icons.copy, stringResource(R.string.copy)) { close { ask(Question.Copy) } }
         val star = stringResource(if (isStarred) R.string.unstar else R.string.star)
         DrawerItem(if (isStarred) Icons.unstar else Icons.star, star) {
             close {
@@ -161,17 +168,45 @@ private fun Menu(
 }
 
 @Composable
-private fun Move(items: List<Entry>, onClose: () -> Unit, onChosen: (String, String) -> Unit) {
+private fun Move(items: List<Entry>, onClose: () -> Unit, onChosen: (String, String) -> Unit) = ChooseFrom(
+    items,
+    pluralStringResource(R.plurals.move_title, items.size, items.size, items.first().name),
+    stringResource(R.string.move_here),
+    items.first().folder,
+    onClose,
+    onChosen
+)
+
+/** A copy can also stand next to what it was made from. */
+@Composable
+private fun Copy(items: List<Entry>, onClose: () -> Unit, onChosen: (String, String) -> Unit) = ChooseFrom(
+    items,
+    pluralStringResource(R.plurals.copy_title, items.size, items.size, items.first().name),
+    stringResource(R.string.copy_here),
+    null,
+    onClose,
+    onChosen
+)
+
+/** It begins where they are. */
+@Composable
+private fun ChooseFrom(
+    items: List<Entry>,
+    title: String,
+    yes: String,
+    from: String?,
+    onClose: () -> Unit,
+    onChosen: (String, String) -> Unit
+) {
     val files = LocalContext.current.raff.files
-    val from = items.first().folder
     val myFiles = stringResource(R.string.my_files)
     // Reading the way takes a few milliseconds.
     val way by produceState<List<Pair<String, String>>?>(null) {
-        value = files.wayTo(from).map { (id, name) -> id to name.ifEmpty { myFiles } }
+        value = files.wayTo(items.first().folder).map { (id, name) -> id to name.ifEmpty { myFiles } }
     }
     ChooseFolder(
-        pluralStringResource(R.plurals.move_title, items.size, items.size, items.first().name),
-        stringResource(R.string.move_here),
+        title,
+        yes,
         onClose,
         items.map { it.id }.toSet(),
         way ?: return,

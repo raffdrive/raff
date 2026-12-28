@@ -290,6 +290,20 @@
         <item quantity="one">%2$s moved to %3$s</item>
         <item quantity="other">%1$,d moved to %3$s</item>
     </plurals>
+    <string name="copy">Copy</string>
+    <string name="copy_here">Copy here</string>
+    <plurals name="copy_title">
+        <item quantity="one">Copy %2$s</item>
+        <item quantity="other">Copy %1$,d files</item>
+    </plurals>
+    <plurals name="copying">
+        <item quantity="one">Copying %2$s to %3$s</item>
+        <item quantity="other">Copying %1$,d files to %3$s</item>
+    </plurals>
+    <plurals name="copied">
+        <item quantity="one">%2$s copied to %3$s</item>
+        <item quantity="other">%1$,d copied to %3$s</item>
+    </plurals>
     <string name="star">Add to starred</string>
     <string name="unstar">Remove from starred</string>
     <string name="remove_file">Move to bin</string>

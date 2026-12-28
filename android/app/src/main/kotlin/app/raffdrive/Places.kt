@@ -181,8 +181,8 @@ fun Places(who: Who.Somebody) {
     val shared by raff.shared.collectAsStateWithLifecycle()
     // A page of its own covers everything, for fingers and for screen readers.
     val placing by raff.placing.collectAsStateWithLifecycle()
-    val hasPage =
-        shared.isNotEmpty() || placing?.isElsewhere == true || asked?.question in setOf(Question.Share, Question.Move)
+    val hasPage = shared.isNotEmpty() || placing?.isElsewhere == true ||
+        asked?.question in setOf(Question.Share, Question.Move, Question.Copy)
     // The end of the line, where a new screen comes from.
     val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val leave = EnterTransition.None togetherWith slideOutHorizontally(quick()) { it * end }

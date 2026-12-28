@@ -16,10 +16,8 @@ import app.raffdrive.store.Upload
 import java.io.IOException
 import java.io.InputStream
 import java.time.Instant
-import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
-import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okio.BufferedSink
@@ -70,7 +68,7 @@ private fun date(millis: Long?) = millis?.let { "${Instant.ofEpochMilli(it)}" }
 
 /** The questions for uploads. A disk that turns can take a while until everything is saved. */
 class Sending(api: Api, private val source: Source, private val piece: Long = PIECE) {
-    private val api = Api(api, patient(api.http))
+    private val api = api.patient()
 
     suspend fun compare(folder: String, some: List<Upload>): Compared =
         api.post("folders/$folder/compare", some.map { OnDevice(it.bytes, it.path, date(it.changedAt)) })
@@ -139,9 +137,4 @@ class Sending(api: Api, private val source: Source, private val piece: Long = PI
 
     /** Nobody wants it any more. Without an answer the server forgets it by itself, after a week. */
     suspend fun forget(address: String): Unit = api.delete("uploads/$address")
-
-    private companion object {
-        fun patient(http: OkHttpClient) =
-            http.newBuilder().readTimeout(2, TimeUnit.MINUTES).writeTimeout(1, TimeUnit.MINUTES).build()
-    }
 }

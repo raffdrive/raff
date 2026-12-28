@@ -59,8 +59,12 @@ fun httpClient(name: String) = OkHttpClient.Builder()
 
 /** All questions to one server. With the key of this phone they are asked by the person who logged in. */
 class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String? = null) {
-    /** The same, with other times to wait. */
-    constructor(api: Api, http: OkHttpClient) : this(api.address, http, api.key)
+    /** The same, for what takes the server a while. */
+    fun patient(minutes: Long = 2) = Api(
+        address,
+        http.newBuilder().readTimeout(minutes, TimeUnit.MINUTES).writeTimeout(1, TimeUnit.MINUTES).build(),
+        key
+    )
 
     suspend fun start(): Start = ask("GET", "start")
 
