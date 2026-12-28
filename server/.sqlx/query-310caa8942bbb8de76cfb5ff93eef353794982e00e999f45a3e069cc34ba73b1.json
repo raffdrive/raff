@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as \"kind: Kind\", w.at,\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from news w\n           join sessions s on s.person_id = w.person_id and s.ends_at > now()\n             and s.id is distinct from w.session_id\n           join pushes p on p.session_id = s.id and p.last_news < w.id and p.paused_until <= now()\n           join people q on q.id = w.person_id and q.disabled_at is null\n           left join lateral (\n             select id, kind, name, access_of(q.id, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where w.seen_at is null and w.at between now() - interval '1 hour' and now() - interval '5 seconds'\n           order by p.session_id, w.kind, w.by_id, w.id limit 500",
+  "query": "select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as \"kind: Kind\", w.at,\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from pushes p\n           join sessions s on s.id = p.session_id and s.ends_at > now()\n           join people q on q.id = s.person_id and q.disabled_at is null\n           cross join lateral (\n             select * from news\n             where person_id = q.id and id > p.last_news and seen_at is null\n               and session_id is distinct from s.id\n               and at between now() - interval '1 hour' and now() - interval '5 seconds'\n             order by id limit 100\n           ) w\n           left join lateral (\n             select id, kind, name, access_of(q.id, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where p.paused_until <= now() and (w.kind <> 'shared' or n.id is not null)\n           order by p.session_id, w.id limit 500",
   "describe": {
     "columns": [
       {
@@ -141,5 +141,5 @@
       null
     ]
   },
-  "hash": "a0ff764a3c32b6c4931b3f2e56e86e0ba2ef4a01c9c18ddd6c0a2ab528c55af8"
+  "hash": "310caa8942bbb8de76cfb5ff93eef353794982e00e999f45a3e069cc34ba73b1"
 }

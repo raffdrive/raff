@@ -8,12 +8,12 @@ import app.raffdrive.api.models.Kind
 import app.raffdrive.api.models.News
 import app.raffdrive.files.Lists
 import app.raffdrive.files.isZip
-import app.raffdrive.login.Who
 import app.raffdrive.settings.browse
 import app.raffdrive.store.Line
 import app.raffdrive.ui.explain
 import app.raffdrive.view.view
 import java.io.IOException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Whether there is something to open. */
@@ -40,9 +40,9 @@ fun Raff.lead(news: News, from: Context) {
         }
 
         // The server itself is looked after on the website.
-        Kind.diskLow, Kind.diskFull, Kind.damaged, Kind.scannerGone -> {
-            val address = (login.who.value as? Who.Somebody)?.account?.address ?: return
-            from.browse("${address}admin/server", notices::tell)
+        Kind.diskLow, Kind.diskFull, Kind.damaged, Kind.scannerGone -> life.launch(Dispatchers.Main) {
+            val account = login.accountOnceKnown() ?: return@launch
+            from.browse("${account.address}admin/server", notices::tell)
         }
     }
 }

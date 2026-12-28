@@ -11,6 +11,9 @@ export class Refused extends Error {
 }
 
 /** Some work takes longer than most: so many milliseconds. */
+/** For whatever sends a mail: a mail server can take a while to answer. */
+export const MAILS = { patience: 60_000 };
+
 type Options = RequestInit & { patience?: number };
 
 /** Every question to the server goes through here. */

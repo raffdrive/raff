@@ -19,7 +19,10 @@ const MINE = "pushFor";
 export async function lookAtPush(person: string) {
   if (!push.isPossible || localStorage.getItem(MINE) !== person) return;
   push.isOn = Notification.permission === "granted";
-  if (push.isOn) await signUp(await register()).catch(() => undefined);
+  if (push.isOn)
+    await register()
+      .then(signUp)
+      .catch(() => undefined);
 }
 
 /** Asks the browser, which asks the person. Has to begin with a press, or browsers refuse. */

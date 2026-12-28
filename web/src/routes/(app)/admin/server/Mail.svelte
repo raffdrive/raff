@@ -7,6 +7,7 @@
     createTestMail,
     type MailServer,
   } from "#lib/api/index.ts";
+  import { MAILS } from "#lib/ask.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
@@ -20,11 +21,9 @@
 
   let { email }: { /** The test goes there. */ email: string } = $props();
 
-  // A mail server can take a while to answer.
-  const request = { patience: 60_000 };
   const settings = createMailSettings();
-  const save = createSaveMail(() => ({ request }));
-  const test = createTestMail(() => ({ request }));
+  const save = createSaveMail(() => ({ request: MAILS }));
+  const test = createTestMail(() => ({ request: MAILS }));
   const remove = createRemoveMail();
 
   let isOpen = $state(false);

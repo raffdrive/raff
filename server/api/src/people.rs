@@ -58,12 +58,16 @@ struct Link {
 
 /// Sends the link too, if there is a mail server. If that fails, there is still the link.
 async fn send(db: &Db, post: &Post, me: &LoggedIn, person: Uuid, link: String) -> ApiResult<Link> {
-    let Some(server) = post.server(db).await? else {
+    let Some(server) = post.open(db).await? else {
         return Ok(Link { link, is_mailed: false, trouble: None });
     };
     let (name, email) = people::who(db, person).await?;
     let letter = letters::invitation(&me.session.name, &link);
-    let trouble = post.send(&server, (&name, &email), &letter).await.err().map(Problem::why);
+    let sent = match server {
+        Ok(server) => post.send(&server, (&name, &email), &letter).await,
+        Err(problem) => Err(problem),
+    };
+    let trouble = sent.err().map(Problem::why);
     Ok(Link { link, is_mailed: trouble.is_none(), trouble })
 }
 

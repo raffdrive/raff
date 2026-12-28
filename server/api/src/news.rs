@@ -55,7 +55,7 @@ async fn seen(
     me: LoggedIn,
     Json(Seen { last }): Json<Seen>,
 ) -> ApiResult<StatusCode> {
-    news::seen(&db, me.session.person, last).await?;
+    news::seen(&db, me.session.person, me.session.id, last).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -91,6 +91,10 @@ async fn choose_mails(
     me: LoggedIn,
     Json(Quiet { mut quiet }): Json<Quiet>,
 ) -> ApiResult<StatusCode> {
+    // Whoever took over a device must not be able to hide it.
+    if quiet.contains(&Topic::Logins) {
+        me.must_be_confirmed()?;
+    }
     quiet.dedup();
     quiet.truncate(10);
     news::set_quiet(&db, me.session.person, &quiet).await?;

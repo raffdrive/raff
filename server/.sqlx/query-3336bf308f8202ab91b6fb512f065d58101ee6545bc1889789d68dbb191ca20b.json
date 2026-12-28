@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into news (person_id, kind, node_id, by_id, detail)\n         select id, 'shared', $1, $4, $5 from people\n         where id <> $4 and id in (select $2 union select person_id from group_members where group_id = $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3336bf308f8202ab91b6fb512f065d58101ee6545bc1889789d68dbb191ca20b"
+}

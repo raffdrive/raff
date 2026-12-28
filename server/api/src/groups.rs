@@ -3,7 +3,7 @@
 use axkit::prelude::*;
 use raff_db::actions::{self, What};
 use raff_db::groups::{self, Group, Member};
-use raff_db::{Db, PgExecutor};
+use raff_db::{Db, PgExecutor, news};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -83,6 +83,7 @@ async fn remove_group(
     me.must_be_confirmed()?;
     let mut tx = db.begin().await?;
     let name = need_group(&mut *tx, id).await?;
+    news::not_in_group(&mut *tx, id, None).await?;
     groups::remove(&mut *tx, id).await?;
     let detail = json!({ "group": id, "name": name });
     actions::add(&mut *tx, me.who(), What::GroupRemoved, detail).await?;
@@ -130,6 +131,7 @@ async fn remove_member(
     me.must_be_confirmed()?;
     let mut tx = db.begin().await?;
     let name = need_group(&mut *tx, id).await?;
+    news::not_in_group(&mut *tx, id, Some(person)).await?;
     groups::remove_member(&mut *tx, id, person).await?;
     let detail = json!({ "group": id, "name": name, "person": person });
     actions::add(&mut *tx, me.who(), What::GroupPersonRemoved, detail).await?;

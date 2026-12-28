@@ -1,5 +1,6 @@
 <script lang="ts">
   import { createInvite } from "#lib/api/index.ts";
+  import { MAILS } from "#lib/ask.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Check from "#lib/ui/Check.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
@@ -10,7 +11,7 @@
   let { onclose }: { onclose: () => void } = $props();
 
   let data = $state({ name: "", email: "", isAdmin: false });
-  const invite = createInvite();
+  const invite = createInvite(() => ({ request: MAILS }));
 </script>
 
 <Dialog title={m.invite_title()} {onclose}>

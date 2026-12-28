@@ -20,6 +20,7 @@ import app.raffdrive.store.Setting
 import app.raffdrive.store.Settings
 import java.io.IOException
 import java.time.Instant
+import java.time.LocalDate
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -58,11 +59,15 @@ class Push(
     @Volatile private var turning: CompletableDeferred<Unit>? = null
     private val notes = context.getSystemService(NotificationManager::class.java)
 
-    /** After every start and every login. A push service may forget a phone, and the server too. */
+    /** Once a day, and after every login. A push service may forget a phone, and the server too. */
     suspend fun follow(): Nothing = login.who.collectLatest {
         if (it !is Who.Somebody || settings.get(NAME) == null) return@collectLatest
+        // Not each time the phone wakes the app up for a moment.
+        val now = "${LocalDate.now()} ${it.account.key.hashCode()}"
+        if (settings.get(CHECKED) == now) return@collectLatest
         try {
             signUp()
+            settings.set(Setting(CHECKED, now))
         } catch (_: IOException) {
             // The next start tries it again.
         }
@@ -71,7 +76,10 @@ class Push(
     /** The phone may ask which push service it should be, if there are several. */
     suspend fun turnOn(activity: Activity) {
         val isThere = withContext(Dispatchers.Main) {
-            suspendCancellableCoroutine { UnifiedPush.tryUseCurrentOrDefaultDistributor(activity, it::resume) }
+            suspendCancellableCoroutine { waits ->
+                // The answer can come after they left, or twice.
+                UnifiedPush.tryUseCurrentOrDefaultDistributor(activity) { if (waits.isActive) waits.resume(it) }
+            }
         }
         if (!isThere) throw NoPush(R.string.push_no_service)
         val answer = CompletableDeferred<Unit>()
@@ -144,6 +152,7 @@ class Push(
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(Instant.parse(news.at).toEpochMilli())
             .setAutoCancel(true)
+            .setOnlyAlertOnce(true) // one that comes twice makes one sound
         notes.notify(news.id, ID, note.build())
     }
 
@@ -164,6 +173,7 @@ class Push(
         const val SHOW = "app.raffdrive.SHOW_NEWS"
         const val NEWS = "news"
         private const val NAME = "push"
+        private const val CHECKED = "push checked"
         private const val CHANNEL = "news"
         private const val ID = 100
     }

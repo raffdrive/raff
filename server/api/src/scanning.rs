@@ -2,6 +2,7 @@
 //! everything else goes on.
 
 use std::io;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axkit::prelude::*;
@@ -26,6 +27,8 @@ pub struct Scanning {
     /// Switched off if there is none.
     pub scanner: Option<Scanner>,
     pub progress: Progress,
+    /// Nothing until it was asked for the first time.
+    answers: Arc<Mutex<Option<bool>>>,
 }
 
 impl Scanning {
@@ -47,16 +50,16 @@ impl Scanning {
         }
     }
 
-    /// The scanner does not answer right now.
-    pub fn is_in_trouble(&self) -> bool {
-        self.progress.is_in_trouble()
+    /// Did the scanner answer the last time? Nothing if this Raff did not ask it yet.
+    pub fn answers(&self) -> Option<bool> {
+        *self.answers.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Scans everything that is not scanned yet, for ever.
     pub async fn run(self, db: Db, disk: Disk) {
         let Some(scanner) = &self.scanner else { return };
         loop {
-            let pause = match scan_all(scanner, &self.progress, &db, &disk).await {
+            let pause = match self.scan_all(scanner, &db, &disk).await {
                 Ok(true) => {
                     self.progress.rest();
                     1 // asking for new files is cheap
@@ -75,25 +78,27 @@ impl Scanning {
             sleep(Duration::from_secs(pause)).await;
         }
     }
-}
 
-/// False if the scanner is gone.
-async fn scan_all(scanner: &Scanner, progress: &Progress, db: &Db, disk: &Disk) -> Result<bool> {
-    loop {
-        // Only a few, and then the newest again: whoever opens a new file does not wait for all the
-        // old ones.
-        let next = scanning::next(db, 2 * TOGETHER as i64).await?;
-        if next.is_empty() {
-            return Ok(true);
-        }
-        progress.begin();
-        let scans: Vec<_> = next.iter().map(|it| scan_one(scanner, db, disk, it)).collect();
-        let mut scans = stream::iter(scans).buffer_unordered(TOGETHER);
-        while let Some(is_there) = scans.next().await {
-            if !is_there? {
-                return Ok(false);
+    /// False if the scanner is gone.
+    async fn scan_all(&self, scanner: &Scanner, db: &Db, disk: &Disk) -> Result<bool> {
+        loop {
+            // Only a few, and then the newest again: whoever opens a new file does not wait for all
+            // the old ones.
+            let next = scanning::next(db, 2 * TOGETHER as i64).await?;
+            if next.is_empty() {
+                return Ok(true);
             }
-            progress.done(1);
+            self.progress.begin();
+            let scans: Vec<_> = next.iter().map(|it| scan_one(scanner, db, disk, it)).collect();
+            let mut scans = stream::iter(scans).buffer_unordered(TOGETHER);
+            while let Some(is_there) = scans.next().await {
+                let is_there = is_there?;
+                *self.answers.lock().unwrap_or_else(PoisonError::into_inner) = Some(is_there);
+                if !is_there {
+                    return Ok(false);
+                }
+                self.progress.done(1);
+            }
         }
     }
 }

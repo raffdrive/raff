@@ -50,6 +50,14 @@ pub async fn remove(db: impl PgExecutor<'_>, session: Uuid) -> Result<()> {
     query!("delete from pushes where session_id = $1", session).execute(db).await.map(drop)
 }
 
+/// The push service says that nobody is there. Meanwhile the device can have a new place.
+pub async fn gone(db: impl PgExecutor<'_>, session: Uuid, endpoint: &str) -> Result<()> {
+    query!("delete from pushes where session_id = $1 and endpoint = $2", session, endpoint)
+        .execute(db)
+        .await
+        .map(drop)
+}
+
 /// One of the news for one device.
 #[derive(Debug)]
 pub struct ToPush {
@@ -68,8 +76,8 @@ pub struct ToPush {
     pub count: Option<i64>,
 }
 
-/// What nobody saw for a few seconds, in the order for one message about all that belongs together.
-/// After an hour it is too late, then it is only in the list.
+/// What nobody saw for a few seconds, for one device after the other, the oldest first. After an hour
+/// it is too late, then it is only in the list.
 pub async fn waiting(db: impl PgExecutor<'_>) -> Result<Vec<ToPush>> {
     query_as!(
         ToPush,
@@ -78,16 +86,21 @@ pub async fn waiting(db: impl PgExecutor<'_>) -> Result<Vec<ToPush>> {
              coalesce(n.kind = 'folder', false) as "is_folder!",
              coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,
              (w.detail ->> 'count')::bigint as count
-           from news w
-           join sessions s on s.person_id = w.person_id and s.ends_at > now()
-             and s.id is distinct from w.session_id
-           join pushes p on p.session_id = s.id and p.last_news < w.id and p.paused_until <= now()
-           join people q on q.id = w.person_id and q.disabled_at is null
+           from pushes p
+           join sessions s on s.id = p.session_id and s.ends_at > now()
+           join people q on q.id = s.person_id and q.disabled_at is null
+           cross join lateral (
+             select * from news
+             where person_id = q.id and id > p.last_news and seen_at is null
+               and session_id is distinct from s.id
+               and at between now() - interval '1 hour' and now() - interval '5 seconds'
+             order by id limit 100
+           ) w
            left join lateral (
              select id, kind, name, access_of(q.id, id) as level from nodes where id = w.node_id
            ) n on n.level is not null
-           where w.seen_at is null and w.at between now() - interval '1 hour' and now() - interval '5 seconds'
-           order by p.session_id, w.kind, w.by_id, w.id limit 500"#
+           where p.paused_until <= now() and (w.kind <> 'shared' or n.id is not null)
+           order by p.session_id, w.id limit 500"#
     )
     .fetch_all(db)
     .await

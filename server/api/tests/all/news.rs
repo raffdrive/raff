@@ -83,6 +83,11 @@ async fn a_group_hears_it_too() {
     let list = ida.id_in(&top, "list.txt").await;
     ida.give(&list, "group", &group, "view").await;
     assert_eq!((ida.bell().await.0, leo.bell().await.0, sam.bell().await.0), (0, 1, 0));
+    // Whoever leaves the group does not hear of it any more.
+    let leo_there =
+        format!("/api/admin/groups/{group}/people/{}", testing::id_of(&db, "leo").await);
+    sam.must("DELETE", &leo_there, Value::Null).await;
+    assert_eq!(leo.bell().await, (0, vec![]));
 }
 
 #[tokio::test]
@@ -104,6 +109,11 @@ async fn somebody_logs_in_as_me() {
     assert_eq!((unseen, &news[0]["kind"]), (1, &json!("newDevice")));
     assert_eq!(news[0]["ip"], "198.51.100.4");
     assert_eq!(other.bell().await, (0, vec![]), "it knows that it just logged in");
+    let last = news[0]["id"].clone();
+    other.must("POST", "/api/news/seen", json!({ "last": last })).await;
+    assert_eq!(sam.bell().await.0, 1, "a thief cannot hide it");
+    sam.must("POST", "/api/news/seen", json!({ "last": last })).await;
+    assert_eq!(sam.bell().await.0, 0);
     log_in([198, 51, 100, 4]).await;
-    assert_eq!(sam.bell().await.0, 1);
+    assert_eq!(sam.bell().await.0, 0);
 }

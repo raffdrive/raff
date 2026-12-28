@@ -8,6 +8,7 @@ create table pushes (
   last_news    uuid not null default uuidv7(), -- it got everything up to here
   paused_until timestamptz not null default now()
 );
+create index pushes_paused on pushes (paused_until);
 create index pushes_endpoint on pushes (md5(endpoint));
 
 create index news_unseen_at on news (at) where seen_at is null;

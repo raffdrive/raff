@@ -18,7 +18,7 @@ use futures_util::{StreamExt, stream};
 use reqwest::dns::{Addrs, Name, Resolve, Resolving};
 use reqwest::redirect;
 use serde::{Deserialize, Serialize};
-use tokio::time::sleep;
+use tokio::time::{Instant, sleep, timeout_at};
 use web_push_native::jwt_simple::algorithms::ES256KeyPair;
 use web_push_native::jwt_simple::prelude::ECDSAP256PublicKeyLike;
 use web_push_native::{Auth, WebPushBuilder, p256::PublicKey};
@@ -29,10 +29,12 @@ use crate::login;
 
 const NAME: &str = "push";
 const PAUSE: Duration = Duration::from_secs(5);
-const WAIT: Duration = Duration::from_secs(10);
+const WAIT: Duration = Duration::from_secs(5);
 /// A phone that is off gets it if it comes back within a day.
-const DAY: Duration = Duration::from_hours(24);
-const AT_ONCE: usize = 16;
+const DAY: HeaderValue = HeaderValue::from_static("86400");
+/// The signature is only for now. Some push services refuse one that is good for a whole day.
+const SIGNED: Duration = Duration::from_hours(12);
+const AT_ONCE: usize = 50;
 
 /// The variables that start with `RAFF__PUSH__`.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -124,10 +126,11 @@ impl Push {
         let (key, address) = (&key, &*address);
         let sends: Vec<_> = devices.map(|news| self.to_device(db, key, address, news)).collect();
         let mut all = stream::iter(sends).buffer_unordered(AT_ONCE);
+        let mut result = Ok(());
         while let Some(done) = all.next().await {
-            done?;
+            result = result.and(done); // the others still have to finish
         }
-        Ok(())
+        result
     }
 
     async fn to_device(
@@ -137,20 +140,22 @@ impl Push {
         address: &str,
         news: &[ToPush],
     ) -> cleaning::Result<()> {
-        let (Some(first), Some(last)) = (news.first(), news.iter().map(|it| it.id).max()) else {
-            return Ok(());
-        };
+        // Everybody chooses the place for their own messages. A slow one must not hold up the others.
+        let until = Instant::now() + WAIT;
+        // One message about all that belongs together.
         for some in news.chunk_by(belong_together) {
-            match self.send(key, address, some).await {
-                Sent::Yes => {}
-                Sent::Gone => return Ok(pushes::remove(db, first.session).await?),
+            let Some(last) = some.last() else { continue };
+            let sent = timeout_at(until, self.send(key, address, some)).await;
+            match sent.unwrap_or_else(|_| Sent::Later("it is too slow".into())) {
+                Sent::Yes => pushes::sent(db, last.session, last.id).await?,
+                Sent::Gone => return Ok(pushes::gone(db, last.session, &last.endpoint).await?),
                 Sent::Later(why) => {
                     tracing::warn!(why, "a push service does not take a message");
-                    return Ok(pushes::pause(db, first.session).await?);
+                    return Ok(pushes::pause(db, last.session).await?);
                 }
             }
         }
-        Ok(pushes::sent(db, first.session, last).await?)
+        Ok(())
     }
 
     async fn send(&self, key: &ES256KeyPair, address: &str, news: &[ToPush]) -> Sent {
@@ -164,10 +169,15 @@ impl Push {
         let Ok(request) = request.try_into() else { return Sent::Gone };
         match self.http.execute(request).await {
             Ok(answer) if answer.status().is_success() => Sent::Yes,
-            // 404 and 410: the device does not want it any more. 401 and 403: it signed up with
-            // another key. It does so again the next time somebody opens Raff there.
-            Ok(answer) if [401, 403, 404, 410].contains(&answer.status().as_u16()) => Sent::Gone,
-            Ok(answer) => Sent::Later(answer.status().to_string()),
+            Ok(answer) => match answer.status().as_u16() {
+                404 | 410 => Sent::Gone, // the device does not want it any more
+                // It never takes this one, so the next ones do not wait for it.
+                status @ (400 | 413) => {
+                    tracing::warn!(status, "a push service refuses a message");
+                    Sent::Yes
+                }
+                status => Sent::Later(status.to_string()),
+            },
             Err(error) => Sent::Later(error.without_url().to_string()),
         }
     }
@@ -211,9 +221,10 @@ fn request(key: &ES256KeyPair, address: &str, news: &ToPush, others: usize) -> O
     let to = PublicKey::from_sec1_bytes(&news.key).ok()?;
     let auth = Auth::try_from(&*news.auth).ok()?;
     let builder = WebPushBuilder::new(news.endpoint.parse().ok()?, to, auth)
-        .with_valid_duration(DAY)
+        .with_valid_duration(SIGNED)
         .with_vapid(key, address);
     let mut request = builder.build(serde_json::to_vec(&message).ok()?).ok()?;
+    request.headers_mut().insert("ttl", DAY);
     // Phones that sleep wake up for it. Without this it can take hours.
     request.headers_mut().insert("urgency", HeaderValue::from_static("high"));
     Some(request)

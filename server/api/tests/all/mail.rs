@@ -12,10 +12,10 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::browser::Browser;
+use crate::browser::{Browser, person};
 use crate::sharing::three;
 
-/// Takes all mails, except those to somebody called "gone".
+/// Takes all mails, except those to somebody called "gone" or "full".
 #[derive(Clone, Default)]
 struct Fake {
     port: u16,
@@ -31,7 +31,8 @@ impl Fake {
         tokio::spawn(async move {
             loop {
                 let (stream, _) = listener.accept().await.unwrap();
-                let _ = one.talk(stream).await;
+                let one = one.clone();
+                tokio::spawn(async move { one.talk(stream).await });
             }
         });
         fake
@@ -56,6 +57,7 @@ impl Fake {
             } else {
                 let answer: &[u8] = match &line {
                     line if line.starts_with("RCPT TO:<gone") => b"550 nobody here\r\n",
+                    line if line.starts_with("RCPT TO:<full") => b"452 no room\r\n",
                     line if line.starts_with("DATA") => {
                         mail = Some(String::new());
                         b"354 go on\r\n"
@@ -176,8 +178,25 @@ async fn news_come_by_mail_if_nobody_saw_them() {
     fake.tell(&db).await;
     assert_eq!(fake.take().len(), 0);
     leo.must("PUT", "/api/news/mails", json!({ "quiet": [] })).await;
-    // An address that is gone stops nobody else.
-    testing::run(&db, "update people set email = 'gone@example.com' where name = 'leo'").await;
-    assert!(fake.tell(&db).await);
+
+    // An address that takes nothing right now stops nobody else, and gets it later.
+    let max = person(&db, "max").await.to_string();
+    let d = ida.id_in(&top, "d").await;
+    assert_eq!(ida.give(&d, "person", &max, "view").await, StatusCode::NO_CONTENT);
+    for set in [
+        "update people set email = 'full@example.com' where name = 'leo'",
+        "update people set email = 'gone@example.com', mail_after = now() where name = 'leo'",
+    ] {
+        testing::run(&db, set).await;
+        assert!(fake.tell(&db).await);
+    }
+    let [mail] = &fake.take()[..] else { panic!("not only for max") };
+    assert!(mail.contains("max@example.com"), "{mail}");
     assert_eq!(leo.bell().await.0, 1, "it is still in the list");
+    testing::run(&db, "update people set email = 'leo@example.com' where name = 'leo'").await;
+    fake.tell(&db).await;
+    assert_eq!(fake.take().len(), 0, "not yet");
+    testing::run(&db, "update people set mail_after = now()").await;
+    fake.tell(&db).await;
+    assert_eq!(fake.take().len(), 1);
 }

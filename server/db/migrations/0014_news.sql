@@ -13,7 +13,12 @@ create table news (
 );
 create index news_person on news (person_id, id desc);
 create index news_unseen on news (person_id) where seen_at is null;
-create index news_node on news (node_id) where node_id is not null;
-create index news_session on news (session_id) where session_id is not null;
+create index news_at on news (at); -- old ones are thrown away
+create index news_node on news (node_id);
+create index news_by on news (by_id);
+create index news_session on news (session_id);
+
+-- Is this device new?
+create index actions_login on actions (person_id, at desc) where action = 'login';
 
 create index contents_damaged on contents (id) where is_damaged;

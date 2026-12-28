@@ -35,5 +35,5 @@ async function open(href: string) {
 
 // The push service of the browser gave this device another place.
 worker.addEventListener("pushsubscriptionchange", (event) => {
-  (event as ExtendableEvent).waitUntil(signUp(worker.registration));
+  (event as ExtendableEvent).waitUntil(signUp(worker.registration, true));
 });

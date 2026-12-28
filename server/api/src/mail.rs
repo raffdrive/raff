@@ -24,7 +24,7 @@ use crate::oidc::Trouble;
 const NAME: &str = "mail";
 const WAIT: Duration = Duration::from_secs(20);
 
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, ToSchema)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum Security {
     /// Safe from the first byte. Usually port 465.
@@ -62,32 +62,46 @@ impl MailServer {
         })
     }
 
-    async fn send(&self, name: &str, email: &str, letter: &Letter) -> Result<(), Problem> {
-        type Smtp = AsyncSmtpTransport<Tokio1Executor>;
-        let from = Mailbox::new(Some("Raff".into()), address(&self.from)?);
-        let to = Mailbox::new(Some(name.into()), address(email)?);
-        let body = MultiPart::alternative_plain_html(letter.text(), letter.html());
-        let mail = Message::builder().from(from).to(to).subject(&letter.title).multipart(body);
-        let mail = mail.map_err(|error| Problem::OnlyThis(Trouble::from(error).0))?;
-        let server = match self.security {
+    /// Ready to send, but it knocks only with the first mail.
+    fn open(self) -> Result<Open, Problem> {
+        let sender = address(&self.from).map_err(|why| Problem::All(why.why()))?;
+        let smtp = match self.security {
             Security::Tls => Smtp::relay(&self.host),
             Security::Starttls => Smtp::starttls_relay(&self.host),
             Security::None => Ok(Smtp::builder_dangerous(&self.host)),
         };
-        let mut server = server.map_err(|error| Problem::All(Trouble::from(error).0))?;
-        server = server.port(self.port()).timeout(Some(WAIT));
+        let mut smtp = smtp.map_err(|error| Problem::All(Trouble::from(error).0))?;
+        smtp = smtp.port(self.port()).timeout(Some(WAIT));
         if !self.user.is_empty() {
             let password = self.password.clone().unwrap_or_default();
-            server = server.credentials(Credentials::new(self.user.clone(), password));
+            smtp = smtp.credentials(Credentials::new(self.user.clone(), password));
         }
-        let sent = tokio::time::timeout(2 * WAIT, server.build().send(mail)).await;
+        let from = Mailbox::new(Some("Raff".into()), sender);
+        Ok(Open { smtp: smtp.build(), from, server: self })
+    }
+}
+
+type Smtp = AsyncSmtpTransport<Tokio1Executor>;
+
+/// A mail server that takes one mail after the other without a new connection for each.
+pub struct Open {
+    smtp: Smtp,
+    from: Mailbox,
+    server: MailServer,
+}
+
+impl Open {
+    async fn send(&self, name: &str, email: &str, letter: &Letter) -> Result<(), Problem> {
+        let to = Mailbox::new(Some(name.into()), address(email)?);
+        let body = MultiPart::alternative_plain_html(letter.text(), letter.html());
+        let mail = Message::builder().from(self.from.clone()).to(to).subject(&letter.title);
+        let mail = mail.multipart(body);
+        let mail = mail.map_err(|error| Problem::OnlyThis(Trouble::from(error).0))?;
+        let sent = tokio::time::timeout(2 * WAIT, self.smtp.send(mail)).await;
         match sent {
             Ok(Ok(_)) => Ok(()),
-            // Such as an address that does not exist. A wrong password is not only about this mail.
-            Ok(Err(error)) if error.is_permanent() && !is_login(&error) => {
-                Err(Problem::OnlyThis(Trouble::from(error).0))
-            }
-            Ok(Err(error)) => Err(Problem::All(self.why(error))),
+            Ok(Err(error)) if is_about_all(&error) => Err(Problem::All(self.server.why(error))),
+            Ok(Err(error)) => Err(Problem::OnlyThis(Trouble::from(error).0)),
             Err(_) => Err(Problem::All("The mail server does not answer.".into())),
         }
     }
@@ -113,6 +127,13 @@ impl MailServer {
 
 fn is_login(error: &lettre::transport::smtp::Error) -> bool {
     error.status().is_some_and(|code| ["530", "534", "535"].contains(&&*code.to_string()))
+}
+
+/// No answer, too busy, or it wants another login. Everything else is about this one address, such as
+/// one that does not exist, or whose mailbox is full.
+fn is_about_all(error: &lettre::transport::smtp::Error) -> bool {
+    let busy = |code: String| ["421", "454"].contains(&&*code);
+    is_login(error) || error.status().is_none_or(|code| busy(code.to_string()))
 }
 
 fn address(email: &str) -> Result<Address, Problem> {
@@ -166,27 +187,34 @@ impl Post {
         Ok(Some(server))
     }
 
-    /// Remembers why it did not work, for admins.
+    /// Nothing if there is no mail server.
+    pub async fn open(&self, db: &Db) -> ApiResult<Option<Result<Open, Problem>>> {
+        let Some(server) = self.server(db).await? else { return Ok(None) };
+        let open = server.open();
+        if let Err(problem) = &open {
+            self.remember(Some(problem));
+        }
+        Ok(Some(open))
+    }
+
     pub async fn send(
         &self,
-        server: &MailServer,
+        server: &Open,
         (name, email): (&str, &str),
         letter: &Letter,
     ) -> Result<(), Problem> {
         let sent = server.send(name, email, letter).await;
-        let trouble = match &sent {
-            Err(Problem::All(why)) => {
-                tracing::warn!(why, "cannot send mails");
-                Some(why.clone())
-            }
-            Err(Problem::OnlyThis(why)) => {
-                tracing::warn!(why, "cannot send one of the mails");
-                return sent;
-            }
-            Ok(()) => None,
-        };
-        *self.trouble.lock().unwrap_or_else(PoisonError::into_inner) = trouble;
+        self.remember(sent.as_ref().err());
         sent
+    }
+
+    /// Why it did not work, for admins.
+    fn remember(&self, problem: Option<&Problem>) {
+        let why = problem.map(|(Problem::OnlyThis(why) | Problem::All(why))| why.clone());
+        if let Some(why) = &why {
+            tracing::warn!(why, "cannot send a mail");
+        }
+        *self.trouble.lock().unwrap_or_else(PoisonError::into_inner) = why;
     }
 }
 
@@ -231,12 +259,20 @@ async fn save_mail(
         return Err(ApiError::bad_request("Please type the name of the mail server."));
     }
     let old = post.server(&db).await?;
-    new.password = new.password.filter(|password| !password.is_empty()).or_else(|| {
-        // Never to another server than the one it was for.
-        old.filter(|old| old.host == new.host && old.user == new.user)?.password
-    });
+    if new.password.as_ref().is_none_or(String::is_empty) {
+        // Never to another server than the one it was for, and never without encryption.
+        let is_same = |old: &MailServer| {
+            (&old.host, &old.user, old.port()) == (&new.host, &new.user, new.port())
+                && old.security == new.security
+        };
+        new.password = old.filter(is_same).and_then(|old| old.password);
+    }
+    if !new.user.is_empty() && new.password.is_none() {
+        return Err(ApiError::bad_request("Please type the password again."));
+    }
     let letter = letters::test(&login::address(&db).await?);
-    new.send(&me.session.name, &me.session.email, &letter).await.map_err(not_sent)?;
+    let open = new.clone().open().map_err(not_sent)?;
+    open.send(&me.session.name, &me.session.email, &letter).await.map_err(not_sent)?;
     let locked = new.password.as_deref().map(|password| {
         let locked = post.vault.lock(NAME, password);
         locked.ok_or_else(|| ApiError::internal("cannot lock the password of the mail server"))
@@ -279,8 +315,9 @@ async fn test_mail(
     State(post): State<Post>,
     Admin(me): Admin,
 ) -> ApiResult<StatusCode> {
-    let server = post.server(&db).await?;
+    let server = post.open(&db).await?;
     let server = server.ok_or_else(|| ApiError::conflict("There is no mail server yet."))?;
+    let server = server.map_err(not_sent)?;
     let letter = letters::test(&login::address(&db).await?);
     let to = (&*me.session.name, &*me.session.email);
     post.send(&server, to, &letter).await.map_err(not_sent)?;

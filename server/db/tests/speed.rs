@@ -6,8 +6,8 @@ use raff_db::testing;
 use serde_json::Value;
 use sqlx::{AssertSqlSafe, Row, query_scalar};
 
-/// These stay small, so reading all of them is fine. The last one is an index of work to do.
-const SMALL: [&str; 3] = ["settings", "sso_providers", "stored_files_holes"];
+/// These stay small, so reading all of them is fine. The last two are indexes of only a few rows.
+const SMALL: [&str; 4] = ["settings", "sso_providers", "stored_files_holes", "contents_damaged"];
 
 /// Postgres plans differently for empty tables. Every table that can grow gets a line here.
 const MANY: &str = "
@@ -62,6 +62,10 @@ const MANY: &str = "
     insert into node_tags (person_id, node_id, tag_id)
       select t.person_id, n.id, t.id from tags t join drives d using (person_id)
       join nodes n on n.drive_id = d.id;
+    insert into news (person_id, kind, node_id, session_id)
+      select d.person_id, 'shared', n.id, s.id from drives d join nodes n on n.drive_id = d.id
+      join sessions s on s.person_id = d.person_id;
+    insert into pushes (session_id, endpoint, key, auth) select id, id, '', '' from sessions;
     insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;
     analyze;
 ";
@@ -73,6 +77,7 @@ async fn every_query_goes_straight_to_its_rows() {
     let mut db = db.acquire().await.unwrap();
 
     // sqlx keeps every query of the program in this folder.
+    let mut slow = vec![];
     let queries = fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.sqlx")).unwrap();
     for file in queries {
         let file = fs::read_to_string(file.unwrap().path()).unwrap();
@@ -82,8 +87,9 @@ async fn every_query_goes_straight_to_its_rows() {
         let explain = AssertSqlSafe(format!("explain (generic_plan, format json) {sql}"));
         let plan: Value = sqlx::raw_sql(explain).fetch_one(&mut *db).await.unwrap().get(0);
         let whole = reads_all(&plan[0]["Plan"], false);
-        assert_eq!(whole, None, "is read completely by:\n{sql}");
+        slow.extend(whole.map(|name| format!("{name} is read completely by:\n{sql}")));
     }
+    assert!(slow.is_empty(), "{}", slow.join("\n\n"));
 }
 
 /// The table or index that this step, or one below it, reads from start to end.

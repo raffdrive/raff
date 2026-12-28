@@ -51,10 +51,6 @@ impl Progress {
         mem::replace(&mut *self.now(), Now { trouble: Some(why), ..Now::default() }).done > 0
     }
 
-    pub fn is_in_trouble(&self) -> bool {
-        self.now().trouble.is_some()
-    }
-
     fn show(&self, left: i64, failed: i64) -> Task {
         let now = self.now();
         let seconds = now.began.map_or(0.0, |began| began.elapsed().as_secs_f64());

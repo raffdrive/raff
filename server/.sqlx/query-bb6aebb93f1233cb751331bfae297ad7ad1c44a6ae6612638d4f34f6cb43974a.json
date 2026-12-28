@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update people set mail_after = now() + interval '1 hour' where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb6aebb93f1233cb751331bfae297ad7ad1c44a6ae6612638d4f34f6cb43974a"
+}

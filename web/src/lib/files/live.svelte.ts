@@ -1,7 +1,9 @@
+import type { InfiniteData } from "@tanstack/svelte-query";
 import { tick } from "svelte";
-import { getMyNewsQueryKey, seen, whatChanged } from "#lib/api/index.ts";
+import { getMyNewsQueryKey, type News, seen, whatChanged } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { client } from "#lib/client.ts";
+import { allNews } from "#lib/news.ts";
 import { isList, isStorage, patch } from "./folder.ts";
 
 // What others change shows by itself. The page that somebody looks at asks every few seconds: that
@@ -68,6 +70,17 @@ async function ask() {
 /** They saw this one and all before it, on whichever device. */
 export function sawNews(last: string) {
   live.unseen = 0;
+  client.setQueryData<InfiniteData<{ news: News[] }>>(
+    allNews.queryKey,
+    (known) =>
+      known && {
+        ...known,
+        pages: known.pages.map((page) => ({
+          ...page,
+          news: page.news.map((it) => ({ ...it, isSeen: true })),
+        })),
+      },
+  );
   void seen({ last }).then(askNow, () => undefined);
 }
 

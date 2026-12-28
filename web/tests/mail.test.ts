@@ -21,7 +21,7 @@ test("an admin sets up mails", async ({ browser }) => {
   await checkScreen(page);
 
   // Nothing is saved that does not work, and what they typed stays.
-  const save = dialog.getByRole("button", { name: "Save and send a test" });
+  const save = dialog.getByRole("button", { name: "Save and test" });
   await save.click();
   await expect(dialog.getByRole("alert")).toContainText(
     "There is no server called smtp.example.invalid.",

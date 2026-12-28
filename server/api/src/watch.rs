@@ -46,20 +46,24 @@ impl Watch {
     pub async fn run(self) {
         let mut gone = 0;
         loop {
-            gone = if self.scanning.is_in_trouble() { gone + 1 } else { 0 };
-            if let Err(error) = self.look(gone >= TIMES).await {
+            let answers = self.scanning.answers();
+            gone = if answers == Some(false) { gone + 1 } else { 0 };
+            // Until it answers, it is as it was before this Raff started.
+            let is_gone =
+                if gone >= TIMES { Some(true) } else { answers.filter(|it| *it).map(|_| false) };
+            if let Err(error) = self.look(is_gone).await {
                 tracing::error!(%error, "cannot look after this Raff, trying again in a minute");
             }
             sleep(Duration::from_mins(1)).await;
         }
     }
 
-    async fn look(&self, scanner_gone: bool) -> Result<()> {
+    async fn look(&self, scanner_gone: Option<bool>) -> Result<()> {
         let known: Known = settings::get(&self.db, NAME).await?.unwrap_or_default();
         let now = Known {
             disk: fill(self.disk.room().await?, known.disk),
             damaged: news::damaged(&self.db).await?,
-            scanner_gone,
+            scanner_gone: scanner_gone.unwrap_or(known.scanner_gone),
         };
         if now == known {
             return Ok(());
@@ -82,12 +86,13 @@ impl Watch {
 }
 
 /// Low is less than a tenth of the disk, or 20 GB if that is less. It is fine again only with a good
-/// part more. Otherwise a few files that come and go would tell it again and again.
+/// part more. Otherwise a few files that come and go would tell it again and again. It is full before
+/// the last byte, because the last file never fits exactly.
 fn fill(room: Room, before: Fill) -> Fill {
     let low = (room.all / 10).min(20 * GB);
     let fine = if before == Fill::Fine { low } else { low / 4 * 5 };
     match room.free {
-        0 => Fill::Full,
+        free if free < low / 100 => Fill::Full,
         free if free < low / 10 && before == Fill::Full => Fill::Full,
         free if free < fine => Fill::Low,
         _ => Fill::Fine,
@@ -109,6 +114,8 @@ mod tests {
         assert_eq!(fill(big(21), Fill::Low), Fill::Low, "a little more room changes nothing");
         assert_eq!(fill(big(26), Fill::Low), Fill::Fine);
         assert_eq!(fill(big(0), Fill::Low), Fill::Full);
+        let almost = Room { free: GB / 10, all: 8000 * GB };
+        assert_eq!(fill(almost, Fill::Low), Fill::Full);
         assert_eq!(fill(big(1), Fill::Full), Fill::Full);
         assert_eq!(fill(big(3), Fill::Full), Fill::Low);
     }

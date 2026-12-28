@@ -5,6 +5,7 @@
     createInviteAgain,
     type Person,
   } from "#lib/api/index.ts";
+  import { MAILS } from "#lib/ask.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Check from "#lib/ui/Check.svelte";
@@ -28,7 +29,7 @@
   });
   const isChanged = $derived(Object.values(changes).some((value) => value !== undefined));
   const change = createChangePerson();
-  const link = createInviteAgain();
+  const link = createInviteAgain(() => ({ request: MAILS }));
 </script>
 
 <Dialog title={name} {onclose}>

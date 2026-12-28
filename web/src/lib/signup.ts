@@ -6,11 +6,15 @@ const letters = (bytes: ArrayBuffer | null) =>
     .replaceAll("/", "_")
     .replaceAll("=", "");
 
-/** This browser gets messages from now on, and Raff knows where to send them. */
-export async function signUp({ pushManager }: ServiceWorkerRegistration) {
+/**
+ * This browser gets messages from now on, and Raff knows where to send them. With `isAgain` only if
+ * it did before: whoever logged in here meanwhile may not want any.
+ */
+export async function signUp({ pushManager }: ServiceWorkerRegistration, isAgain = false) {
   const answer = await fetch("/api/news/push");
   if (!answer.ok) throw new Error(String(answer.status));
   const { key, endpoint }: { key: string; endpoint: string | null } = await answer.json();
+  if (isAgain && !endpoint) return;
   let place = await pushManager.getSubscription();
   // Made for another Raff, or before this one lost its key.
   if (place && letters(place.options.applicationServerKey) !== key) {

@@ -981,7 +981,7 @@
   "mail_trouble": "The last mail could not be sent. {why}",
   "mail_test": "Send a test",
   "mail_sent": "A mail is on its way to {email}.",
-  "mail_save": "Save and send a test",
+  "mail_save": "Save and test",
   "mail_from": "Sender",
   "mail_from_hint": "The address that the mails come from.",
   "mail_host": "Mail server",

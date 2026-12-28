@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from news where node_id = $1 and kind = 'shared'\n           and person_id in (select $2 union select person_id from group_members where group_id = $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b71facb06ab6c3c6dcf301fa2200443198d17614d2e54bd5350a06376b21b2b4"
+}

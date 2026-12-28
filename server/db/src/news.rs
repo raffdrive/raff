@@ -65,7 +65,7 @@ pub async fn shared(
     query!(
         "insert into news (person_id, kind, node_id, by_id, detail)
          select id, 'shared', $1, $4, $5 from people
-         where id <> $4 and (id = $2 or id in (select person_id from group_members where group_id = $3))",
+         where id <> $4 and id in (select $2 union select person_id from group_members where group_id = $3)",
         node.id,
         person,
         group,
@@ -81,9 +81,29 @@ pub async fn shared(
 pub async fn not_shared(db: impl PgExecutor<'_>, node: Uuid, whom: Uuid) -> Result<()> {
     query!(
         "delete from news where node_id = $1 and kind = 'shared'
-           and (person_id = $2 or person_id in (select person_id from group_members where group_id = $2))",
+           and person_id in (select $2 union select person_id from group_members where group_id = $2)",
         node,
         whom
+    )
+    .execute(db)
+    .await
+    .map(drop)
+}
+
+/// The same for whatever was open for this group: for one person who leaves it, or for all of them.
+/// Ask this before they are gone.
+pub async fn not_in_group(
+    db: impl PgExecutor<'_>,
+    group: Uuid,
+    person: Option<Uuid>,
+) -> Result<()> {
+    query!(
+        "delete from news
+         where kind = 'shared' and node_id in (select node_id from access where group_id = $1)
+           and person_id in (select person_id from group_members where group_id = $1)
+           and person_id = coalesce($2, person_id)",
+        group,
+        person
     )
     .execute(db)
     .await
@@ -197,11 +217,14 @@ pub async fn unseen(db: impl PgExecutor<'_>, person: Uuid, session: Uuid) -> Res
     .await
 }
 
-/// They saw this one and everything before it.
-pub async fn seen(db: impl PgExecutor<'_>, person: Uuid, last: Uuid) -> Result<()> {
+/// They saw this one and everything before it. Nobody can say so about their own login: it may not be
+/// them.
+pub async fn seen(db: impl PgExecutor<'_>, person: Uuid, session: Uuid, last: Uuid) -> Result<()> {
     query!(
-        "update news set seen_at = now() where person_id = $1 and seen_at is null and id <= $2",
+        "update news set seen_at = now()
+         where person_id = $1 and session_id is distinct from $2 and seen_at is null and id <= $3",
         person,
+        session,
         last
     )
     .execute(db)
@@ -257,8 +280,8 @@ pub struct ToMail {
     pub count: Option<i64>,
 }
 
-/// What nobody saw for half a minute, in the order for one mail about all that belongs together.
-/// After a day it is too late.
+/// What nobody saw for half a minute, in the order for one mail about all that belongs together. What
+/// is shared can wait for the rest. After a day it is too late.
 pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
     query_as!(
         ToMail,
@@ -273,10 +296,11 @@ pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
            ) n on n.level is not null
            where w.mailed_at is null and w.seen_at is null
              and w.at between now() - interval '1 day' and now() - interval '30 seconds'
-             and p.disabled_at is null
+             and p.disabled_at is null and p.mail_after <= now()
+             and (w.kind <> 'shared' or n.id is not null)
              and case w.kind when 'shared' then 'shares' when 'new_device' then 'logins'
                    else 'server' end <> all(p.quiet)
-           order by p.id, w.kind, w.by_id, w.id limit 500"#
+           order by w.kind = 'shared', p.id, w.kind, w.by_id, w.id limit 500"#
     )
     .fetch_all(db)
     .await
@@ -284,4 +308,12 @@ pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
 
 pub async fn mailed(db: impl PgExecutor<'_>, news: &[Uuid]) -> Result<()> {
     query!("update news set mailed_at = now() where id = any($1)", news).execute(db).await.map(drop)
+}
+
+/// Their address does not take it. The next try is in an hour.
+pub async fn mail_later(db: impl PgExecutor<'_>, person: Uuid) -> Result<()> {
+    query!("update people set mail_after = now() + interval '1 hour' where id = $1", person)
+        .execute(db)
+        .await
+        .map(drop)
 }

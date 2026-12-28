@@ -96,7 +96,11 @@ async fn a_device_hears_what_is_new() {
 
     let id_leo = testing::id_of(&db, "leo").await.to_string();
     let top = ida.top().await;
-    ida.upload(&top, &[("a", "a"), ("b", "b"), ("c", "c"), ("d", "d"), ("e", "e")]).await;
+    ida.upload(
+        &top,
+        &[("a", "a"), ("b", "b"), ("c", "c"), ("d", "d"), ("e", "e"), ("f", "f"), ("g", "g")],
+    )
+    .await;
     let share = async |ida: &mut Browser, name: &str| {
         let item = ida.id_in(&top, name).await;
         assert_eq!(ida.give(&item, "person", &id_leo, "view").await, StatusCode::NO_CONTENT);
@@ -136,9 +140,19 @@ async fn a_device_hears_what_is_new() {
     send(&db).await;
     assert_eq!(fake.take()[0].1["name"], json!("d"));
 
+    // One that it never takes does not hold up the next one.
+    *fake.says.lock().unwrap() = StatusCode::PAYLOAD_TOO_LARGE;
+    share(&mut ida, "e").await;
+    send(&db).await;
+    *fake.says.lock().unwrap() = StatusCode::CREATED;
+    share(&mut ida, "f").await;
+    send(&db).await;
+    let [(_, message)] = &fake.take()[..] else { panic!("not only the new one") };
+    assert_eq!(message["name"], json!("f"));
+
     // Whoever does not want it any more is forgotten.
     *fake.says.lock().unwrap() = StatusCode::GONE;
-    share(&mut ida, "e").await;
+    share(&mut ida, "g").await;
     send(&db).await;
     assert_eq!(leo.get(path).await.1["endpoint"], Value::Null);
 }
