@@ -59,6 +59,7 @@ object Icons {
     val look = R.drawable.lucide_ic_eye
     val about = R.drawable.lucide_ic_info
     val send = R.drawable.lucide_ic_send
+    val unpack = R.drawable.lucide_ic_package_open
     val download = R.drawable.lucide_ic_download
     val kept = R.drawable.lucide_ic_smartphone
     val keptNot = R.drawable.lucide_ic_circle_minus

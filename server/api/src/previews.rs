@@ -29,6 +29,8 @@ pub struct Sheet {
     /// Which one, from 0 on.
     #[serde(default)]
     pub sheet: u32,
+    /// Only so many lines. A phone has no room for more.
+    pub most: Option<u32>,
 }
 
 /// One sheet of a table, as text.
@@ -44,7 +46,8 @@ pub struct Table {
     has_head: bool,
     /// Every line ends with its last value, and the table with its last line that has one.
     rows: Vec<Vec<String>>,
-    /// The file has more. These are the first 200,000 lines, or fewer long ones.
+    /// The file has more. These are the first 200,000 lines, or as many as were wanted, or fewer long
+    /// ones.
     is_cut: bool,
 }
 
@@ -74,7 +77,7 @@ async fn read_table(
     me: LoggedIn,
     Path(id): Path<Uuid>,
     Query(Version { version }): Query<Version>,
-    Query(Sheet { sheet }): Query<Sheet>,
+    Query(sheet): Query<Sheet>,
 ) -> ApiResult<Response> {
     let (State(scanning), State(KeepDays(days))) = settings;
     let person = me.session.person;
@@ -113,13 +116,16 @@ async fn as_pdf(
 }
 
 impl Player {
-    pub async fn table(&self, who: Somebody, stored: &Stored, sheet: u32) -> ApiResult<Response> {
+    pub async fn table(&self, who: Somebody, stored: &Stored, sheet: Sheet) -> ApiResult<Response> {
         let cannot = || ApiError::not_found("This file is not a table that can be shown.");
         let helper = self.looking.helper().ok_or_else(cannot)?;
         let _turns = (self.turns.one_more(who).await?, self.turns.memory(TABLE).await?);
         let (position, bytes) = (stored.position.cast_unsigned(), stored.bytes.cast_unsigned());
         let file = self.disk.alone(&stored.path, position, bytes).await?;
-        let table = helper.table(file, TABLE, sheet).await?.ok_or_else(cannot)?;
+        let table = helper
+            .table(file, TABLE, sheet.sheet, sheet.most.unwrap_or(u32::MAX))
+            .await?
+            .ok_or_else(cannot)?;
         let headers = [
             (header::CONTENT_TYPE, "application/json"),
             (header::CONTENT_ENCODING, "gzip"),

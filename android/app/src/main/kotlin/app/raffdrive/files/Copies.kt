@@ -34,7 +34,10 @@ class Copies(
     private val turns = ConcurrentHashMap<String, Mutex>()
 
     /** First the file and then its version, so an older one can be found. */
-    private fun File.placeOf(item: Entry) = resolve("${item.id} ${item.version}")
+    private fun File.placeOf(item: Entry) = placeOf(item.id, item.version)
+
+    /** The ID of a file in a zip is the way to it on the server. */
+    private fun File.placeOf(id: String, version: String?) = resolve("${id.replace('/', '-')} $version")
 
     private fun File.versionsOf(id: String) = listFiles { it -> it.isDirectory && it.name.startsWith("$id ") }.orEmpty()
 
@@ -44,7 +47,7 @@ class Copies(
     }
 
     fun haveVersion(id: String, version: String?): File? =
-        listOf(kept, opened).firstNotNullOfOrNull { home -> home.resolve("$id $version").listFiles()?.firstOrNull() }
+        listOf(kept, opened).firstNotNullOfOrNull { home -> home.placeOf(id, version).listFiles()?.firstOrNull() }
 
     /** What somebody keeps here, as it was before the last change. Better than nothing without a network. */
     private fun older(

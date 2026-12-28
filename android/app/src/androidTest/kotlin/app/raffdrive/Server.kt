@@ -19,6 +19,8 @@ import app.raffdrive.login.Who
 import app.raffdrive.net.Api
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonObject
@@ -164,3 +166,35 @@ fun pdf(pages: Int) = ByteArrayOutputStream().also { out ->
     pdf.writeTo(out)
     pdf.close()
 }.toByteArray()
+
+fun zip(vararg files: Pair<String, ByteArray>): ByteArray = ByteArrayOutputStream().also { out ->
+    ZipOutputStream(out).use { zip ->
+        for ((name, bytes) in files) {
+            zip.putNextEntry(ZipEntry(name))
+            zip.write(bytes)
+        }
+    }
+}.toByteArray()
+
+/** The least that Word itself opens. */
+fun letter(text: String): ByteArray {
+    val open = "http://schemas.openxmlformats.org"
+    val word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+    fun xml(text: String) = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>$text""".toByteArray()
+    return zip(
+        "[Content_Types].xml" to xml(
+            """<Types xmlns="$open/package/2006/content-types"><Default Extension="rels" """ +
+                """ContentType="application/vnd.openxmlformats-package.relationships+xml"/>""" +
+                """<Override PartName="/word/document.xml" ContentType="$word"/></Types>"""
+        ),
+        "_rels/.rels" to xml(
+            """<Relationships xmlns="$open/package/2006/relationships"><Relationship Id="r1" """ +
+                """Type="$open/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>""" +
+                "</Relationships>"
+        ),
+        "word/document.xml" to xml(
+            """<w:document xmlns:w="$open/wordprocessingml/2006/main"><w:body><w:p><w:r>""" +
+                "<w:t>$text</w:t></w:r></w:p></w:body></w:document>"
+        )
+    )
+}

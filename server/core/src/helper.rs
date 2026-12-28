@@ -138,14 +138,15 @@ impl Helper {
         Ok(Some(webp).filter(|webp| !webp.is_empty()))
     }
 
-    /// One sheet of a table, as JSON in gzip. Nothing if it is no table, or has no such sheet.
+    /// One sheet of a table, or so many lines of it, as JSON in gzip. Nothing if it is no table, or has no such sheet.
     pub async fn table(
         &self,
         file: File,
         megabytes: u32,
         sheet: u32,
+        most: u32,
     ) -> io::Result<Option<Vec<u8>>> {
-        let job = self.give("table", file, megabytes, &[&sheet.to_string()])?;
+        let job = self.give("table", file, megabytes, &[&sheet.to_string(), &most.to_string()])?;
         let (answer, status) = listen(job).await?;
         Ok(status.is_some_and(|status| status.success()).then_some(answer))
     }

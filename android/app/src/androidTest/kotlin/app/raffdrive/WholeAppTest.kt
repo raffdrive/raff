@@ -130,6 +130,50 @@ class WholeAppTest {
         see(By.text(name))
     }
 
+    @Test fun looksIntoZipsTablesAndLetters() {
+        val name = own("Zip")
+        val folder = server.folder(name)
+        val inside = zip(
+            "Notes/list.md" to "# Packing\n\n- [x] Tent\n- [ ] Lamp\n".toByteArray(),
+            "Notes/plan.txt" to "Friday at nine".toByteArray(),
+            "first.txt" to "Only words".toByteArray()
+        )
+        server.file(folder, "Trip.zip", inside)
+        server.file(folder, "budget.csv", "What,Price\nTent,120\nLamp,15\n".toByteArray())
+        server.file(folder, "letter.docx", letter("Dear neighbours"))
+        press(name)
+
+        press("budget.csv")
+        see(By.text("What"))
+        press("120")
+        phone.pressBack()
+        press("letter.docx")
+        see(By.desc("Page 1 of 1"))
+        phone.pressBack()
+
+        press("Trip.zip")
+        see(By.text("first.txt"))
+        press("Notes")
+        press("list.md")
+        see(By.text("Packing"))
+        see(By.text("Lamp"))
+        next("plan.txt")
+        see(By.text("Friday at nine"))
+        press("Download")
+        see(By.desc("1 file downloaded"))
+        press(By.desc("Close"))
+        phone.pressBack()
+        phone.pressBack()
+        press("Unpack here")
+        press("Open")
+        see(By.text("Trip"))
+        press("first.txt")
+        see(By.text("Only words"))
+        repeat(3) { phone.pressBack() }
+        see(By.text("letter.docx"))
+        see(By.text("Trip"))
+    }
+
     @Test fun editsAPicture() {
         val name = own("Edit")
         server.file(server.folder(name), "boat.jpg", picture(Color.RED))

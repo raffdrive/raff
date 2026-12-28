@@ -2473,7 +2473,7 @@
             "type": "boolean"
           },
           "isCut": {
-            "description": "The file has more. These are the first 200,000 lines, or fewer long ones.",
+            "description": "The file has more. These are the first 200,000 lines, or as many as were wanted, or fewer long\nones.",
             "type": "boolean"
           },
           "rows": {
@@ -6040,6 +6040,17 @@
               "minimum": 0,
               "type": "integer"
             }
+          },
+          {
+            "description": "Only so many lines. A phone has no room for more.",
+            "in": "query",
+            "name": "most",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -8358,6 +8369,17 @@
             "description": "Which one, from 0 on.",
             "in": "query",
             "name": "sheet",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only so many lines. A phone has no room for more.",
+            "in": "query",
+            "name": "most",
             "required": false,
             "schema": {
               "format": "int32",

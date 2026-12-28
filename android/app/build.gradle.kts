@@ -20,8 +20,8 @@ android {
         applicationId = "app.raffdrive"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.2.0"
+        versionCode = 6
+        versionName = "0.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -119,6 +119,8 @@ dependencies {
     implementation(libs.exif)
     implementation(libs.icons)
     implementation(libs.lifecycle)
+    implementation(libs.markdown)
+    implementation(libs.markdown.code)
     implementation(libs.material)
     implementation(libs.media.okhttp)
     implementation(libs.media.player)

@@ -595,7 +595,7 @@ class Files(
     }
 }
 
-private fun millis(date: String) = Instant.parse(date).toEpochMilli()
+fun millis(date: String) = Instant.parse(date).toEpochMilli()
 
 private fun entry(it: Item, folder: String, drive: String, level: Level) = Entry(
     it.id, it.name, placeOf(it.name), it.isFolder, folder, drive, level, it.bytes, millis(it.changedAt), it.changedBy,

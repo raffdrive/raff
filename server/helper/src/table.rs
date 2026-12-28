@@ -23,7 +23,7 @@ use crate::read::{Kind, kind_of};
 const ROWS: usize = 200_000;
 /// No program has more columns.
 const COLUMNS: usize = 16_384;
-/// So many letters in all.
+/// So many letters in all, and fewer if fewer lines are wanted.
 const LETTERS: usize = 20_000_000;
 /// The rest of a very long text is left out.
 const LONG: usize = 5000;
@@ -54,6 +54,8 @@ struct Table {
     at: usize,
     head: Vec<String>,
     letters: usize,
+    /// So many lines are wanted.
+    most: usize,
 }
 
 #[derive(Clone, Default, Serialize)]
@@ -69,19 +71,19 @@ struct Column {
     texts: usize,
 }
 
-pub fn table(file: &File, sheet: usize, mut out: impl Write) -> Result<()> {
+pub fn table(file: &File, sheet: usize, most: usize, mut out: impl Write) -> Result<()> {
     let table = match kind_of(file)? {
         Kind::Zip => {
             if let Ok(book) = Xlsx::new(BufReader::new(again(file)?)) {
-                excel(book, sheet)?
+                excel(book, sheet, most)?
             } else if let Ok(book) = Xlsb::new(BufReader::new(again(file)?)) {
-                other(book, sheet)?
+                other(book, sheet, most)?
             } else {
-                other(Ods::new(BufReader::new(again(file)?))?, sheet)?
+                other(Ods::new(BufReader::new(again(file)?))?, sheet, most)?
             }
         }
-        Kind::OldOffice => other(Xls::new(BufReader::new(again(file)?))?, sheet)?,
-        Kind::Text => plain(file)?,
+        Kind::OldOffice => other(Xls::new(BufReader::new(again(file)?))?, sheet, most)?,
+        Kind::Text => plain(file, most)?,
         _ => return Err("not a table".into()),
     };
     // Only when everything went well, so that nobody sees half a table without knowing.
@@ -89,21 +91,25 @@ pub fn table(file: &File, sheet: usize, mut out: impl Write) -> Result<()> {
 }
 
 impl Table {
-    fn new() -> Result<Self> {
+    fn new(most: usize) -> Result<Self> {
         let mut out = GzEncoder::new(Vec::new(), Compression::fast());
         out.write_all(b"{\"rows\":[")?;
         let (about, line, head) = (About::default(), Vec::new(), Vec::new());
-        Ok(Self { about, out, line, at: 0, head, letters: 0 })
+        Ok(Self { about, out, line, at: 0, head, letters: 0, most: most.min(ROWS) })
     }
 
     /// Only the sheets that somebody would see. It also says the name of the wanted one.
-    fn of<R: Read + Seek, B: Reader<R>>(book: &B, sheet: usize) -> Result<(Self, String)> {
+    fn of<R: Read + Seek, B: Reader<R>>(
+        book: &B,
+        sheet: usize,
+        most: usize,
+    ) -> Result<(Self, String)> {
         let is_seen =
             |it: &&Sheet| it.typ == SheetType::WorkSheet && it.visible == SheetVisible::Visible;
         let sheets = book.sheets_metadata().iter().filter(is_seen);
         let sheets: Vec<_> = sheets.map(|it| it.name.clone()).collect();
         let name = sheets.get(sheet).ok_or("no such sheet")?.clone();
-        let mut table = Self::new()?;
+        let mut table = Self::new(most)?;
         (table.about.sheets, table.about.sheet) = (sheets, sheet);
         Ok((table, name))
     }
@@ -114,7 +120,7 @@ impl Table {
         if text.is_empty() {
             return Ok(true);
         }
-        if row >= ROWS || self.letters >= LETTERS {
+        if row >= self.most || self.letters >= LETTERS / ROWS * self.most {
             self.about.is_cut = true;
             return Ok(false);
         }
@@ -179,8 +185,8 @@ impl Table {
 }
 
 /// The usual kind. It says how each number looks, and is read piece by piece.
-fn excel(mut book: Xlsx<BufReader<&File>>, sheet: usize) -> Result<Table> {
-    let (mut table, name) = Table::of(&book, sheet)?;
+fn excel(mut book: Xlsx<BufReader<&File>>, sheet: usize, most: usize) -> Result<Table> {
+    let (mut table, name) = Table::of(&book, sheet, most)?;
     let date_system =
         if book.has_1904_epoch() { DateSystem::Date1904 } else { DateSystem::Date1900 };
     let options = FormatOptions { date_system, ..FormatOptions::default() };
@@ -212,11 +218,11 @@ fn excel(mut book: Xlsx<BufReader<&File>>, sheet: usize) -> Result<Table> {
     Ok(table)
 }
 
-fn other<R: Read + Seek, B: Reader<R>>(mut book: B, sheet: usize) -> Result<Table>
+fn other<R: Read + Seek, B: Reader<R>>(mut book: B, sheet: usize, most: usize) -> Result<Table>
 where
     B::Error: std::error::Error + 'static,
 {
-    let (mut table, name) = Table::of(&book, sheet)?;
+    let (mut table, name) = Table::of(&book, sheet, most)?;
     let range = book.worksheet_range(&name)?;
     let (top, left) = range.start().unwrap_or_default();
     for (row, column, value) in range.used_cells() {
@@ -269,12 +275,12 @@ fn general(number: f64) -> String {
 }
 
 /// Values with something between them. The first lines show what that is.
-fn plain(file: &File) -> Result<Table> {
+fn plain(file: &File, rows: usize) -> Result<Table> {
     let mut bytes = Vec::new();
     // Whatever comes after so many letters is cut anyway.
     let most = LETTERS as u64 * 2;
     let read = again(file)?.take(most).read_to_end(&mut bytes)?;
-    let mut table = Table::new()?;
+    let mut table = Table::new(rows)?;
     let text = decoded(&bytes, (read as u64) < most);
     let mut text = text.trim_start_matches('\u{feff}');
     let mut between = None;

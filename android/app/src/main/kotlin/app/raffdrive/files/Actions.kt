@@ -1,15 +1,20 @@
 package app.raffdrive.files
 
+import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.os.Build
+import androidx.core.net.toUri
+import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.api.models.Back
 import app.raffdrive.api.models.Copied
 import app.raffdrive.api.models.CopyInto
 import app.raffdrive.api.models.NewPlace
 import app.raffdrive.api.models.PublicLink
+import app.raffdrive.api.models.Unpacked
 import app.raffdrive.api.models.Version
 import app.raffdrive.downloads.Downloads
 import app.raffdrive.downloads.Outside
@@ -19,6 +24,7 @@ import app.raffdrive.store.Entry
 import app.raffdrive.ui.Notices
 import app.raffdrive.ui.explain
 import java.io.IOException
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,6 +107,31 @@ class Actions(
         notices.tell(text, say.getString(R.string.undo)) { life.launch { takeAway(copies.values) } }
     }
 
+    /** What is in a zip, into a new folder beside it. */
+    fun unpack(zip: Entry) = life.launch {
+        val say = context.resources
+        val done = try {
+            notices.tellWhile({ say.getString(R.string.unpacking, zip.name) }) {
+                api().patient(10).ask<Unpacked>("POST", "files/${zip.id}/unpack")
+            }
+        } catch (error: IOException) {
+            return@launch notices.tell(say.explain(error))
+        } finally {
+            files.inBackground { files.askNow() }
+        }
+        val why = done.stopped ?: done.problems.firstOrNull()?.run { "$path: $why" }
+        val text = if (why == null) {
+            say.getQuantityString(R.plurals.unpacked, done.files, done.files, done.name)
+        } else {
+            say.getString(R.string.unpacked_some, done.name) + " " + why
+        }
+        val folder = done.id ?: return@launch notices.tell(text)
+        notices.tell(text, say.getString(R.string.open)) { toOpen.value = Place.Folder(folder, done.name) }
+    }
+
+    /** A place that somebody wants to go to, from wherever they are. */
+    val toOpen = MutableStateFlow<Place?>(null)
+
     private suspend fun takeAway(copies: Collection<Copied>) {
         var trouble: IOException? = null
         for (it in copies) {
@@ -176,6 +207,15 @@ class Actions(
         } catch (error: IOException) {
             notices.tell(context.resources.explain(error))
         }
+    }
+
+    fun showOnMap(latitude: Double, longitude: Double) = try {
+        val place = String.format(Locale.ROOT, "%.6f,%.6f", latitude, longitude)
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, "geo:$place?q=$place".toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    } catch (_: ActivityNotFoundException) {
+        notices.tell(context.resources.getString(R.string.no_app_map))
     }
 
     fun copy(text: String) {

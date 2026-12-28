@@ -11,10 +11,14 @@ use serde_json::{Value, json};
 use zip::ZipWriter;
 use zip::write::SimpleFileOptions;
 
-fn table(mut file: &File, sheet: usize) -> Option<Value> {
+fn table(file: &File, sheet: usize) -> Option<Value> {
+    begin_of(file, sheet, usize::MAX)
+}
+
+fn begin_of(mut file: &File, sheet: usize, most: usize) -> Option<Value> {
     file.rewind().unwrap();
     let mut helper = Command::new(env!("CARGO_BIN_EXE_raff-helper"));
-    let helper = helper.args(["table", "400", &sheet.to_string()]);
+    let helper = helper.args(["table", "400", &sheet.to_string(), &most.to_string()]);
     let answer = helper.stdin(file.try_clone().unwrap()).output().unwrap();
     let mut text = String::new();
     GzDecoder::new(&*answer.stdout).read_to_string(&mut text).ok()?;
@@ -123,11 +127,14 @@ fn a_big_table_is_quick_and_a_bigger_one_is_cut() {
         writeln!(lines, "{number},Person {number},Oslo,{number}.50").unwrap();
     }
     let begin = std::time::Instant::now();
-    let big = table(&text(lines), 0).unwrap();
+    let file = text(lines);
+    let big = table(&file, 0).unwrap();
     assert!(begin.elapsed().as_secs() < 15, "{:?}", begin.elapsed());
     let rows = big["rows"].as_array().unwrap();
     assert_eq!((rows.len(), &big["isCut"]), (200_000, &json!(true)));
     assert_eq!(rows[199_999][0], "199999");
+    let phone = begin_of(&file, 0, 1000).unwrap();
+    assert_eq!((phone["rows"].as_array().unwrap().len(), &phone["isCut"]), (1000, &json!(true)));
 }
 
 #[test]

@@ -77,6 +77,9 @@ import app.raffdrive.files.Asked
 import app.raffdrive.files.FileIcon
 import app.raffdrive.files.Kind
 import app.raffdrive.files.Question
+import app.raffdrive.files.isOffice
+import app.raffdrive.files.isTable
+import app.raffdrive.files.isZip
 import app.raffdrive.files.may
 import app.raffdrive.files.what
 import app.raffdrive.files.wholePictureOf
@@ -100,14 +103,20 @@ import kotlin.math.abs
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 /** The files that somebody goes through, in the order in which they saw them. */
-class Viewing(val files: List<Entry>, val first: Int)
+class Viewing(
+    val files: List<Entry>,
+    val first: Int,
+    /** They are in a zip, so nobody can do much with them, and nothing changes them. */
+    val isInside: Boolean = false
+)
 
 /** Opens a file, and all others of the same list are left and right of it. */
 fun Raff.view(lines: List<Line>, line: Line) {
-    val files = lines.map { it.item }.filter { !it.isFolder }
+    val files = lines.map { it.item }.filter { (!it.isFolder && !it.isZip) || it.id == line.item.id }
     viewing.value = Viewing(files, files.indexOfFirst { it.id == line.item.id }.coerceAtLeast(0))
 }
 
@@ -145,12 +154,15 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
         frame.note = null
         frame.canSwipe = true
         raff.handing.stop()
-        raff.files.wasOpened(here.id)
+        if (!viewing.isInside) raff.files.wasOpened(here.id)
     }
-    val now by remember(here.id) { raff.files.item(here.id) }.collectAsStateWithLifecycle(here)
+
+    /** As it is now, or nothing if it is gone. */
+    fun live(file: Entry) = if (viewing.isInside) flowOf(file) else raff.files.item(file.id)
+    val now by remember(here.id) { live(here) }.collectAsStateWithLifecycle(here)
     LaunchedEffect(here.id) {
         // It was just deleted or moved away. Then the next one comes, like in every photo app.
-        raff.files.item(here.id).distinctUntilChanged().collect {
+        live(here).distinctUntilChanged().collect {
             if (it == null) files.removeAll { file -> file.id == here.id }
             if (files.isEmpty()) onClose()
         }
@@ -175,13 +187,17 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
             key = { files[it].id }
         ) { page ->
             val file = files.getOrNull(page) ?: return@HorizontalPager
-            val item by remember(file.id) { raff.files.item(file.id) }.collectAsStateWithLifecycle(file)
+            val item by remember(file.id) { live(file) }.collectAsStateWithLifecycle(file)
             Box(Modifier.fillMaxSize()) {
-                Page(item ?: file, frame, file.id == here.id, page == viewing.first, room)
+                Page(item ?: file, frame, file.id == here.id, page == viewing.first, viewing.isInside, room)
             }
         }
         Bar(frame.hasBars, Modifier.align(Alignment.TopCenter).under(frame.editing != null)) {
-            Column(Modifier.onSizeChanged { above = it.height }) { Above(now ?: here, frame, onClose) }
+            Column(
+                Modifier.onSizeChanged {
+                    above = it.height
+                }
+            ) { Above(now ?: here, frame, viewing.isInside, onClose) }
         }
         Bar(frame.hasBars, Modifier.align(Alignment.BottomCenter).under(frame.editing != null)) {
             val sides = if (hasBelow) {
@@ -192,7 +208,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
             }
             Column(Modifier.onSizeChanged { below = it.height }) {
                 Coming(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides)))
-                if (hasBelow) Below(now ?: here, frame)
+                if (hasBelow) Below(now ?: here, frame, viewing.isInside)
             }
         }
         frame.editing?.let { picture ->
@@ -262,7 +278,7 @@ private fun Bar(isShown: Boolean, modifier: Modifier, content: @Composable () ->
 private val Color.glass get() = copy(alpha = 0.94f)
 
 @Composable
-private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
+private fun Above(item: Entry, frame: Frame, isInside: Boolean, onClose: () -> Unit) {
     val raff = LocalContext.current.raff
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)
     val size = LocalWords.current.size(item.bytes)
@@ -285,8 +301,10 @@ private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
                     maxLines = 1
                 )
             }
-            IconButton(Icons.more, stringResource(R.string.more, item.name), tint = Color.White) {
-                raff.asked.value = Asked(listOf(item))
+            if (!isInside) {
+                IconButton(Icons.more, stringResource(R.string.more, item.name), tint = Color.White) {
+                    raff.asked.value = Asked(listOf(item))
+                }
             }
         }
         if (item.scan == Scan.not_scannable) {
@@ -303,13 +321,20 @@ private fun Above(item: Entry, frame: Frame, onClose: () -> Unit) {
 }
 
 @Composable
-private fun Below(item: Entry, frame: Frame) {
+private fun Below(item: Entry, frame: Frame, isInside: Boolean) {
     val raff = LocalContext.current.raff
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Column(Modifier.fillMaxWidth().background(Look.colours.night.glass).windowInsetsPadding(sides)) {
         val coming by raff.handing.now.collectAsStateWithLifecycle()
         coming?.run { Mosaic(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp), isOnDark = true) { part } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+            if (isInside) {
+                if (item.scan == Scan.infected) return@Row
+                Action(Icons.download, stringResource(R.string.download)) { raff.actions.save(listOf(item)) }
+                Action(Icons.send, stringResource(R.string.send_copy)) { raff.handing.send(listOf(item)) }
+                Action(Icons.openWith, stringResource(R.string.open_with)) { raff.handing.open(item) }
+                return@Row
+            }
             if (may(item.level, Level.manage)) {
                 Action(Icons.shared, stringResource(R.string.share)) {
                     raff.asked.value = Asked(listOf(item), Question.Share)
@@ -357,15 +382,33 @@ private fun RowScope.Action(
 
 /** One file. The ones beside it are here already, but only the one that somebody sees does something. */
 @Composable
-private fun Page(item: Entry, frame: Frame, isHere: Boolean, isFirst: Boolean, room: PaddingValues) {
+private fun Page(
+    item: Entry,
+    frame: Frame,
+    isHere: Boolean,
+    isFirst: Boolean,
+    isInside: Boolean,
+    room: PaddingValues
+) {
     val login = LocalContext.current.raff.login
     val kind = item.what
     when {
         item.scan == Scan.infected -> Closed(item, frame, stringResource(R.string.virus_text), false)
+
+        // For these, the server has to look into the file itself.
+        isInside && (kind == Kind.Video || kind == Kind.Sound || item.isOffice || item.isTable) ->
+            Closed(item, frame, stringResource(R.string.zip_no_preview))
+
         kind == Kind.Video || kind == Kind.Sound -> FilmPage(item, frame, isHere, isFirst, room)
-        kind == Kind.Pdf -> PdfPage(item, frame, isHere, room)
+
+        kind == Kind.Pdf || item.isOffice -> PdfPage(item, frame, isHere, room)
+
+        item.isTable -> TablePage(item, frame, isHere, room)
+
         kind == Kind.Text -> TextPage(item, frame, isHere, room)
+
         wholePictureOf(item, login) != null -> PhotoPage(item, frame, isHere)
+
         else -> Closed(item, frame, stringResource(R.string.no_preview))
     }
 }

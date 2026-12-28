@@ -8,10 +8,13 @@ import androidx.compose.runtime.setValue
 import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Activity
 import app.raffdrive.api.models.Device
+import app.raffdrive.api.models.PhotoAbout
 import app.raffdrive.api.models.PublicLink
 import app.raffdrive.api.models.StorageParts
+import app.raffdrive.api.models.Table
 import app.raffdrive.api.models.Trash
 import app.raffdrive.api.models.Version
+import app.raffdrive.api.models.ZipFolder
 import app.raffdrive.files.LinkNow
 import java.io.IOException
 
@@ -65,6 +68,25 @@ class Answers(private val api: () -> Api) {
 
     suspend fun activityAfter(item: String, after: String?): Activity =
         api().ask("GET", "items/$item/activity", null, "after" to after, "most" to "50")
+
+    /** What is in a zip, or in one folder of it. */
+    fun inside(zip: String, folder: String) = of<ZipFolder>("$folder in $zip") {
+        api().patient().ask("GET", "files/$zip/inside", null, "folder" to folder)
+    }
+
+    /** What the camera wrote into a photo. */
+    fun photo(file: String, version: String?) =
+        of<PhotoAbout>("photo $file $version") { api().get("files/$file/about") }
+
+    /** One sheet of a table, as much of it as a phone has room for. */
+    suspend fun table(file: String, version: String?, sheet: Int): Table = api().patient().ask(
+        "GET",
+        "files/$file/table",
+        null,
+        "version" to version,
+        "sheet" to "$sheet",
+        "most" to "20000"
+    )
 
     /** Where this person is logged in. */
     fun devices() = of<List<Device>>("devices") { api().get("devices") }

@@ -45,6 +45,7 @@ import app.raffdrive.uploads.SendWork
 import app.raffdrive.uploads.Source
 import app.raffdrive.uploads.Uploads
 import app.raffdrive.view.Viewing
+import app.raffdrive.view.forgetPages
 import coil3.SingletonImageLoader
 import coil3.request.ImageRequest
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -190,6 +191,7 @@ class Raff(private val context: Context) {
         files.forgetAll()
         search.forgetAll()
         copies.forgetAll()
+        forgetPages(context)
         answers.forgetAll()
         viewing.value = null
         asked.value = null

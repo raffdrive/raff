@@ -9,14 +9,14 @@ enum class Kind { Pdf, Doc, Sheet, Picture, Video, Sound, Text, Zip, Other }
 
 private val endings = mapOf(
     Kind.Pdf to "pdf",
-    Kind.Doc to "doc docx odt rtf pages ppt pptx odp key epub",
-    Kind.Sheet to "xls xlsx ods csv tsv numbers",
+    Kind.Doc to "doc docx docm odt rtf pages ppt pptx pptm odp key epub",
+    Kind.Sheet to "xls xlsx xlsm xlsb ods csv tsv numbers",
     Kind.Picture to "jpg jpeg png gif webp avif svg bmp ico heic heif tif tiff raw dng cr2 nef arw psd",
     Kind.Video to "mp4 m4v mov webm mkv avi divx wmv mpg mpeg vob m2ts mts 3gp 3g2 flv f4v mxf ogv",
     Kind.Sound to "mp3 m4a aac wav flac ogg opus oga wma mka ac3 dts amr aif aiff caf ape wv",
     Kind.Text to "txt md markdown log json xml yml yaml toml ini conf env sh bat ps1 sql html htm css js mjs ts " +
         "tsx jsx svelte vue py rb rs go java kt swift c h cpp hpp cs php lua srt vtt",
-    Kind.Zip to "zip tar gz tgz bz2 xz zst 7z rar iso dmg apk jar deb rpm"
+    Kind.Zip to "zip cbz tar gz tgz bz2 xz zst 7z rar iso dmg apk jar deb rpm"
 ).mapValues { (_, all) -> all.split(" ").toSet() }
 
 private val kinds = endings.flatMap { (kind, all) -> all.map { it to kind } }.toMap()
@@ -57,6 +57,22 @@ fun kindOf(name: String, fileKind: FileKind?): Kind {
 }
 
 val Entry.what: Kind get() = kindOf(name, kind)
+
+/** As small as an icon, a page is only white. */
+val Entry.isPage get() = what in setOf(Kind.Pdf, Kind.Doc, Kind.Sheet)
+
+/** What the server can make a PDF of. */
+val Entry.isOffice get() = what == Kind.Doc && endingOf(name) in setOf("doc", "docx", "docm", "ppt", "pptx", "pptm")
+
+/** Apple keeps its tables to itself. */
+val Entry.isTable get() = what == Kind.Sheet && endingOf(name) != "numbers"
+
+private val closed = setOf("tar", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", "iso", "dmg", "deb", "rpm")
+
+/** What can be opened like a folder, whatever its name is. The other kinds of archives cannot. */
+val Entry.isZip get() = !isFolder && what == Kind.Zip && endingOf(name) !in closed
+
+val Entry.isMarkdown get() = endingOf(name) in setOf("md", "markdown")
 
 /** What other apps call this kind of file. */
 fun typeOf(name: String): String =

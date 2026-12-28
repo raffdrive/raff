@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import app.raffdrive.files.SearchScreen
 import app.raffdrive.files.StorageScreen
 import app.raffdrive.files.TagScreen
 import app.raffdrive.files.TagsScreen
+import app.raffdrive.files.ZipScreen
 import app.raffdrive.login.Who
 import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
@@ -90,6 +92,10 @@ sealed interface Place : NavKey {
     /** The name is there before anything is known about the folder. */
     @Serializable
     data class Folder(val id: String, val name: String) : Place
+
+    /** A zip, or a folder in it: its way ends with "/". */
+    @Serializable
+    data class Zip(val id: String, val name: String, val folder: String = "") : Place
 
     @Serializable
     data class Files(val which: Lists) : Place
@@ -145,7 +151,13 @@ class Ways(val stacks: List<NavBackStack<NavKey>>, here: Int, private val rememb
 
     /** These are gone, so nobody stays in one of them. */
     fun leave(folders: List<String>) {
-        if ((stacks[here].last() as? Place.Folder)?.id in folders) back()
+        // Of a zip, more than one folder can be open.
+        fun isGone() = when (val it = stacks[here].last()) {
+            is Place.Folder -> it.id in folders
+            is Place.Zip -> it.id in folders
+            else -> false
+        }
+        while (isGone()) back()
     }
 
     fun back() {
@@ -169,6 +181,11 @@ fun Places(who: Who.Somebody) {
             if (place is Place.Folder) withTimeoutOrNull(60) { raff.files.warm(place.id) }
             ways.go(place)
         }
+    }
+    val toOpen by raff.actions.toOpen.collectAsStateWithLifecycle()
+    LaunchedEffect(toOpen) {
+        open(raff.actions.toOpen.getAndUpdate { null } ?: return@LaunchedEffect)
+        raff.viewing.value = null
     }
     // One screen slides over the other. Nothing shines through it.
     val solid = remember {
@@ -268,6 +285,7 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
     entryProvider {
         entry<Place.Mine> { FolderScreen(who, who.account.folder, null, open, null) }
         entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
+        entry<Place.Zip> { ZipScreen(it, open, back) }
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
         entry<Place.Search> { SearchScreen(open, back) }
         entry<Place.Bin> { BinScreen(it.drive, back) }

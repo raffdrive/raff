@@ -241,7 +241,7 @@ async fn visit_table(
     client: Client,
     visitor: Visitor,
     Query(Version { version }): Query<Version>,
-    Query(Sheet { sheet }): Query<Sheet>,
+    Query(sheet): Query<Sheet>,
 ) -> ApiResult<Response> {
     let (State(scanning), State(limits)) = settings;
     limits.one_more_visit(client.ip)?;

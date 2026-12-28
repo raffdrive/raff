@@ -122,6 +122,10 @@ private fun Menu(
         if (items.none { it.isFolder } && isSafe) {
             DrawerItem(Icons.send, stringResource(R.string.send_copy)) { close { raff.handing.send(items) } }
         }
+        // Somebody who only got this file has no folder for what is in it.
+        if (one != null && one.isZip && isSafe && mayEdit && one.folder != null) {
+            DrawerItem(Icons.unpack, stringResource(R.string.unpack_here)) { close { actions.unpack(one) } }
+        }
         if (one != null && !one.isFolder && isSafe) {
             DrawerItem(Icons.openWith, stringResource(R.string.open_with)) { close { raff.handing.open(one) } }
         }

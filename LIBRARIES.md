@@ -142,6 +142,8 @@ What Google makes for Android counts as a part of the phone. Everything else has
 | `io.coil-kt.coil3:coil-gif` | Pictures that move | Same project |
 | `androidx.exifinterface:exifinterface` | Says which way is up in a photo | Coil brings it anyway; the one inside Android has old bugs |
 | `me.saket.telephoto:zoomable-image-coil3` | Two fingers and a double tap make a picture bigger, and huge ones come in parts | The feel of a good photo app is a year of work |
+| `com.mikepenz:multiplatform-markdown-renderer` | Shows Markdown as it is meant | The one most Compose apps use; what a link may open is ours |
+| `com.mikepenz:multiplatform-markdown-renderer-code` | Gives code its colours | Same project |
 | `androidx.media3:media3-exoplayer` | Plays films and songs | Google's own, and every phone maker has other bugs |
 | `androidx.media3:media3-datasource-okhttp` | Lets it use our connection | Same project |
 | `androidx.media3:media3-ui-compose` | The area a film is drawn on. The buttons are ours | Same project |

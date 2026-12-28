@@ -40,14 +40,17 @@ class Coming(val here: Long, val all: Long)
 
 /**
  * Until a file is here: what the list knows of it, large. Only if it takes a moment, tiles say how
- * far it is.
+ * far it is, or `slow` says why.
  */
 @Composable
-fun Waiting(item: Entry?, coming: Coming? = null) {
+fun Waiting(item: Entry?, coming: Coming? = null, slow: String? = null) {
     var isSlow by remember { mutableStateOf(false) }
+    var isVerySlow by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         delay(300)
         isSlow = true
+        delay(3000)
+        isVerySlow = true
     }
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         val picture = item?.let { known(it, Modifier.fillMaxWidth()) }
@@ -64,6 +67,9 @@ fun Waiting(item: Entry?, coming: Coming? = null) {
                 val text = stringResource(R.string.upload_size, words.size(coming.here), words.size(coming.all))
                 Text(text, color = Color.White, style = Look.small)
             }
+        } else if (isVerySlow && slow != null) {
+            val back = Look.colours.night.copy(alpha = 0.8f)
+            Text(slow, Modifier.padding(32.dp).background(back, Look.control).padding(20.dp, 16.dp), Color.White)
         } else if (picture != true) {
             Skeleton(Modifier.padding(24.dp)) {
                 Box(Modifier.fillMaxWidth().height(280.dp).background(Color.White.copy(alpha = 0.14f), Look.control))

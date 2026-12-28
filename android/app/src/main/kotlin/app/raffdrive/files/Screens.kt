@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.api.models.Level
+import app.raffdrive.api.models.Scan
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
 import app.raffdrive.photos.PhotoLine
@@ -153,6 +154,9 @@ fun doing(lines: List<Line>, picked: Picked, open: (Place) -> Unit): Doing {
         Doing({ line ->
             if (line.item.isFolder) {
                 go(Place.Folder(line.item.id, line.item.name))
+            } else if (line.item.isZip && line.item.scan != Scan.infected) {
+                raff.files.wasOpened(line.item.id)
+                go(Place.Zip(line.item.id, line.item.name))
             } else {
                 raff.view(now, line)
             }

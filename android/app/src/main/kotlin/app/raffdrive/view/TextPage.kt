@@ -1,6 +1,7 @@
 package app.raffdrive.view
 
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -22,6 +23,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
@@ -29,10 +31,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.raffdrive.R
 import app.raffdrive.Raff
+import app.raffdrive.files.endingOf
+import app.raffdrive.files.isMarkdown
 import app.raffdrive.net.contentOf
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.OnDark
 import java.io.IOException
 import java.nio.charset.Charset
 import kotlinx.coroutines.Dispatchers
@@ -47,12 +52,19 @@ private const val MOST = 1_000_000
 @Composable
 fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
     val raff = LocalContext.current.raff
-    var lines by remember(item.version) { mutableStateOf<List<String>?>(null) }
+    var lines by remember(item.version) { mutableStateOf<List<AnnotatedString>?>(null) }
+    var marked by remember(item.version) { mutableStateOf<String?>(null) }
     var trouble by remember(item.version) { mutableStateOf<IOException?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(item.version, tries) {
         try {
-            lines = withContext(Dispatchers.IO) { linesOf(read(raff, item)) }
+            val text = withContext(Dispatchers.IO) { linesOf(read(raff, item)) }
+            if (item.isMarkdown && item.bytes <= MOST) {
+                marked = text.joinToString("\n")
+            } else {
+                lines = text.map(::AnnotatedString)
+                lines = withContext(Dispatchers.Default) { coloured(text, endingOf(item.name)) } ?: lines
+            }
         } catch (error: IOException) {
             trouble = error
         }
@@ -62,6 +74,12 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
             trouble = null
             tries += 1
         }
+    }
+    marked?.let { text ->
+        Box(Modifier.pointerInput(isHere) { detectTapGestures { frame.hasBars = !frame.hasBars } }) {
+            OnDark { SelectionContainer { Marked(text, wider(room, 20)) } }
+        }
+        return
     }
     val all = lines ?: return Waiting(null)
     val ink = Look.colours.track

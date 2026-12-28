@@ -9,7 +9,8 @@
 //! - `raff-helper play <megabytes> <second> <what film said> < film` writes it like that, from this
 //!   second on.
 //! - `raff-helper scenes <megabytes> <what film said> < film` puts 50 moments of it on one picture.
-//! - `raff-helper table <megabytes> <sheet> < file` writes one sheet of a table, as JSON in gzip.
+//! - `raff-helper table <megabytes> <sheet> <lines> < file` writes one sheet of a table, or its first
+//!   lines, as JSON in gzip.
 //! - `raff-helper pdf <megabytes> < file` writes a document of Office as a PDF, and `cover` only a
 //!   small picture of its first page.
 //! - `raff-helper zip <megabytes> list <folder> < zip` says what is in this folder of a zip. `file`
@@ -74,9 +75,9 @@ fn main() -> Result<()> {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
             scenes::scenes(&input()?, &serde_json::from_str(film)?, io::stdout().lock())
         }
-        ["table", megabytes, sheet] => {
+        ["table", megabytes, sheet, most] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
-            table::table(&input()?, sheet.parse()?, io::stdout().lock())
+            table::table(&input()?, sheet.parse()?, most.parse()?, io::stdout().lock())
         }
         ["pdf", megabytes] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;

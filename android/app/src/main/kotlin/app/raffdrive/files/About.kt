@@ -50,7 +50,12 @@ import app.raffdrive.ui.ROW
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
+import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.util.Locale
+import kotlin.math.roundToInt
 
 /** What was in this file before. Any of it can come back, as the newest one. */
 @Composable
@@ -161,6 +166,8 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
                 else -> R.string.check_waiting.takeIf { LocalAccount.current.scansFiles }
             }
             if (check != null && !item.isFolder) Fact(stringResource(R.string.virus_check), stringResource(check))
+            // Last, so nothing moves when it comes.
+            if (item.what == Kind.Picture) PhotoFacts(item)
         }
     }
 }
@@ -198,4 +205,43 @@ private fun seenBy(all: List<Access>?): String {
         else -> ListFormatter.getInstance(locale).format(listOf(stringResource(R.string.you)) + names)
     }
     return listOfNotNull(stringResource(R.string.anyone_with_link).takeIf { isPublic }, people).joinToString("\n")
+}
+
+/** What the camera wrote into it. */
+@Composable
+private fun PhotoFacts(item: Entry) {
+    val raff = LocalContext.current.raff
+    val words = LocalWords.current
+    val locale = LocalConfiguration.current.locales[0]
+    val answer = remember(item.id, item.version) { raff.answers.photo(item.id, item.version) }
+    LaunchedEffect(answer) { if (answer.now == null) answer.load() }
+    val photo = answer.now ?: return
+    photo.takenAt?.let { runCatching { LocalDateTime.parse(it) }.getOrNull() }?.let {
+        val then = it.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        Fact(stringResource(R.string.photo_taken), words.exactly(then))
+    }
+    val number = remember(locale) { NumberFormat.getInstance(locale).apply { maximumFractionDigits = 1 } }
+    val camera = listOfNotNull(
+        photo.camera,
+        listOfNotNull(
+            photo.aperture?.let { "ƒ/${number.format(it)}" },
+            photo.exposure?.takeIf { it > 0 }?.let {
+                if (it < 0.5) "1/${(1 / it).roundToInt()} s" else "${number.format(it)} s"
+            },
+            photo.iso?.let { "ISO $it" },
+            photo.focalLength?.let { "$it mm" }
+        ).joinToString(" · ").ifEmpty { null }
+    )
+    if (camera.isNotEmpty()) Fact(stringResource(R.string.photo_camera), camera.joinToString("\n"))
+    val (width, height) = photo.width to photo.height
+    if (width != null && height != null) Fact(stringResource(R.string.photo_size), "$width × $height")
+    val place = photo.place ?: return
+    val town = place.town?.let {
+        val name = "${it.name}, ${Locale.Builder().setRegion(it.country).build().getDisplayCountry(locale)}"
+        if (it.kilometres > 15) stringResource(R.string.photo_near, name) else name
+    }
+    // Only whoever wants to see every street asks another app for them.
+    Fact(stringResource(R.string.photo_place), town ?: stringResource(R.string.photo_far)) {
+        raff.actions.showOnMap(place.latitude, place.longitude)
+    }
 }

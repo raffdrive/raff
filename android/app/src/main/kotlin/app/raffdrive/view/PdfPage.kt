@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import app.raffdrive.R
+import app.raffdrive.files.isOffice
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import java.io.IOException
@@ -82,7 +83,11 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
         LaunchedEffect(item.version, tries) {
             if (pdf != null) return@LaunchedEffect
             try {
-                val file = context.raff.copies.getOrOlder(item) { coming = Coming(it, item.bytes) }
+                val file = if (item.isOffice) {
+                    pagesOf(context, item)
+                } else {
+                    context.raff.copies.getOrOlder(item) { coming = Coming(it, item.bytes) }
+                }
                 pdf = Pdf.open(context, file, item.version ?: item.id).also { first = it.height(0) ?: first }
             } catch (error: IOException) {
                 trouble = error
@@ -101,7 +106,7 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
             tries += 1
         }
 
-        now == null -> Waiting(item, coming)
+        now == null -> Waiting(item, coming, stringResource(R.string.pages_slow).takeIf { item.isOffice })
 
         else -> Pages(now, first, frame, isHere, room)
     }

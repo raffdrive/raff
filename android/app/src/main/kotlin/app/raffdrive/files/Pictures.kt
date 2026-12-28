@@ -92,7 +92,7 @@ fun Picture(item: Entry, modifier: Modifier = Modifier, isSmall: Boolean = true,
     val context = LocalContext.current
     // As small as an icon, a page is only white.
     val address = remember(item) {
-        if (isSmall && item.what == Kind.Pdf) null else pictureOf(item, context.raff.login)
+        if (isSmall && item.isPage) null else pictureOf(item, context.raff.login)
     }
     if (address == null) return FileIcon(item, modifier)
     val request = remember(address) { ImageRequest.Builder(context).data(address).memoryCacheKey(address).build() }
@@ -105,7 +105,7 @@ fun Picture(item: Entry, modifier: Modifier = Modifier, isSmall: Boolean = true,
         placeholder = remember(waits) { ColorPainter(waits) },
         error = tileOf(item),
         // The title of a page is at its top.
-        alignment = if (item.what == Kind.Pdf) Alignment.TopCenter else Alignment.Center,
+        alignment = if (item.isPage) Alignment.TopCenter else Alignment.Center,
         contentScale = ContentScale.Crop
     )
 }
