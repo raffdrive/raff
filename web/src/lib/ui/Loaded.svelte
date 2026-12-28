@@ -1,5 +1,4 @@
 <script lang="ts" generics="T">
-  import type { CreateQueryResult } from "@tanstack/svelte-query";
   import type { Snippet } from "svelte";
   import { m } from "#lib/paraglide/messages.js";
   import Skeleton from "./Skeleton.svelte";
@@ -15,7 +14,7 @@
   }: {
     /** Anything, but only one of its kind. */
     name: string;
-    query: CreateQueryResult<T, Error>;
+    query: { data?: T; error: Error | null; refetch: () => unknown };
     /** How many lines of a list we expect the first time. */
     rows?: number;
     /** Or, if it is no list, the shape of what comes. */

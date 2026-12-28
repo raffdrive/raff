@@ -2,6 +2,7 @@
   import Bug from "@lucide/svelte/icons/bug";
   import CalendarClock from "@lucide/svelte/icons/calendar-clock";
   import CalendarX from "@lucide/svelte/icons/calendar-x";
+  import Eye from "@lucide/svelte/icons/eye";
   import Link from "@lucide/svelte/icons/link";
   import Lock from "@lucide/svelte/icons/lock";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
@@ -46,7 +47,8 @@
 {#if item.isStarred}{@render state(Star, m.state_starred(), true)}{/if}
 {#if place.about === "links" && item.link}
   <!-- All of them are public here. What differs is how open they are. -->
-  {const { hasPassword, expiresAt } = $derived(item.link)}
+  {const { hasPassword, expiresAt, opened } = $derived(item.link)}
+  {#if opened}{@render state(Eye, m.times({ count: opened }))}{/if}
   {#if hasPassword}{@render state(Lock, m.password())}{/if}
   {#if expiresAt && Date.parse(expiresAt) < Date.now()}
     <span class="font-medium text-danger">{@render state(CalendarX, m.link_expired())}</span>

@@ -8,6 +8,7 @@
   import { m } from "#lib/paraglide/messages.js";
   import { explainSso } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
+  import OneOf from "#lib/ui/OneOf.svelte";
   import Row from "#lib/ui/Row.svelte";
   import Section from "#lib/ui/Section.svelte";
   import Title from "#lib/ui/Title.svelte";
@@ -54,19 +55,9 @@
 </Section>
 
 <Section title={m.appearance()}>
-  <fieldset class="pb-3">
-    <legend class="pt-3 pb-2 text-mute">{m.colours()}</legend>
-    <div class="flex rounded-control bg-soft p-1 text-soft-ink">
-      {#each colours as { value, name } (value)}
-        <label
-          class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center rounded-[7px] px-2 text-center wrap-anywhere has-checked:bg-button has-checked:font-semibold has-checked:text-button-ink has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
-        >
-          <input type="radio" class="sr-only" {value} bind:group={choices.colours} />
-          {name}
-        </label>
-      {/each}
-    </div>
-  </fieldset>
+  <div class="pb-3">
+    <OneOf label={m.colours()} options={colours} bind:value={choices.colours} />
+  </div>
 </Section>
 
 <!-- Only for those who have keys. -->

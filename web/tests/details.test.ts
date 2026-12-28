@@ -1,5 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, line, newPerson, putFiles } from "./screens.ts";
+import { checkScreen, choose, detailsIn, line, newPerson, putFiles } from "./screens.ts";
 
 /** The details of a file stand at the end of the screen, wherever somebody asks for them. */
 const panelOf = (page: Page) => page.getByRole("complementary", { name: "Details" });
@@ -127,4 +127,35 @@ test("without room beside the list they lie over it", async ({ browser, isMobile
   await page.mouse.click(100, 400);
   await expect(page.getByRole("dialog", { name: "Details of Plan.txt" })).toHaveCount(0);
   await expect(page.getByRole("dialog", { name: "Plan.txt" }), "the file stays").toBeVisible();
+});
+
+test("what happened to a file and to a folder", async ({ browser }) => {
+  const page = await withFiles(browser);
+  await choose(page, "Budget.txt", "Rename");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Name").fill("Money.txt");
+  await dialog.getByRole("button", { name: "Rename" }).click();
+  await choose(page, "Money.txt", "Share");
+  await dialog.getByRole("button", { name: "Create a link" }).click();
+  await expect(dialog.getByText("Not yet")).toBeVisible();
+  await dialog.getByRole("button", { name: "Done" }).click();
+
+  await choose(page, "Money.txt", "Details");
+  const details = detailsIn(page);
+  await details.getByText("Activity").click();
+  const lines = details.getByRole("listitem");
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText("Public link created");
+  await expect(lines.nth(1)).toContainText("Renamed from Budget.txt to Money.txt");
+  await expect(lines.nth(2)).toContainText("Added");
+  await checkScreen(page);
+  await details.getByRole("button", { name: "Close" }).click();
+  await choose(page, "Money.txt", "Move to bin");
+  await expect(line(page, "Money.txt")).toHaveCount(0);
+
+  // A folder knows it of everything in it, and what belongs together is one line.
+  await putFiles(page, { "Taxes/One.txt": "1", "Taxes/Two.txt": "2" });
+  await choose(page, "Taxes", "Details");
+  await details.getByText("Activity").click();
+  await expect(lines.first()).toContainText(/Added\s*(One.txt and Two.txt|Two.txt and One.txt)/);
 });

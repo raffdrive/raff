@@ -8,8 +8,10 @@
   import { locale } from "#lib/locale.ts";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
+  import OneOf from "#lib/ui/OneOf.svelte";
   import { size } from "#lib/size.ts";
   import { exactly } from "#lib/when.ts";
+  import Activity from "./Activity.svelte";
   import { copyLink, download, type Line } from "./actions.ts";
   import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
@@ -27,6 +29,13 @@
     isBeside?: boolean;
     onclose: () => void;
   } = $props();
+
+  const parts = [
+    { value: "details", name: m.details() },
+    { value: "activity", name: m.activity() },
+  ] as const;
+  /** Stays the same while somebody goes on to the next file. */
+  let part = $state<(typeof parts)[number]["value"]>("details");
 
   const home = $derived(place.homeOf(item));
   const level = $derived(item.level ?? place.level);
@@ -78,7 +87,7 @@
 {/snippet}
 
 <div class="p-4">
-  {#if !isBeside && !item.isFolder}
+  {#if !isBeside && !item.isFolder && part === "details"}
     <div
       class="mb-4 grid h-57.5 place-items-center overflow-hidden rounded-card border border-line bg-paper"
     >
@@ -125,48 +134,61 @@
       {/if}
     </div>
   {/if}
-  <dl class="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
-    {@render fact(
-      m.changed(),
-      item.changedBy
-        ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
-        : exactly(item.changedAt),
-    )}
-    {#if !item.isFolder}{@render fact(m.size(), size(item.bytes))}{/if}
-    {#if home}{@render fact(m.place(), home)}{/if}
-    {#if !item.isFolder && !place.isVisitor}
-      <dt class="text-mute">{m.versions()}</dt>
-      <dd class="min-h-[1.4em]">
-        {#if versions.data}
-          <button
-            type="button"
-            class="rounded-icon font-semibold text-accent hover:underline"
-            onclick={() => place.ask("versions", [item])}
-          >
-            {m.versions_count({ count: versions.data.length })}
-          </button>
-        {/if}
-      </dd>
+  {#if !place.isVisitor}
+    <div class="mt-5">
+      <OneOf label={m.details()} isLabelHidden options={parts} bind:value={part} />
+    </div>
+  {/if}
+  {#if part === "activity"}
+    {#if isSettled}
+      <div class="mt-2">
+        {#key item.id}<Activity id={item.id} />{/key}
+      </div>
     {/if}
-    {#if item.sharedBy}{@render fact(m.shared_by(), item.sharedBy)}{/if}
-    {#if mayShare}
-      <dt class="text-mute">{m.seen_by()}</dt>
-      <dd class="min-h-[1.4em] wrap-anywhere">
-        {#if isPublic}
-          <p class="flex flex-wrap gap-x-3 font-medium">
-            {m.anyone_with_link()}
+  {:else}
+    <dl class="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
+      {@render fact(
+        m.changed(),
+        item.changedBy
+          ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
+          : exactly(item.changedAt),
+      )}
+      {#if !item.isFolder}{@render fact(m.size(), size(item.bytes))}{/if}
+      {#if home}{@render fact(m.place(), home)}{/if}
+      {#if !item.isFolder && !place.isVisitor}
+        <dt class="text-mute">{m.versions()}</dt>
+        <dd class="min-h-[1.4em]">
+          {#if versions.data}
             <button
               type="button"
               class="rounded-icon font-semibold text-accent hover:underline"
-              onclick={() => void copyLink(item, () => place.ask("share", [item]))}
+              onclick={() => place.ask("versions", [item])}
             >
-              {m.copy_link()}
+              {m.versions_count({ count: versions.data.length })}
             </button>
-          </p>
-        {/if}
-        {seenBy}
-      </dd>
-    {/if}
-    {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
-  </dl>
+          {/if}
+        </dd>
+      {/if}
+      {#if item.sharedBy}{@render fact(m.shared_by(), item.sharedBy)}{/if}
+      {#if mayShare}
+        <dt class="text-mute">{m.seen_by()}</dt>
+        <dd class="min-h-[1.4em] wrap-anywhere">
+          {#if isPublic}
+            <p class="flex flex-wrap gap-x-3 font-medium">
+              {m.anyone_with_link()}
+              <button
+                type="button"
+                class="rounded-icon font-semibold text-accent hover:underline"
+                onclick={() => void copyLink(item, () => place.ask("share", [item]))}
+              >
+                {m.copy_link()}
+              </button>
+            </p>
+          {/if}
+          {seenBy}
+        </dd>
+      {/if}
+      {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
+    </dl>
+  {/if}
 </div>

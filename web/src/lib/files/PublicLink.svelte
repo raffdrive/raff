@@ -12,7 +12,7 @@
   import Field from "#lib/ui/Field.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
-  import { day } from "#lib/when.ts";
+  import { ago, day } from "#lib/when.ts";
 
   let { id }: { id: string } = $props();
 
@@ -46,7 +46,7 @@
   }
 </script>
 
-{#snippet rule(name: string, value: string, button: string, change: () => void, off?: () => void)}
+{#snippet rule(name: string, value: string, button?: string, change?: () => void, off?: () => void)}
   <div class="flex min-h-11.5 flex-wrap items-center gap-x-3">
     <span class="min-w-22 text-mute">{name}</span>
     <span class="flex-1">{value}</span>
@@ -54,7 +54,9 @@
       {#if off}
         <Button look="plain" aria-label="{m.remove()}: {name}" onclick={off}>{m.remove()}</Button>
       {/if}
-      <Button look="plain" aria-label="{button}: {name}" onclick={change}>{button}</Button>
+      {#if button}
+        <Button look="plain" aria-label="{button}: {name}" onclick={change}>{button}</Button>
+      {/if}
     </span>
   </div>
 {/snippet}
@@ -120,6 +122,15 @@
               link.expiresAt ? m.change() : m.choose(),
               () => ask("end", link),
               link.expiresAt ? () => save({ expiresAt: null }) : undefined,
+            )}
+            {@render rule(
+              m.opened_at(),
+              link.lastOpenedAt
+                ? m.link_opened_times({
+                    times: m.times({ count: link.opened }),
+                    when: ago(link.lastOpenedAt),
+                  })
+                : m.link_opened_never(),
             )}
             <div class="-ms-3">
               <Button look="plainDanger" onclick={() => (isRemoving = true)}>
