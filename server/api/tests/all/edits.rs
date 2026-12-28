@@ -40,7 +40,7 @@ impl Lit {
         bytes.to_vec()
     }
 
-    async fn unused(&self) -> i64 {
+    pub async fn unused(&self) -> i64 {
         testing::count(&self.db, "select count(*) from stored_files where saved_at is null").await
     }
 }

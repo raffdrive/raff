@@ -12,7 +12,7 @@ use raff_core::vault::Vault;
 use raff_core::{key, password};
 use raff_db::Db;
 use raff_db::actions::{self, What, Who};
-use raff_db::files::{self, Item, Node};
+use raff_db::files::{self, Item, Node, Stored};
 use raff_db::links::{self, Working};
 use raff_db::lists;
 use serde::{Deserialize, Serialize};
@@ -23,9 +23,11 @@ use crate::device::Client;
 use crate::downloads::send;
 use crate::files::{Listing, Part, listing};
 use crate::films::{Moment, Player};
+use crate::inside::{SeveralInside, Where, ZipFolder};
 use crate::limits::{Limits, network};
 use crate::login::busy;
 use crate::scanning::Scanning;
+use crate::turns::Somebody;
 use crate::zips::{Packer, Several};
 
 /// The same answer for a wrong key, a link that was removed, and one that is over.
@@ -72,6 +74,19 @@ impl Visitor {
     /// Only what the link opens, and what is in it.
     pub(crate) async fn asked(&self, db: &Db) -> ApiResult<Node> {
         files::find_inside(db, self.link.item, self.asked).await?.ok_or_else(gone)
+    }
+
+    /// The zip that they ask for, for the helper.
+    async fn zip(
+        &self,
+        db: &Db,
+        scanning: &Scanning,
+        client: &Client,
+    ) -> ApiResult<(Somebody, Node, Stored)> {
+        let file = self.asked(db).await?;
+        let content = files::content(db, Uuid::nil(), file.id, None, 0).await?.ok_or_else(gone)?;
+        scanning.may_open(&content)?;
+        Ok(((self.link.id, Some(network(client.ip))), file, content))
     }
 }
 
@@ -256,4 +271,84 @@ async fn visit_film(
     scanning.may_open(&content)?;
     let who = (visitor.link.id, Some(network(client.ip)));
     player.play(who, &file.name, &content, &moment).await
+}
+
+/// What is in a zip that a public link opens. See `/api/files/{id}/inside`.
+#[get(
+    "/api/links/{link}/files/{id}/inside",
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Where)
+)]
+async fn visit_inside(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    State(scanning): State<Scanning>,
+    State(limits): State<Limits>,
+    client: Client,
+    visitor: Visitor,
+    Query(place): Query<Where>,
+) -> ApiResult<Json<ZipFolder>> {
+    limits.one_more_visit(client.ip)?;
+    let (who, file, content) = visitor.zip(&db, &scanning, &client).await?;
+    let zip = lists::some(&db, visitor.link.person, &[file.id]).await?.pop().ok_or_else(gone)?;
+    let way = match file.parent {
+        Some(folder) if file.id != visitor.link.item => {
+            files::way_inside(&db, visitor.link.item, folder).await?
+        }
+        _ => vec![],
+    };
+    let lines = player.inside(who, &content, &place).await?;
+    Ok(Json(ZipFolder { zip: without_names(zip.item), way, may_unpack: false, lines }))
+}
+
+/// Downloads one file out of a zip that a public link opens.
+#[get(
+    "/api/links/{link}/files/{id}/inside/files/{entry}/content",
+    timeout = none,
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), ("entry" = String, Path)),
+    responses(
+        (status = 200, content_type = "*/*", body = Vec<u8>),
+        (status = 304, description = "Nothing changed since the last time"),
+        (status = "4XX", body = ApiError),
+        (status = "5XX", body = ApiError),
+    )
+)]
+async fn visit_file_inside(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    settings: (State<Scanning>, State<Limits>),
+    client: Client,
+    visitor: Visitor,
+    Path(way): Path<(Uuid, Uuid, String)>,
+    headers: HeaderMap,
+) -> ApiResult<Response> {
+    let (State(scanning), State(limits)) = settings;
+    limits.one_more_visit(client.ip)?;
+    let (who, _, content) = visitor.zip(&db, &scanning, &client).await?;
+    player.take_one(who, &content, &way.2, &headers).await
+}
+
+/// Downloads some files and folders out of a zip that a public link opens, as another zip.
+#[post(
+    "/api/links/{link}/files/{id}/inside/zip",
+    timeout = none,
+    params(("link" = Uuid, Path), ("id" = Uuid, Path)),
+    request_body(content = SeveralInside, content_type = "application/x-www-form-urlencoded"),
+    responses(
+        (status = 200, content_type = "application/zip", body = Vec<u8>),
+        (status = "4XX", body = ApiError),
+        (status = "5XX", body = ApiError),
+    )
+)]
+async fn visit_zip_inside(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    State(scanning): State<Scanning>,
+    State(limits): State<Limits>,
+    client: Client,
+    visitor: Visitor,
+    Form(several): Form<SeveralInside>,
+) -> ApiResult<Response> {
+    limits.one_more_visit(client.ip)?;
+    let (who, _, content) = visitor.zip(&db, &scanning, &client).await?;
+    player.take_some(who, &content, &several.item).await
 }

@@ -19,6 +19,7 @@ mod fake_sso;
 mod films;
 mod folders;
 mod import;
+mod inside;
 mod links;
 mod lists;
 mod login;

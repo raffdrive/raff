@@ -41,7 +41,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
 | `mime_guess` | Tells the browser that a file is a picture or a video, by its ending | A long list; already inside |
 | `crc32fast` | The checksums in a zip | Uses what the processor has for it; already inside |
-| `zip` | Opens documents, most of them are a zip. The zips we write are our own code: `zip` keeps every name in memory | Broken zips are an old trick to attack |
+| `zip` | Opens zips, and documents: most of them are a zip. The zips we write are our own code: `zip` keeps every name in memory | Broken zips are an old trick to attack |
 | `tempfile` | Only in tests: a file without a name | Small, made for this |
 | `percent-encoding` | Any file name in the header of a download | Already inside |
 | `tokio-util` | Sends a file piece by piece | Part of tokio |

@@ -119,6 +119,11 @@ impl Helper {
         self.give("play", file, megabytes, &[&from.to_string(), &film])
     }
 
+    /// Looks into a zip or takes something out of it: see the helper for the words.
+    pub fn zip(&self, file: File, megabytes: u32, words: &[&str]) -> io::Result<Job> {
+        self.give("zip", file, megabytes, words)
+    }
+
     /// One that stays, and answers every line with one line.
     pub fn talk(&self, job: &'static str, folder: PathBuf, patience: Duration) -> Talk {
         Talk { helper: self.clone(), job, folder, patience, with: Mutex::default() }

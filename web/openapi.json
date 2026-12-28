@@ -1867,6 +1867,22 @@
         ],
         "type": "object"
       },
+      "Problem": {
+        "properties": {
+          "path": {
+            "description": "Where it is in the zip.",
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "why"
+        ],
+        "type": "object"
+      },
       "Progress": {
         "properties": {
           "bytesHere": {
@@ -2023,6 +2039,21 @@
             "description": "Files and folders.",
             "items": {
               "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "item"
+        ],
+        "type": "object"
+      },
+      "SeveralInside": {
+        "description": "Several files and folders of one zip.",
+        "properties": {
+          "item": {
+            "items": {
               "type": "string"
             },
             "type": "array"
@@ -2541,6 +2572,55 @@
         ],
         "type": "object"
       },
+      "Unpacked": {
+        "properties": {
+          "failed": {
+            "description": "So many are not.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "files": {
+            "description": "So many files are saved.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "The new folder. Nothing if there was nothing good in the zip.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "It has a number if there was a folder with its name.",
+            "type": "string"
+          },
+          "problems": {
+            "description": "The first 100 of those.",
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array"
+          },
+          "stopped": {
+            "description": "Why it stopped before the end.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "failed",
+          "files",
+          "id",
+          "name",
+          "problems",
+          "stopped"
+        ],
+        "type": "object"
+      },
       "Version": {
         "properties": {
           "bytes": {
@@ -2622,6 +2702,100 @@
           "confirm"
         ],
         "type": "string"
+      },
+      "ZipFolder": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ZipLines"
+          },
+          {
+            "properties": {
+              "mayUnpack": {
+                "description": "I may add something to the folder it is in, so it can be unpacked there.",
+                "type": "boolean"
+              },
+              "way": {
+                "description": "The folders above the zip, the highest first.",
+                "items": {
+                  "$ref": "#/components/schemas/Above"
+                },
+                "type": "array"
+              },
+              "zip": {
+                "$ref": "#/components/schemas/Item",
+                "description": "The zip itself, as a list shows it."
+              }
+            },
+            "required": [
+              "mayUnpack",
+              "way",
+              "zip"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ZipItem": {
+        "description": "A file or folder in a zip.",
+        "properties": {
+          "bytes": {
+            "description": "Of a folder: everything in it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "changedAt": {
+            "description": "Not every zip knows it.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "For a folder it is the way to it, with a \"/\" at its end.",
+            "type": "string"
+          },
+          "isFolder": {
+            "type": "boolean"
+          },
+          "isLocked": {
+            "description": "It needs a password, so it cannot be opened here.",
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "bytes",
+          "changedAt",
+          "id",
+          "isFolder",
+          "isLocked",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ZipLines": {
+        "description": "What is in a folder of a zip.",
+        "properties": {
+          "isWhole": {
+            "description": "There are not more than these.",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Folders first, both by name.",
+            "items": {
+              "$ref": "#/components/schemas/ZipItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "isWhole",
+          "items"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -5039,6 +5213,221 @@
         ]
       }
     },
+    "/api/files/{id}/inside": {
+      "get": {
+        "operationId": "look_inside",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a folder in the zip. Without it: what is at the top.",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZipFolder"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "What is in a zip, or in one folder of it. Also for what is a zip under another name, such as APK,\nJAR and CBZ.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{id}/inside/files/{entry}/content": {
+      "get": {
+        "operationId": "download_inside",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "An older version.",
+            "in": "query",
+            "name": "version",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing changed since the last time"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Downloads one file out of a zip.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{id}/inside/zip": {
+      "post": {
+        "operationId": "download_some_inside",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SeveralInside"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Downloads some files and folders out of a zip, as another zip. See `/api/zip`.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
     "/api/files/{id}/picture": {
       "get": {
         "operationId": "picture",
@@ -5112,6 +5501,63 @@
           }
         ],
         "summary": "A picture of what is in a file, as WebP. An item says whether there is one.",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/{id}/unpack": {
+      "post": {
+        "operationId": "unpack",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Unpacked"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Unpacks a zip into a new folder beside it. That goes on if the connection breaks.",
         "tags": [
           "files"
         ]
@@ -6853,6 +7299,223 @@
           }
         },
         "summary": "Plays a film or a song that a public link opens. See `/api/files/{id}/film`.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/inside": {
+      "get": {
+        "operationId": "visit_inside",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The ID of a folder in the zip. Without it: what is at the top.",
+            "in": "query",
+            "name": "folder",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ZipFolder"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "What is in a zip that a public link opens. See `/api/files/{id}/inside`.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/inside/files/{entry}/content": {
+      "get": {
+        "operationId": "visit_file_inside",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "entry",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Nothing changed since the last time"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Downloads one file out of a zip that a public link opens.",
+        "tags": [
+          "links"
+        ]
+      }
+    },
+    "/api/links/{link}/files/{id}/inside/zip": {
+      "post": {
+        "operationId": "visit_zip_inside",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "link",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/SeveralInside"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {
+                "schema": {
+                  "items": {
+                    "format": "int32",
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "type": "array"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Downloads some files and folders out of a zip that a public link opens, as another zip.",
         "tags": [
           "links"
         ]

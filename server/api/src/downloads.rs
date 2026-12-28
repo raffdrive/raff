@@ -29,7 +29,7 @@ const SHOWN: [&str; 4] = ["image", "video", "audio", "application/pdf"];
 const PLAIN: AsciiSet = NON_ALPHANUMERIC.remove(b'-').remove(b'.').remove(b'_').remove(b'~');
 
 /// What it is, going by the ending of its name.
-fn kind(name: &str) -> String {
+pub fn kind(name: &str) -> String {
     let guess = mime_guess::from_path(name).first();
     let guess =
         guess.filter(|kind| SHOWN.iter().any(|shown| kind.essence_str().starts_with(shown)));

@@ -7,6 +7,9 @@
 //! - `raff-helper film <megabytes> < film` says how a browser can play it.
 //! - `raff-helper play <megabytes> <second> <what film said> < film` writes it like that, from this
 //!   second on.
+//! - `raff-helper zip <megabytes> list <folder> < zip` says what is in this folder of a zip. `file`
+//!   with its number writes one file of it, `some` with a list writes a new zip, and `all` writes
+//!   everything, one after the other.
 //! - `raff-helper index <folder>` keeps the words of all files in this folder.
 //! - `raff-helper find <folder>` looks for words in it.
 
@@ -25,6 +28,7 @@ mod pictures;
 mod read;
 mod words;
 mod xml;
+mod zips;
 
 type Result<T, E = Box<dyn Error>> = std::result::Result<T, E>;
 
@@ -56,6 +60,21 @@ fn main() -> Result<()> {
         ["play", megabytes, from, film] => {
             limits::only_what_is_open(megabytes.parse()?, None)?;
             film::play(&input()?, from.parse()?, &serde_json::from_str(film)?)
+        }
+        ["zip", megabytes, what, ref more @ ..] => {
+            // To look at the list is quick. The bytes take as long as somebody takes them.
+            let seconds = (what == "list").then_some(SECONDS);
+            limits::only_what_is_open(megabytes.parse()?, seconds)?;
+            let (zip, out) = (input()?, BufWriter::new(io::stdout().lock()));
+            match (what, more) {
+                ("list", [folder]) => zips::list(zip, folder, out),
+                ("file", [at]) => zips::file(zip, at.parse()?, out),
+                ("some", [wanted]) => {
+                    zips::some(zip, &serde_json::from_str::<Vec<_>>(wanted)?, out)
+                }
+                ("all", []) => zips::all(zip, out),
+                _ => Err("list, file, some or all".into()),
+            }
         }
         ["index", folder] => {
             limits::not_in_a_hurry()?;

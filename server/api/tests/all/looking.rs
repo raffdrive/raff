@@ -5,6 +5,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use axkit::axum::Router;
 use axkit::axum::body::{Body, Bytes};
 use axkit::axum::http::{HeaderMap, StatusCode, header};
 use raff_api::env::Sso;
@@ -31,6 +32,7 @@ const LETTER: &str = include_str!("../../../helper/tests/files/letter.pdf");
 pub const PHOTO: &[u8] = include_bytes!("../../../helper/tests/files/phone.heic");
 
 pub struct Lit {
+    pub raff: Router,
     pub ida: Browser,
     pub db: Db,
     pub top: String,
@@ -57,7 +59,7 @@ async fn lit_with(cache: PathBuf, looking: Looking) -> Lit {
     let top = ida.top().await;
     let drive = testing::ids(&db, "select id from drives").await[0].to_string();
     let running = tokio::spawn(looking.clone().run(db.clone(), disk()));
-    Lit { ida, db, top, drive, looking, cache, running }
+    Lit { raff, ida, db, top, drive, looking, cache, running }
 }
 
 impl Drop for Lit {
