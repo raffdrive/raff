@@ -3,12 +3,16 @@ package app.raffdrive.going
 import android.database.SQLException
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
 
 /** Work that is never done twice at the same moment, and goes on for as long as there is something to do. */
 class Runner(
@@ -29,8 +33,10 @@ class Runner(
         isWanted = true
         val old = running
         if (old?.isActive == true) return old
-        life.launch {
-            old?.join()
+        // It begins at once, so stopping it cannot skip the wait: when it is over, all before it are too.
+        life.launch(start = CoroutineStart.UNDISPATCHED) {
+            withContext(NonCancellable) { old?.join() }
+            yield()
             run()
         }.also { running = it }
     }
