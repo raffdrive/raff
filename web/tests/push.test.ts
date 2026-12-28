@@ -28,13 +28,13 @@ test("messages on this device", async ({ browser }) => {
   const onThisDevice = page.getByRole("checkbox", { name: /^On this device/ });
   await expect(onThisDevice).not.toBeChecked();
   await page.goto("/notifications");
-  const offer = page.getByText("Do you want to hear about news on this device");
+  const offer = page.getByText("Turn on notifications on this device");
   await expect(offer).toBeVisible();
   await checkScreen(page);
   await page.getByRole("button", { name: "Switch on" }).click();
   await expect(offer).toHaveCount(0);
   const place = async () => (await (await page.request.get("/api/news/push")).json()).endpoint;
-  await expect(page.getByText("That did not work")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
   await expect.poll(place).toBe("https://push.example.invalid/one");
 
   // One comes.
@@ -67,6 +67,19 @@ test("messages on this device", async ({ browser }) => {
     { title: "Ida shared “Trip” with you", data: "/folder/abc" },
     { title: "Ida shared 3 files and folders with you", data: "/notifications" },
   ]);
+
+  // A press leads there without loading the page anew: it may be uploading.
+  await page.evaluate(() => Object.assign(window, { isSame: true }));
+  await background!.evaluate(() => {
+    WindowClient.prototype.focus = async function () {
+      return this; // only a real press may do that
+    };
+    const notification = { close: () => undefined, data: "/recent" };
+    const press = Object.assign(new Event("notificationclick"), { notification, waitUntil() {} });
+    self.dispatchEvent(press);
+  });
+  await expect(page).toHaveURL(/recent$/);
+  expect(await page.evaluate(() => "isSame" in window)).toBe(true);
 
   await goTo(page, "Settings");
   await expect(onThisDevice).toBeChecked();

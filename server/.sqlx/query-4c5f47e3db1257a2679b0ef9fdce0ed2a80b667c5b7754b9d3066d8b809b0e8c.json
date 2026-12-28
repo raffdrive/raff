@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select w.id, w.kind as \"kind: Kind\", w.at, w.seen_at is not null as \"is_seen!\",\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name,\n             w.detail ->> 'ip' as ip, (w.detail ->> 'count')::bigint as count\n           from news w\n           left join lateral (\n             select id, kind, name, access_of($1, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where w.person_id = $1 and w.session_id is distinct from $2\n             and w.id < coalesce($3, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff')\n           order by w.id desc limit $4",
+  "query": "select w.id, w.kind as \"kind: Kind\", w.at, w.seen_at is not null as \"is_seen!\",\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             case when access_of($1, n.parent_id) is not null then n.parent_id end as folder,\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name,\n             w.detail ->> 'ip' as ip, (w.detail ->> 'count')::bigint as count\n           from news w\n           left join lateral (\n             select id, parent_id, kind, name, access_of($1, id) as level from nodes\n             where id = w.node_id\n           ) n on n.level is not null\n           where w.person_id = $1 and w.session_id is distinct from $2\n             and w.id < coalesce($3, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff')\n           order by w.id desc limit $4",
   "describe": {
     "columns": [
       {
@@ -61,24 +61,30 @@
       },
       {
         "ordinal": 6,
+        "name": "folder",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
         "name": "is_folder!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "name",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "ip",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "count",
         "type_info": "Int8",
         "origin": "Expression"
@@ -102,8 +108,9 @@
       null,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "04b62a07597074c73862dfc09328903b286939f549dbba2f27b92146d494a488"
+  "hash": "4c5f47e3db1257a2679b0ef9fdce0ed2a80b667c5b7754b9d3066d8b809b0e8c"
 }

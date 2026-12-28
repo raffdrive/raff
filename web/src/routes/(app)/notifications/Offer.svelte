@@ -4,6 +4,7 @@
   import { m } from "#lib/paraglide/messages.js";
   import { push, switchOn } from "#lib/push.svelte.ts";
   import Button from "#lib/ui/Button.svelte";
+  import Trouble from "#lib/ui/Trouble.svelte";
 
   let { person }: { person: string } = $props();
 
@@ -16,9 +17,10 @@
 <!-- Asked once. After that it is in the settings. -->
 {#if isOffered}
   <div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-panel bg-panel px-4 py-3">
-    <p class="min-w-[min(15rem,100%)] flex-1">
-      {on.error ? m.push_failed({ why: on.error.message }) : m.push_offer()}
-    </p>
+    <div class="grid min-w-[min(15rem,100%)] flex-1 gap-1">
+      <p>{m.push_offer()}</p>
+      <Trouble text={on.error ? m.push_failed() : undefined} />
+    </div>
     <div class="flex gap-1">
       <Button look="plain" onclick={() => (choices.offerPush = false)}>{m.not_now()}</Button>
       <Button busy={on.isPending} onclick={() => on.mutate()}>{m.switch_on()}</Button>

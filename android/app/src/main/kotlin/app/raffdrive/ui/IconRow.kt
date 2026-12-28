@@ -48,6 +48,8 @@ fun IconRow(
     inset: Dp = 16.dp,
     /** Without it the next one still belongs to this one. */
     hasEnd: Boolean = true,
+    /** Something new in a list of things that somebody knows already. */
+    isStrong: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}
 ) = Box(modifier) {
     Row(
@@ -56,7 +58,7 @@ fun IconRow(
     ) {
         icon()
         Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
-            Text(name, color = Look.colours.ink, style = Look.name.asWritten())
+            Text(name, color = Look.colours.ink, style = (if (isStrong) Look.strongName else Look.name).asWritten())
             val ink = if (isTrouble) Look.colours.danger else Look.colours.mute
             if (!hint.isNullOrEmpty()) Text(hint, color = ink, style = Look.small)
         }

@@ -45,6 +45,8 @@ pub struct News {
     pub by: Option<String>,
     /// The file or folder. Nothing if I may not open it any more, or if it is not here.
     pub item: Option<Uuid>,
+    /// Where it is, if I may open that.
+    pub folder: Option<Uuid>,
     pub is_folder: bool,
     /// What it is called, or was called then. For a new device: the name of that.
     pub name: Option<String>,
@@ -183,12 +185,14 @@ pub async fn list(
         News,
         r#"select w.id, w.kind as "kind: Kind", w.at, w.seen_at is not null as "is_seen!",
              (select name from people where id = w.by_id) as by, n.id as "item?",
+             case when access_of($1, n.parent_id) is not null then n.parent_id end as folder,
              coalesce(n.kind = 'folder', false) as "is_folder!",
              coalesce(n.name, w.detail ->> 'name') as name,
              w.detail ->> 'ip' as ip, (w.detail ->> 'count')::bigint as count
            from news w
            left join lateral (
-             select id, kind, name, access_of($1, id) as level from nodes where id = w.node_id
+             select id, parent_id, kind, name, access_of($1, id) as level from nodes
+             where id = w.node_id
            ) n on n.level is not null
            where w.person_id = $1 and w.session_id is distinct from $2
              and w.id < coalesce($3, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff')

@@ -211,6 +211,7 @@ fn request(key: &ES256KeyPair, address: &str, news: &ToPush, others: usize) -> O
         at: news.at,
         by: news.by.clone(),
         item: news.item,
+        folder: None, // a message about a virus leads to the list
         is_folder: news.is_folder,
         name: news.name.clone(),
         ip: news.ip.clone(),

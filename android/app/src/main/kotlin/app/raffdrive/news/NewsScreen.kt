@@ -73,7 +73,7 @@ fun Bell(open: (Place) -> Unit) {
         if (unseen > 0) {
             Text(
                 if (unseen > 99) "99+" else "$unseen",
-                Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 3.dp)
+                Modifier.align(Alignment.TopEnd).padding(top = 5.dp, end = 6.dp)
                     .background(Look.colours.gold, CircleShape).padding(horizontal = 5.dp).clearAndSetSemantics {},
                 Look.colours.goldInk,
                 style = Look.count,
@@ -144,11 +144,11 @@ private fun One(news: News, isNew: Boolean, open: () -> Unit) {
     val hint = listOfNotNull(resources.text(news), listOfNotNull(date, from).joinToString(" · ")).joinToString("\n")
     val press = if (news.leads) Modifier.clickable(onClick = open) else Modifier.semantics(mergeDescendants = true) {}
     val ink = if (news.isTrouble) Look.colours.danger else Look.colours.accent
-    IconRow({ LineIcon(news.icon, ink) }, resources.title(news), press, hint) {
+    IconRow({ LineIcon(news.icon, ink) }, resources.title(news), press, hint, isStrong = isNew) {
         if (isNew) {
             val says = stringResource(R.string.news_new)
             Box(
-                Modifier.padding(end = 12.dp).size(10.dp).background(Look.colours.gold, CircleShape)
+                Modifier.padding(end = 12.dp).size(10.dp).background(Look.colours.accent, CircleShape)
                     .semantics { contentDescription = says }
             )
         }

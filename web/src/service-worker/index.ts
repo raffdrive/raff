@@ -27,10 +27,13 @@ worker.addEventListener("notificationclick", (event) => {
 
 /** In a tab that is already open, if there is one. */
 async function open(href: string) {
-  const [tab] = await worker.clients.matchAll({ type: "window" });
+  const tabs = await worker.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const tab = tabs.find(({ url }) => !/^\/(login|invited|s)\b/.test(new URL(url).pathname));
   if (!tab) return void (await worker.clients.openWindow(href));
   await tab.focus();
-  await tab.navigate(href);
+  // The page goes there by itself. Loading it anew would stop its uploads.
+  // oxlint-disable-next-line unicorn/require-post-message-target-origin -- a client has none
+  tab.postMessage(href);
 }
 
 // The push service of the browser gave this device another place.

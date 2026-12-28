@@ -40,7 +40,7 @@ import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
 
-private class Turning(val isOn: Boolean, val doing: Doing, val press: () -> Unit)
+private class Turning(val isOn: Boolean, val isForbidden: Boolean, val doing: Doing, val press: () -> Unit)
 
 /** Turns messages of this phone on and off, and asks the phone if that is allowed. */
 @Composable
@@ -62,7 +62,10 @@ private fun rememberTurning(): Turning {
 
     fun turnOn(activity: Activity) {
         if (isAllowed()) {
-            doing.start { raff.push.turnOn(activity) }
+            doing.start {
+                raff.push.turnOn(activity)
+                raff.choices.change { it.copy(offersPush = false) } // asked once
+            }
             return
         }
         val settings = Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, context.packageName)
@@ -75,7 +78,9 @@ private fun rememberTurning(): Turning {
         activity?.let(::turnOn)
     }
     // It turns right away, and back if it does not work.
-    return Turning((isOn && isAllowed) != doing.isBusy, doing) {
+    var wanted by remember { mutableStateOf(false) }
+    return Turning(if (doing.isBusy) wanted else isOn && isAllowed, isOn && !isAllowed, doing) {
+        if (!doing.isBusy) wanted = !(isOn && isAllowed)
         when {
             doing.isBusy || activity == null -> Unit
             isOn && isAllowed -> doing.start { raff.push.turnOff() }
@@ -92,7 +97,7 @@ fun PushRow() {
     MoreRow(
         Icons.bell,
         stringResource(R.string.push),
-        trouble ?: stringResource(R.string.push_text),
+        trouble ?: stringResource(if (turning.isForbidden) R.string.push_forbidden else R.string.push_text),
         turning.isOn,
         isTrouble = trouble != null,
         open = turning.press

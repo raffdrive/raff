@@ -1835,6 +1835,14 @@
               "null"
             ]
           },
+          "folder": {
+            "description": "Where it is, if I may open that.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -1875,6 +1883,7 @@
           "at",
           "by",
           "count",
+          "folder",
           "id",
           "ip",
           "isFolder",
@@ -2736,6 +2745,17 @@
       },
       "StorageSettings": {
         "properties": {
+          "diskBytes": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "diskFree": {
+            "description": "What still fits on the disk of the server.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "isFixed": {
             "description": "It comes from an environment variable. Only there can it be changed.",
             "type": "boolean"
@@ -2750,6 +2770,8 @@
           }
         },
         "required": [
+          "diskBytes",
+          "diskFree",
           "isFixed",
           "limitBytes"
         ],

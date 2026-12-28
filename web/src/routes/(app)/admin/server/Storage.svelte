@@ -1,5 +1,6 @@
 <script lang="ts">
   import Archive from "@lucide/svelte/icons/archive";
+  import Gauge from "@lucide/svelte/icons/gauge";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import {
     createListKeeps,
@@ -37,11 +38,16 @@
 </script>
 
 <Section title={m.storage()} text={m.storage_limit_text()}>
-  <Loaded name="storage" query={storage} rows={1}>
-    {#snippet children({ limitBytes, isFixed })}
+  <Loaded name="storage" query={storage} rows={2}>
+    {#snippet children({ limitBytes, isFixed, diskFree, diskBytes })}
       <ul>
         <Row
           icon={HardDrive}
+          name={m.storage_disk()}
+          text={m.storage_disk_free({ free: size(diskFree), all: size(diskBytes) })}
+        />
+        <Row
+          icon={Gauge}
           name={m.storage_limit()}
           text={limitBytes ? size(limitBytes) : m.storage_limit_none()}
         >

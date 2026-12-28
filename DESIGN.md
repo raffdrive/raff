@@ -128,7 +128,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Cabinet Blue** (`bar`, `button`, `accent`): the sidebar, the one main button on a screen, folder icons and progress. In dark mode these three split into separate blues, so text and shapes stay readable.
 
 ### Secondary
-- **Brass** (`gold`): the add button on the phone, the account badge and the storage bar. Nowhere else.
+- **Brass** (`gold`): the add button on the phone, the account badge, the storage bar and the count on the bell. Nowhere else.
 - **Glaze Green** (`second`): every third tile in the upload line, and the older versions where it shows what takes the space. Nowhere else.
 
 ### Neutral
@@ -158,7 +158,7 @@ Green, purple, brown and grey are the blue theme turned to another hue: as light
 - **Subtitle** (600, 17.5px): the file name in the details.
 - **File name** (500, 15px, phone 15.5px): rows and tiles.
 - **Body** (400, 14.5px): everything else. Numbers have equal widths so columns line up.
-- **Small** (400, 12.5px): the second line in tiles. Nothing is smaller.
+- **Small** (400, 12.5px): the second line in tiles. Nothing is smaller, only the count on the bell.
 
 With large letters rows grow in height, buttons go below, and text is never cut to keep a row short. What somebody types is 16px on the phone, or Safari zooms in.
 

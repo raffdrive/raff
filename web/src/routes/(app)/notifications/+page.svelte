@@ -16,6 +16,7 @@
   import Button from "#lib/ui/Button.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Title from "#lib/ui/Title.svelte";
+  import Trouble from "#lib/ui/Trouble.svelte";
   import { exactly, short } from "#lib/when.ts";
   import { placeOf, textOf, titleOf } from "#lib/words.ts";
 
@@ -88,7 +89,7 @@
                   </p>
                 </div>
                 {#if isNew}
-                  <span class="mt-2 size-2.5 shrink-0 rounded-full bg-gold">
+                  <span class="mt-2 size-2.5 shrink-0 rounded-full bg-accent">
                     <span class="sr-only">{m.news_new()}</span>
                   </span>
                 {/if}
@@ -96,6 +97,7 @@
             </li>
           {/each}
         </ul>
+        <Trouble error={parts.isFetchNextPageError ? parts.error : undefined} />
         {#if parts.hasNextPage}
           <Button
             look="plain"

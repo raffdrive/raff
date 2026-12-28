@@ -5,14 +5,14 @@ import { checkScreen, goTo, newPerson } from "./screens.ts";
 test("an admin sets up mails", async ({ browser }) => {
   const { page, email } = await newPerson(browser, { isAdmin: true });
   await page.goto("/admin/server");
-  const mail = page.getByRole("region", { name: "Mail" });
-  await expect(mail).toContainText("No mail server yet");
+  const mail = page.getByRole("region", { name: "Email" });
+  await expect(mail).toContainText("No email server yet");
   await checkScreen(page);
 
-  await mail.getByRole("button", { name: "Set up: Mail" }).click();
+  await mail.getByRole("button", { name: "Set up: Email" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Sender").fill("raff@example.com");
-  await dialog.getByLabel("Mail server").fill("smtp.example.invalid");
+  await dialog.getByLabel("Email server").fill("smtp.example.invalid");
   await expect(dialog.getByLabel("Port")).toHaveAttribute("placeholder", "465");
   await dialog.getByText("STARTTLS").click();
   await expect(dialog.getByLabel("Port")).toHaveAttribute("placeholder", "587");
@@ -26,7 +26,7 @@ test("an admin sets up mails", async ({ browser }) => {
   await expect(dialog.getByRole("alert")).toContainText(
     "There is no server called smtp.example.invalid.",
   );
-  await expect(dialog.getByLabel("Mail server")).toHaveValue("smtp.example.invalid");
+  await expect(dialog.getByLabel("Email server")).toHaveValue("smtp.example.invalid");
   await checkScreen(page);
 
   const server = { host: "smtp.example.com", from: "raff@example.com", security: "starttls" };
@@ -36,7 +36,7 @@ test("an admin sets up mails", async ({ browser }) => {
   });
   await save.click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByText(`A mail is on its way to ${email}.`)).toBeVisible();
+  await expect(page.getByText(`An email is on its way to ${email}.`)).toBeVisible();
   await expect(mail).toContainText("smtp.example.com");
   await expect(mail.getByRole("button", { name: "Send a test" })).toBeVisible();
   await checkScreen(page);
@@ -46,7 +46,7 @@ test("everybody chooses what comes by mail", async ({ browser }) => {
   const { page } = await newPerson(browser);
   await goTo(page, "Settings");
   const news = page.getByRole("region", { name: "Notifications" });
-  await expect(news).toContainText("an admin has to set up a mail server first");
+  await expect(news).toContainText("an admin has to set up an email server first");
 
   await page.route("/api/news/mails", async (route) => {
     if (route.request().method() !== "GET") return route.continue();

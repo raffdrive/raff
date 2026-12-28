@@ -85,17 +85,18 @@
         <item quantity="other">%1$s shared %2$,d files and folders with you</item>
     </plurals>
     <string name="news_device">New login: %1$s</string>
-    <string name="news_device_text">If this was not you, log this device out and change your password.</string>
+    <string name="news_device_text">If this was not you, log that device out and change your password.</string>
     <string name="news_from">from %1$s</string>
     <string name="news_virus">“%1$s” has a virus</string>
     <string name="news_virus_text">Nobody can open it. You can delete it.</string>
+    <string name="news_virus_other">Nobody can open it. Whoever uploaded it can delete it.</string>
     <string name="news_disk_low">The disk of the server is nearly full</string>
-    <string name="news_disk_low_text">Delete something, or give it a bigger disk.</string>
+    <string name="news_disk_low_text">Empty the bin, or give the server a bigger disk.</string>
     <string name="news_disk_full">The disk of the server is full</string>
     <string name="news_disk_full_text">Nobody can upload anything until there is room again.</string>
     <plurals name="news_damaged">
-        <item quantity="one">%1$,d file on the server is damaged</item>
-        <item quantity="other">%1$,d files on the server are damaged</item>
+        <item quantity="one">%1$,d more file on the server is damaged</item>
+        <item quantity="other">%1$,d more files on the server are damaged</item>
     </plurals>
     <string name="news_damaged_text">The disk may be breaking. Copy the folder of Raff back from the last backup.</string>
     <string name="news_scanner">The virus scanner does not answer</string>
@@ -104,9 +105,9 @@
     <string name="news_none_text">When somebody shares something with you, or a new device logs in, you see it here.</string>
 
     <string name="push">On this device, also when Raff is closed</string>
-    <string name="push_text">Your phone shows a message. Its push service only sees that one came, not what it says.</string>
-    <string name="push_offer">Do you want to hear about news on this device, also when Raff is closed?</string>
-    <string name="push_forbidden">This phone does not let Raff show messages.</string>
+    <string name="push_text">Its push service only sees that one came, not what it says.</string>
+    <string name="push_offer">Turn on notifications on this device, also when Raff is closed?</string>
+    <string name="push_forbidden">This phone does not let Raff show notifications.</string>
     <string name="push_no_service">This phone has no push service. It needs Google Play, or an app for UnifiedPush.</string>
     <string name="push_no_answer">The push service of this phone does not answer. Try again in a moment.</string>
     <string name="switch_on">Switch on</string>

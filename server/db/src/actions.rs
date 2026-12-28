@@ -3,7 +3,7 @@
 use std::net::IpAddr;
 
 use serde_json::Value;
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -169,4 +169,14 @@ pub async fn of_person(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Line
 /// Makes the parts for the coming months.
 pub async fn make_room(db: impl PgExecutor<'_>) -> Result<()> {
     query!("select make_room_for_actions()").execute(db).await.map(drop)
+}
+
+/// Did they ever log in?
+pub async fn has_logged_in(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
+    query_scalar!(
+        r#"select exists (select from actions where person_id = $1 and action = 'login') as "is!""#,
+        person
+    )
+    .fetch_one(db)
+    .await
 }

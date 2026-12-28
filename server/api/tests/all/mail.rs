@@ -98,7 +98,7 @@ impl Fake {
 
 #[tokio::test]
 async fn an_admin_says_which_mail_server() {
-    let (mut sam, mut ida, ..) = three().await;
+    let (mut sam, mut ida, _, db, _) = three().await;
     let fake = Fake::start().await;
     let path = "/api/admin/mail";
     assert_eq!(ida.get(path).await.0, StatusCode::FORBIDDEN);
@@ -137,6 +137,16 @@ async fn an_admin_says_which_mail_server() {
     let bad = invite("gone@example.com").await;
     assert_eq!(bad["isMailed"], json!(false));
     assert!(bad["trouble"].as_str().unwrap().contains("nobody here"), "{bad}");
+
+    // Whoever was here before does not read that they are invited.
+    let id = testing::id_of(&db, "Max").await;
+    let again = format!("/api/admin/people/{id}/link");
+    sam.must("POST", &again, Value::Null).await;
+    assert!(fake.take()[0].contains("Sam invites you to Raff"));
+    testing::run(&db, "insert into actions (person_id, action) select id, 'login' from people")
+        .await;
+    sam.must("POST", &again, Value::Null).await;
+    assert!(fake.take()[0].contains("A new link to log in to Raff"));
 
     sam.must("DELETE", path, Value::Null).await;
     assert_eq!(sam.get(path).await.1["server"], Value::Null);

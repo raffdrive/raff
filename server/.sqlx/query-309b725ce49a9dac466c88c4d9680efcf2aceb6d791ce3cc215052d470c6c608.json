@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (select from actions where person_id = $1 and action = 'login') as \"is!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "309b725ce49a9dac466c88c4d9680efcf2aceb6d791ce3cc215052d470c6c608"
+}

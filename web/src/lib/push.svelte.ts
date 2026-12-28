@@ -1,9 +1,11 @@
+import { goto } from "$app/navigation";
 import { noPush } from "#lib/api/index.ts";
+import { choices } from "#lib/choices.svelte.ts";
 import { signUp } from "#lib/signup.ts";
 
 /** Messages on this device while Raff is not open. */
 export const push = $state({
-  /** The browser can do it. On an iPhone only after Raff is on the Home Screen. */
+  /** The browser can do it. On an iPhone only after Raff is on the Home Screen, and never without https. */
   isPossible: "serviceWorker" in navigator && "PushManager" in window,
   /** Somebody said no to the browser. Only its settings can change that. */
   isForbidden: globalThis.Notification?.permission === "denied",
@@ -11,6 +13,14 @@ export const push = $state({
 });
 
 const register = () => navigator.serviceWorker.register("/service-worker.js", { type: "module" });
+
+const go = ({ data }: MessageEvent<string>) => void goto(data);
+
+/** Somebody pressed a message, and the service worker says where it leads. Gives back how to stop. */
+export function followPresses() {
+  navigator.serviceWorker?.addEventListener("message", go);
+  return () => navigator.serviceWorker?.removeEventListener("message", go);
+}
 
 /** Who switched it on here. Whoever logs in after them did not. */
 const MINE = "pushFor";
@@ -33,6 +43,7 @@ export async function switchOn(person: string) {
   await register();
   await signUp(await navigator.serviceWorker.ready);
   localStorage.setItem(MINE, person);
+  choices.offerPush = false; // asked once
   push.isOn = true;
 }
 

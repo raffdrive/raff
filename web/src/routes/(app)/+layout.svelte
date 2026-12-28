@@ -34,7 +34,7 @@
   import { isBusy, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
-  import { lookAtPush } from "#lib/push.svelte.ts";
+  import { followPresses, lookAtPush } from "#lib/push.svelte.ts";
   import { waiting } from "#lib/prove.svelte.ts";
   import { usedOf } from "#lib/size.ts";
   import Badge from "#lib/ui/Badge.svelte";
@@ -112,6 +112,7 @@
   beforeNavigate(({ willUnload }) => willUnload || prove?.(false));
   const wide = $derived(choices.sideBar === "wide");
   // Loads all places while nobody waits for them, so each opens at once. The viewer too.
+  onMount(followPresses);
   onMount(() => {
     for (const { href } of places) void preloadData(href);
     void preloadData("/settings");

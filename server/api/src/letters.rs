@@ -13,7 +13,9 @@ pub struct Letter {
     end: &'static str,
 }
 
-const CHOOSE: &str = "You can choose in the settings of Raff which mails you get.";
+/// So many names are in one mail.
+const MOST: usize = 20;
+const CHOOSE: &str = "You can choose in the settings of Raff which emails you get.";
 
 impl Letter {
     pub fn text(&self) -> String {
@@ -51,10 +53,12 @@ fn safe(text: &str) -> String {
 /// To see whether the mail server works.
 pub fn test(address: &str) -> Letter {
     Letter {
-        title: "Mails from Raff work".into(),
-        lines: vec!["From now on Raff sends invitations and news from this address.".into()],
+        title: "Emails from Raff work".into(),
+        lines: vec![
+            "From now on Raff sends invitations and notifications from this address.".into(),
+        ],
         button: ("Open Raff", address.into()),
-        end: "An admin of Raff asked for this mail.",
+        end: "An admin of Raff asked for this email.",
     }
 }
 
@@ -67,7 +71,21 @@ pub fn invitation(by: &str, link: &str) -> Letter {
             "It works once, and for a week.".into(),
         ],
         button: ("Open the invitation", link.into()),
-        end: "If you do not know what this is about, you can ignore this mail.",
+        end: "If you do not know what this is about, you can ignore this email.",
+    }
+}
+
+/// Somebody who can log in already gets a new way in. That ends all the old ones.
+pub fn new_link(by: &str, link: &str) -> Letter {
+    Letter {
+        title: "A new link to log in to Raff".into(),
+        lines: vec![
+            format!("{by} made it for you. With this link you choose how you log in."),
+            "After that your old password, passkeys and devices do not work any more.".into(),
+            "It works once, and for a week.".into(),
+        ],
+        button: ("Open the link", link.into()),
+        end: "If you did not ask for it, you can ignore this email. Nothing changes then.",
     }
 }
 
@@ -91,25 +109,35 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
                 more => format!("{by} shared {} files and folders with you", more + 1),
             };
             let names = || [first].into_iter().chain(others).filter_map(|it| it.name.clone());
-            let lines = if others.is_empty() { vec![] } else { names().take(20).collect() };
+            let mut lines: Vec<_> = names().take(MOST).collect();
+            match others.len() {
+                0 => lines.clear(), // it is in the title
+                more if more >= MOST => lines.push(format!("and {} more", more + 1 - MOST)),
+                _ => {}
+            }
             (title, lines, "Open", link)
         }
         Kind::NewDevice => {
             let place = first.ip.as_ref().map(|ip| format!("The login came from {ip}."));
-            let help = "If this was not you, log this device out and change your password.";
+            let help = "If this was not you, log that device out and change your password.";
             let lines = place.into_iter().chain([help.into()]).collect();
-            (format!("New login: {name}"), lines, "Show my devices", format!("{address}/settings"))
+            (
+                format!("New login: {name}"),
+                lines,
+                "Show my devices",
+                format!("{address}/settings#devices"),
+            )
         }
         Kind::Virus => {
             let title = match others.len() {
                 0 => format!("“{name}” has a virus"),
                 more => format!("{} files have a virus", more + 1),
             };
-            (title, vec!["Nobody can open it. You can delete it.".into()], "Show", all)
+            (title, vec!["Nobody can open it any more, and it can be deleted.".into()], "Show", all)
         }
         Kind::DiskLow => (
             "The disk of the server is nearly full".into(),
-            vec!["Delete something, or give it a bigger disk.".into()],
+            vec!["Empty the bin, or give the server a bigger disk.".into()],
             "Open Raff",
             server,
         ),
@@ -120,9 +148,11 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
             server,
         ),
         Kind::Damaged => (
-            "Files on the server are damaged".into(),
+            match first.count {
+                Some(count) if count > 1 => format!("{count} more files on the server are damaged"),
+                _ => "One more file on the server is damaged".into(),
+            },
             vec![
-                format!("So many are new: {}.", first.count.unwrap_or(1)),
                 "The disk may be breaking. Copy the folder of Raff back from the last backup."
                     .into(),
             ],

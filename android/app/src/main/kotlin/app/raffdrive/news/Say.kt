@@ -38,7 +38,7 @@ fun Resources.title(news: News, others: Int = 0): String {
 fun Resources.text(news: News): String? = when (news.kind) {
     Kind.shared -> null
     Kind.newDevice -> R.string.news_device_text
-    Kind.virus -> R.string.news_virus_text
+    Kind.virus -> if (news.item == null) R.string.news_virus_other else R.string.news_virus_text
     Kind.diskLow -> R.string.news_disk_low_text
     Kind.diskFull -> R.string.news_disk_full_text
     Kind.damaged -> R.string.news_damaged_text

@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 val News.leads
     get() = when (kind) {
         Kind.shared -> item != null
-        Kind.virus -> false
+        Kind.virus -> item != null && folder != null
         else -> true
     }
 
@@ -28,7 +28,8 @@ val News.leads
 fun Raff.lead(news: News, from: Context) {
     val id = news.item
     when (news.kind) {
-        Kind.virus -> Unit
+        // Its page says what happened, and can delete it.
+        Kind.virus -> if (id != null) life.launch { openIn(news.folder ?: return@launch, id) }
 
         Kind.newDevice -> actions.toOpen.value = Place.Settings(showsDevices = true)
 
@@ -36,7 +37,7 @@ fun Raff.lead(news: News, from: Context) {
             id == null -> Unit
             news.isFolder -> actions.toOpen.value = Place.Folder(id, news.name.orEmpty())
             isZip(news.name.orEmpty()) -> actions.toOpen.value = Place.Zip(id, news.name.orEmpty())
-            else -> life.launch { openShared(id) }
+            else -> life.launch { openIn(Lists.Shared.id, id) }
         }
 
         // The server itself is looked after on the website.
@@ -47,9 +48,10 @@ fun Raff.lead(news: News, from: Context) {
     }
 }
 
-private suspend fun Raff.openShared(id: String) = try {
+/** A file that this phone may not know yet: the folder or list has it. */
+private suspend fun Raff.openIn(place: String, id: String) = try {
     suspend fun find() = files.these(listOf(id)).firstOrNull()
-    val file = find() ?: files.load(Lists.Shared).let { find() }
+    val file = find() ?: files.load(place).let { find() }
     if (file == null) notices.tell(resources.getString(R.string.file_gone)) else view(listOf(Line(file)), Line(file))
 } catch (error: IOException) {
     notices.tell(resources.explain(error))

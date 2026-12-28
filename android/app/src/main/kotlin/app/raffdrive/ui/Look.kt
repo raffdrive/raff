@@ -113,6 +113,7 @@ object Look {
     val title = text(21.0, 1.25, FontWeight.SemiBold, -0.01)
     val subtitle = text(17.5, 1.3, FontWeight.SemiBold)
     val name = text(15.5, 1.4, FontWeight.Medium)
+    val strongName = text(15.5, 1.4, FontWeight.SemiBold)
     val body = text(14.5, 1.4)
     val strong = text(14.5, 1.4, FontWeight.SemiBold)
     val small = text(12.5, 1.4)

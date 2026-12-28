@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Admin, Client, LoggedIn, Proof, log_in};
-use crate::letters;
+use crate::device::{Admin, Client, Proof, log_in};
+use crate::letters::{self, Letter};
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name, new_password};
 use crate::mail::{Post, Problem};
@@ -57,12 +57,16 @@ struct Link {
 }
 
 /// Sends the link too, if there is a mail server. If that fails, there is still the link.
-async fn send(db: &Db, post: &Post, me: &LoggedIn, person: Uuid, link: String) -> ApiResult<Link> {
+async fn send(
+    db: &Db,
+    post: &Post,
+    (person, link): (Uuid, String),
+    letter: Letter,
+) -> ApiResult<Link> {
     let Some(server) = post.open(db).await? else {
         return Ok(Link { link, is_mailed: false, trouble: None });
     };
     let (name, email) = people::who(db, person).await?;
-    let letter = letters::invitation(&me.session.name, &link);
     let sent = match server {
         Ok(server) => post.send(&server, (&name, &email), &letter).await,
         Err(problem) => Err(problem),
@@ -87,7 +91,8 @@ async fn invite(
     actions::add(&mut *tx, me.who(), actions::What::PersonAdded, detail).await?;
     let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
-    Ok(Json(send(&db, &post, &me, person, link).await?))
+    let letter = letters::invitation(&me.session.name, &link);
+    Ok(Json(send(&db, &post, (person, link), letter).await?))
 }
 
 /// A new link for somebody who lost the first one, or their password.
@@ -105,9 +110,12 @@ async fn invite_again(
     }
     let detail = json!({ "person": person });
     actions::add(&mut *tx, me.who(), actions::What::PersonInvited, detail).await?;
+    let was_here = actions::has_logged_in(&mut *tx, person).await?;
     let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
-    Ok(Json(send(&db, &post, &me, person, link).await?))
+    let letter = if was_here { letters::new_link } else { letters::invitation };
+    let letter = letter(&me.session.name, &link);
+    Ok(Json(send(&db, &post, (person, link), letter).await?))
 }
 
 /// The key comes after a `#`, so the browser never sends it and no proxy writes it down.

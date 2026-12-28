@@ -156,7 +156,8 @@ export async function upload(
   await page.getByRole("button", { name: /^(Upload|Add)$/ }).click();
   const asked = page.waitForEvent("filechooser");
   await pick(page, what);
-  await (await asked).setFiles(files);
+  // Tens of thousands of files take a while.
+  await (await asked).setFiles(files, { timeout: 30_000 });
 }
 
 /** How much of it is done, from 0 to 100. */

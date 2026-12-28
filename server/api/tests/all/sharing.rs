@@ -179,7 +179,9 @@ async fn every_drive_has_a_limit() {
     let limit = |bytes: Value| json!({ "limitBytes": bytes });
     let of_all = "/api/admin/storage";
     sam.must("PUT", of_all, limit(json!(1000))).await;
-    assert_eq!(sam.get(of_all).await.1, json!({ "limitBytes": 1000, "isFixed": false }));
+    let settings = sam.get(of_all).await.1;
+    assert_eq!((&settings["limitBytes"], &settings["isFixed"]), (&json!(1000), &json!(false)));
+    assert!(settings["diskFree"].as_u64() <= settings["diskBytes"].as_u64(), "{settings}");
     assert_eq!(ida.get("/api/drives").await.1[0]["limitBytes"], 1000);
     let one = form(&json!([{ "path": "a" }]), &[&"x".repeat(2000)]);
     assert_eq!(ida.bundle(&top, one.clone()).await.0, StatusCode::INSUFFICIENT_STORAGE);

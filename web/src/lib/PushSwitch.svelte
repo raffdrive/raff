@@ -11,18 +11,22 @@
     mutationFn: (on: boolean) => (on ? switchOn(person) : switchOff()),
   }));
   const isOn = $derived(change.isPending ? change.variables : push.isOn);
-  const isApple = /iPhone|iPad/.test(navigator.userAgent);
+  // An iPad says that it is a Mac, but no Mac has a screen to touch.
+  const isApple =
+    /iPhone|iPad/.test(navigator.userAgent) ||
+    (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const hint = $derived.by(() => {
+    if (!isSecureContext) return m.push_https();
     if (!push.isPossible) return isApple ? m.push_apple() : m.push_not_here();
     return push.isForbidden ? m.push_forbidden() : m.push_text();
   });
 </script>
 
-<!-- Messages on this device, also while Raff is not open. -->
+<!-- Notifications on this device, also while Raff is not open. -->
 <Check
   label={m.push()}
   {hint}
   disabled={!push.isPossible || push.isForbidden}
   bind:checked={() => isOn, (on) => change.mutate(on)}
 />
-<Trouble text={change.error ? m.push_failed({ why: change.error.message }) : undefined} />
+<Trouble text={change.error ? m.push_failed() : undefined} />

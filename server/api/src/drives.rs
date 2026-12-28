@@ -1,6 +1,7 @@
 //! Drives: the own one of everybody, shared ones, and how much fits into them.
 
 use axkit::prelude::*;
+use raff_core::disk::Disk;
 use raff_db::access::{self, Level};
 use raff_db::actions::{self, What};
 use raff_db::drives::{self, Drive, DriveDetails};
@@ -153,16 +154,26 @@ struct StorageSettings {
     limit_bytes: Option<i64>,
     /// It comes from an environment variable. Only there can it be changed.
     is_fixed: bool,
+    /// What still fits on the disk of the server.
+    disk_free: u64,
+    disk_bytes: u64,
 }
 
 #[get("/api/admin/storage")]
 async fn storage_settings(
     State(db): State<Db>,
     State(fixed): State<FixedLimit>,
+    State(disk): State<Disk>,
     _: Admin,
 ) -> ApiResult<Json<StorageSettings>> {
     let limit_bytes = settings::get::<Option<i64>>(&db, LIMIT).await?.flatten();
-    Ok(Json(StorageSettings { limit_bytes, is_fixed: fixed.0.is_some() }))
+    let room = disk.room().await?;
+    Ok(Json(StorageSettings {
+        limit_bytes,
+        is_fixed: fixed.0.is_some(),
+        disk_free: room.free,
+        disk_bytes: room.all,
+    }))
 }
 
 #[derive(Deserialize, ToSchema)]
