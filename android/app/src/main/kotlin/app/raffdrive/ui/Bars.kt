@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -19,8 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -30,6 +34,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -178,10 +183,12 @@ fun BottomBar(tabs: List<Tab>) {
 /** The slim blue bar at the side, where there is room for it. */
 @Composable
 fun SideBar(tabs: List<Tab>) {
-    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
+    // Not the keyboard: whoever types still sees all places.
+    val sides = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
     Column(
-        Modifier.fillMaxHeight().background(Look.colours.bar).windowInsetsPadding(sides).width(104.dp).padding(8.dp)
-            .selectableGroup(),
+        Modifier.fillMaxHeight().background(Look.colours.bar).windowInsetsPadding(sides).width(104.dp)
+            .verticalScroll(rememberScrollState()).padding(8.dp).selectableGroup(),
         Arrangement.spacedBy(4.dp)
     ) {
         for (tab in tabs) {

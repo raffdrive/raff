@@ -3,6 +3,8 @@
 package app.raffdrive.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -12,8 +14,10 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -26,6 +30,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -90,9 +95,13 @@ private val dark = Colours(
 )
 
 private val LocalColours = staticCompositionLocalOf { light }
+private val LocalRoom = compositionLocalOf { DpSize.Zero }
 
 object Look {
     val colours: Colours @Composable get() = LocalColours.current
+
+    /** How big the app is right now. Measured here, because after turning, some phones still say the old size. */
+    val room: DpSize @Composable get() = LocalRoom.current
 
     private val family = FontFamily(
         listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->
@@ -170,7 +179,11 @@ fun Look(theme: Theme = Theme.System, content: @Composable () -> Unit) {
             colorScheme = scheme,
             typography = type,
             shapes = Shapes(Look.icon, Look.control, Look.panel, Look.panel, Look.panel),
-            content = content
+            content = {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalRoom provides DpSize(maxWidth, maxHeight), content)
+                }
+            }
         )
     }
 }

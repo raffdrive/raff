@@ -267,7 +267,9 @@ private fun Stage(item: Entry, changes: Changes, isOn: Boolean, modifier: Modifi
         val ratio = if (changes.isSideways) size.height / size.width else size.width / size.height
         val wide = minOf(maxWidth, maxHeight * ratio)
         val high = wide / ratio
-        Box(Modifier.size(wide, high), Alignment.Center) {
+        // White, as everywhere behind pictures.
+        val back = if (seen == null) Color.Transparent else Color.White
+        Box(Modifier.size(wide, high).background(back), Alignment.Center) {
             AsyncImage(
                 request,
                 item.name,

@@ -1,6 +1,7 @@
 package app.raffdrive.view
 
 import androidx.compose.animation.core.SnapSpec
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -11,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import app.raffdrive.files.pictureHere
 import app.raffdrive.files.pictureOf
@@ -23,12 +25,16 @@ import coil3.request.ImageRequest
 import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import me.saket.telephoto.ExperimentalTelephotoApi
+import me.saket.telephoto.zoomable.Viewport
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
 import me.saket.telephoto.zoomable.rememberZoomableImageState
 import me.saket.telephoto.zoomable.rememberZoomableState
+import me.saket.telephoto.zoomable.spatial.CoordinateSpace
 
 /** A picture that two fingers or a double tap make bigger. The small one of the list is there at once. */
+@OptIn(ExperimentalTelephotoApi::class)
 @Composable
 fun PhotoPage(item: Entry, frame: Frame, isHere: Boolean) {
     val context = LocalContext.current
@@ -66,6 +72,12 @@ fun PhotoPage(item: Entry, frame: Frame, isHere: Boolean) {
         return
     }
     if (!state.isImageDisplayed && !state.isPlaceholderDisplayed) Waiting(null)
+    // Many drawings are black on nothing. A little smaller than the picture, so no photo gets a white edge.
+    Canvas(Modifier.fillMaxSize()) {
+        if (!state.isImageDisplayed && !state.isPlaceholderDisplayed) return@Canvas
+        val bounds = with(zoom.coordinateSystem) { contentBounds.rectIn(CoordinateSpace.Viewport) }.deflate(1f)
+        if (bounds.width > 0 && bounds.height > 0) drawRect(Color.White, bounds.topLeft, bounds.size)
+    }
     ZoomableAsyncImage(
         request,
         item.name,

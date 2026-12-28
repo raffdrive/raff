@@ -51,8 +51,6 @@ import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.TopBar
-import app.raffdrive.ui.Trouble
-import app.raffdrive.ui.rememberDoing
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -171,51 +169,46 @@ private fun LockRow() {
 private fun Devices() {
     val raff = LocalContext.current.raff
     val answer = remember { raff.answers.devices() }
-    val doing = rememberDoing()
-    var ending by remember { mutableStateOf<String?>(null) }
+    var ending by remember { mutableStateOf<Device?>(null) }
+    var isEndingOthers by remember { mutableStateOf(false) }
     LaunchedEffect(answer) { answer.load() }
-
-    fun end(which: String, path: String) {
-        if (ending != null) return
-        ending = which
-        doing.start {
-            try {
-                raff.login.api.delete<Unit>(path)
-                answer.load()
-            } finally {
-                ending = null
-            }
-        }
-    }
     val devices = answer.now ?: return if (answer.trouble != null) {
         Again(answer)
     } else {
         Skeleton { Column { repeat(2) { RowBones(it) } } }
     }
-    Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
-    for (one in devices.sortedByDescending { it.current }) {
-        DeviceRow(one, ending == one.id) { end(one.id, "devices/${one.id}") }
-    }
+    for (one in devices.sortedByDescending { it.current }) DeviceRow(one) { ending = one }
     if (devices.size > 2) {
         Button(
             stringResource(R.string.log_out_others),
             Modifier.padding(horizontal = 8.dp),
-            ButtonLook.PlainDanger,
-            isBusy = ending == ALL
-        ) { end(ALL, "devices") }
+            ButtonLook.PlainDanger
+        ) { isEndingOthers = true }
+    }
+    val text = stringResource(R.string.log_out_device_text)
+    val yes = stringResource(R.string.log_out)
+    ending?.let { one ->
+        Confirm(stringResource(R.string.log_out_device_title, one.name), text, yes, { ending = null }) {
+            raff.login.api.delete<Unit>("devices/${one.id}")
+            answer.load()
+        }
+    }
+    if (isEndingOthers) {
+        Confirm(stringResource(R.string.log_out_others_title), text, yes, { isEndingOthers = false }) {
+            raff.login.api.delete<Unit>("devices")
+            answer.load()
+        }
     }
 }
 
-private const val ALL = "all"
-
 @Composable
-private fun DeviceRow(one: Device, isBusy: Boolean, end: () -> Unit) {
+private fun DeviceRow(one: Device, end: () -> Unit) {
     val isPhone = remember(one.name) { Regex("Android|iPhone|iPad").containsMatchIn(one.name) || one.kind == "android" }
     val used = LocalWords.current.short(Instant.parse(one.lastUsedAt).toEpochMilli())
     val about = if (one.current) stringResource(R.string.this_device) else stringResource(R.string.used, used)
     IconRow({ LineIcon(if (isPhone) Icons.kept else Icons.computer) }, one.name, hint = "$about · ${one.lastIp}") {
         if (!one.current) {
-            Button(stringResource(R.string.log_out), look = ButtonLook.Plain, isBusy = isBusy, onClick = end)
+            Button(stringResource(R.string.log_out), look = ButtonLook.Plain, onClick = end)
         }
     }
 }

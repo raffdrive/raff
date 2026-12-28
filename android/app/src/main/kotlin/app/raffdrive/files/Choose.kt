@@ -35,6 +35,7 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.NameDialog
 import app.raffdrive.ui.TopBar
+import app.raffdrive.ui.cover
 
 fun may(level: Level?, wanted: Level) = level != null && level >= wanted
 
@@ -62,7 +63,7 @@ fun ChooseFolder(
     val back = { if (way.isEmpty() || (way.size == 1 && drives.size < 2)) onClose() else way.removeAt(way.lastIndex) }
 
     BackHandler(onBack = { back() })
-    Column(Modifier.fillMaxSize().background(Look.colours.paper)) {
+    Column(Modifier.fillMaxSize().background(Look.colours.paper).cover()) {
         TopBar(title, { back() }, {
             IconButton(Icons.close, stringResource(R.string.cancel), tint = Look.colours.barInk, onClick = onClose)
         })

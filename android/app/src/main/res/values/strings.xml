@@ -265,6 +265,8 @@
     <string name="public_link_text">Anyone with the link can view and download, without an account.</string>
     <string name="public_link_make">Create a link</string>
     <string name="public_link_remove">Remove link</string>
+    <string name="public_link_remove_title">Remove the public link?</string>
+    <string name="public_link_remove_text">It stops working right away, for everybody who has it. A new link gets another address.</string>
     <string name="link_over">This link has expired.</string>
     <string name="link_end">Expires</string>
     <string name="link_password_hint">At least 6 characters. Send it separately from the link.</string>
@@ -376,6 +378,9 @@
     <string name="used">Last used %1$s</string>
     <string name="log_out">Log out</string>
     <string name="log_out_others">Log out all other devices</string>
+    <string name="log_out_others_title">Log out all other devices?</string>
+    <string name="log_out_device_title">Log out %1$s?</string>
+    <string name="log_out_device_text">Whoever uses it has to log in again.</string>
     <string name="log_out_title">Log out on this phone?</string>
     <string name="log_out_text">Your files stay in Raff. What is kept on this phone is removed from it.</string>
     <plurals name="log_out_uploads">

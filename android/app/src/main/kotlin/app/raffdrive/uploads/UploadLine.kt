@@ -8,6 +8,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,12 +27,12 @@ import app.raffdrive.going.more
 import app.raffdrive.raff
 import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Dialog
-import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.MustChoose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -123,9 +124,9 @@ fun UploadLine() {
 private fun Taken(now: Going, answer: (IfExists) -> Unit) {
     val names = now.takenNames
     val title = pluralStringResource(R.plurals.taken_title, now.taken, now.taken, names.firstOrNull() ?: "")
-    // Whoever closes it changes nothing.
-    var chosen by rememberSaveable { mutableStateOf(IfExists.skip) }
-    Drawer(title, { answer(chosen) }) { close ->
+    // The server hears of it in a moment. A second tap is not a second answer.
+    var isChosen by remember { mutableStateOf(false) }
+    MustChoose(title) {
         if (now.taken > 1) {
             Text(
                 names.take(3).joinToString(", ") + if (now.taken > 3) " …" else "",
@@ -141,8 +142,8 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
         )
         for ((how, icon, says) in ways) {
             DrawerItem(icon, stringResource(says.first), stringResource(says.second)) {
-                chosen = how
-                close {}
+                if (!isChosen) answer(how)
+                isChosen = true
             }
         }
     }

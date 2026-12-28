@@ -3,6 +3,7 @@ package app.raffdrive
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -28,12 +29,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavEntryDecorator
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
@@ -51,6 +54,7 @@ import app.raffdrive.files.KeptScreen
 import app.raffdrive.files.ListScreen
 import app.raffdrive.files.Lists
 import app.raffdrive.files.MoreScreen
+import app.raffdrive.files.Question
 import app.raffdrive.files.SearchScreen
 import app.raffdrive.login.Who
 import app.raffdrive.settings.SettingsScreen
@@ -145,10 +149,14 @@ fun Places(who: Who.Somebody) {
             ways.go(place)
         }
     }
+    // One screen slides over the other. Nothing shines through it.
+    val solid = remember {
+        NavEntryDecorator<NavKey> { Box(Modifier.fillMaxSize().background(Look.colours.paper)) { it.Content() } }
+    }
     val entries = stacks.map { stack ->
         rememberDecoratedNavEntries(
             stack,
-            listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            listOf(rememberSaveableStateHolderNavEntryDecorator(), solid),
             screens(who, open, ways::back)
         )
     }
@@ -159,10 +167,17 @@ fun Places(who: Who.Somebody) {
         Icons.places to R.string.more_places
     ).mapIndexed { index, (icon, name) -> Tab(icon, stringResource(name), ways.here == index) { ways.change(index) } }
 
-    val isWide = LocalWindowInfo.current.containerDpSize.width >= 600.dp
+    val isWide = Look.room.width >= 600.dp
     val isOffline by raff.files.isOffline.collectAsStateWithLifecycle()
     val viewing by raff.viewing.collectAsStateWithLifecycle()
-    Row(Modifier.fillMaxSize().background(Look.colours.paper).under(viewing != null)) {
+    val asked by raff.asked.collectAsStateWithLifecycle()
+    val shared by raff.shared.collectAsStateWithLifecycle()
+    // A page of its own covers everything, for fingers and for screen readers.
+    val hasPage = shared.isNotEmpty() || asked?.question in setOf(Question.Share, Question.Move)
+    // The end of the line, where a new screen comes from.
+    val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
+    val leave = EnterTransition.None togetherWith slideOutHorizontally(quick()) { it * end }
+    Row(Modifier.fillMaxSize().background(Look.colours.paper).under(viewing != null || hasPage)) {
         if (isWide) SideBar(tabs)
         // With the bar at the side, nothing else keeps away from the buttons of the phone.
         Column(Modifier.weight(1f).then(if (isWide) Modifier.navigationBarsPadding() else Modifier)) {
@@ -175,22 +190,15 @@ fun Places(who: Who.Somebody) {
                         if (isTab) {
                             none
                         } else {
-                            slideInHorizontally(quick()) { it / 6 } + fadeIn(quick()) togetherWith
-                                fadeOut(quick())
+                            slideInHorizontally(quick()) { it * end } togetherWith
+                                ExitTransition.KeepUntilTransitionsFinished
                         }
                     },
                     popTransitionSpec = {
                         val isTab = initialState.key.toString() in rootKeys
-                        if (isTab) {
-                            none
-                        } else {
-                            fadeIn(quick()) togetherWith
-                                slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
-                        }
+                        if (isTab) none else leave
                     },
-                    predictivePopTransitionSpec = {
-                        fadeIn(quick()) togetherWith slideOutHorizontally(quick()) { it / 6 } + fadeOut(quick())
-                    },
+                    predictivePopTransitionSpec = { leave },
                     onBack = ways::back
                 )
                 NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
@@ -204,13 +212,15 @@ fun Places(who: Who.Somebody) {
         }
     }
     // Over everything, so the list below stays where it is. It goes away softly, with what it showed.
-    AnimatedContent(viewing, transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }) {
+    AnimatedContent(
+        viewing,
+        Modifier.under(hasPage),
+        transitionSpec = { fadeIn(quick()) togetherWith fadeOut(quick()) }
+    ) {
         if (it != null) Viewer(it) { raff.viewing.value = null }
     }
-    val asked by raff.asked.collectAsStateWithLifecycle()
     asked?.let { it -> Asked(it, { raff.asked.value = it }) { gone -> ways.leave(gone.map { it.id }) } }
     MaySave()
-    val shared by raff.shared.collectAsStateWithLifecycle()
     if (shared.isNotEmpty()) {
         ChooseFolder(
             stringResource(R.string.upload_to),
@@ -226,7 +236,7 @@ fun Places(who: Who.Somebody) {
 private val none = EnterTransition.None togetherWith ExitTransition.None
 private val rootKeys = roots.map { it.toString() }.toSet()
 
-private fun <T> quick() = tween<T>(180)
+private fun <T> quick() = tween<T>(180, easing = LinearOutSlowInEasing)
 
 private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit): (NavKey) -> NavEntry<NavKey> =
     entryProvider {

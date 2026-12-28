@@ -74,11 +74,12 @@ fun PublicLink(item: Entry) {
     LaunchedEffect(answer) { answer.load() }
     val doing = rememberDoing()
     var asked by remember { mutableStateOf<Rule?>(null) }
+    var isEnding by remember { mutableStateOf(false) }
     var isTyping by remember { mutableStateOf<Rule?>(null) }
     val path = "items/${item.id}/link"
 
-    fun change(send: suspend () -> Link?) = doing.start {
-        answer.now = LinkNow(send())
+    fun showNew(link: Link?) {
+        answer.now = LinkNow(link)
         raff.life.launch {
             raff.answers.access(item.id).load()
             quietly { raff.files.askNow() }
@@ -86,9 +87,9 @@ fun PublicLink(item: Entry) {
     }
 
     /** What is not said stays as it is. */
-    fun save(rules: Map<String, String?>) = change {
+    fun save(rules: Map<String, String?>) = doing.start {
         val said = JsonObject(rules.mapValues { JsonPrimitive(it.value) })
-        raff.login.api.run { ask<Link>("PUT", path, say(said)) }
+        showNew(raff.login.api.run { ask<Link>("PUT", path, say(said)) })
     }
 
     Column(Modifier.padding(horizontal = 16.dp)) {
@@ -144,12 +145,17 @@ fun PublicLink(item: Entry) {
     Button(
         stringResource(R.string.public_link_remove),
         Modifier.padding(4.dp, 8.dp),
-        ButtonLook.PlainDanger,
-        doing.isBusy
-    ) {
-        change {
+        ButtonLook.PlainDanger
+    ) { isEnding = true }
+    if (isEnding) {
+        Confirm(
+            stringResource(R.string.public_link_remove_title),
+            stringResource(R.string.public_link_remove_text),
+            stringResource(R.string.public_link_remove),
+            { isEnding = false }
+        ) {
             raff.login.api.delete<Unit>(path)
-            null
+            showNew(null)
         }
     }
 
