@@ -46,3 +46,22 @@ test("with another account, and without the app", async ({ page }) => {
   await expect(page.getByText("Open the Raff app on your phone")).toBeVisible();
   await checkScreen(page);
 });
+
+test("the app asks who it is before something important", async ({ page, request }) => {
+  const left: string[] = [];
+  const session = await page.context().newCDPSession(page);
+  await session.send("Page.enable");
+  session.on("Page.frameRequestedNavigation", ({ url }) => left.push(url));
+
+  await page.goto(`/app?secret=${asked}&phone=Pixel+9&prove`);
+  await logIn(page);
+  await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
+  await expect(page.getByText(person.email, { exact: true })).toBeVisible();
+  await checkScreen(page);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("button", { name: "Back to the app" })).toBeVisible();
+  await expect.poll(() => left.at(-1)).toMatch(/^app\.raffdrive:\/login\?code=/);
+  // The code only proves something. Nobody logs in with it.
+  const code = new URL(left.at(-1)!).searchParams.get("code");
+  expect((await request.post("/api/app/login", { data: { code, secret } })).ok()).toBe(false);
+});

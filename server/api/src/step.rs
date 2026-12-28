@@ -23,6 +23,8 @@ pub enum Step {
     NewPasskey(passkeys::Making),
     /// The browser let the app on this phone in, and the app is about to come.
     App(apps::Allowed),
+    /// The same, when the app only needs to know that it is still them.
+    Proof(apps::Proof),
 }
 
 /// `key` finds it again, and nobody else may know it.

@@ -26,6 +26,8 @@
   "app_other": "Use another account",
   "app_done_title": "You are logged in",
   "app_done_text": "The app goes on by itself. If not, press the button.",
+  "app_proof_text": "The app on this phone wants to change something important.",
+  "app_proof_done": "Thank you",
   "app_back": "Back to the app",
   "app_only_title": "This page is for the app",
   "app_only_text": "Open the Raff app on your phone and type the address of this server there.",

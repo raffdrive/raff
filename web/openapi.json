@@ -2325,6 +2325,18 @@
         ],
         "type": "object"
       },
+      "Prove": {
+        "properties": {
+          "secret": {
+            "description": "The same as for a login.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "secret"
+        ],
+        "type": "object"
+      },
       "PublicLink": {
         "properties": {
           "address": {
@@ -5128,6 +5140,111 @@
           }
         },
         "summary": "The app comes in with the code from the browser and its own secret.",
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/api/app/prove": {
+      "post": {
+        "operationId": "prove",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Prove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Code"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The app wants to do something important, and has no way of its own to ask who holds the phone.",
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/api/app/proved": {
+      "post": {
+        "operationId": "proved",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ComeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The app is back with the proof from the browser. It has to be the same person.",
         "tags": [
           "app"
         ]

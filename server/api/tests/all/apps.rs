@@ -99,6 +99,53 @@ async fn whoever_was_logged_out_lets_nobody_in() {
 }
 
 #[tokio::test]
+async fn the_browser_proves_for_the_app_who_it_is() {
+    let (raff, db) = raff().await;
+    let sam = person(&db, "sam").await;
+    let mut chrome = Browser::logged_in(&raff, &db, sam).await;
+    let code = let_in(&mut chrome, "phone").await;
+    let key = come_in(&raff, &code, SECRET).await.1["key"].as_str().unwrap().to_owned();
+    let secret = json!({ "secret": BASE64_URL_SAFE_NO_PAD.encode(key::fingerprint(SECRET)) });
+    let proved = async |key: &str, code: &str, secret: &str| {
+        let body = Body::from(json!({ "code": code, "secret": secret }).to_string());
+        let key = format!("Bearer {key}");
+        let headers = [("authorization", key.as_str()), ("content-type", "application/json")];
+        Browser::new(&raff).ask("POST", "/api/app/proved", &headers, body).await.0
+    };
+
+    // The code of a login proves nothing.
+    let login = let_in(&mut chrome, "phone").await;
+    assert_eq!(proved(&key, &login, SECRET).await, StatusCode::CONFLICT);
+    let code = chrome.send("POST", "/api/app/prove", secret.clone()).await.1;
+    let code = code["code"].as_str().unwrap().to_owned();
+    // And the proof of the browser lets nobody in.
+    assert_eq!(come_in(&raff, &code, SECRET).await.0, StatusCode::CONFLICT);
+
+    let code = async |browser: &mut Browser| {
+        let (status, body) = browser.send("POST", "/api/app/prove", secret.clone()).await;
+        assert_eq!(status, StatusCode::OK);
+        body["code"].as_str().unwrap().to_owned()
+    };
+    let caught = code(&mut chrome).await;
+    assert_eq!(proved(&key, &caught, "a guess").await, StatusCode::CONFLICT);
+    let mut other = Browser::logged_in(&raff, &db, person(&db, "leo").await).await;
+    let others = code(&mut other).await;
+    assert_eq!(proved(&key, &others, SECRET).await, StatusCode::FORBIDDEN);
+    let (status, _) = with_key(&raff, &key, "DELETE", "/api/me/codes").await;
+    assert_eq!(status, StatusCode::PRECONDITION_REQUIRED);
+
+    let mine = code(&mut chrome).await;
+    assert_eq!(proved(&key, &mine, SECRET).await, StatusCode::NO_CONTENT);
+    let (status, _) = with_key(&raff, &key, "DELETE", "/api/me/codes").await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    // A browser where somebody only happens to be logged in is not enough.
+    run(&db, "update sessions set confirmed_at = now() - interval '1 hour'").await;
+    let (status, _) = chrome.send("POST", "/api/app/prove", secret.clone()).await;
+    assert_eq!(status, StatusCode::PRECONDITION_REQUIRED);
+}
+
+#[tokio::test]
 async fn an_unknown_key_opens_nothing() {
     let (raff, db) = raff().await;
     let mut sam = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;

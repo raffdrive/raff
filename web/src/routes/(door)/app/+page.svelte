@@ -4,7 +4,7 @@
   import Smartphone from "@lucide/svelte/icons/smartphone";
   import { createMutation } from "@tanstack/svelte-query";
   import { page } from "$app/state";
-  import { letIn, logout } from "#lib/api/index.ts";
+  import { letIn, logout, prove } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Row from "#lib/ui/Row.svelte";
@@ -13,12 +13,14 @@
   // The app on a phone opens this page in the browser. Whoever is logged in here lets it in.
   let { data } = $props();
   const secret = page.url.searchParams.get("secret") ?? "";
+  /** The app is logged in, and only wants to be sure who holds the phone. */
+  const isProof = page.url.searchParams.has("prove");
   const phone = page.url.searchParams.get("phone") ?? m.app_a_phone();
 
   /** Only our app listens to this address, and only the one that asked can use the code. */
   const goBack = ({ code }: { code: string }) => location.assign(`app.raffdrive:/login?code=${code}`);
   const enter = createMutation(() => ({
-    mutationFn: () => letIn({ secret, name: phone }),
+    mutationFn: () => (isProof ? prove({ secret }) : letIn({ secret, name: phone })),
     onSuccess: goBack,
   }));
   const change = createMutation(() => ({
@@ -31,27 +33,28 @@
 </script>
 
 <svelte:head>
-  <title>{m.log_in()} – Raff</title>
+  <title>{isProof ? m.prove_title() : m.log_in()} – Raff</title>
 </svelte:head>
 
 {#if !secret}
   <h1 class="text-title font-semibold">{m.app_only_title()}</h1>
   <p class="mt-2 text-mute">{m.app_only_text()}</p>
 {:else if enter.data}
-  <h1 class="text-title font-semibold">{m.app_done_title()}</h1>
+  <h1 class="text-title font-semibold">{isProof ? m.app_proof_done() : m.app_done_title()}</h1>
   <p class="mt-2 mb-7 text-mute">{m.app_done_text()}</p>
   <!-- Some browsers go to an app only when a finger says so. -->
   <Button look="main" onclick={() => enter.data && goBack(enter.data)}>{m.app_back()}</Button>
 {:else}
-  <h1 class="text-title font-semibold">{m.app_title()}</h1>
+  <h1 class="text-title font-semibold">{isProof ? m.prove_title() : m.app_title()}</h1>
+  {#if isProof}<p class="mt-2 text-mute">{m.app_proof_text()}</p>{/if}
   <ul class="mt-4 mb-7">
     <Row icon={CircleUser} name={data.me?.name ?? ""} text={data.me?.email} />
-    <Row icon={Smartphone} name={phone} text={m.app_text()} />
+    <Row icon={Smartphone} name={phone} text={isProof ? undefined : m.app_text()} />
     <Row icon={Server} name={location.host} text={m.app_server()} />
   </ul>
   <div class="grid gap-3">
     <Button look="main" busy={enter.isPending} onclick={() => enter.mutate()}>
-      {m.log_in()}
+      {isProof ? m.go_on() : m.log_in()}
     </Button>
     <Button busy={change.isPending} onclick={() => change.mutate()}>{m.app_other()}</Button>
     <Trouble error={enter.error ?? change.error} />

@@ -49,14 +49,18 @@ async fn let_in(
     me: LoggedIn,
     Json(LetIn { secret, name }): Json<LetIn>,
 ) -> ApiResult<Json<Code>> {
-    let secret = BASE64_URL_SAFE_NO_PAD.decode(secret).ok().and_then(|bits| bits.try_into().ok());
-    let secret = secret.ok_or_else(|| ApiError::bad_request("This secret is not a SHA-256."))?;
+    let secret = fingerprint(&secret)?;
     let name: String = name.chars().filter(|letter| !letter.is_control()).take(100).collect();
     let name = if name.trim().is_empty() { "Android".into() } else { name.trim().into() };
     let code = key::new()?;
     let allowed = Allowed { person: me.session.person, session: me.session.id, secret, name };
     login_steps::start(&db, &key::fingerprint(&code), Step::App(allowed)).await?;
     Ok(Json(Code { code }))
+}
+
+fn fingerprint(secret: &str) -> ApiResult<[u8; 32]> {
+    let secret = BASE64_URL_SAFE_NO_PAD.decode(secret).ok().and_then(|bits| bits.try_into().ok());
+    secret.ok_or_else(|| ApiError::bad_request("This secret is not a SHA-256."))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -112,4 +116,50 @@ async fn come_in(
     actions::add(&mut *tx, who, actions::What::Login, detail).await?;
     tx.commit().await?;
     Ok(Json(DeviceKey { key }))
+}
+
+/// Whoever just proved in this browser who they are.
+#[derive(Serialize, Deserialize)]
+pub struct Proof {
+    person: Uuid,
+    secret: [u8; 32],
+}
+
+#[derive(Deserialize, ToSchema)]
+struct Prove {
+    /// The same as for a login.
+    secret: String,
+}
+
+/// The app wants to do something important, and has no way of its own to ask who holds the phone.
+#[post("/api/app/prove")]
+async fn prove(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Json(Prove { secret }): Json<Prove>,
+) -> ApiResult<Json<Code>> {
+    me.must_be_confirmed()?;
+    let proof = Proof { person: me.session.person, secret: fingerprint(&secret)? };
+    let code = key::new()?;
+    login_steps::start(&db, &key::fingerprint(&code), Step::Proof(proof)).await?;
+    Ok(Json(Code { code }))
+}
+
+/// The app is back with the proof from the browser. It has to be the same person.
+#[post("/api/app/proved")]
+async fn proved(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Json(ComeIn { code, secret }): Json<ComeIn>,
+) -> ApiResult<StatusCode> {
+    let step = login_steps::take(&db, &key::fingerprint(&code)).await?;
+    let Some(Step::Proof(proof)) = step else { return Err(too_late()) };
+    if key::fingerprint(&secret) != proof.secret {
+        return Err(too_late());
+    }
+    if proof.person != me.session.person {
+        return Err(ApiError::forbidden("Somebody else is logged in in the browser."));
+    }
+    sessions::confirm(&db, me.session.id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
