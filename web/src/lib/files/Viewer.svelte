@@ -9,6 +9,7 @@
   import X from "@lucide/svelte/icons/x";
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
+  import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { getRecentQueryKey, opened } from "#lib/api/index.ts";
@@ -23,6 +24,7 @@
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { download, type Line } from "./actions.ts";
+  import Details from "./Details.svelte";
   import { entriesFor, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import FirstPage from "./FirstPage.svelte";
@@ -31,6 +33,7 @@
   import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
+  import SidePanel from "./SidePanel.svelte";
   import TextFile from "./TextFile.svelte";
   import { Reading } from "./reading.svelte.ts";
   import { Zoom } from "./zoom.svelte.ts";
@@ -181,6 +184,7 @@
     // Whoever has the keyboard may use these for something else.
     if (event.defaultPrevented || target.closest("input, [role=menu], [role=slider]")) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
+    if (down.includes(event.key) && target.closest("aside")) return;
     if (scrolls(event.key, target)) return;
     const forward = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
     const back = forward === "ArrowLeft" ? "ArrowRight" : "ArrowLeft";
@@ -211,8 +215,26 @@
   }
 
   const showMenu = ({ currentTarget: at }: { currentTarget: Element }) => {
-    if (item) menu.now = { at, title: item.name, entries: entriesFor([item], place) };
+    if (item) menu.now = { at, title: item.name, entries: entriesFor([item], here) };
   };
+
+  /** The details stay beside the file, also while somebody goes to the next one. */
+  let hasDetails = $state(false);
+  let asks = $state(0);
+  const isWide = new MediaQuery("min-width: 1100px");
+  const here: Place = $derived({
+    ...place,
+    ask: (what, items, other) => {
+      if (what !== "details" || !isWide.current) return place.ask(what, items, other);
+      hasDetails = true;
+      asks += 1;
+    },
+  });
+  function hideDetails() {
+    hasDetails = false;
+    asks = 0;
+    dialog.focus();
+  }
   function open(box: HTMLDialogElement) {
     dialog = box;
     dialog.showModal();
@@ -322,63 +344,73 @@
       {m.not_checked_warning()}
     </p>
   {/if}
-  <!-- svelte-ignore a11y_no_static_element_interactions (a swipe, with buttons and keys for the same) -->
-  <div
-    inert={isEditing}
-    class="group/stage relative flex min-h-0 flex-1 flex-col pb-(--safe-bottom)"
-    {ontouchstart}
-    {ontouchend}
-  >
-    {#if index > 0}{@render arrow(-1, ChevronLeft, m.previous(), "start-4")}{/if}
-    {#if index >= 0 && index < files.length - 1}
-      {@render arrow(1, ChevronRight, m.next(), "end-4")}
-    {/if}
-    {#key id}
-      {#if !item && !isWhole}
-        <div class="mx-auto max-w-220 p-4 tablet:p-8">
-          <Skeleton><span class="bone h-[60dvh] rounded-card!"></span></Skeleton>
-        </div>
-      {:else if !item}
-        <p class="grid h-full place-content-center p-6 text-center text-mute">{m.file_gone()}</p>
-      {:else if isBlocked || !isShown(item)}
-        <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
-          <span class="w-20"><FileIcon {...item} /></span>
-          <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
-            {item.scan === "infected" ? m.virus_text() : (now?.text ?? m.no_preview())}
-          </p>
-          {#if mayDownload}
-            <Button look="main" onclick={() => download([item], place.source)}>
-              <Download size={18} strokeWidth={1.75} aria-hidden="true" />
-              {m.download()}
-            </Button>
-          {:else if now}
-            <Button look="main" onclick={tryAgain}>{m.try_again()}</Button>
-          {/if}
-        </div>
-      {:else if kind === "video" || kind === "sound"}
-        {#await bring(() => import("./Player.svelte"))}
-          <div class={["absolute inset-0", kind === "video" && "bg-night"]}></div>
-        {:then { default: Player }}
-          <Player
-            original={src}
-            converted={(from, all) => place.source.film(id, item.version, from, all)}
-            start={stopped?.id === id ? stopped : undefined}
-            poster={item.hasLarge ? largeOf(item, place.source) : undefined}
-            cover={kind === "sound" ? cover : undefined}
-            onfail={fail}
-          />
-        {/await}
-      {:else if kind === "pdf"}
-        {#await bring(() => import("./Pdf.svelte")) then { default: Pdf }}
-          <Pdf {src} {reading} {zoom} onfail={fail} />
-        {/await}
-        {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}
-      {:else if kind === "text"}
-        <TextFile {src} bytes={item.bytes} onfail={fail} />
-      {:else}
-        <Photo {item} source={place.source} {zoom} onfail={fail} />
+  <div inert={isEditing} class="flex min-h-0 flex-1">
+    <!-- svelte-ignore a11y_no_static_element_interactions (a swipe, with buttons and keys for the same) -->
+    <div
+      class="group/stage relative flex min-w-0 flex-1 flex-col pb-(--safe-bottom)"
+      {ontouchstart}
+      {ontouchend}
+    >
+      {#if index > 0}{@render arrow(-1, ChevronLeft, m.previous(), "start-4")}{/if}
+      {#if index >= 0 && index < files.length - 1}
+        {@render arrow(1, ChevronRight, m.next(), "end-4")}
       {/if}
-    {/key}
+      {#key id}
+        {#if !item && !isWhole}
+          <div class="mx-auto max-w-220 p-4 tablet:p-8">
+            <Skeleton><span class="bone h-[60dvh] rounded-card!"></span></Skeleton>
+          </div>
+        {:else if !item}
+          <p class="grid h-full place-content-center p-6 text-center text-mute">{m.file_gone()}</p>
+        {:else if isBlocked || !isShown(item)}
+          <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
+            <span class="w-20"><FileIcon {...item} /></span>
+            <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
+              {item.scan === "infected" ? m.virus_text() : (now?.text ?? m.no_preview())}
+            </p>
+            {#if mayDownload}
+              <Button look="main" onclick={() => download([item], place.source)}>
+                <Download size={18} strokeWidth={1.75} aria-hidden="true" />
+                {m.download()}
+              </Button>
+            {:else if now}
+              <Button look="main" onclick={tryAgain}>{m.try_again()}</Button>
+            {/if}
+          </div>
+        {:else if kind === "video" || kind === "sound"}
+          {#await bring(() => import("./Player.svelte"))}
+            <div class={["absolute inset-0", kind === "video" && "bg-night"]}></div>
+          {:then { default: Player }}
+            <Player
+              original={src}
+              converted={(from, all) => place.source.film(id, item.version, from, all)}
+              start={stopped?.id === id ? stopped : undefined}
+              poster={item.hasLarge ? largeOf(item, place.source) : undefined}
+              cover={kind === "sound" ? cover : undefined}
+              onfail={fail}
+            />
+          {/await}
+        {:else if kind === "pdf"}
+          {#await bring(() => import("./Pdf.svelte")) then { default: Pdf }}
+            <Pdf {src} {reading} {zoom} onfail={fail} />
+          {/await}
+          {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}
+        {:else if kind === "text"}
+          <TextFile {src} bytes={item.bytes} onfail={fail} />
+        {:else}
+          <Photo {item} source={place.source} {zoom} onfail={fail} />
+        {/if}
+      {/key}
+    </div>
+    {#if hasDetails && item}
+      <SidePanel
+        {asks}
+        onclose={hideDetails}
+        class="border-s border-line bg-paper max-desktop:hidden"
+      >
+        <Details {item} place={here} isBeside onclose={hideDetails} />
+      </SidePanel>
+    {/if}
   </div>
   <Notice />
 </dialog>

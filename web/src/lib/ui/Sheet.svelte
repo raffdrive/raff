@@ -15,9 +15,10 @@
     /**
      * `menu` and `drawer` come from below on the phone, and can be pulled down. On a bigger screen a
      * menu lies where `--x` and `--y` say. Pressing next to them closes them, and does nothing else.
+     * `side` too, but there it stands at the end of a bigger screen, like the panel beside a list.
      * `middle` is for typing and deciding: nothing gets lost by a press next to it.
      */
-    kind?: "menu" | "drawer" | "middle";
+    kind?: "menu" | "drawer" | "side" | "middle";
     /** Only its own button closes it. For something that nobody sees a second time. */
     stays?: boolean;
     children: Snippet<[leave: () => void]>;
@@ -88,7 +89,7 @@
     isDrawer
       ? "max-tablet:snap-y max-tablet:snap-mandatory max-tablet:overflow-y-auto max-tablet:[scrollbar-width:none] max-tablet:starting:translate-y-full tablet:grid tablet:place-items-center tablet:starting:opacity-0"
       : "grid place-items-center starting:translate-y-2 starting:opacity-0",
-    kind === "menu" && "tablet:backdrop:bg-transparent",
+    (kind === "menu" || kind === "side") && "tablet:backdrop:bg-transparent",
     isLeaving && "max-tablet:translate-y-full max-tablet:backdrop:opacity-0",
   ]}
 >
@@ -101,8 +102,10 @@
         "max-tablet:snap-end max-tablet:rounded-b-none max-tablet:border-x-0 max-tablet:border-b-0 max-tablet:pb-(--safe-bottom) max-tablet:shadow-[0_6rem_0_var(--color-paper)]",
       kind === "menu"
         ? "tablet:absolute tablet:min-w-52 tablet:top-(--y) tablet:left-(--x)"
-        : "w-[min(100%-2rem,28rem)]",
-      kind === "drawer" && "max-tablet:w-full",
+        : kind === "side"
+          ? "tablet:absolute tablet:inset-y-3 tablet:end-3 tablet:max-h-none tablet:w-95 tablet:bg-panel tablet:transition-[translate] tablet:starting:translate-x-6 rtl:tablet:starting:-translate-x-6"
+          : "w-[min(100%-2rem,28rem)]",
+      (kind === "drawer" || kind === "side") && "max-tablet:w-full",
     ]}
   >
     {#if isDrawer}
@@ -113,7 +116,7 @@
       class={[
         "shrink-0 px-6 pt-6 pb-2 text-subtitle font-semibold wrap-anywhere",
         isDrawer && "max-tablet:pt-3",
-        kind === "menu" && "tablet:sr-only",
+        (kind === "menu" || kind === "side") && "tablet:sr-only",
       ]}
     >
       {title}

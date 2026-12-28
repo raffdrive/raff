@@ -40,6 +40,8 @@ export interface Place {
   /** The name of the folder it is in, in a list where that is not the open one. */
   homeOf: (item: Line) => string | undefined;
   open: (item: Line) => void;
+  /** One of its lines as it is now, if they are not those of the list. */
+  lineOf?: (id: string) => Line | undefined;
   /** With the place of these items, if it is another one than that of the list. */
   ask: (question: Question, items: Line[], place?: Place) => void;
 }

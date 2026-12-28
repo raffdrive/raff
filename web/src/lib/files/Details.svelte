@@ -1,11 +1,13 @@
 <script lang="ts">
   import Download from "@lucide/svelte/icons/download";
   import Users from "@lucide/svelte/icons/users";
+  import X from "@lucide/svelte/icons/x";
   import { page } from "$app/state";
   import { createShowVersions, createWho } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { locale } from "#lib/locale.ts";
   import Button from "#lib/ui/Button.svelte";
+  import IconButton from "#lib/ui/IconButton.svelte";
   import { size } from "#lib/size.ts";
   import { exactly } from "#lib/when.ts";
   import { copyLink, download, type Line } from "./actions.ts";
@@ -13,20 +15,32 @@
   import FileIcon from "./FileIcon.svelte";
   import Picture from "./Picture.svelte";
 
-  let { item, place }: { item: Line; place: Place } = $props();
+  let {
+    item,
+    place,
+    isBeside = false,
+    onclose,
+  }: {
+    item: Line;
+    place: Place;
+    /** The file itself is open right beside it, with a bar that downloads it. */
+    isBeside?: boolean;
+    onclose: () => void;
+  } = $props();
 
   const home = $derived(place.homeOf(item));
   const level = $derived(item.level ?? place.level);
   const mayShare = $derived(!place.isVisitor && may(level, "manage"));
 
   // Whoever walks through a list with the arrow keys does not want an answer for every line.
+  const id = $derived(item.id);
   let settled = $state<string>();
   $effect(() => {
-    const { id } = item;
-    const wait = setTimeout(() => (settled = id), 150);
+    const now = id;
+    const wait = setTimeout(() => (settled = now), 150);
     return () => clearTimeout(wait);
   });
-  const isSettled = $derived(settled === item.id);
+  const isSettled = $derived(settled === id);
   const versions = createShowVersions(
     () => item.id,
     () => ({ query: { enabled: isSettled && !item.isFolder && !place.isVisitor } }),
@@ -64,7 +78,7 @@
 {/snippet}
 
 <div class="p-4">
-  {#if !item.isFolder}
+  {#if !isBeside && !item.isFolder}
     <div
       class="mb-4 grid h-57.5 place-items-center overflow-hidden rounded-card border border-line bg-paper"
     >
@@ -78,28 +92,39 @@
   {/if}
   <div class="flex items-center gap-3">
     <span class="w-8 shrink-0"><FileIcon {...item} /></span>
-    <h2 class="min-w-0 text-subtitle font-semibold wrap-anywhere"><bdi>{item.name}</bdi></h2>
+    <h2 class="min-w-0 flex-1 text-subtitle font-semibold wrap-anywhere">
+      <bdi>{item.name}</bdi>
+    </h2>
+    <span class="-my-1.5 -me-2 shrink-0 self-start max-tablet:hidden">
+      <IconButton icon={X} label={m.close()} onclick={onclose} />
+    </span>
   </div>
-  <div class="mt-4 flex flex-wrap gap-2">
-    {#if item.id !== place.opened}
-      <span class="grid flex-1"><Button onclick={() => place.open(item)}>{m.open()}</Button></span>
-    {/if}
-    {#if mayShare}
-      <span class="grid flex-1">
-        <Button onclick={() => place.ask("share", [item])}>
-          <Users size={18} strokeWidth={1.75} aria-hidden="true" />
-          {m.share()}
+  {#if !isBeside || mayShare}
+    <div class="mt-4 flex flex-wrap gap-2">
+      {#if item.id !== place.opened}
+        <span class="grid flex-1">
+          <Button onclick={() => place.open(item)}>{m.open()}</Button>
+        </span>
+      {/if}
+      {#if mayShare}
+        <span class="grid flex-1">
+          <Button onclick={() => place.ask("share", [item])}>
+            <Users size={18} strokeWidth={1.75} aria-hidden="true" />
+            {m.share()}
+          </Button>
+        </span>
+      {/if}
+      {#if !isBeside}
+        <Button
+          aria-label={m.download()}
+          title={m.download()}
+          onclick={() => download([item], place.source)}
+        >
+          <Download size={18} strokeWidth={1.75} aria-hidden="true" />
         </Button>
-      </span>
-    {/if}
-    <Button
-      aria-label={m.download()}
-      title={m.download()}
-      onclick={() => download([item], place.source)}
-    >
-      <Download size={18} strokeWidth={1.75} aria-hidden="true" />
-    </Button>
-  </div>
+      {/if}
+    </div>
+  {/if}
   <dl class="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
     {@render fact(
       m.changed(),

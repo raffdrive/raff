@@ -132,7 +132,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 
 ### Neutral
 - **Skeletons** use `line`, the same grey as the lines between rows.
-- **Paper** (`paper`) is the page, **panel** the preview and quick access, **line** separates rows, **field** is the edge of inputs.
+- **Paper** (`paper`) is the page, **panel** the details and quick access, **line** separates rows, **field** is the edge of inputs.
 - **Ink** (`ink`) for names, **mute** for dates and sizes.
 - **Night** (`night`) is what stands around a video and a picture that is being changed, in both modes.
 - **White** (`white`) is behind every picture and every page of a PDF, in both modes: many are black on nothing.
@@ -151,7 +151,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 
 ### Hierarchy
 - **Title** (600, 27px, phone 21px): the name of the open folder. One per screen.
-- **Subtitle** (600, 17.5px): the file name in the preview.
+- **Subtitle** (600, 17.5px): the file name in the details.
 - **File name** (500, 15px, phone 15.5px): rows and tiles.
 - **Body** (400, 14.5px): everything else. Numbers have equal widths so columns line up.
 - **Small** (400, 12.5px): the second line in tiles. Nothing is smaller.
@@ -160,11 +160,11 @@ With large letters rows grow in height, buttons go below, and text is never cut 
 
 ## Layout
 
-| Window width | Side bar | Preview |
+| Window width | Side bar | Details |
 |---|---|---|
-| Phone, under 600px | Bottom bar with 4 places at most | Full screen |
-| 600 to 1099px | Slim | Opens over the list |
-| 1100px and up | Slim or wide, the user chooses | Beside the list, 380px, only while something is selected |
+| Phone, under 600px | Bottom bar with 4 places at most | A drawer from below |
+| 600 to 1099px | Slim | The panel lies over the end of the screen |
+| 1100px and up | Slim or wide, the user chooses | The panel is beside the list or the open file, 380px, only while it has something to show |
 
 - The phone has the blue bar at the top, 56px, with the title of the screen. It stays there while scrolling. The bottom bar is paper with a line above, 56px, and only the icon of the current place has a small pill behind it.
 - The gesture line and the camera belong to the phone. Bars reach there only with their colour, never with something to read or press.
@@ -199,6 +199,7 @@ The file has the whole screen, and a bar above it has what one can do with it.
 - Swipes and arrow keys go to the next file. When this one is wider than the screen, they move it instead.
 - A picture can be turned, flipped, cut and made smaller. The file gets a new version, so there is always a way back.
 - A film has the buttons that everybody knows from films: press it to stop, twice for full screen, on a phone twice at the side for 10 seconds. While somebody watches, they go away. While it loads, they stay and the line breathes.
+- Its details stand beside it and stay while one goes to the next file.
 - Every kind of file opens in here that can be shown at all, whatever its name says. If one cannot, a sentence says why, with a button to download it.
 
 ### Search
@@ -217,6 +218,11 @@ Shown in the row as icon plus words: checking for viruses, shared with a count, 
 
 ### Buttons
 Filled blue for the main one, soft blue for others, only words in the lines of a list. Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
+
+### Panel and window
+What somebody asks for decides how it looks, never the place where they asked.
+- **Reading about something**, like the details of a file: the panel at the end of the screen, beside the list or the open file. Without room it lies over them. If it is there already, its edge lights up for a moment. A menu never moves the list behind it.
+- **Doing something**, like rename, move, share or delete: a window in the middle.
 
 ### Drawer
 On the phone, menus and everything that is only for looking or choosing come from below: a small handle on top, a title, and then the list. Pull it down, press next to it, or go back, and it is gone. What is behind it can never be pressed, on no screen. Where somebody types or decides something, the window stays in the middle, and a press next to it does nothing.

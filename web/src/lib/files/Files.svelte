@@ -18,6 +18,7 @@
   import PickedBar from "./PickedBar.svelte";
   import Row from "./Row.svelte";
   import Shapes from "./Shapes.svelte";
+  import SidePanel from "./SidePanel.svelte";
   import Tile from "./Tile.svelte";
   import Virtual from "./Virtual.svelte";
 
@@ -117,17 +118,57 @@
   $effect(() => {
     void list;
     picked.clear();
+    asked = undefined;
     picked.active = undefined;
   });
   const active = $derived(all.findIndex(({ id }) => id === picked.active));
 
-  // It makes the list narrower. Whoever opens a file with two clicks does not want to see that.
-  let hasPanel = $state(false);
   const isAny = $derived(picked.items.length > 0);
+  /** Somebody asked for the details of something that is not selected, for example in quick access. */
+  let asked = $state.raw<{ id: string; other?: Place }>();
+  const askedLine = $derived.by(() => {
+    if (!asked || isAny) return undefined;
+    const { id, other } = asked;
+    return other?.lineOf ? other.lineOf(id) : all.find((item) => item.id === id);
+  });
   $effect(() => {
-    const change = setTimeout(() => (hasPanel = isAny), isAny ? 300 : 0);
+    if (isAny) asked = undefined;
+  });
+
+  // The panel makes the list narrower. Whoever opens a file with two clicks does not want to see
+  // that, and whoever opens a menu with the right button wants nothing to move below it.
+  let hasPanel = $state(false);
+  let isByMenu = $state(false);
+  const isWanted = $derived((isAny && !isByMenu) || !!askedLine);
+  $effect(() => {
+    const change = setTimeout(() => (hasPanel = isWanted), isWanted ? 300 : 0);
     return () => clearTimeout(change);
   });
+  $effect(() => {
+    if (!hasPanel) asks = 0;
+  });
+  let asks = $state(0);
+
+  let room = $state(0);
+  /** As in the class of the panel. */
+  const hasRoom = () =>
+    room >= 60 * Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
+  function showDetails(item: Line, other?: Place) {
+    // An open file is on top of the list, and with it the panel.
+    if (!hasRoom() || opened) return void (question = { what: "details", items: [item], other });
+    if (other || isFinger) {
+      picked.clear();
+      asked = { id: item.id, other };
+    } else picked.only(item.id);
+    isByMenu = false;
+    hasPanel = true;
+    asks += 1;
+  }
+  function closePanel() {
+    picked.clear();
+    asked = undefined;
+    grid?.focus({ preventScroll: true });
+  }
 
   let question = $state.raw<{ what: Question; items: Line[]; other?: Place }>();
   const opened = $derived(page.url.searchParams.get("open"));
@@ -141,7 +182,10 @@
     hrefOf,
     homeOf,
     open,
-    ask: (what, these, other) => (question = { what, items: these, other }),
+    ask: (what, these, other) => {
+      if (what === "details") showDetails(these[0]!, other);
+      else question = { what, items: these, other };
+    },
   });
 
   const drives = createMyDrives(() => ({ query: { enabled: at === undefined && !isVisitor } }));
@@ -206,6 +250,7 @@
   const leave = () => clearTimeout(staying);
 
   function onclick(event: MouseEvent) {
+    isByMenu = false;
     const isSecond = event.detail > 1 && !isFinger;
     const item = isSecond ? clicked : lineOf(event);
     clicked = item;
@@ -234,7 +279,9 @@
 
   /** A click on nothing. */
   function unselect({ target }: MouseEvent) {
-    if (!(target as Element).closest("[data-id], a, button, aside, dialog")) picked.clear();
+    if ((target as Element).closest("[data-id], a, button, aside, dialog")) return;
+    picked.clear();
+    asked = undefined;
   }
 
   function oncontextmenu(event: MouseEvent) {
@@ -243,7 +290,10 @@
     if (!item) return;
     event.preventDefault();
     if (isFinger) return;
-    if (!picked.ids.has(item.id)) picked.only(item.id);
+    if (!picked.ids.has(item.id)) {
+      isByMenu = !hasPanel;
+      picked.only(item.id);
+    }
     const line = document.getElementById(`line-${item.id}`);
     const isMouse = !!lineOf(event);
     showMenu(item, isMouse || !line ? { x: event.clientX, y: event.clientY } : line);
@@ -301,6 +351,7 @@
     const { key, shiftKey, altKey } = event;
     const isCommand = event.ctrlKey || event.metaKey;
     if (altKey) return;
+    isByMenu = false;
     const now = Math.max(active, 0);
     const item = all[active];
     const side = document.documentElement.dir === "rtl" ? -1 : 1;
@@ -321,7 +372,7 @@
     if (targets[key]) goTo(targets[key](), shiftKey);
     else if (isCommand && key.toLowerCase() === "a") picked.all();
     else if (isCommand) return;
-    else if (key === "Escape" && isAny) picked.clear();
+    else if (key === "Escape" && (isAny || asked)) closePanel();
     else if (key === " " && item) picked.toggle(item.id);
     else if (key === "Enter" && item) open(item);
     else if (key === "F2" && mayEdit && picked.items.length === 1)
@@ -424,9 +475,9 @@
   </div>
 {/snippet}
 
-<!-- The panel comes with a selection, and only if the list keeps enough room. On a phone it never
+<!-- The panel comes with a selection or by its name, and only if the list keeps enough room. On a phone it never
      does, and there the bar for what is selected belongs to the whole screen. -->
-<div class="tablet:@container/files">
+<div bind:clientWidth={room} class="tablet:@container/files">
   <div class="flex items-start gap-7">
     <div bind:clientWidth={width} class="min-w-0 flex-1 tablet:@container">
       {@render head(place)}
@@ -502,17 +553,22 @@
       {@render foot?.()}
     </div>
 
-    {#if hasPanel && isAny}
-      <aside
-        aria-label={m.details()}
-        class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] w-95 shrink-0 overflow-y-auto rounded-panel bg-panel transition-[opacity,translate] @min-[60rem]/files:block starting:translate-x-6 starting:opacity-0 rtl:starting:-translate-x-6"
+    {#if hasPanel && (isAny || askedLine)}
+      <SidePanel
+        {asks}
+        onclose={closePanel}
+        class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] rounded-panel bg-panel @min-[60rem]/files:block"
       >
-        {#if picked.items.length === 1}
-          <Details item={picked.items[0]!} {place} />
-        {:else}
+        {#if picked.items.length > 1}
           <PickedBar {picked} {place} isPanel />
+        {:else}
+          <Details
+            item={picked.items[0] ?? askedLine!}
+            place={(!isAny && asked?.other) || place}
+            onclose={closePanel}
+          />
         {/if}
-      </aside>
+      </SidePanel>
     {/if}
   </div>
 </div>

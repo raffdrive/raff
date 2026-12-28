@@ -1,6 +1,15 @@
 import { readFileSync } from "node:fs";
 import { type Browser, expect, type Locator, test } from "@playwright/test";
-import { areRead, checkScreen, choose, goTo, line, newPerson, putFiles } from "./screens.ts";
+import {
+  areRead,
+  checkScreen,
+  choose,
+  detailsIn,
+  goTo,
+  line,
+  newPerson,
+  putFiles,
+} from "./screens.ts";
 
 /** Somebody new, with a few files and a folder. */
 async function withFiles(browser: Browser) {
@@ -472,9 +481,10 @@ test("everything about the open folder", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: "Pictures" })).toBeVisible();
   await more("Pictures").click();
   await page.getByRole("menuitem", { name: "Details" }).click();
-  await expect(dialog.getByText("Who has access")).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Close" }).click();
+  const details = detailsIn(page);
+  await expect(details.getByText("Who has access")).toBeVisible();
+  await expect(details.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
+  await details.getByRole("button", { name: "Close" }).click();
   await more("Pictures").click();
   await page.getByRole("menuitem", { name: "Move to bin" }).click();
   await expect(line(page, "Budget.txt"), "the folder above").toBeVisible();

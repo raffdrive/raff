@@ -44,6 +44,12 @@ async function pick(page: Page, name: string, exact = true) {
   await expect(page.getByRole("menu")).toHaveCount(0);
 }
 
+/** The details of a file: beside a list or an open file, and where there is no room, over it. */
+export const detailsIn = (page: Page) =>
+  page
+    .getByRole("complementary", { name: "Details" })
+    .or(page.getByRole("dialog", { name: /^Details of/ }));
+
 /** Something went wrong, and the screen says so. */
 export async function expectTrouble(page: Page, text: string) {
   await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();

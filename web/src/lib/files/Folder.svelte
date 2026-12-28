@@ -52,7 +52,13 @@
 
   /** The same menu as for its line in the folder above. */
   function showMenu(at: Element, itself: Found, place: Place) {
-    const entries = entriesFor([itself], place).map((group) =>
+    // It is no line of its own list.
+    const here: Place = {
+      ...place,
+      lineOf: () => known?.itself ?? undefined,
+      ask: (what, items) => place.ask(what, items, here),
+    };
+    const entries = entriesFor([itself], here).map((group) =>
       group.map((entry) => (entry.isDanger ? { ...entry, run: () => leave(entry) } : entry)),
     );
     menu.now = { at, title: itself.name, entries };

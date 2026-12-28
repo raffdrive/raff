@@ -1,5 +1,14 @@
 import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, goTo, line, newBrowser, newPerson, putFiles } from "./screens.ts";
+import {
+  checkScreen,
+  choose,
+  detailsIn,
+  goTo,
+  line,
+  newBrowser,
+  newPerson,
+  putFiles,
+} from "./screens.ts";
 
 const dialogOf = (page: Page) => page.getByRole("dialog");
 
@@ -102,14 +111,14 @@ test("a public link to one file, and the list of all links", async ({ browser })
   expect(await copied()).toBe(link);
   await page.evaluate(() => navigator.clipboard.writeText(""));
   await choose(page, "Letter.txt", "Details");
-  await dialogOf(page).getByRole("button", { name: "Copy link" }).click();
+  await detailsIn(page).getByRole("button", { name: "Copy link" }).click();
   await expect.poll(copied).toBe(link);
-  await dialogOf(page).getByRole("button", { name: "Close" }).click();
+  await detailsIn(page).getByRole("button", { name: "Close" }).click();
 
   const visitor = await newBrowser(browser);
   await visitor.goto(link);
   await expect(dialogOf(visitor).getByText("Dear all")).toBeVisible();
-  const details = visitor.getByRole("dialog", { name: "Details of Letter.txt" });
+  const details = detailsIn(visitor);
   await dialogOf(visitor)
     .getByRole("button", { name: /^More options/ })
     .click();
