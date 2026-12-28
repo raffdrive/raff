@@ -30,12 +30,11 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
-import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
 import app.raffdrive.ui.rememberKeyboard
 import java.math.BigDecimal
 
-private enum class DriveWish { Menu, Change, Hold, Remove }
+private enum class DriveWish { Menu, Change, Hold, Release, Remove }
 
 @Composable
 fun Drives(open: (Place) -> Unit) {
@@ -51,7 +50,8 @@ fun Drives(open: (Place) -> Unit) {
         val text = one.limitBytes?.let { stringResource(R.string.used_of, used, words.size(it)) }
             ?: stringResource(R.string.used_only, used)
         val icon = if (one.isShared) Icons.drive else Icons.person
-        MoreRow(icon, one.name, text, does = stringResource(R.string.change)) { chosen = one to DriveWish.Menu }
+        val about = words.line(text, stringResource(R.string.holds).takeIf { one.hold != null })
+        MoreRow(icon, one.name, about, does = stringResource(R.string.change)) { chosen = one to DriveWish.Menu }
     }
     val close = { chosen = null }
     // Nobody can open a new one yet, so the next question is: who?
@@ -66,7 +66,12 @@ fun Drives(open: (Place) -> Unit) {
             }
             val text = if (drive.isShared) R.string.drive_change else R.string.drive_limit_change
             DrawerItem(Icons.rename, stringResource(text)) { slide { chosen = drive to DriveWish.Change } }
-            DrawerItem(Icons.hold, stringResource(R.string.hold_add)) { slide { chosen = drive to DriveWish.Hold } }
+            val hold = if (drive.hold == null) {
+                R.string.hold_add to DriveWish.Hold
+            } else {
+                R.string.hold_remove to DriveWish.Release
+            }
+            DrawerItem(Icons.hold, stringResource(hold.first)) { slide { chosen = drive to hold.second } }
             if (drive.isShared) {
                 DrawerItem(Icons.bin, stringResource(R.string.drive_remove), isDanger = true) {
                     slide { chosen = drive to DriveWish.Remove }
@@ -77,6 +82,17 @@ fun Drives(open: (Place) -> Unit) {
         DriveWish.Change -> DriveDialog(drive, close) { _, _ -> }
 
         DriveWish.Hold -> HoldDialog(drive, close)
+
+        DriveWish.Release -> Confirm(
+            stringResource(R.string.hold_remove_title, drive.name),
+            stringResource(R.string.hold_remove_text),
+            stringResource(R.string.hold_remove),
+            close
+        ) {
+            raff.login.api.delete<Unit>("admin/keeps/${drive.hold}")
+            raff.answers.reload("drives")
+            raff.answers.holds().load()
+        }
 
         DriveWish.Remove -> Confirm(
             stringResource(R.string.remove_title, drive.name),
@@ -96,28 +112,32 @@ private fun DriveDialog(drive: DriveDetails?, onClose: () -> Unit, onMade: (fold
     val raff = LocalContext.current.raff
     val name = rememberTextFieldState(drive?.name.orEmpty())
     val limit = rememberTextFieldState(inGb(drive?.limitBytes))
+    var made by remember { mutableStateOf<NewDrive?>(null) }
     val doing = rememberDoing()
     val yes = stringResource(if (drive == null) R.string.add else R.string.save)
     Dialog(drive?.name ?: stringResource(R.string.drive_add), onClose, yes, {
-        doing.start(onClose) {
+        val typed = name.text.toString()
+        val done = {
+            onClose()
+            made?.let { onMade(it.folder, typed) }
+            Unit
+        }
+        doing.start(done) {
             val api = raff.login.api
-            val typed = name.text.toString()
             if (drive == null) {
-                val new: NewDrive = api.post("admin/drives", SharedDrive(typed, limit.bytes()))
-                onMade(new.folder, typed)
+                made = api.post("admin/drives", SharedDrive(typed, limit.bytes()))
             } else {
                 val change = ChangeDrive(limit.bytes(), typed.takeIf { drive.isShared })
                 api.put("admin/drives/${drive.id}", change)
             }
             raff.answers.reload("drives")
         }
-    }, isBusy = doing.isBusy, isEnabled = name.text.isNotBlank() && limit.isLimit()) {
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = name.text.isNotBlank() && limit.isLimit()) {
         if (drive == null) Text(stringResource(R.string.drives_text), color = Look.colours.mute, style = Look.body)
         if (drive?.isShared != false) {
             Field(stringResource(R.string.name), name, keyboard = rememberKeyboard(isName = true))
         }
         LimitField(limit, stringResource(R.string.drive_limit), stringResource(R.string.drive_limit_hint))
-        Trouble(doing.trouble)
     }
 }
 
@@ -130,12 +150,12 @@ private fun HoldDialog(drive: DriveDetails, onClose: () -> Unit) {
     Dialog(title, onClose, title, {
         doing.start(onClose) {
             raff.login.api.post<NewKeep, KeepThis>("admin/keeps", KeepThis(drive.folder, reason.text.toString()))
+            raff.answers.reload("drives")
             raff.answers.holds().load()
         }
-    }, isBusy = doing.isBusy, isEnabled = reason.text.isNotBlank()) {
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = reason.text.isNotBlank()) {
         Text(stringResource(R.string.hold_add_text, drive.name), color = Look.colours.mute, style = Look.body)
         Field(stringResource(R.string.hold_reason), reason, keyboard = rememberKeyboard(isName = true))
-        Trouble(doing.trouble)
     }
 }
 

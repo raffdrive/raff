@@ -19,7 +19,7 @@
   import { client } from "#lib/client.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/texts.ts";
+  import { line, m } from "#lib/texts.ts";
   import { part } from "#lib/part.ts";
   import Button from "#lib/ui/Button.svelte";
   import Notice from "#lib/ui/Notice.svelte";
@@ -151,6 +151,9 @@
     void id;
     return new Reading();
   });
+  const where = $derived(
+    reading.page && item && (isSlides(item) ? m.slide_of(reading.page) : m.pdf_page(reading.page)),
+  );
   /** Markdown is shown as it is meant, until somebody wants to see how it is written. */
   let isFormatted = $state(true);
   const mayEdit = $derived(
@@ -353,9 +356,7 @@
       <div class="ms-2 min-w-14 flex-1">
         <h2 class="truncate text-name font-semibold"><bdi>{item.name}</bdi></h2>
         <p class="truncate text-small text-mute">
-          {size(item.bytes)}{#if reading.page}
-            , {isSlides(item) ? m.slide_of(reading.page) : m.pdf_page(reading.page)}
-          {/if}
+          {line([size(item.bytes), where], ", ")}
         </p>
       </div>
       {#if zoom.isOn}
@@ -374,7 +375,7 @@
         </div>
       {/if}
       {#if isFull}
-        <div class="flex max-tablet:hidden rtl:flex-row-reverse">
+        <div class="flex max-tablet:hidden rtl:[&_svg]:-scale-x-100">
           {@render step(-1, ChevronLeft, m.previous())}
           {@render step(1, ChevronRight, m.next())}
         </div>

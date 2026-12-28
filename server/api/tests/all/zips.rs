@@ -105,4 +105,8 @@ async fn it_says_what_is_missing() {
         ("a/good", "good"),
     ];
     assert_eq!(read(&zip), files(&wanted));
+    ida.language = "de";
+    let (_, _, zip) = ida.zip(&[&folder]).await;
+    let german = read(&zip);
+    assert!(german.iter().any(|(name, _)| name.starts_with("Nicht in dieser")), "{german:?}");
 }

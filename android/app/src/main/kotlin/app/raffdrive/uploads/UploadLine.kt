@@ -134,7 +134,7 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
     MustChoose(title) {
         if (now.taken > 1) {
             Text(
-                names.take(3).joinToString(", ") + if (now.taken > 3) " …" else "",
+                LocalWords.current.line(names.take(3), ", ") + if (now.taken > 3) " …" else "",
                 Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp),
                 Look.colours.mute,
                 style = Look.body

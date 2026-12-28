@@ -49,6 +49,14 @@ function app(language: string): Texts {
   return texts;
 }
 
+/** The website calls its texts by name, and JavaScript keeps some names for itself. */
+for (const key of website("en").keys())
+  try {
+    new Function(`const ${key} = 1`);
+  } catch {
+    wrong.push(`website: a text cannot be called "${key}"`);
+  }
+
 const languages = readdirSync(`${import.meta.dir}/../web/messages`).map((file) => file.slice(0, -5));
 for (const [name, of] of Object.entries({ website, server, app })) {
   const english = of("en");
@@ -88,17 +96,25 @@ for (const [name, of] of Object.entries({ website, server, app })) {
 
 // Whatever the server says to people has to be in its list, or it stays English.
 const known = new Set(server("en").keys());
-const said = /ApiError::(?!internal)[a-z_]+\(\s*"([^"]+)"|StatusCode::[A-Z_]+,\s*"([^"]+)"|\bsay\(\s*"([^"]+)"/g;
+const said =
+  /ApiError::(?!internal)[a-z_]+\(\s*"([^"]+)"|StatusCode::[A-Z_]+,\s*"([^"]+)"|\bsay\(\s*"([^"]+)"|(?:format!\(|Some\(|=>|text =)\s*"([^"]+[.])"|"([A-Z][^"]+[.])"\.(?:into|to_owned)\(\)/g;
+/** These only write into the terminal of whoever runs the server, or are the tests of a file. */
+const terminal = ["main.rs", "import.rs", "export.rs"];
 /** Only a broken program hears these. */
-const silent = [/SHA-256/, /list of files/, /Which file/, /bytes/, /does not go on there/, /not installed/, /too slow/];
-for (const file of readdirSync(`${import.meta.dir}/../server/api/src`)) {
-  if (!file.endsWith(".rs")) continue;
-  for (const [, ...found] of read(`server/api/src/${file}`).matchAll(said)) {
-    const text = found.find(Boolean)!;
-    if (!known.has(text) && !text.startsWith("{") && !silent.some((one) => one.test(text)))
-      wrong.push(`server: "${text}" (${file}) is not in server/api/languages/en.json`);
+const silent = [/SHA-256/, /list of files/, /Which file/, /bytes/, /does not go on there/, /not installed/, /works here/, /a number/, /not that long/, /too slow/];
+/** `{MOST}` in the code can be `{most}` in the list: only what is around it counts. */
+const around = (text: string) => text.replaceAll(/\{[^}]*\}/g, "{}");
+const all = new Set([...known].map(around));
+for (const folder of ["server/api/src", "server/helper/src"])
+  for (const file of readdirSync(`${import.meta.dir}/../${folder}`)) {
+    if (!file.endsWith(".rs") || terminal.includes(file)) continue;
+    const [code] = read(`${folder}/${file}`).split("#[cfg(test)]");
+    for (const [, ...found] of code!.matchAll(said)) {
+      const text = found.find(Boolean)!;
+      if (!all.has(around(text)) && !silent.some((one) => one.test(text)))
+        wrong.push(`server: "${text}" (${file}) is not in server/api/languages/en.json`);
+    }
   }
-}
 
 // The page chooses the language before the app itself is there.
 const chosen = read("web/src/app.html").match(/data-languages="([^"]*)"/)?.[1];

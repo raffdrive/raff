@@ -1,5 +1,6 @@
 package app.raffdrive.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,13 +11,22 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -26,6 +36,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import app.raffdrive.R
 
 /** One line to type in. Its name stands above it, like on the website, and stays there. */
 @Composable
@@ -36,6 +47,9 @@ fun Field(
     example: String? = null,
     hint: String? = null,
     keyboard: KeyboardOptions = KeyboardOptions.Default,
+    @DrawableRes icon: Int? = null,
+    /** A secret. Only a press on the eye shows it. */
+    isHidden: Boolean = false,
     onDone: () -> Unit = {}
 ) {
     Column(modifier, Arrangement.spacedBy(6.dp)) {
@@ -48,12 +62,31 @@ fun Field(
             fontWeight = FontWeight.Medium
         )
         val typed = Look.name.copy(fontWeight = FontWeight.Normal)
+        val field = Modifier.fillMaxWidth().semantics { contentDescription = name }
+        val below: @Composable (() -> Unit)? = hint?.let { { Text(it, color = Look.colours.mute, style = Look.small) } }
+        if (isHidden) {
+            var isShown by rememberSaveable { mutableStateOf(false) }
+            val does = stringResource(if (isShown) R.string.password_hide else R.string.password_show)
+            OutlinedSecureTextField(
+                text,
+                field,
+                textStyle = typed,
+                trailingIcon = { IconButton(if (isShown) Icons.hide else Icons.look, does) { isShown = !isShown } },
+                supportingText = below,
+                textObfuscationMode = if (isShown) TextObfuscationMode.Visible else TextObfuscationMode.RevealLastTyped,
+                keyboardOptions = keyboard,
+                onKeyboardAction = { onDone() },
+                shape = Look.control
+            )
+            return@Column
+        }
         OutlinedTextField(
             text,
-            Modifier.fillMaxWidth().semantics { contentDescription = name },
+            field,
             textStyle = typed,
             placeholder = example?.let { { Text(it, color = Look.colours.mute, style = typed) } },
-            supportingText = hint?.let { { Text(it, color = Look.colours.mute, style = Look.small) } },
+            leadingIcon = icon?.let { { Icon(painterResource(it), null, Modifier.size(20.dp), Look.colours.mute) } },
+            supportingText = below,
             keyboardOptions = keyboard,
             onKeyboardAction = { onDone() },
             lineLimits = TextFieldLineLimits.SingleLine,

@@ -693,6 +693,14 @@
             "format": "uuid",
             "type": "string"
           },
+          "hold": {
+            "description": "The legal hold on all of it.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -719,6 +727,7 @@
         },
         "required": [
           "folder",
+          "hold",
           "id",
           "isShared",
           "limitBytes",

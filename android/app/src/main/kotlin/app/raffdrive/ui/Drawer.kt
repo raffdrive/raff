@@ -129,7 +129,16 @@ fun DrawerItem(
     isChosen: Boolean? = null,
     onClick: () -> Unit
 ) = DrawerItem(
-    { Icon(painterResource(icon), null, Modifier.size(22.dp), Look.colours.run { if (isDanger) danger else mute }) },
+    {
+        Icon(
+            painterResource(icon),
+            null,
+            Modifier.size(22.dp).asRead(icon),
+            Look.colours.run {
+                if (isDanger) danger else mute
+            }
+        )
+    },
     text,
     hint,
     isDanger,

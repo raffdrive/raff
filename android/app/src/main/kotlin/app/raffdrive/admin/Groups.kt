@@ -1,14 +1,13 @@
 package app.raffdrive.admin
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,6 +49,8 @@ import app.raffdrive.ui.NameDialog
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.Trouble
+import app.raffdrive.ui.YellowButton
+import app.raffdrive.ui.belowAdd
 import app.raffdrive.ui.readable
 import app.raffdrive.ui.rememberDoing
 
@@ -56,13 +58,31 @@ import app.raffdrive.ui.rememberDoing
 fun Groups(open: (Place) -> Unit) {
     val raff = LocalContext.current.raff
     var isNaming by rememberSaveable { mutableStateOf(false) }
+    var made by remember { mutableStateOf<Place?>(null) }
     val add = stringResource(R.string.group_add)
-    Row(Modifier.readable().padding(16.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Text(stringResource(R.string.groups_text), Modifier.weight(1f), Look.colours.mute, style = Look.body)
-        AddSquare(add) { isNaming = true }
+    Box(Modifier.fillMaxSize()) {
+        Column { AllGroups(open) }
+        YellowButton(add, Modifier.align(Alignment.BottomEnd).navigationBarsPadding()) { isNaming = true }
     }
-    Loaded(raff.answers.groups(), 3) { groups ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    if (isNaming) {
+        NameDialog(add, stringResource(R.string.add), "", {
+            isNaming = false
+            made?.let(open)
+            made = null
+        }) { name ->
+            val new: NewGroup = raff.login.api.post("admin/groups", GroupName(name))
+            raff.answers.groups().load()
+            made = Place.Group(new.id, name)
+        }
+    }
+}
+
+@Composable
+private fun AllGroups(open: (Place) -> Unit) {
+    val text = stringResource(R.string.groups_text)
+    Text(text, Modifier.readable().padding(16.dp, 8.dp), Look.colours.mute, style = Look.body)
+    Loaded(LocalContext.current.raff.answers.groups(), 3) { groups ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = belowAdd()) {
             items(groups, { it.id }) { one ->
                 Box(Modifier.animateItem().readable()) {
                     val people = pluralStringResource(R.plurals.group_people, one.people.toInt(), one.people)
@@ -77,13 +97,6 @@ fun Groups(open: (Place) -> Unit) {
                     Text(none, Modifier.readable().padding(16.dp), Look.colours.mute, style = Look.body)
                 }
             }
-        }
-    }
-    if (isNaming) {
-        NameDialog(add, stringResource(R.string.add), "", { isNaming = false }) { name ->
-            val new: NewGroup = raff.login.api.post("admin/groups", GroupName(name))
-            raff.answers.groups().load()
-            open(Place.Group(new.id, name))
         }
     }
 }
@@ -101,17 +114,22 @@ fun GroupScreen(id: String, first: String, back: () -> Unit) {
     val typed = rememberTextFieldState()
     val doing = rememberDoing()
     var wish by rememberSaveable { mutableStateOf<GroupWish?>(null) }
+    var isGone by remember { mutableStateOf(false) }
+    var waiting by remember { mutableIntStateOf(0) }
     val path = "admin/groups/$id"
 
-    /** Shows it at once, and then the server hears of it. */
+    /** Shows it at once, and then the server hears of it. After the last one it says how it is now. */
     fun change(now: (List<Member>) -> List<Member>, send: suspend () -> Unit) {
         members.now = members.now?.let(now)
+        waiting++
         doing.start {
             try {
                 send()
             } finally {
-                members.load()
-                answers.groups().load()
+                if (--waiting == 0) {
+                    members.load()
+                    answers.groups().load()
+                }
             }
         }
     }
@@ -176,11 +194,14 @@ fun GroupScreen(id: String, first: String, back: () -> Unit) {
             stringResource(R.string.remove_title, name),
             stringResource(R.string.group_remove_text),
             stringResource(R.string.group_remove),
-            { wish = null }
+            {
+                wish = null
+                if (isGone) back()
+            }
         ) {
             raff.login.api.delete<Unit>(path)
             answers.groups().load()
-            back()
+            isGone = true
         }
 
         null -> {}

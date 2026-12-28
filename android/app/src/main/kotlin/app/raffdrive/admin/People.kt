@@ -10,7 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -25,6 +25,7 @@ import app.raffdrive.api.models.NewPerson
 import app.raffdrive.api.models.Person
 import app.raffdrive.files.sendText
 import app.raffdrive.login.LocalAccount
+import app.raffdrive.net.json
 import app.raffdrive.raff
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.CheckLine
@@ -39,15 +40,20 @@ import app.raffdrive.ui.Words
 import app.raffdrive.ui.rememberDoing
 import app.raffdrive.ui.rememberKeyboard
 import java.time.Instant
+import kotlinx.serialization.encodeToString
 
 /** So many come at once. Whoever is not among them can be searched. */
 const val MOST = 100
+
+/** Something from the server that is still there after the phone was turned. A link comes only once. */
+private inline fun <reified T : Any> asJson() =
+    Saver<T?, String>({ it?.let { json.encodeToString(it) } }, { json.decodeFromString<T>(it) })
 
 @Composable
 fun People() {
     val raff = LocalContext.current.raff
     var isInviting by rememberSaveable { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Person?>(null) }
+    var editing by rememberSaveable(stateSaver = asJson<Person>()) { mutableStateOf(null) }
     val find: (String) -> app.raffdrive.net.Answer<List<Person>> = raff.answers::people
     Searched(stringResource(R.string.people_search), stringResource(R.string.invite), { isInviting = true }, find, {
         stringResource(if (it == 0) R.string.people_none else R.string.people_more)
@@ -86,7 +92,7 @@ private fun InviteDialog(onClose: () -> Unit) {
     val name = rememberTextFieldState()
     val email = rememberTextFieldState()
     var isAdmin by rememberSaveable { mutableStateOf(false) }
-    var made by remember { mutableStateOf<Link?>(null) }
+    var made by rememberSaveable(stateSaver = asJson<Link>()) { mutableStateOf(null) }
     val doing = rememberDoing()
     made?.let { return LinkDialog(name.text.toString(), email.text.toString(), it, onClose) }
     val isFull = name.text.isNotBlank() && email.text.isNotBlank()
@@ -96,11 +102,10 @@ private fun InviteDialog(onClose: () -> Unit) {
             made = raff.login.api.patient().post("admin/people", new)
             raff.answers.reload("people")
         }
-    }, isBusy = doing.isBusy, isEnabled = isFull) {
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = isFull) {
         Field(stringResource(R.string.name), name, keyboard = rememberKeyboard(isName = true))
         Field(stringResource(R.string.email), email, keyboard = rememberKeyboard(KeyboardType.Email))
         CheckLine(stringResource(R.string.is_admin), stringResource(R.string.is_admin_hint), isAdmin) { isAdmin = it }
-        Trouble(doing.trouble)
     }
 }
 
@@ -112,7 +117,7 @@ private fun EditDialog(one: Person, onClose: () -> Unit) {
     val email = rememberTextFieldState(one.email)
     var isAdmin by rememberSaveable { mutableStateOf(one.isAdmin) }
     var isOff by rememberSaveable { mutableStateOf(one.isOff) }
-    var made by remember { mutableStateOf<Link?>(null) }
+    var made by rememberSaveable(stateSaver = asJson<Link>()) { mutableStateOf(null) }
     val doing = rememberDoing()
     val linking = rememberDoing()
     made?.let { return LinkDialog(one.name, one.email, it, onClose) }
@@ -130,7 +135,7 @@ private fun EditDialog(one: Person, onClose: () -> Unit) {
             raff.login.api.put("admin/people/${one.id}", change)
             raff.answers.reload("people")
         }
-    }, isBusy = doing.isBusy, isEnabled = name.text.isNotBlank() && email.text.isNotBlank()) {
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = name.text.isNotBlank() && email.text.isNotBlank()) {
         Field(stringResource(R.string.name), name, keyboard = rememberKeyboard(isName = true))
         Field(stringResource(R.string.email), email, keyboard = rememberKeyboard(KeyboardType.Email))
         val hint = stringResource(if (isMe) R.string.not_yourself else R.string.is_admin_hint)
@@ -138,7 +143,6 @@ private fun EditDialog(one: Person, onClose: () -> Unit) {
         if (!isMe) {
             CheckLine(stringResource(R.string.is_off), stringResource(R.string.is_off_hint), isOff) { isOff = it }
         }
-        Trouble(doing.trouble)
         if (!isMe && !one.isOff) {
             Text(
                 stringResource(if (isChanged) R.string.link_new_save else R.string.link_new_text),

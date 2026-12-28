@@ -237,7 +237,8 @@ private fun PhotoFacts(item: Entry) {
     if (width != null && height != null) Fact(stringResource(R.string.photo_size), "$width × $height")
     val place = photo.place ?: return
     val town = place.town?.let {
-        val name = "${it.name}, ${Locale.Builder().setRegion(it.country).build().getDisplayCountry(locale)}"
+        val country = Locale.Builder().setRegion(it.country).build().getDisplayCountry(locale)
+        val name = LocalWords.current.line(listOf(it.name, country), ", ")
         if (it.kilometres > 15) stringResource(R.string.photo_near, name) else name
     }
     // Only whoever wants to see every street asks another app for them.

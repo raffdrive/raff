@@ -88,7 +88,7 @@ class Words(phone: Context) {
     /** "21 Dec 2024, 14:02" */
     fun exactly(millis: Long): String {
         val then = Instant.ofEpochMilli(millis).atZone(zone)
-        return "${medium.format(then)}, ${clock.format(then)}"
+        return line(listOf(medium.format(then), clock.format(then)), ", ")
     }
 }
 

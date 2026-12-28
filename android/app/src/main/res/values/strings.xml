@@ -416,6 +416,8 @@
     <string name="link_none">There is no public link any more.</string>
     <string name="copy_link">Copy link</string>
     <string name="password">Password</string>
+    <string name="password_show">Show the password</string>
+    <string name="password_hide">Hide the password</string>
     <string name="is_set">Set</string>
     <string name="is_not_set">Not set</string>
     <string name="never">Never</string>
@@ -655,7 +657,7 @@
     <string name="drive_search">Search drives and people</string>
     <string name="hold_add">Put on hold</string>
     <string name="hold_reason">Reason</string>
-    <string name="hold_remove">Release</string>
+    <string name="hold_remove">Release hold</string>
     <string name="hold_remove_text">It can be deleted for good again. What is in the bin for too long already goes soon.</string>
     <string name="hold_none">Nothing is on hold.</string>
     <string name="holds">Legal hold</string>
@@ -707,7 +709,7 @@
     <string name="tasks_text">They work through every new file, and nobody has to wait for them.</string>
     <string name="task_scanning">Virus scanner</string>
     <string name="task_scanning_done">All files are checked</string>
-    <string name="task_scanning_off">Not set up. The README says how.</string>
+    <string name="task_scanning_off">Off. Whoever installed Raff can switch it on: its instructions say how.</string>
     <string name="task_looking">Search and previews</string>
     <string name="task_looking_done">All files are read</string>
     <string name="task_looking_off">The program raff-helper is missing, so files can only be found by their name.</string>

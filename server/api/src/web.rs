@@ -16,7 +16,7 @@ pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
     let file = match Files::get(path) {
         Some(file) => file,
         // A page left open during an update may ask for parts that are gone. HTML would confuse it.
-        None if path.starts_with("_app/") || path.starts_with("api/") => {
+        None if ["_app/", "api/", "words/"].iter().any(|parts| path.starts_with(parts)) => {
             return ApiError::not_found("There is nothing here.").into_response();
         }
         None => match Files::get("200.html") {
@@ -28,8 +28,10 @@ pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
         },
     };
     let etag = format!("\"{}\"", hex(&file.metadata.sha256_hash()));
-    // Vite puts a fingerprint in these names, so the same name never changes.
-    let cache = if path.starts_with("_app/immutable/") {
+    // Vite puts a fingerprint in these names, so the same name never changes. The words in every
+    // language have the version of the website in their address instead.
+    let words = path.starts_with("words/") && uri.query().is_some();
+    let cache = if path.starts_with("_app/immutable/") || words {
         "public, max-age=31536000, immutable"
     } else {
         "no-cache"
@@ -67,7 +69,7 @@ mod tests {
 
     #[tokio::test]
     async fn an_unknown_address_is_a_page_but_never_a_script_or_an_answer() {
-        for path in ["/_app/immutable/gone.js", "/api/nothing"] {
+        for path in ["/_app/immutable/gone.js", "/api/nothing", "/words/xx.js"] {
             assert_eq!(get(path, None).await.status(), StatusCode::NOT_FOUND, "{path}");
         }
         // Needs the website. `./check` builds it first.
@@ -83,6 +85,13 @@ mod tests {
 
     #[tokio::test]
     async fn parts_with_a_fingerprint_are_kept_for_ever() {
+        if Files::get("words/de.js").is_some() {
+            for (path, stays) in [("/words/de.js?v=1", true), ("/words/de.js", false)] {
+                let words = get(path, None).await;
+                let cache = words.headers()[header::CACHE_CONTROL].to_str().unwrap();
+                assert_eq!(cache.contains("immutable"), stays, "{path}");
+            }
+        }
         for path in Files::iter().filter(|path| path.starts_with("_app/immutable/")) {
             let part = get(&format!("/{path}"), None).await;
             assert!(part.headers()[header::CACHE_CONTROL].to_str().unwrap().contains("immutable"));

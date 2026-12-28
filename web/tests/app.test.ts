@@ -53,10 +53,18 @@ test("the app asks who it is before something important", async ({ page, request
   await session.send("Page.enable");
   session.on("Page.frameRequestedNavigation", ({ url }) => left.push(url));
 
-  await page.goto(`/app?secret=${asked}&phone=Pixel+9&prove`);
+  await page.goto(`/app?secret=${asked}&phone=Pixel+9&prove=somebody-else`);
+  await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
   await logIn(page);
+  await expect(page.getByText("Somebody else is logged in here")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Use another account" })).toBeVisible();
+
+  const { me } = await (await page.request.get("/api/start")).json();
+  await page.goto(`/app?secret=${asked}&phone=Pixel+9&prove=${me.id}`);
   await expect(page.getByRole("heading", { name: "Confirm it's you" })).toBeVisible();
   await expect(page.getByText(person.email, { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use another account" })).toHaveCount(0);
   await checkScreen(page);
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByRole("button", { name: "Back to the app" })).toBeVisible();

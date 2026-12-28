@@ -35,7 +35,7 @@ val ROW = 66.dp
 fun LineIcon(@DrawableRes icon: Int, ink: Color = Look.colours.accent) = Box(
     Modifier.size(42.dp).background(Look.colours.soft, Look.icon),
     Alignment.Center
-) { Icon(painterResource(icon), null, Modifier.size(22.dp), ink) }
+) { Icon(painterResource(icon), null, Modifier.size(22.dp).asRead(icon), ink) }
 
 /** A line of a list that is no file: an icon, a name, something about it, and what can be done. */
 @Composable
@@ -50,6 +50,8 @@ fun IconRow(
     hasEnd: Boolean = true,
     /** Something new in a list of things that somebody knows already. */
     isStrong: Boolean = false,
+    /** Below the rest instead of beside it. */
+    foot: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {}
 ) = Box(modifier) {
     Row(
@@ -61,6 +63,7 @@ fun IconRow(
             Text(name, color = Look.colours.ink, style = (if (isStrong) Look.strongName else Look.name).asWritten())
             val ink = if (isTrouble) Look.colours.danger else Look.colours.mute
             if (!hint.isNullOrEmpty()) Text(hint, color = ink, style = Look.small)
+            foot()
         }
         Row(Modifier.padding(end = 4.dp), Arrangement.End, Alignment.CenterVertically, actions)
     }
@@ -91,10 +94,13 @@ fun MoreRow(
     } else {
         Modifier.toggleable(isOn, role = Role.Switch) { open() }
     }
-    IconRow({ LineIcon(icon) }, name, press, hint, isTrouble, inset, hasEnd) {
-        if (does != null) {
-            Text(does, Modifier.padding(end = 12.dp), Look.colours.accent, style = Look.strong)
-        }
+    val word = @Composable { room: Modifier ->
+        if (does != null) Text(does, room, Look.colours.accent, style = Look.strong)
+    }
+    // Very large letters leave no room for a word at the end.
+    val foot = @Composable { if (Look.isLarge) word(Modifier.padding(top = 6.dp)) }
+    IconRow({ LineIcon(icon) }, name, press, hint, isTrouble, inset, hasEnd, foot = foot) {
+        if (!Look.isLarge) word(Modifier.padding(end = 12.dp))
         if (isOn != null && turn != null) {
             val alone = Modifier.semantics { contentDescription = name }
                 .toggleable(isOn, role = Role.Switch) { turn() }

@@ -86,6 +86,8 @@ test("a text is written here, and every save is a version", async ({ browser }) 
   await expect(save).toBeDisabled();
   await editor.press("ControlOrMeta+End");
   await editor.press("Enter");
+  // On Android the editor waits a moment for what the keyboard does with Enter. Nobody types faster.
+  await expect(editor.locator(".cm-line")).toHaveCount(3);
   await editor.pressSequentially("olives");
   await checkScreen(page);
   await save.click();

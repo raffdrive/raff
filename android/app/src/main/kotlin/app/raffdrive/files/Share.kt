@@ -97,11 +97,16 @@ fun Share(id: String, name: String, isDrive: Boolean, onClose: () -> Unit) {
 
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(Look.colours.paper).cover()) {
-        TopBar(
-            stringResource(R.string.share_title, name),
-            onClose,
-            back = Icons.close to stringResource(R.string.close)
-        )
+        // Everything about a drive is a place of its own. For a file it lies on top of the list.
+        if (isDrive) {
+            TopBar(name, onClose)
+        } else {
+            TopBar(
+                stringResource(R.string.share_title, name),
+                onClose,
+                back = Icons.close to stringResource(R.string.close)
+            )
+        }
         Column(
             Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().readable()
                 .padding(top = 16.dp, bottom = 24.dp)

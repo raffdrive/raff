@@ -139,6 +139,20 @@ async fn the_browser_proves_for_the_app_who_it_is() {
     let (status, _) = with_key(&raff, &key, "DELETE", "/api/me/codes").await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
+    // The proof is as old as in the browser, so nobody makes it younger by going around in circles.
+    run(&db, "update sessions set confirmed_at = now() - interval '9 minutes'").await;
+    let old = code(&mut chrome).await;
+    run(&db, "update sessions set confirmed_at = now() - interval '11 minutes'").await;
+    assert_eq!(proved(&key, &old, SECRET).await, StatusCode::NO_CONTENT);
+    let (status, _) = with_key(&raff, &key, "DELETE", "/api/me/codes").await;
+    assert_eq!(status, StatusCode::PRECONDITION_REQUIRED);
+    // And a browser that is logged out proves nothing any more.
+    run(&db, "update sessions set confirmed_at = now()").await;
+    let gone = code(&mut chrome).await;
+    run(&db, "update sessions set ends_at = now() where kind = 'web'").await;
+    assert_eq!(proved(&key, &gone, SECRET).await, StatusCode::CONFLICT);
+    run(&db, "update sessions set ends_at = now() + interval '1 day'").await;
+
     // A browser where somebody only happens to be logged in is not enough.
     run(&db, "update sessions set confirmed_at = now() - interval '1 hour'").await;
     let (status, _) = chrome.send("POST", "/api/app/prove", secret.clone()).await;

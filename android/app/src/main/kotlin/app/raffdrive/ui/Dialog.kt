@@ -3,6 +3,7 @@
 package app.raffdrive.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,8 +50,11 @@ fun Dialog(
     isBusy: Boolean = false,
     isEnabled: Boolean = true,
     no: String = stringResource(R.string.cancel),
+    /** Stands above the buttons, so somebody sees it wherever they are in a long window. */
+    trouble: String? = null,
     content: @Composable () -> Unit
 ) = Window(title, onClose, {
+    Trouble(trouble, Modifier.padding(24.dp, 8.dp))
     FlowRow(Modifier.fillMaxWidth().padding(16.dp, 4.dp), Arrangement.spacedBy(8.dp, Alignment.End)) {
         Button(no, look = ButtonLook.Plain, onClick = onClose)
         Button(yes, look = look, isBusy = isBusy, isEnabled = isEnabled, onClick = onYes)
@@ -73,7 +78,11 @@ private fun Window(
     DialogProperties(onClose != null, dismissOnClickOutside = false, decorFitsSystemWindows = false)
 ) {
     val edge = if (Look.isLow) 6.dp else 20.dp
-    Column(Modifier.clip(Look.panel).background(Look.colours.paper).padding(vertical = edge)) {
+    // In the dark there is no shadow to see, so a thin line shows where it ends.
+    val line = if (Look.colours.isDark) Look.colours.line else Color.Transparent
+    Column(
+        Modifier.clip(Look.panel).background(Look.colours.paper).border(1.dp, line, Look.panel).padding(vertical = edge)
+    ) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Text(
                 title,
@@ -102,7 +111,7 @@ fun NameDialog(title: String, yes: String, name: String, onClose: () -> Unit, sa
         if (typed == name) return onClose()
         doing.start(onClose) { save(typed) }
     }
-    Dialog(title, onClose, yes, ::go, isBusy = doing.isBusy, isEnabled = typed.isNotEmpty()) {
+    Dialog(title, onClose, yes, ::go, isBusy = doing.isBusy, isEnabled = typed.isNotEmpty(), trouble = doing.trouble) {
         Field(
             stringResource(R.string.name),
             text,
@@ -110,7 +119,6 @@ fun NameDialog(title: String, yes: String, name: String, onClose: () -> Unit, sa
             keyboard = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             onDone = ::go
         )
-        Trouble(doing.trouble)
     }
     LaunchedEffect(Unit) { focus.requestFocus() }
 }

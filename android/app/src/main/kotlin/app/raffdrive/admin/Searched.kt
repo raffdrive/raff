@@ -1,20 +1,14 @@
 package app.raffdrive.admin
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,11 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.raffdrive.files.Again
 import app.raffdrive.files.RowBones
@@ -38,13 +27,15 @@ import app.raffdrive.ui.Field
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Skeleton
+import app.raffdrive.ui.YellowButton
+import app.raffdrive.ui.belowAdd
 import app.raffdrive.ui.readable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-/** A list that the server searches in, with a button for one more. */
+/** A list that the server searches in, with a button for something new, like in the files. */
 @Composable
 fun <T : Any> Searched(
     search: String,
@@ -52,6 +43,18 @@ fun <T : Any> Searched(
     onAdd: () -> Unit,
     find: (String) -> Answer<List<T>>,
     /** Below the list, if there is nothing or if there is more: with how many there are. */
+    says: @Composable (Int) -> String,
+    key: (T) -> Any,
+    line: @Composable (T) -> Unit
+) = Box(Modifier.fillMaxSize()) {
+    Column { Lines(search, find, says, key, line) }
+    YellowButton(add, Modifier.align(Alignment.BottomEnd).navigationBarsPadding(), onAdd)
+}
+
+@Composable
+private fun <T : Any> Lines(
+    search: String,
+    find: (String) -> Answer<List<T>>,
     says: @Composable (Int) -> String,
     key: (T) -> Any,
     line: @Composable (T) -> Unit
@@ -66,20 +69,13 @@ fun <T : Any> Searched(
             answer = it
         }
     }
-    Row(
-        Modifier.readable().padding(16.dp, 8.dp),
-        Arrangement.spacedBy(10.dp),
-        Alignment.Bottom
-    ) {
-        Field(search, typed, Modifier.weight(1f))
-        AddSquare(add, onAdd)
-    }
+    Field(search, typed, Modifier.readable().padding(16.dp, 8.dp), icon = Icons.search)
     val lines = answer.now ?: return if (answer.trouble != null) {
         Again(answer)
     } else {
-        Skeleton(Modifier.readable()) { androidx.compose.foundation.layout.Column { repeat(6) { RowBones(it) } } }
+        Skeleton(Modifier.readable()) { Column { repeat(6) { RowBones(it) } } }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = belowAdd()) {
         items(lines.take(MOST), key) { Box(Modifier.animateItem().readable()) { line(it) } }
         if (lines.isEmpty() || lines.size >= MOST) {
             item("more") {
@@ -88,11 +84,3 @@ fun <T : Any> Searched(
         }
     }
 }
-
-/** The one main button beside a field, as high as the field. Its name is what a screen reader says. */
-@Composable
-fun AddSquare(name: String, onClick: () -> Unit) = Box(
-    Modifier.size(56.dp).clip(Look.control).background(Look.colours.button)
-        .clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name },
-    Alignment.Center
-) { Icon(painterResource(Icons.add), null, Modifier.size(22.dp), Look.colours.buttonInk) }

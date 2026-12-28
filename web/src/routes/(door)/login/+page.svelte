@@ -21,6 +21,9 @@
   const to = page.url.searchParams.get("to") ?? "/";
   const inside = URL.parse(to, location.origin)?.origin === location.origin ? to : "/";
   const another = page.url.searchParams.has("another");
+  // The app is logged in already, and only wants to be sure who holds the phone.
+  const isProof = /^\/app\?.*\bprove=/.test(to);
+  const title = isProof ? m.prove_title() : m.log_in();
   const onSuccess = () => goto(inside);
   const problem = $derived(explainSso(page.url.searchParams.get("problem"), data.onlySso));
 
@@ -39,7 +42,7 @@
 </script>
 
 <svelte:head>
-  <title>{m.log_in()} – Raff</title>
+  <title>{title} – Raff</title>
 </svelte:head>
 
 {#if needsCode}
@@ -66,13 +69,15 @@
     </Form>
   </div>
 {:else if data.onlySso}
-  <h1 class="text-title font-semibold">{m.log_in()}</h1>
+  <h1 class="text-title font-semibold">{title}</h1>
+  {#if isProof}<p class="mt-2 text-mute">{m.app_proof_text()}</p>{/if}
   <div class="mt-7 grid gap-3">
     <Trouble text={problem} />
     <SsoButtons all={data.sso} only why="logIn" to={inside} {another} />
   </div>
 {:else}
-  <h1 class="text-title font-semibold">{m.log_in()}</h1>
+  <h1 class="text-title font-semibold">{title}</h1>
+  {#if isProof}<p class="mt-2 text-mute">{m.app_proof_text()}</p>{/if}
   <div class="mt-7">
     <Form
       button={m.log_in()}

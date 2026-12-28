@@ -12,7 +12,7 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
-axkit = "0.2"
+axkit = "0.2.3"
 axum-extra = { version = "0.12", default-features = false, features = ["cookie"] }
 base64 = "0.22"
 raff-core = { version = "0.1.0", path = "../core" }
@@ -40,7 +40,7 @@ webauthn-rs = { version = "0.6", default-features = false, features = ["conditio
 webauthn-rs-proto = "0.6"
 
 [dev-dependencies]
-axkit = { version = "0.2", features = ["check"] }
+axkit = { version = "0.2.3", features = ["check"] }
 raff-db = { version = "0.1.0", path = "../db", features = ["testing"] }
 sha2 = "0.11"
 tempfile = "3"

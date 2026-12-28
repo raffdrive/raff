@@ -28,6 +28,7 @@
   "app_done_title": "Du bist angemeldet",
   "app_done_text": "In der App geht es von selbst weiter. Wenn nicht, tippe auf den Button.",
   "app_proof_text": "Die App auf diesem Handy möchte etwas Wichtiges ändern.",
+  "app_proof_other": "Hier ist jemand anderes angemeldet. Nimm das Konto, das du in der App benutzt.",
   "app_proof_done": "Danke",
   "app_back": "Zurück zur App",
   "app_only_title": "Diese Seite ist für die App",
@@ -236,6 +237,7 @@
   "used_only": "{used} belegt",
   "offline": "Offline. Raff macht von selbst weiter, sobald die Verbindung wieder da ist.",
   "yesterday": "Gestern",
+  "just_now": "gerade eben",
   "folders": "Ordner",
   "files": "Dateien",
   "place": "Ort",
@@ -693,7 +695,7 @@
   "trash_empty": "Papierkorb leeren",
   "trash_empty_title": "Papierkorb leeren?",
   "trash_empty_text": "Alles darin wird endgültig gelöscht. Niemand kann es zurückholen.",
-  "delete": "Endgültig löschen",
+  "delete_forever": "Endgültig löschen",
   "delete_title": [
     {
       "declarations": [
@@ -906,7 +908,7 @@
   "tasks_text": "Sie gehen jede neue Datei durch, und niemand muss darauf warten.",
   "task_scanning": "Virenscanner",
   "task_scanning_done": "Alle Dateien sind geprüft",
-  "task_scanning_off": "Nicht eingerichtet. Wie es geht, steht in der README.",
+  "task_scanning_off": "Aus. Wer Raff installiert hat, kann ihn einschalten: Die Anleitung sagt, wie.",
   "task_looking": "Suche und Vorschau",
   "task_looking_done": "Alle Dateien sind gelesen",
   "task_looking_off": "Das Programm raff-helper fehlt, deshalb sind Dateien nur über ihren Namen zu finden.",
@@ -971,7 +973,7 @@
   "hold_of": "{name} in {drive}",
   "hold_by": "{reason} · {day} von {name}",
   "hold_since": "{reason} · {day}",
-  "hold_remove": "Aufheben",
+  "hold_remove": "Sperre aufheben",
   "hold_remove_title": "Löschsperre für {name} aufheben?",
   "hold_remove_text": "Danach ist endgültiges Löschen wieder möglich. Was schon zu lange im Papierkorb liegt, verschwindet bald.",
   "upload_unreadable": "Diese Datei wurde auf diesem Gerät verschoben, geändert oder gelöscht. Wähle sie noch einmal aus.",

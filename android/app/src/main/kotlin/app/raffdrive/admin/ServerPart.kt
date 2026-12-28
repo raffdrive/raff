@@ -21,6 +21,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import app.raffdrive.R
 import app.raffdrive.api.models.Keep
 import app.raffdrive.api.models.NewLimit
@@ -62,11 +65,11 @@ fun ServerPart() {
     }
 }
 
-/** A title, and a sentence about what stands below it. */
+/** A title, and a sentence about what stands below it if that does not say it itself. */
 @Composable
-fun Part(title: Int, text: Int) = Column(Modifier.padding(horizontal = 16.dp)) {
+fun Part(title: Int, text: Int? = null) = Column(Modifier.padding(horizontal = 16.dp)) {
     Section(stringResource(title))
-    Text(stringResource(text), Modifier.padding(bottom = 6.dp), Look.colours.mute, style = Look.small)
+    if (text != null) Text(stringResource(text), Modifier.padding(bottom = 6.dp), Look.colours.mute, style = Look.small)
 }
 
 @Composable
@@ -74,16 +77,20 @@ private fun Storage() {
     val raff = LocalContext.current.raff
     val words = LocalWords.current
     var isAsking by rememberSaveable { mutableStateOf(false) }
-    Part(R.string.storage, R.string.storage_limit_text)
+    Part(R.string.storage)
     Loaded(raff.answers.serverStorage(), 2) { now ->
         val free = stringResource(R.string.storage_disk_free, words.size(now.diskFree), words.size(now.diskBytes))
         IconRow({ LineIcon(Icons.drive) }, stringResource(R.string.storage_disk), hint = free)
         val name = stringResource(R.string.storage_limit)
         val limit = now.limitBytes?.let { words.size(it) } ?: stringResource(R.string.storage_limit_none)
+        val whose = stringResource(R.string.storage_limit_text)
         if (now.isFixed) {
-            IconRow({ LineIcon(Icons.limit) }, name, hint = words.line(limit, stringResource(R.string.is_fixed)))
+            IconRow({ LineIcon(Icons.limit) }, name, hint = words.line(limit, stringResource(R.string.is_fixed), whose))
         } else {
-            MoreRow(Icons.limit, name, limit, does = stringResource(R.string.change)) { isAsking = true }
+            MoreRow(Icons.limit, name, words.line(limit, whose), does = stringResource(R.string.change)) {
+                isAsking =
+                    true
+            }
         }
         if (isAsking) LimitDialog(now.limitBytes) { isAsking = false }
     }
@@ -99,9 +106,8 @@ private fun LimitDialog(now: Long?, onClose: () -> Unit) {
             raff.login.api.put("admin/storage", NewLimit(limit.bytes()))
             raff.answers.serverStorage().load()
         }
-    }, isBusy = doing.isBusy, isEnabled = limit.isLimit()) {
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = limit.isLimit()) {
         LimitField(limit, stringResource(R.string.storage_limit_gb), stringResource(R.string.storage_limit_hint))
-        Trouble(doing.trouble)
     }
 }
 
@@ -144,10 +150,13 @@ private fun Tasks() {
     val tasks = raff.answers.tasks()
     var showsFailed by rememberSaveable { mutableStateOf(false) }
     // They go on while somebody looks.
-    LaunchedEffect(tasks) {
-        while (true) {
-            delay(2000)
-            tasks.load()
+    val here = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(tasks, here) {
+        here.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(2000)
+                tasks.load()
+            }
         }
     }
     Part(R.string.tasks, R.string.tasks_text)

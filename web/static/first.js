@@ -14,9 +14,9 @@ try {
   if (["ar", "fa", "he", "ur"].includes(page.lang)) page.dir = "rtl";
   document.cookie = `language=${page.lang}; path=/; max-age=31536000; samesite=lax`;
   const link = document.createElement("link");
-  document.head.append(
-    Object.assign(link, { rel: "modulepreload", href: `/words/${page.lang}.js` }),
-  );
+  // With the version, so the browser keeps them until there is a new one. As in texts.ts.
+  const href = `/words/${page.lang}.js?v=${page.dataset.version}`;
+  document.head.append(Object.assign(link, { rel: "modulepreload", href }));
 }
 // A part of the app itself can get lost, for example when a phone changes its network. Nobody has
 // done anything here yet, so it simply starts again.

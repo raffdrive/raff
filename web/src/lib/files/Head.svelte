@@ -115,7 +115,7 @@
         { recent: m.opened_at(), trash: m.deleted_at() }[place.about as "trash"] ?? m.changed(),
         "w-26 shrink-0 @max-md:hidden",
       )}
-      {@render column("bytes", m.size(), "w-18 shrink-0 justify-end @max-sm:hidden")}
+      {@render column("bytes", m.size(), "w-22 shrink-0 justify-end @max-sm:hidden")}
       <span class="w-8 shrink-0"></span>
     {:else}
       {@render order("ms-auto")}

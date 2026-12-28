@@ -5,12 +5,13 @@
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use axkit::axum::body::to_bytes;
+use axkit::axum::body::{HttpBody, to_bytes};
 use axkit::axum::extract::Request;
 use axkit::axum::http::{HeaderMap, header};
 use axkit::axum::middleware::Next;
 use axkit::axum::response::Response;
 use axum_extra::extract::cookie::CookieJar;
+use serde::{Serialize, Serializer};
 use serde_json::Value;
 
 #[derive(rust_embed::Embed)]
@@ -25,6 +26,17 @@ static ALL: LazyLock<HashMap<String, Words>> = LazyLock::new(|| {
     let named = |file: &str| Some((file.strip_suffix(".json")?.to_owned(), read(file)?));
     Files::iter().filter_map(|file| named(&file)).collect()
 });
+
+tokio::task_local! {
+    /// The one of whoever is asking right now.
+    static ASKED_IN: Language;
+}
+
+/// A sentence with a reason with the name of a server in it. Nothing goes deeper.
+const DEEPEST: usize = 3;
+
+/// Errors are small. Everything else goes through as it is.
+const LONGEST: u64 = 64 * 1024;
 
 /// One that Raff speaks. What a language does not have is said in English.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -68,19 +80,26 @@ impl Language {
 
     /// The same for a sentence that is whole already. Nothing if nobody wrote it down.
     fn translate(self, whole: &str) -> Option<String> {
-        let words = ALL.get(self.0)?;
+        self.look_up(whole, DEEPEST)
+    }
+
+    fn look_up(self, whole: &str, deep: usize) -> Option<String> {
+        let words = ALL.get(self.0).filter(|_| deep > 0)?;
         if let Some(text) = words.get(whole) {
             return Some(text.clone());
         }
-        words.iter().find_map(|(english, text)| {
-            // One sentence can end with another one, such as the reason.
-            let own = |(name, value): (_, &str)| {
-                (name, self.translate(value).unwrap_or_else(|| value.to_owned()))
-            };
-            let places: Vec<_> = places_in(english, whole)?.into_iter().map(own).collect();
-            let places: Vec<_> = places.iter().map(|(name, value)| (*name, &**value)).collect();
-            Some(fill(text, &places))
-        })
+        // If two fit, the longer one says more about it.
+        let fits = words.iter().filter_map(|(english, text)| {
+            places_in(english, whole).map(|places| (english.len(), text, places))
+        });
+        let (_, text, places) = fits.max_by_key(|(length, ..)| *length)?;
+        // One sentence can end with another one, such as the reason.
+        let own = |(name, value): (_, &str)| {
+            (name, self.look_up(value, deep - 1).unwrap_or_else(|| value.to_owned()))
+        };
+        let places: Vec<_> = places.into_iter().map(own).collect();
+        let places: Vec<_> = places.iter().map(|(name, value)| (*name, &**value)).collect();
+        Some(fill(text, &places))
     }
 }
 
@@ -125,20 +144,41 @@ fn places_in<'a>(english: &'a str, whole: &'a str) -> Option<Vec<(&'a str, &'a s
 /// English.
 pub async fn speak(request: Request, next: Next) -> Response {
     let language = Language::of(request.headers());
-    let answer = next.run(request).await;
+    let answer = ASKED_IN.scope(language, next.run(request)).await;
     let is_error = answer.status().is_client_error() || answer.status().is_server_error();
     let is_json =
         answer.headers().get(header::CONTENT_TYPE).is_some_and(|it| it == "application/json");
-    if language == Language::ENGLISH || !is_error || !is_json {
+    let is_small = answer.body().size_hint().upper().is_some_and(|bytes| bytes <= LONGEST);
+    if language == Language::ENGLISH || !is_error || !is_json || !is_small {
         return answer;
     }
     let (mut parts, body) = answer.into_parts();
-    let bytes = to_bytes(body, 64 * 1024).await.unwrap_or_default();
+    let bytes = to_bytes(body, usize::MAX).await.unwrap_or_default();
     let Some(text) = said_in(language, &bytes) else {
         return Response::from_parts(parts, bytes.into());
     };
     parts.headers.remove(header::CONTENT_LENGTH);
     Response::from_parts(parts, text.into())
+}
+
+/// For work that goes on by itself after the answer has begun.
+pub fn kept_for<W: Future>(work: W) -> impl Future<Output = W::Output> {
+    ASKED_IN.scope(ASKED_IN.try_with(|language| *language).unwrap_or(Language::ENGLISH), work)
+}
+
+/// For a sentence in an answer that is no error, such as why a mail was not sent:
+/// `#[serde(serialize_with = "crate::languages::said")]`
+pub fn said<S: Serializer, T: Clone + Into<Option<String>>>(
+    sentence: &T,
+    to: S,
+) -> Result<S::Ok, S::Error> {
+    sentence.clone().into().map(translated).serialize(to)
+}
+
+/// In the language of whoever is asking right now.
+pub fn translated(sentence: String) -> String {
+    let language = ASKED_IN.try_with(|language| *language).unwrap_or(Language::ENGLISH);
+    language.translate(&sentence).unwrap_or(sentence)
 }
 
 fn said_in(language: Language, error: &[u8]) -> Option<String> {
@@ -193,5 +233,26 @@ mod tests {
         let said = german.translate(whole).unwrap();
         assert!(!said.contains("There is") && said.contains("x.example"), "{said}");
         assert_eq!(german.translate("Nobody wrote this down."), None);
+        // Nobody can keep the server busy with a sentence in a sentence in a sentence.
+        let many = "The mail could not be sent. ".repeat(1000);
+        assert!(german.translate(&many).unwrap().contains("The mail could not"));
+    }
+
+    #[tokio::test]
+    async fn a_sentence_in_a_good_answer_is_translated_too() {
+        #[derive(Serialize)]
+        struct Answer {
+            #[serde(serialize_with = "said")]
+            why: String,
+            #[serde(serialize_with = "said")]
+            trouble: Option<String>,
+        }
+        let answer = Answer { why: "It is damaged.".into(), trouble: None };
+        let german = Language::named("de").unwrap();
+        let said = ASKED_IN.scope(german, async { serde_json::to_value(&answer).unwrap() }).await;
+        assert_eq!(said["why"], german.say("It is damaged.", &[]));
+        assert_ne!(said["why"], "It is damaged.");
+        assert_eq!(said["trouble"], Value::Null);
+        assert_eq!(serde_json::to_value(&answer).unwrap()["why"], "It is damaged.");
     }
 }

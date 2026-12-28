@@ -13,10 +13,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.add
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,11 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -64,6 +72,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -149,10 +158,8 @@ fun IconButton(
     tint: Color = Look.colours.mute,
     onClick: () -> Unit
 ) {
-    // The way back points to where everything begins.
-    val isTurned = icon == Icons.back && LocalLayoutDirection.current == LayoutDirection.Rtl
     IconButton(onClick, modifier.size(48.dp)) {
-        Icon(painterResource(icon), name, Modifier.size(22.dp).rotate(if (isTurned) 180f else 0f), tint)
+        Icon(painterResource(icon), name, Modifier.size(22.dp).asRead(icon), tint)
     }
 }
 
@@ -205,12 +212,35 @@ fun Skeleton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     }
 }
 
-/** A few choices beside each other, and always exactly one of them. */
+/** The yellow button for something new, at the lower edge of a screen. */
+@Composable
+fun YellowButton(name: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.padding(16.dp).size(60.dp)
+        .dropShadow(Look.add, Shadow(18.dp, Look.colours.shade.copy(alpha = 0.3f), offset = DpOffset(0.dp, 8.dp)))
+        .clip(Look.add).background(Look.colours.gold).clickable(role = Role.Button, onClick = onClick),
+    Alignment.Center
+) { Icon(painterResource(Icons.add), name, Modifier.size(28.dp), Look.colours.goldInk) }
+
+/** Room below a list, so its last line can get out from under the yellow button. */
+@Composable
+fun belowAdd() = WindowInsets.navigationBars.add(WindowInsets(bottom = 92.dp)).asPaddingValues()
+
+/** An arrow points to where one gets, so it is the other way round in a language from right to left. */
+@Composable
+fun Modifier.asRead(@DrawableRes icon: Int): Modifier {
+    val isTurned = icon in Icons.arrows && LocalLayoutDirection.current == LayoutDirection.Rtl
+    return if (isTurned) scale(-1f, 1f) else this
+}
+
+/** A few choices beside each other, and always exactly one of them. With very large letters, two on a line. */
 @Composable
 fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = Modifier, choose: (T) -> Unit) {
     val colours = Look.colours
-    Row(modifier.fillMaxWidth().background(colours.soft, Look.control).padding(4.dp).selectableGroup()) {
-        for ((one, name) in options) {
+    val isLarge = Look.isLarge
+
+    @Composable
+    fun RowScope.Choices(some: List<Pair<T, String>>) {
+        for ((one, name) in some) {
             val isIt = one == chosen
             Box(
                 Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(7.dp))
@@ -223,6 +253,8 @@ fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = Mo
             }
         }
     }
+    val all = modifier.fillMaxWidth().background(colours.soft, Look.control).padding(4.dp).selectableGroup()
+    if (isLarge) Column(all) { options.chunked(2).forEach { Row { Choices(it) } } } else Row(all) { Choices(options) }
 }
 
 /** An icon with a word or a number next to it. */

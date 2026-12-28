@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sessions s set confirmed_at = o.confirmed_at from sessions o\n         where s.id = $1 and o.id = $2 and o.ends_at > clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6e06518b4e988ad11c54ba6dcb12b7368c894915555ccf3bb5d8d0ba41196ae8"
+}

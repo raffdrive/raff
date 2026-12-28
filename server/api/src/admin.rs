@@ -148,7 +148,9 @@ pub async fn find(oidc: &Oidc, typed: &str) -> ApiResult<String> {
     if oidc.about(&with_slash).await.is_ok() {
         return Ok(with_slash);
     }
-    Err(ApiError::bad_request(format!("There is no SSO at this address. {}", trouble.0)))
+    tracing::info!(address = typed, trouble = trouble.0, "there is no SSO here");
+    let why = trouble.0.rsplit(": ").next().unwrap_or_default();
+    Err(ApiError::bad_request(format!("There is no SSO at this address. ({why})")))
 }
 
 /// Removes an SSO. Whoever only used this one needs a new invitation.

@@ -51,6 +51,7 @@ struct Unpacked {
     /// The first 100 of those.
     problems: Vec<Problem>,
     /// Why it stopped before the end.
+    #[serde(serialize_with = "crate::languages::said")]
     stopped: Option<String>,
 }
 
@@ -58,6 +59,7 @@ struct Unpacked {
 struct Problem {
     /// Where it is in the zip.
     path: String,
+    #[serde(serialize_with = "crate::languages::said")]
     why: String,
 }
 

@@ -11,7 +11,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::{Admin, Client, Proof, log_in};
-use crate::languages::Language;
+use crate::languages::{self, Language};
 use crate::letters::{self, Letter};
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name, new_password};
@@ -54,6 +54,7 @@ struct Link {
     /// They got it by mail too.
     is_mailed: bool,
     /// Why the mail was not sent. Nothing if there is no mail server.
+    #[serde(serialize_with = "languages::said")]
     trouble: Option<String>,
 }
 

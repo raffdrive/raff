@@ -40,6 +40,7 @@ pub struct Outcome {
     /// The name it has now.
     pub name: String,
     /// Why it is not saved.
+    #[serde(serialize_with = "crate::languages::said")]
     pub problem: Option<String>,
 }
 

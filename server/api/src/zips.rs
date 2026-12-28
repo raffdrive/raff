@@ -25,6 +25,7 @@ use uuid::Uuid;
 use crate::device::LoggedIn;
 use crate::downloads::attachment;
 use crate::files::gone;
+use crate::languages::{self, translated};
 use crate::scanning::Scanning;
 
 /// These are read from the disk and sent at once.
@@ -83,7 +84,7 @@ impl Packer {
             _ => "Files.zip".to_owned(),
         };
         let (body, pieces) = mpsc::channel(1);
-        tokio::spawn(async move {
+        tokio::spawn(languages::kept_for(async move {
             // If something goes wrong, the download must not look as if it were complete.
             if let Err(error) = self.pack(found, &body).await
                 && !body.is_closed()
@@ -91,7 +92,7 @@ impl Packer {
                 tracing::error!(error, "a zip broke off");
                 drop(body.send(Err(io::Error::other(error))).await);
             }
-        });
+        }));
         let pieces =
             stream::unfold(pieces, async |mut pieces| Some((pieces.recv().await?, pieces)));
         let kind = [(header::CONTENT_TYPE, "application/zip")];
@@ -145,7 +146,7 @@ impl Packer {
             match self.open(&content).await {
                 Ok(from) => download.add(path(&file), file.changed_at, bytes, from).await?,
                 Err(_) if download.missing.len() == MISSING => download.more_missing += 1,
-                Err(why) => download.missing.push(format!("{}: {why}", path(&file))),
+                Err(why) => download.missing.push(format!("{}: {}", path(&file), translated(why))),
             }
         }
         Ok(())
@@ -202,11 +203,12 @@ impl Download<'_> {
     async fn finish(mut self) -> Result<()> {
         if !self.missing.is_empty() {
             if self.more_missing > 0 {
-                self.missing.push(format!("And {} more.", self.more_missing));
+                let count = self.more_missing;
+                self.missing.push(translated(format!("And {count} more.")));
             }
             let text = self.missing.join("\n") + "\n";
-            let (name, now) = ("Not in this zip.txt".to_owned(), OffsetDateTime::now_utc());
-            self.add(name, now, text.len() as u64, text.as_bytes()).await?;
+            let (name, now) = (translated("Not in this zip".to_owned()), OffsetDateTime::now_utc());
+            self.add(name + ".txt", now, text.len() as u64, text.as_bytes()).await?;
         }
         let mut rest = self.zip.finish().await?;
         loop {

@@ -414,6 +414,8 @@
     <string name="link_none">Es gibt keinen öffentlichen Link mehr.</string>
     <string name="copy_link">Link kopieren</string>
     <string name="password">Passwort</string>
+    <string name="password_show">Passwort anzeigen</string>
+    <string name="password_hide">Passwort verbergen</string>
     <string name="is_set">Festgelegt</string>
     <string name="is_not_set">Nicht festgelegt</string>
     <string name="never">Nie</string>
@@ -653,7 +655,7 @@
     <string name="drive_search">Ablagen und Personen suchen</string>
     <string name="hold_add">Löschsperre setzen</string>
     <string name="hold_reason">Grund</string>
-    <string name="hold_remove">Aufheben</string>
+    <string name="hold_remove">Sperre aufheben</string>
     <string name="hold_remove_text">Danach ist endgültiges Löschen wieder möglich. Was schon zu lange im Papierkorb liegt, verschwindet bald.</string>
     <string name="hold_none">Noch keine Löschsperren.</string>
     <string name="holds">Löschsperre</string>
@@ -705,7 +707,7 @@
     <string name="tasks_text">Sie gehen jede neue Datei durch, und niemand muss darauf warten.</string>
     <string name="task_scanning">Virenscanner</string>
     <string name="task_scanning_done">Alle Dateien sind geprüft</string>
-    <string name="task_scanning_off">Nicht eingerichtet. Wie es geht, steht in der README.</string>
+    <string name="task_scanning_off">Aus. Wer Raff installiert hat, kann ihn einschalten: Die Anleitung sagt, wie.</string>
     <string name="task_looking">Suche und Vorschau</string>
     <string name="task_looking_done">Alle Dateien sind gelesen</string>
     <string name="task_looking_off">Das Programm raff-helper fehlt, deshalb sind Dateien nur über ihren Namen zu finden.</string>

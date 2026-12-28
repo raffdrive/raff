@@ -56,7 +56,7 @@
 </span>
 <span
   role="gridcell"
-  class="w-18 shrink-0 text-end text-mute group-aria-selected/line:text-ink max-tablet:hidden @max-sm:hidden"
+  class="w-22 shrink-0 text-end text-mute group-aria-selected/line:text-ink max-tablet:hidden @max-sm:hidden"
 >
   {bytes}
 </span>

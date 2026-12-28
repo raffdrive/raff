@@ -226,6 +226,7 @@ struct MailSettings {
     /// It comes from environment variables. Only there can it be changed.
     is_fixed: bool,
     /// Why the last mail was not sent.
+    #[serde(serialize_with = "crate::languages::said")]
     trouble: Option<String>,
 }
 

@@ -28,6 +28,7 @@
   "app_done_title": "You are logged in",
   "app_done_text": "The app goes on by itself. If not, press the button.",
   "app_proof_text": "The app on this phone wants to change something important.",
+  "app_proof_other": "Somebody else is logged in here. Take the account that you use in the app.",
   "app_proof_done": "Thank you",
   "app_back": "Back to the app",
   "app_only_title": "This page is for the app",
@@ -236,6 +237,7 @@
   "used_only": "{used} used",
   "offline": "Offline. Raff goes on by itself when the connection is back.",
   "yesterday": "Yesterday",
+  "just_now": "just now",
   "folders": "Folders",
   "files": "Files",
   "place": "Location",
@@ -693,7 +695,7 @@
   "trash_empty": "Empty bin",
   "trash_empty_title": "Empty the bin?",
   "trash_empty_text": "Everything in it is deleted forever. Nobody can bring it back.",
-  "delete": "Delete forever",
+  "delete_forever": "Delete forever",
   "delete_title": [
     {
       "declarations": [
@@ -906,7 +908,7 @@
   "tasks_text": "They work through every new file, and nobody has to wait for them.",
   "task_scanning": "Virus scanner",
   "task_scanning_done": "All files are checked",
-  "task_scanning_off": "Not set up. The README says how.",
+  "task_scanning_off": "Off. Whoever installed Raff can switch it on: its instructions say how.",
   "task_looking": "Search and previews",
   "task_looking_done": "All files are read",
   "task_looking_off": "The program raff-helper is missing, so files can only be found by their name.",
@@ -971,7 +973,7 @@
   "hold_of": "{name} of {drive}",
   "hold_by": "{reason} · {day} by {name}",
   "hold_since": "{reason} · {day}",
-  "hold_remove": "Release",
+  "hold_remove": "Release hold",
   "hold_remove_title": "Release {name}?",
   "hold_remove_text": "It can be deleted for good again. What is in the bin for too long already goes soon.",
   "upload_unreadable": "This file was moved, changed or deleted on this device. Choose it again.",

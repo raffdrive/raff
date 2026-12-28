@@ -414,6 +414,8 @@
     <string name="link_none">Artık herkese açık bir bağlantı yok.</string>
     <string name="copy_link">Bağlantıyı kopyala</string>
     <string name="password">Şifre</string>
+    <string name="password_show">Şifreyi göster</string>
+    <string name="password_hide">Şifreyi gizle</string>
     <string name="is_set">Var</string>
     <string name="is_not_set">Yok</string>
     <string name="never">Süresiz</string>
@@ -705,7 +707,7 @@
     <string name="tasks_text">Yeni dosyaların hepsini arka planda işler; kimsenin beklemesi gerekmez.</string>
     <string name="task_scanning">Virüs tarayıcı</string>
     <string name="task_scanning_done">Tüm dosyalar tarandı</string>
-    <string name="task_scanning_off">Kurulmamış. Nasıl kurulacağı README\'de yazıyor.</string>
+    <string name="task_scanning_off">Kapalı. Raff’u kuran kişi açabilir: nasıl yapılacağı yönergelerde yazıyor.</string>
     <string name="task_looking">Arama ve önizlemeler</string>
     <string name="task_looking_done">Tüm dosyalar okundu</string>
     <string name="task_looking_off">raff-helper programı eksik olduğu için dosyalar yalnızca adlarıyla bulunabilir.</string>

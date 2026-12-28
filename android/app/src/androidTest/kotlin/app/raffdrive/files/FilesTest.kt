@@ -77,12 +77,12 @@ class FilesTest {
         files.load(Lists.Recent)
         val ticket = files.these(listOf("ticket")).single()
         suspend fun place(item: Entry) = files.placeOf(item, "My files", "Shared with me")
-        assertEquals("My files / Trips / Rome", place(ticket))
+        assertEquals(listOf("My files", "Trips", "Rome"), place(ticket))
         // Somebody else shared it, and only it.
-        assertEquals("Shared with me", place(ticket.copy(folder = null)))
+        assertEquals(listOf("Shared with me"), place(ticket.copy(folder = null)))
         // Or a folder above it.
         raff.items["trips"] = raff.items.getValue("trips").copy(folder = null)
-        assertEquals("Shared with me / Trips / Rome", place(ticket))
+        assertEquals(listOf("Shared with me", "Trips", "Rome"), place(ticket))
         raff.isLost = true
         assertFalse("Shared with me" in place(ticket.copy(folder = "never seen")))
     }

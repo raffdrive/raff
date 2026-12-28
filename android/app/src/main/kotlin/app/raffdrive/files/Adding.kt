@@ -12,29 +12,15 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTre
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
 import app.raffdrive.R
@@ -42,8 +28,8 @@ import app.raffdrive.raff
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.Icons
-import app.raffdrive.ui.Look
 import app.raffdrive.ui.NameDialog
+import app.raffdrive.ui.YellowButton
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -81,14 +67,7 @@ fun AddButton(folder: String, modifier: Modifier = Modifier) {
         raff.notices.tell(resources.getString(R.string.no_app))
     }
 
-    Box(
-        modifier.padding(16.dp).size(60.dp)
-            .dropShadow(Look.add, Shadow(18.dp, Look.colours.shade.copy(alpha = 0.3f), offset = DpOffset(0.dp, 8.dp)))
-            .clip(Look.add).background(Look.colours.gold).clickable(role = Role.Button) { isOpen = true },
-        Alignment.Center
-    ) {
-        Icon(painterResource(Icons.add), stringResource(R.string.add_menu), Modifier.size(28.dp), Look.colours.goldInk)
-    }
+    YellowButton(stringResource(R.string.add_menu), modifier) { isOpen = true }
 
     if (isOpen) {
         Drawer(stringResource(R.string.add_menu), { isOpen = false }) { close ->

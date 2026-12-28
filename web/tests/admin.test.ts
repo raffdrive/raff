@@ -50,7 +50,7 @@ test("an admin invites somebody and later switches them off", async ({ page, bro
 
   await page.getByLabel("Search by name or email").fill(name.toUpperCase());
   await expect(page.getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByRole("listitem")).toContainText("last seen this minute");
+  await expect(page.getByRole("listitem")).toContainText("last seen just now");
   await page.getByRole("button", { name: `Change: ${name}` }).click();
   await checkScreen(page);
   await dialog.getByLabel("Disabled").check();

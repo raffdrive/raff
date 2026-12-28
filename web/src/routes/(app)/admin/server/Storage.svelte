@@ -9,7 +9,7 @@
     createStorageSettings,
     type Keep,
   } from "#lib/api/index.ts";
-  import { m } from "#lib/texts.ts";
+  import { line, m } from "#lib/texts.ts";
   import { inGb, size, toBytes } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
@@ -37,7 +37,7 @@
   }
 </script>
 
-<Section title={m.storage()} text={m.storage_limit_text()}>
+<Section title={m.storage()}>
   <Loaded name="storage" query={storage} rows={2}>
     {#snippet children({ limitBytes, isFixed, diskFree, diskBytes })}
       <ul>
@@ -49,7 +49,10 @@
         <Row
           icon={Gauge}
           name={m.storage_limit()}
-          text={limitBytes ? size(limitBytes) : m.storage_limit_none()}
+          text={line([
+            limitBytes ? size(limitBytes) : m.storage_limit_none(),
+            m.storage_limit_text(),
+          ])}
         >
           {#if isFixed}
             <span class="px-3 text-mute">{m.sso_fixed()}</span>

@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with owners as materialized (\n             select id, name from people where name || ' ' || email ilike '%' || $1 || '%'\n           ), found as (\n             select id, name, true as is_shared, limit_bytes from drives\n             where person_id is null and name ilike '%' || $1 || '%'\n             union all\n             select d.id, o.name, false, d.limit_bytes\n             from owners o join drives d on d.person_id = o.id where $1 <> ''\n           )\n           select f.id as \"id!\", n.id as folder, f.name as \"name!\", is_shared as \"is_shared!\",\n             (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = f.id)\n               as \"used_bytes!\",\n             limit_bytes, (select k.id from keeps k where k.node_id = n.id limit 1) as hold\n           from found f join nodes n on n.drive_id = f.id and n.parent_id is null\n           order by is_shared desc, f.name collate by_name, f.id\n           limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "folder",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_shared!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "used_bytes!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "limit_bytes",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "hold",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "0e225c686d859f02780178967d5bc236a999da60c11f5ef69d1ab83e19c40e9d"
+}

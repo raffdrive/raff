@@ -123,6 +123,8 @@ async fn come_in(
 #[derive(Serialize, Deserialize)]
 pub struct Proof {
     person: Uuid,
+    /// The browser.
+    session: Uuid,
     secret: [u8; 32],
 }
 
@@ -140,7 +142,8 @@ async fn prove(
     Json(Prove { secret }): Json<Prove>,
 ) -> ApiResult<Json<Code>> {
     me.must_be_confirmed()?;
-    let proof = Proof { person: me.session.person, secret: fingerprint(&secret)? };
+    let secret = fingerprint(&secret)?;
+    let proof = Proof { person: me.session.person, session: me.session.id, secret };
     let code = key::new()?;
     login_steps::start(&db, &key::fingerprint(&code), Step::Proof(proof)).await?;
     Ok(Json(Code { code }))
@@ -161,6 +164,9 @@ async fn proved(
     if proof.person != me.session.person {
         return Err(ApiError::forbidden("Somebody else is logged in in the browser."));
     }
-    sessions::confirm(&db, me.session.id).await?;
+    // Since when, says the browser. Otherwise the app and the browser could go on like this for ever.
+    if !sessions::confirm_like(&db, me.session.id, proof.session).await? {
+        return Err(too_late());
+    }
     Ok(StatusCode::NO_CONTENT)
 }

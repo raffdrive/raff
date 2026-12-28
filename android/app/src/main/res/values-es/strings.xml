@@ -442,6 +442,8 @@
     <string name="link_none">Ya no hay ningún enlace público.</string>
     <string name="copy_link">Copiar enlace</string>
     <string name="password">Contraseña</string>
+    <string name="password_show">Mostrar la contraseña</string>
+    <string name="password_hide">Ocultar la contraseña</string>
     <string name="is_set">Configurada</string>
     <string name="is_not_set">Sin configurar</string>
     <string name="never">Nunca</string>
@@ -694,7 +696,7 @@
     <string name="drive_search">Buscar unidades y personas</string>
     <string name="hold_add">Retener</string>
     <string name="hold_reason">Motivo</string>
-    <string name="hold_remove">Liberar</string>
+    <string name="hold_remove">Quitar retención</string>
     <string name="hold_remove_text">Volverá a ser posible eliminarlo definitivamente. Lo que ya lleva demasiado tiempo en la papelera se eliminará pronto.</string>
     <string name="hold_none">No hay nada retenido.</string>
     <string name="holds">Retención legal</string>
@@ -746,7 +748,7 @@
     <string name="tasks_text">Procesan cada archivo nuevo sin que nadie tenga que esperar.</string>
     <string name="task_scanning">Antivirus</string>
     <string name="task_scanning_done">Todos los archivos están analizados</string>
-    <string name="task_scanning_off">Sin configurar. El README explica cómo hacerlo.</string>
+    <string name="task_scanning_off">Desactivado. Quien instaló Raff puede activarlo: las instrucciones explican cómo.</string>
     <string name="task_looking">Búsqueda y vistas previas</string>
     <string name="task_looking_done">Todos los archivos están leídos</string>
     <string name="task_looking_off">Falta el programa raff-helper, así que los archivos solo se pueden buscar por su nombre.</string>

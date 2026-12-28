@@ -165,6 +165,20 @@ pub async fn confirm(db: impl PgExecutor<'_>, session: Uuid) -> Result<()> {
         .map(drop)
 }
 
+/// This device knows who they are because `other` does, and for no longer than that. False if that one
+/// is not logged in any more.
+pub async fn confirm_like(db: impl PgExecutor<'_>, session: Uuid, other: Uuid) -> Result<bool> {
+    query!(
+        "update sessions s set confirmed_at = o.confirmed_at from sessions o
+         where s.id = $1 and o.id = $2 and o.ends_at > clock_timestamp()",
+        session,
+        other
+    )
+    .execute(db)
+    .await
+    .map(|done| done.rows_affected() == 1)
+}
+
 /// The devices of one person, last used first.
 pub async fn list(db: impl PgExecutor<'_>, person: Uuid, current: Uuid) -> Result<Vec<Device>> {
     query_as!(

@@ -11,6 +11,7 @@ use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::device::Admin;
+use crate::languages;
 use crate::looking::Looking;
 use crate::scanning::Scanning;
 
@@ -72,6 +73,7 @@ struct Task {
     /// So many files it could not read.
     failed: i64,
     /// Why nothing goes on right now.
+    #[serde(serialize_with = "languages::said")]
     trouble: Option<String>,
 }
 
@@ -105,7 +107,11 @@ async fn tasks(
 /// name.
 #[get("/api/admin/tasks/failed")]
 async fn failed(State(db): State<Db>, _: Admin) -> ApiResult<Json<Vec<Failed>>> {
-    Ok(Json(looking::failed(&db).await?))
+    let mut failed = looking::failed(&db).await?;
+    for one in &mut failed {
+        one.why = languages::translated(mem::take(&mut one.why));
+    }
+    Ok(Json(failed))
 }
 
 /// Reads all of these again. A newer Raff may understand them.

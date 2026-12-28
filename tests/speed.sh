@@ -21,7 +21,7 @@ analyze;
 SQL
 echo "10,000 people with 5 devices each. 100 connections ask without a pause:"
 
-cookie=$(bun -p "require('./web/test-results/sam.json').cookies.map((c) => c.name + '=' + c.value)[0]")
+cookie=$(bun -p "require('./web/test-results/sam.json').cookies.map((c) => c.name + '=' + c.value).join('; ')")
 ask() { # <address> <slowest that is still fine, in ms, for 99 of 100>
   docker run --rm --network "${COMPOSE_PROJECT_NAME}_default" ghcr.io/hatoo/oha:1.17.0 \
     --no-tui --output-format json -c 100 -z 3s -w -H "Cookie: $cookie" "http://raff:8480$1" |

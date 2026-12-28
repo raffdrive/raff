@@ -97,6 +97,7 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mosaic
 import app.raffdrive.ui.NoticeLine
 import app.raffdrive.ui.OnDark
+import app.raffdrive.ui.asRead
 import app.raffdrive.ui.asWritten
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.under
@@ -314,7 +315,7 @@ private fun Above(item: Entry, frame: Frame, isInside: Boolean, onClose: () -> U
                     overflow = TextOverflow.MiddleEllipsis
                 )
                 Text(
-                    listOfNotNull(size, frame.note).joinToString(", "),
+                    LocalWords.current.line(listOfNotNull(size, frame.note), ", "),
                     color = Color.White.copy(alpha = 0.75f),
                     style = Look.small,
                     maxLines = 1
@@ -399,7 +400,7 @@ private fun RowScope.Action(
     Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
     Alignment.CenterHorizontally
 ) {
-    Icon(painterResource(icon), null, Modifier.size(22.dp), Color.White)
+    Icon(painterResource(icon), null, Modifier.size(22.dp).asRead(icon), Color.White)
     Text(name, color = Color.White, style = Look.small, textAlign = TextAlign.Center, maxLines = 3)
 }
 

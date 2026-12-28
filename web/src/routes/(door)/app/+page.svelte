@@ -14,7 +14,10 @@
   let { data } = $props();
   const secret = page.url.searchParams.get("secret") ?? "";
   /** The app is logged in, and only wants to be sure who holds the phone. */
-  const isProof = page.url.searchParams.has("prove");
+  const proves = page.url.searchParams.get("prove");
+  const isProof = proves !== null;
+  /** The app only takes it from the account that is logged in there. */
+  const isSomebodyElse = $derived(isProof && proves !== data.me?.id);
   const phone = page.url.searchParams.get("phone") ?? m.app_a_phone();
 
   /** Only our app listens to this address, and only the one that asked can use the code. */
@@ -46,17 +49,23 @@
   <Button look="main" onclick={() => enter.data && goBack(enter.data)}>{m.app_back()}</Button>
 {:else}
   <h1 class="text-title font-semibold">{isProof ? m.prove_title() : m.app_title()}</h1>
-  {#if isProof}<p class="mt-2 text-mute">{m.app_proof_text()}</p>{/if}
+  {#if isProof}
+    <p class="mt-2 text-mute">{isSomebodyElse ? m.app_proof_other() : m.app_proof_text()}</p>
+  {/if}
   <ul class="mt-4 mb-7">
     <Row icon={CircleUser} name={data.me?.name ?? ""} text={data.me?.email} />
     <Row icon={Smartphone} name={phone} text={isProof ? undefined : m.app_text()} />
     <Row icon={Server} name={location.host} text={m.app_server()} />
   </ul>
   <div class="grid gap-3">
-    <Button look="main" busy={enter.isPending} onclick={() => enter.mutate()}>
-      {isProof ? m.go_on() : m.log_in()}
-    </Button>
-    <Button busy={change.isPending} onclick={() => change.mutate()}>{m.app_other()}</Button>
+    {#if !isSomebodyElse}
+      <Button look="main" busy={enter.isPending} onclick={() => enter.mutate()}>
+        {isProof ? m.go_on() : m.log_in()}
+      </Button>
+    {/if}
+    {#if !isProof || isSomebodyElse}
+      <Button busy={change.isPending} onclick={() => change.mutate()}>{m.app_other()}</Button>
+    {/if}
     <Trouble error={enter.error ?? change.error} />
   </div>
 {/if}

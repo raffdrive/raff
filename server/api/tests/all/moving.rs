@@ -119,6 +119,9 @@ async fn not_everybody_can_take_something_out_of_a_drive() {
         let keep = json!({ "item": item, "reason": why });
         let keep = sam.must("POST", "/api/admin/keeps", keep).await;
         assert_eq!(leo.change(&trip, into(&family)).await, StatusCode::CONFLICT, "{why}");
+        let (_, drives) = sam.get("/api/admin/drives?text=leo").await;
+        let is_whole = drives.as_array().unwrap().iter().any(|it| it["hold"] == keep["id"]);
+        assert_eq!(is_whole, item == &mine, "an admin sees which drives are on hold");
         let other = leo.add_folder(&mine, why).await;
         let moved = leo.change(&trip, into(&other)).await;
         assert_eq!(moved, StatusCode::NO_CONTENT, "but it can move inside");

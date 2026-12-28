@@ -42,7 +42,7 @@
   const where = $derived.by(() => {
     if (!place?.town) return m.photo_far();
     const { name, country, kilometres } = place.town;
-    const town = `${name}, ${countries.of(country) ?? country}`;
+    const town = line([name, countries.of(country) ?? country], ", ");
     return kilometres > 15 ? m.photo_near({ town }) : town;
   });
   const address = $derived.by(() => {

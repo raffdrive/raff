@@ -13,7 +13,6 @@ import app.raffdrive.R
 import app.raffdrive.raff
 import app.raffdrive.ui.Dialog
 import app.raffdrive.ui.Look
-import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,9 +65,9 @@ fun ProveDialog() {
         { login.proof.answer(false) },
         stringResource(R.string.go_on),
         ::go,
-        isBusy = doing.isBusy
+        isBusy = doing.isBusy,
+        trouble = doing.trouble
     ) {
         Text(stringResource(R.string.prove_text), color = Look.colours.ink, style = Look.body)
-        Trouble(doing.trouble)
     }
 }

@@ -19,7 +19,8 @@ const words = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 export function ago(date: string): string {
   const seconds = (Date.parse(date) - Date.now()) / 1000;
   if (Math.abs(seconds) > 7 * 86_400) return day(date);
-  const [unit, size] = steps.find((step) => Math.abs(seconds) >= step[1]) ?? ["minute", 60];
+  if (Math.abs(seconds) < 60) return m.just_now();
+  const [unit, size] = steps.find((step) => Math.abs(seconds) >= step[1])!;
   return words.format(Math.trunc(seconds / size), unit);
 }
 

@@ -95,7 +95,7 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
       [{ icon: RotateCcw, text: m.restore(), run: () => void restore(items) }],
       when(all("manage"), {
         icon: Trash,
-        text: m.delete(),
+        text: m.delete_forever(),
         isDanger: true,
         run: question("end"),
       }),

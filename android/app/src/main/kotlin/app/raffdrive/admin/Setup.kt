@@ -135,18 +135,20 @@ private fun SsoDialog(old: SsoDetails?, address: String, onClose: () -> Unit) {
             raff.login.api.patient().put("admin/sso", new)
             raff.answers.sso().load()
         }
-    }, isBusy = doing.isBusy, isEnabled = isFull) {
-        val callback = "${address.trimEnd('/')}/api/sso/callback"
-        Text(stringResource(R.string.sso_callback), color = Look.colours.mute, style = Look.body)
-        SelectionContainer {
-            Text(
-                callback,
-                Modifier.fillMaxWidth().background(Look.colours.panel, Look.control).padding(14.dp, 13.dp),
-                Look.colours.ink,
-                style = Look.body
-            )
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = isFull) {
+        if (address.isNotEmpty()) {
+            val callback = "${address.trimEnd('/')}/api/sso/callback"
+            Text(stringResource(R.string.sso_callback), color = Look.colours.mute, style = Look.body)
+            SelectionContainer {
+                Text(
+                    callback,
+                    Modifier.fillMaxWidth().background(Look.colours.panel, Look.control).padding(14.dp, 13.dp),
+                    Look.colours.ink,
+                    style = Look.body
+                )
+            }
+            Button(stringResource(R.string.copy_link), Modifier.fillMaxWidth()) { raff.actions.copy(callback) }
         }
-        Button(stringResource(R.string.copy_link), Modifier.fillMaxWidth()) { raff.actions.copy(callback) }
         val words = rememberKeyboard(isName = true)
         val plain = rememberKeyboard(KeyboardType.Uri)
         Field(stringResource(R.string.name), name, hint = stringResource(R.string.sso_name_hint), keyboard = words)
@@ -157,12 +159,11 @@ private fun SsoDialog(old: SsoDetails?, address: String, onClose: () -> Unit) {
         Field(stringResource(R.string.sso_client), client, keyboard = plain)
         val stays = if (old == null) null else stringResource(R.string.sso_secret_stays)
         val hidden = rememberKeyboard(KeyboardType.Password)
-        Field(stringResource(R.string.sso_secret), secret, hint = stays, keyboard = hidden)
+        Field(stringResource(R.string.sso_secret), secret, hint = stays, keyboard = hidden, isHidden = true)
         CheckLine(stringResource(R.string.sso_new_people), stringResource(R.string.sso_new_people_hint), newPeople) {
             newPeople = it
         }
         CheckLine(stringResource(R.string.sso_is_on), stringResource(R.string.sso_is_on_hint), isOn) { isOn = it }
-        Trouble(doing.trouble)
         if (old != null) {
             Button(stringResource(R.string.remove), Modifier.fillMaxWidth(), ButtonLook.Danger) { isRemoving = true }
         }
@@ -254,7 +255,7 @@ private fun MailDialog(old: MailServer?, onClose: () -> Unit, onSent: () -> Unit
             raff.login.api.patient().put("admin/mail", new)
             raff.answers.mail().load()
         }
-    }, isBusy = doing.isBusy, isEnabled = from.text.isNotBlank() && host.text.isNotBlank()) {
+    }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = from.text.isNotBlank() && host.text.isNotBlank()) {
         val plain = rememberKeyboard(KeyboardType.Uri)
         val email = rememberKeyboard(KeyboardType.Email)
         Field(
@@ -277,8 +278,7 @@ private fun MailDialog(old: MailServer?, onClose: () -> Unit, onSent: () -> Unit
         Field(stringResource(R.string.mail_user), user, keyboard = plain)
         val stays = if (old?.user.isNullOrEmpty()) null else stringResource(R.string.sso_secret_stays)
         val hidden = rememberKeyboard(KeyboardType.Password)
-        Field(stringResource(R.string.password), password, hint = stays, keyboard = hidden)
-        Trouble(doing.trouble)
+        Field(stringResource(R.string.password), password, hint = stays, keyboard = hidden, isHidden = true)
         if (old != null) {
             Button(stringResource(R.string.remove), Modifier.fillMaxWidth(), ButtonLook.Danger) { isRemoving = true }
         }

@@ -62,7 +62,12 @@ class NotLoggedIn : IOException()
 
 /** What we remember while somebody is in the browser. The phone may close the app in the meantime. */
 @Serializable
-private data class Trip(val address: String, val secret: String, val isProof: Boolean = false)
+private data class Trip(
+    val address: String,
+    val secret: String,
+    /** Whoever is logged in here only shows again that it is them. */
+    val proves: String? = null
+)
 
 /** The name that somebody gave their phone, or the one it is sold with: "Galaxy S24 FE". */
 fun phoneName(context: Context): String {
@@ -118,7 +123,7 @@ class Login(
     suspend fun leave(door: Door): Uri = leave(Trip(door.address.toString(), newSecret()))
 
     /** The page that asks who somebody is who is logged in here. */
-    suspend fun leaveToProve(): Uri = leave(Trip(api.address.toString(), newSecret(), isProof = true))
+    suspend fun leaveToProve(): Uri = leave(Trip(api.address.toString(), newSecret(), proves = accountOnceKnown()?.id))
 
     private suspend fun leave(trip: Trip): Uri {
         settings.set(Setting(TRIP, json.encodeToString(trip)))
@@ -126,7 +131,7 @@ class Login(
         val page = trip.address.toUri().buildUpon().appendPath("app")
             .appendQueryParameter("secret", Base64.encodeToString(asked, TEXT))
             .appendQueryParameter("phone", phone)
-        if (trip.isProof) page.appendQueryParameter("prove", "")
+        trip.proves?.let { page.appendQueryParameter("prove", it) }
         return page.build()
     }
 
@@ -136,8 +141,9 @@ class Login(
     suspend fun comeBack(from: Uri): Boolean {
         val code = from.getQueryParameter("code") ?: return false
         val trip = settings.get(TRIP)?.let { json.decodeFromString<Trip>(it) } ?: return false
-        if (trip.isProof) {
-            api.post<Unit, ComeIn>("app/proved", ComeIn(code, trip.secret))
+        if (trip.proves != null) {
+            // Android may have closed the app in the meantime. Then it first has to find its key again.
+            apiOnceKnown().post<Unit, ComeIn>("app/proved", ComeIn(code, trip.secret))
             settings.forget(TRIP)
             proof.answer(true)
             return true
@@ -161,6 +167,8 @@ class Login(
     suspend fun lookAgain() {
         val somebody = who.value as? Who.Somebody ?: return
         val start = somebody.api.start()
+        // Whoever logged out while the server answered stays logged out.
+        if ((who.value as? Who.Somebody)?.account != somebody.account) return
         fit.value = if (start.api < API) Fit.ServerTooOld else Fit.Fine
         val me = start.me ?: return
         val now = somebody.account.copy(

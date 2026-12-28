@@ -14,7 +14,7 @@ use serde_json::json;
 use sessions::Method;
 use uuid::Uuid;
 
-use crate::languages::Language;
+use crate::languages::{self, Language};
 
 /// Over https the browser protects this name: no other website of the same domain can set it.
 const SAFE_COOKIE: &str = "__Host-raff";
@@ -350,7 +350,11 @@ async fn logout(
 /// My devices, last used first.
 #[get("/api/devices")]
 async fn devices(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<sessions::Device>>> {
-    Ok(Json(sessions::list(&db, me.session.person, me.session.id).await?))
+    let mut devices = sessions::list(&db, me.session.person, me.session.id).await?;
+    for it in devices.iter_mut().filter(|it| it.name == device::UNKNOWN) {
+        it.name = languages::translated(device::UNKNOWN.to_owned());
+    }
+    Ok(Json(devices))
 }
 
 /// Logs one of my devices out.

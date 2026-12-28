@@ -23,7 +23,7 @@
 <Confirm
   title={m.delete_title({ count: left.length, name: left[0]!.name })}
   text={m.delete_text()}
-  yes={m.delete()}
+  yes={m.delete_forever()}
   {busy}
   {error}
   onyes={end}

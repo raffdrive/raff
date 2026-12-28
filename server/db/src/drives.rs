@@ -174,6 +174,8 @@ pub struct DriveDetails {
     pub used_bytes: i64,
     /// Its own limit. Nothing if the one for all drives counts.
     pub limit_bytes: Option<i64>,
+    /// The legal hold on all of it.
+    pub hold: Option<Uuid>,
 }
 
 /// Shared drives with this in their name, and the drives of people with this in their name or
@@ -194,7 +196,7 @@ pub async fn search(db: impl PgExecutor<'_>, text: &str) -> Result<Vec<DriveDeta
            select f.id as "id!", n.id as folder, f.name as "name!", is_shared as "is_shared!",
              (select coalesce(sum(bytes), 0)::bigint from drive_usage u where u.drive_id = f.id)
                as "used_bytes!",
-             limit_bytes
+             limit_bytes, (select k.id from keeps k where k.node_id = n.id limit 1) as hold
            from found f join nodes n on n.drive_id = f.id and n.parent_id is null
            order by is_shared desc, f.name collate by_name, f.id
            limit 1000"#,

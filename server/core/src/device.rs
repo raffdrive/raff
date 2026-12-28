@@ -23,6 +23,9 @@ const SYSTEMS: [(&str, &str); 7] = [
     ("Linux", "Linux"),
 ];
 
+/// For one that does not say what it is.
+pub const UNKNOWN: &str = "Unknown device";
+
 /// Reads what a browser says about itself.
 pub fn name(user_agent: &str) -> String {
     let find = |list: &[(&str, &'static str)]| {
@@ -31,7 +34,7 @@ pub fn name(user_agent: &str) -> String {
     match (find(&BROWSERS), find(&SYSTEMS)) {
         (Some(browser), Some(system)) => format!("{browser} on {system}"),
         (Some(name), None) | (None, Some(name)) => name.into(),
-        (None, None) => "Unknown device".into(),
+        (None, None) => UNKNOWN.into(),
     }
 }
 

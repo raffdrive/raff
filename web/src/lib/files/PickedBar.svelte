@@ -27,7 +27,7 @@
     entries
       .flat()
       .filter((entry) =>
-        [m.download(), m.move(), m.remove_file(), m.restore(), m.delete()].some(
+        [m.download(), m.move(), m.remove_file(), m.restore(), m.delete_forever()].some(
           (it) => it === entry.text,
         ),
       ),

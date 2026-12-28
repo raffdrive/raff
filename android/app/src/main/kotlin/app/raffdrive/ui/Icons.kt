@@ -57,6 +57,7 @@ object Icons {
     val all = R.drawable.lucide_ic_list_checks
     val person = R.drawable.lucide_ic_user
     val look = R.drawable.lucide_ic_eye
+    val hide = R.drawable.lucide_ic_eye_off
     val about = R.drawable.lucide_ic_info
     val send = R.drawable.lucide_ic_send
     val unpack = R.drawable.lucide_ic_package_open
@@ -88,4 +89,7 @@ object Icons {
     val sso = R.drawable.lucide_ic_building
     val mail = R.drawable.lucide_ic_mail
     val unsafe = R.drawable.lucide_ic_shield_alert
+
+    /** They point somewhere, see [asRead]. */
+    val arrows = setOf(back, logOut, send)
 }

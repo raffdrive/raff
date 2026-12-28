@@ -28,6 +28,7 @@
   "app_done_title": "Sesión iniciada",
   "app_done_text": "La app continúa sola. Si no lo hace, pulsa el botón.",
   "app_proof_text": "La app de este teléfono quiere hacer un cambio importante.",
+  "app_proof_other": "Aquí ha iniciado sesión otra persona. Usa la misma cuenta que en la aplicación.",
   "app_proof_done": "Gracias",
   "app_back": "Volver a la app",
   "app_only_title": "Esta página es para la app",
@@ -237,6 +238,7 @@
   "used_only": "{used} en uso",
   "offline": "Sin conexión. Raff continuará solo cuando vuelva.",
   "yesterday": "Ayer",
+  "just_now": "ahora mismo",
   "folders": "Carpetas",
   "files": "Archivos",
   "place": "Ubicación",
@@ -711,7 +713,7 @@
   "trash_empty": "Vaciar papelera",
   "trash_empty_title": "¿Vaciar la papelera?",
   "trash_empty_text": "Todo su contenido se eliminará definitivamente. Nadie podrá recuperarlo.",
-  "delete": "Eliminar definitivamente",
+  "delete_forever": "Eliminar definitivamente",
   "delete_title": [
     {
       "declarations": [
@@ -935,7 +937,7 @@
   "tasks_text": "Procesan cada archivo nuevo sin que nadie tenga que esperar.",
   "task_scanning": "Antivirus",
   "task_scanning_done": "Todos los archivos están analizados",
-  "task_scanning_off": "Sin configurar. El README explica cómo hacerlo.",
+  "task_scanning_off": "Desactivado. Quien instaló Raff puede activarlo: las instrucciones explican cómo.",
   "task_looking": "Búsqueda y vistas previas",
   "task_looking_done": "Todos los archivos están leídos",
   "task_looking_off": "Falta el programa raff-helper, así que los archivos solo se pueden buscar por su nombre.",
@@ -1003,7 +1005,7 @@
   "hold_of": "{name} de {drive}",
   "hold_by": "{reason} · {day} por {name}",
   "hold_since": "{reason} · {day}",
-  "hold_remove": "Liberar",
+  "hold_remove": "Quitar retención",
   "hold_remove_title": "¿Liberar {name}?",
   "hold_remove_text": "Volverá a ser posible eliminarlo definitivamente. Lo que ya lleva demasiado tiempo en la papelera se eliminará pronto.",
   "upload_unreadable": "Este archivo se movió, se modificó o se eliminó en este dispositivo. Elígelo de nuevo.",

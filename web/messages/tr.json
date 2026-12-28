@@ -28,6 +28,7 @@
   "app_done_title": "Giriş yaptınız",
   "app_done_text": "Uygulama kendiliğinden devam eder. Etmezse düğmeye basın.",
   "app_proof_text": "Bu telefondaki uygulama önemli bir değişiklik yapmak istiyor.",
+  "app_proof_other": "Burada başka biri oturum açmış. Uygulamada kullandığınız hesabı kullanın.",
   "app_proof_done": "Teşekkürler",
   "app_back": "Uygulamaya dön",
   "app_only_title": "Bu sayfa uygulama için",
@@ -236,6 +237,7 @@
   "used_only": "{used} kullanılıyor",
   "offline": "Çevrimdışı. Bağlantı geri geldiğinde Raff kendiliğinden devam eder.",
   "yesterday": "Dün",
+  "just_now": "az önce",
   "folders": "Klasörler",
   "files": "Dosyalar",
   "place": "Konum",
@@ -693,7 +695,7 @@
   "trash_empty": "Çöpü boşalt",
   "trash_empty_title": "Çöp kutusu boşaltılsın mı?",
   "trash_empty_text": "İçindeki her şey kalıcı olarak silinir. Hiç kimse geri getiremez.",
-  "delete": "Kalıcı olarak sil",
+  "delete_forever": "Kalıcı olarak sil",
   "delete_title": [
     {
       "declarations": [
@@ -906,7 +908,7 @@
   "tasks_text": "Yeni dosyaların hepsini arka planda işler; kimsenin beklemesi gerekmez.",
   "task_scanning": "Virüs tarayıcı",
   "task_scanning_done": "Tüm dosyalar tarandı",
-  "task_scanning_off": "Kurulmamış. Nasıl kurulacağı README'de yazıyor.",
+  "task_scanning_off": "Kapalı. Raff’u kuran kişi açabilir: nasıl yapılacağı yönergelerde yazıyor.",
   "task_looking": "Arama ve önizlemeler",
   "task_looking_done": "Tüm dosyalar okundu",
   "task_looking_off": "raff-helper programı eksik olduğu için dosyalar yalnızca adlarıyla bulunabilir.",

@@ -4,6 +4,7 @@
     createAddKeep,
     createChangeDrive,
     createRemoveDrive,
+    createRemoveKeep,
     type DriveDetails,
   } from "#lib/api/index.ts";
   import { m } from "#lib/texts.ts";
@@ -28,12 +29,13 @@
   // svelte-ignore state_referenced_locally (the dialog starts with these values)
   let data = $state({ name: drive?.name ?? "", limit: inGb(drive?.limitBytes) });
   let reason = $state("");
-  let asking = $state<"hold" | "remove">();
+  let asking = $state<"hold" | "release" | "remove">();
 
   const add = createAddDrive();
   const change = createChangeDrive();
   const remove = createRemoveDrive();
   const hold = createAddKeep();
+  const release = createRemoveKeep();
   const saving = $derived(drive ? change : add);
 
   function send() {
@@ -59,6 +61,16 @@
     busy={remove.isPending}
     error={remove.error}
     onyes={() => remove.mutate({ id: drive.id }, { onSuccess: onclose })}
+    onclose={() => (asking = undefined)}
+  />
+{:else if drive?.hold && asking === "release"}
+  <Confirm
+    title={m.hold_remove_title(drive)}
+    text={m.hold_remove_text()}
+    yes={m.hold_remove()}
+    busy={release.isPending}
+    error={release.error}
+    onyes={() => release.mutate({ id: drive.hold! }, { onSuccess: onclose })}
     onclose={() => (asking = undefined)}
   />
 {:else if drive && asking}
@@ -111,7 +123,11 @@
     </Form>
     {#if drive}
       <div class="-mx-3 mt-5 flex flex-wrap border-t border-line pt-3">
-        <Button look="plain" onclick={() => (asking = "hold")}>{m.hold_add()}</Button>
+        {#if drive.hold}
+          <Button look="plain" onclick={() => (asking = "release")}>{m.hold_remove()}</Button>
+        {:else}
+          <Button look="plain" onclick={() => (asking = "hold")}>{m.hold_add()}</Button>
+        {/if}
         {#if drive.isShared}
           <Button look="plainDanger" onclick={() => (asking = "remove")}>
             {m.drive_remove()}

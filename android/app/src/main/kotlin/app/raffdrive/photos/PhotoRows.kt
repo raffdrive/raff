@@ -170,14 +170,15 @@ private fun PhotoRows() {
 
         now == null -> ""
 
-        else -> listOfNotNull(
-            pluralStringResource(R.plurals.photos_done, now.done, now.done),
-            now.waiting.takeIf { it > 0 }?.let {
+        else -> {
+            val done = pluralStringResource(R.plurals.photos_done, now.done, now.done)
+            val waiting = now.waiting.takeIf { it > 0 }?.let {
                 val isStopped = now.now.speed == null && choice.onlyWifi && context.isMetered()
                 val text = if (isStopped) R.plurals.photos_waiting_wifi else R.plurals.photos_waiting
                 pluralStringResource(text, it, it)
             }
-        ).joinToString(", ")
+            LocalWords.current.line(listOfNotNull(done, waiting), ", ")
+        }
     }
     val isGoing = choice.isOn && now != null && now.waiting > 0
     val showAll = { raff.showsPhotos.value = true }
@@ -254,7 +255,10 @@ private fun PhotoRows() {
     MoreRow(
         Icons.albums,
         stringResource(R.string.photos_albums),
-        chosen?.map { it.name.ifBlank { stringResource(R.string.photos_no_name) } }?.joinToString(", ") ?: ""
+        LocalWords.current.line(
+            chosen.orEmpty().map { it.name.ifBlank { stringResource(R.string.photos_no_name) } },
+            ", "
+        )
     ) {
         isChoosing = true
     }

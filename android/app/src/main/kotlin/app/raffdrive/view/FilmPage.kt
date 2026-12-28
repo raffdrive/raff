@@ -42,6 +42,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -282,25 +283,31 @@ private fun Buttons(
                 style = Look.small
             )
         }
-        TimeLine(film, scenes)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val (icon, name) = when {
-                film.hasEnded -> Icons.again to R.string.film_again
-                film.isPlaying || film.player.playWhenReady -> Icons.pause to R.string.film_pause
-                else -> Icons.play to R.string.film_play
-            }
-            IconButton(icon, stringResource(name), tint = Color.White, onClick = film::toggle)
-            Text("${clock(film.at)} / ${clock(film.length)}", color = Color.White, style = Look.small)
-            Spacer(Modifier.weight(1f))
-            val speed = film.speed.toString().removeSuffix(".0")
-            val says = stringResource(R.string.film_speed, speed)
-            Box(
-                Modifier.size(48.dp).clip(Look.control).clickable(role = Role.Button, onClick = film::nextSpeed)
-                    .semantics { contentDescription = says },
-                Alignment.Center
-            ) { Text("$speed×", color = Color.White, style = Look.strong, textAlign = TextAlign.Center) }
-            if (canTurn) WholeButton()
+        // Films run from left to right in every language, like in every other player.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { Controls(film, canTurn, scenes) }
+    }
+}
+
+@Composable
+private fun Controls(film: Film, canTurn: Boolean, scenes: ImageBitmap?) {
+    TimeLine(film, scenes)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val (icon, name) = when {
+            film.hasEnded -> Icons.again to R.string.film_again
+            film.isPlaying || film.player.playWhenReady -> Icons.pause to R.string.film_pause
+            else -> Icons.play to R.string.film_play
         }
+        IconButton(icon, stringResource(name), tint = Color.White, onClick = film::toggle)
+        Text("${clock(film.at)} / ${clock(film.length)}", color = Color.White, style = Look.small)
+        Spacer(Modifier.weight(1f))
+        val speed = film.speed.toString().removeSuffix(".0")
+        val says = stringResource(R.string.film_speed, speed)
+        Box(
+            Modifier.size(48.dp).clip(Look.control).clickable(role = Role.Button, onClick = film::nextSpeed)
+                .semantics { contentDescription = says },
+            Alignment.Center
+        ) { Text("$speed×", color = Color.White, style = Look.strong, textAlign = TextAlign.Center) }
+        if (canTurn) WholeButton()
     }
 }
 
@@ -351,17 +358,10 @@ private fun TimeLine(film: Film, scenes: ImageBitmap?) {
             track = {
                 Box(
                     Modifier.fillMaxWidth().height(4.dp).breathing(film.isWaiting, 1f).drawBehind {
-                        val isBackward = layoutDirection == LayoutDirection.Rtl
                         val round = CornerRadius(size.height / 2)
                         fun line(part: Float, ink: Color) {
                             val wide = size.width * part.coerceIn(0f, 1f)
-                            val left = if (isBackward) size.width - wide else 0f
-                            drawRoundRect(
-                                ink,
-                                Offset(left, 0f),
-                                Size(wide, size.height),
-                                round
-                            )
+                            drawRoundRect(ink, Offset.Zero, Size(wide, size.height), round)
                         }
                         line(1f, white.copy(alpha = 0.25f))
                         line(film.ready / length, white.copy(alpha = 0.3f))
@@ -376,13 +376,12 @@ private fun TimeLine(film: Film, scenes: ImageBitmap?) {
 /** Above the finger: what happens there, and when. */
 @Composable
 private fun Moment(part: Float, time: String, scenes: ImageBitmap?) {
-    val isBackward = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(
         Modifier.layout { it, room ->
             val all = it.measure(room.copy(minWidth = 0, maxHeight = Constraints.Infinity))
             // It lies above the line and takes no room, so nothing moves when a finger comes.
             layout(room.maxWidth, 0) {
-                val middle = room.maxWidth * (if (isBackward) 1 - part else part)
+                val middle = room.maxWidth * part
                 val left = (middle - all.width / 2f).coerceIn(0f, (room.maxWidth - all.width).toFloat())
                 all.place(left.roundToInt(), -all.height - 4.dp.roundToPx())
             }

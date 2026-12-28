@@ -442,6 +442,8 @@
     <string name="link_none">Il n’y a plus de lien public.</string>
     <string name="copy_link">Copier le lien</string>
     <string name="password">Mot de passe</string>
+    <string name="password_show">Afficher le mot de passe</string>
+    <string name="password_hide">Masquer le mot de passe</string>
     <string name="is_set">Défini</string>
     <string name="is_not_set">Non défini</string>
     <string name="never">Jamais</string>
@@ -694,7 +696,7 @@
     <string name="drive_search">Rechercher un drive ou une personne</string>
     <string name="hold_add">Placer sous conservation</string>
     <string name="hold_reason">Motif</string>
-    <string name="hold_remove">Lever</string>
+    <string name="hold_remove">Lever la conservation</string>
     <string name="hold_remove_text">La suppression définitive redevient possible. Ce qui est depuis trop longtemps dans la corbeille disparaîtra bientôt.</string>
     <string name="hold_none">Aucun élément sous conservation.</string>
     <string name="holds">Conservation légale</string>
@@ -746,7 +748,7 @@
     <string name="tasks_text">Elles traitent chaque nouveau fichier, sans faire attendre personne.</string>
     <string name="task_scanning">Antivirus</string>
     <string name="task_scanning_done">Tous les fichiers sont analysés</string>
-    <string name="task_scanning_off">Non configuré. Le README explique comment faire.</string>
+    <string name="task_scanning_off">Désactivé. La personne qui a installé Raff peut l’activer : les instructions expliquent comment.</string>
     <string name="task_looking">Recherche et aperçus</string>
     <string name="task_looking_done">Tous les fichiers sont lus</string>
     <string name="task_looking_off">Le programme raff-helper est absent : les fichiers ne peuvent être trouvés que par leur nom.</string>
@@ -762,7 +764,7 @@
     <string name="drive_limit_change">Modifier la limite</string>
     <string name="mail_remove_title">Supprimer le serveur de messagerie ?</string>
     <string name="remove_title">Supprimer %1$s ?</string>
-    <string name="person_invited">invitation · expire : %1$s</string>
+    <string name="person_invited">invitation valable jusqu’au %1$s</string>
     <string name="person_seen">dernière visite : %1$s</string>
     <string name="link_mailed">L’invitation est en route vers %1$s. Ce lien est le même. Il fonctionne une seule fois, pendant 7 jours.</string>
     <string name="link_text">Envoyez ce lien à %1$s. Il fonctionne une seule fois, pendant 7 jours. Il permet à n’importe qui de se connecter : ne l’envoyez à personne d’autre.</string>

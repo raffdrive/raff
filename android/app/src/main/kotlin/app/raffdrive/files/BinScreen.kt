@@ -55,7 +55,6 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.TopBar
-import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.WordButton
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.rememberDoing
@@ -303,8 +302,9 @@ private suspend fun Raff.bringBack(answer: Answer<Trash>, items: List<TrashItem>
 @Composable
 fun Confirm(title: String, text: String, yes: String, onClose: () -> Unit, act: suspend () -> Unit) {
     val doing = rememberDoing()
-    Dialog(title, onClose, yes, { doing.start(onClose, act) }, ButtonLook.Danger, doing.isBusy) {
+    Dialog(title, onClose, yes, {
+        doing.start(onClose, act)
+    }, ButtonLook.Danger, doing.isBusy, trouble = doing.trouble) {
         Text(text, color = Look.colours.mute, style = Look.body)
-        Trouble(doing.trouble)
     }
 }

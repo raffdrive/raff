@@ -526,6 +526,8 @@
     <string name="link_none">لم يعد هناك رابط عام.</string>
     <string name="copy_link">نسخ الرابط</string>
     <string name="password">كلمة المرور</string>
+    <string name="password_show">إظهار كلمة المرور</string>
+    <string name="password_hide">إخفاء كلمة المرور</string>
     <string name="is_set">تم التعيين</string>
     <string name="is_not_set">لم يتم التعيين</string>
     <string name="never">أبدًا</string>
@@ -869,7 +871,7 @@
     <string name="tasks_text">تعالج كل ملف جديد من دون أن يضطر أحد إلى الانتظار.</string>
     <string name="task_scanning">فاحص الفيروسات</string>
     <string name="task_scanning_done">تم فحص كل الملفات</string>
-    <string name="task_scanning_off">لم يتم إعداده. تجد الطريقة في ملف README.</string>
+    <string name="task_scanning_off">متوقف. يمكن لمن ثبّت Raff تشغيله، والتعليمات تشرح الطريقة.</string>
     <string name="task_looking">البحث والمعاينات</string>
     <string name="task_looking_done">تمت قراءة كل الملفات</string>
     <string name="task_looking_off">برنامج raff-helper غير موجود، لذا لا يمكن العثور على الملفات إلا بأسمائها.</string>

@@ -5,7 +5,7 @@
   import User from "@lucide/svelte/icons/user";
   import { createListDrives, type DriveDetails } from "#lib/api/index.ts";
   import Share from "#lib/files/Share.svelte";
-  import { m } from "#lib/texts.ts";
+  import { line, m } from "#lib/texts.ts";
   import { usedOf } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";
@@ -46,7 +46,11 @@
     {#snippet children(drives)}
       <ul>
         {#each drives.slice(0, MOST) as drive (drive.id)}
-          <Row icon={drive.isShared ? HardDrive : User} name={drive.name} text={usedOf(drive)}>
+          <Row
+            icon={drive.isShared ? HardDrive : User}
+            name={drive.name}
+            text={line([usedOf(drive), drive.hold && m.holds()])}
+          >
             {#if drive.isShared}
               <Button
                 look="plain"

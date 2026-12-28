@@ -30,6 +30,8 @@ import app.raffdrive.api.models.Version
 import app.raffdrive.api.models.ZipFolder
 import app.raffdrive.files.LinkNow
 import java.io.IOException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.decodeFromJsonElement
@@ -149,9 +151,10 @@ class Answers(private val api: () -> Api) {
     /** What no program could read. */
     fun failed() = of<List<Failed>>("failed") { api().get("admin/tasks/failed") }
 
-    /** Everything that begins with this may be another one now, whatever somebody searched for. */
+    /** All that somebody saw may be another one now, whatever they searched for. */
     suspend fun reload(name: String) {
-        for ((key, answer) in known.snapshot()) if (key.startsWith("$name ")) answer.load()
+        val old = known.snapshot().filter { (key, answer) -> key.startsWith("$name ") && answer.now != null }
+        coroutineScope { for (answer in old.values) launch { answer.load() } }
     }
 
     fun forgetAll() = known.evictAll()

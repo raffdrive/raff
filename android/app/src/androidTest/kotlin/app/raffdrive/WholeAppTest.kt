@@ -417,7 +417,7 @@ class WholeAppTest {
         press("Undo")
         press("three.txt")
         see(By.text("Keep"))
-        press(By.desc("Back"))
+        phone.pressBack()
         gone("Keep")
 
         more("three.txt")

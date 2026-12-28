@@ -50,7 +50,8 @@
           >
             <bdi>{name}</bdi>
           </a>
-          <span class="text-mute rtl:-scale-x-100" aria-hidden="true">›</span>
+          <!-- In a language from right to left the browser turns this one by itself. -->
+          <span class="text-mute" aria-hidden="true">›</span>
         {/each}
       </nav>
     {/if}

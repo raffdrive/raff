@@ -22,7 +22,7 @@ test("a finger is enough to log in", async ({ browser }) => {
   await page.getByRole("button", { name: "Use a passkey" }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/settings");
-  await expect(page.getByText("Last used this minute")).toBeVisible();
+  await expect(page.getByText("Last used just now")).toBeVisible();
   await page.getByRole("button", { name: "Remove" }).click();
   await checkScreen(page);
   await page.getByRole("dialog").getByRole("button", { name: "Remove" }).click();

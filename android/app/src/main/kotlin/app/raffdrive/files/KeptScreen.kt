@@ -28,9 +28,10 @@ val LocalHere = compositionLocalOf { emptySet<String>() }
 @Composable
 fun aboutStays(it: Stays): String? {
     if (it.chosen.isEmpty()) return null
-    val here = pluralStringResource(R.plurals.kept_files, it.files, it.files, LocalWords.current.size(it.bytes))
+    val words = LocalWords.current
+    val here = pluralStringResource(R.plurals.kept_files, it.files, it.files, words.size(it.bytes))
     if (it.missing == 0) return here
-    return "$here, ${pluralStringResource(R.plurals.photos_waiting, it.missing, it.missing)}"
+    return words.line(listOf(here, pluralStringResource(R.plurals.photos_waiting, it.missing, it.missing)), ", ")
 }
 
 /** Everything that somebody wants to have on this phone, in one list. */
