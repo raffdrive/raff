@@ -1,0 +1,39 @@
+// Shows news on this device while Raff is not open. It does nothing else: no page and no file goes
+// through it. The browser starts it only after somebody switched messages on.
+import { hrefOf, textOf, titleOf, type Told } from "#lib/words.ts";
+import { signUp } from "#lib/signup.ts";
+
+const worker = self as unknown as ServiceWorkerGlobalScope;
+
+// A new version takes over at once. There is nothing old that it could disturb.
+worker.addEventListener("install", () => void worker.skipWaiting());
+
+worker.addEventListener("push", (event) => {
+  const news: Told = event.data?.json();
+  const shown = worker.registration.showNotification(titleOf(news), {
+    body: textOf(news),
+    tag: news.id, // one that comes twice is shown once
+    icon: "/icon-192.png",
+    badge: "/badge.png",
+    data: hrefOf(news),
+  });
+  event.waitUntil(shown);
+});
+
+worker.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(open(event.notification.data));
+});
+
+/** In a tab that is already open, if there is one. */
+async function open(href: string) {
+  const [tab] = await worker.clients.matchAll({ type: "window" });
+  if (!tab) return void (await worker.clients.openWindow(href));
+  await tab.focus();
+  await tab.navigate(href);
+}
+
+// The push service of the browser gave this device another place.
+worker.addEventListener("pushsubscriptionchange", (event) => {
+  (event as ExtendableEvent).waitUntil(signUp(worker.registration));
+});

@@ -996,5 +996,15 @@
   "mails_server": "This Raff needs help",
   "mails_virus": "One of my files has a virus",
   "mails_not_yet": "You see what is new behind the bell. For mails, an admin has to set up a mail server first.",
-  "mails_not_yet_admin": "You see what is new behind the bell. For mails, set up a mail server under Admin, Server."
+  "mails_not_yet_admin": "You see what is new behind the bell. For mails, set up a mail server under Admin, Server.",
+  "news_shared_more": "{who} shared {count} files and folders with you",
+  "push": "On this device, also when Raff is closed",
+  "push_text": "Your browser shows a message. The company behind it only sees that one came, not what it says.",
+  "push_apple": "First add Raff to your Home Screen: Share, then “Add to Home Screen”. Open it from there and come back here.",
+  "push_not_here": "This browser cannot show messages here. Raff needs https for it.",
+  "push_forbidden": "This browser does not let Raff show messages. You can change that in its settings for this website.",
+  "push_failed": "That did not work. {why}",
+  "push_offer": "Do you want to hear about news on this device, also when Raff is closed?",
+  "switch_on": "Switch on",
+  "not_now": "Not now"
 }

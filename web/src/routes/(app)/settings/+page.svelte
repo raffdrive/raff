@@ -10,6 +10,7 @@
   import { m } from "#lib/paraglide/messages.js";
   import { explainSso } from "#lib/problem.ts";
   import { usedOf } from "#lib/size.ts";
+  import PushSwitch from "#lib/PushSwitch.svelte";
   import Button from "#lib/ui/Button.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";
   import Row from "#lib/ui/Row.svelte";
@@ -77,6 +78,7 @@
 </Section>
 
 <Section title={m.news()}>
+  <div class="py-2"><PushSwitch person={me.id} /></div>
   <Mails isAdmin={me.isAdmin} />
 </Section>
 

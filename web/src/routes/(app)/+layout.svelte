@@ -34,6 +34,7 @@
   import { isBusy, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
+  import { lookAtPush } from "#lib/push.svelte.ts";
   import { waiting } from "#lib/prove.svelte.ts";
   import { usedOf } from "#lib/size.ts";
   import Badge from "#lib/ui/Badge.svelte";
@@ -115,6 +116,7 @@
     for (const { href } of places) void preloadData(href);
     void preloadData("/settings");
     void preloadData("/notifications");
+    void lookAtPush(data.me.id);
     void preloadCode("/(app)/folder/[id]");
     void import("#lib/files/Viewer.svelte");
   });

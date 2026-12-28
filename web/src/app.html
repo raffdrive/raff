@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#1c3f94" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#172c66" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="%sveltekit.assets%/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/icon-192.png" />
+    <!-- With it a phone can put Raff on the Home Screen. An iPhone shows messages only then. -->
+    <link rel="manifest" href="%sveltekit.assets%/raff.webmanifest" />
     <!-- Every screen needs this first, so ask before the app itself is here. -->
     <link rel="preload" href="/api/start" as="fetch" crossorigin="anonymous" />
     %sveltekit.head%

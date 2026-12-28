@@ -19,6 +19,8 @@ export default defineConfig({
     }),
     sveltekit({
       adapter: adapter({ fallback: "200.html" }),
+      // Only for whoever wants messages on this device, see push.svelte.ts.
+      serviceWorker: { register: false },
       // The browser runs and loads only what comes from Raff itself. Svelte writes some styles
       // straight into the page, so those stay allowed. Scripts in the page do not. A film comes in
       // pieces that are put together here (blob).

@@ -1,0 +1,10 @@
+{
+  "extends": "$app/tsconfig/service-worker",
+  // It shares its words with the pages, so it has to know what they know.
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"]
+  },
+  "include": ["."]
+}

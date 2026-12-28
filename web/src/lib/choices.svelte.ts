@@ -12,6 +12,8 @@ const start = {
   down: false,
   /** Quick access on the start page is not folded away. */
   quick: true,
+  /** The list of news still asks whether they want messages on this device. */
+  offerPush: true,
 };
 
 function load(): typeof start {

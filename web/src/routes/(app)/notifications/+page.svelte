@@ -9,14 +9,17 @@
   import { SvelteSet } from "svelte/reactivity";
   import type { News } from "#lib/api/index.ts";
   import Empty from "#lib/files/Empty.svelte";
-  import { isZip } from "#lib/files/kinds.ts";
   import { sawNews } from "#lib/files/live.svelte.ts";
   import { allNews } from "#lib/news.ts";
+  import Offer from "./Offer.svelte";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Title from "#lib/ui/Title.svelte";
   import { exactly, short } from "#lib/when.ts";
+  import { placeOf, textOf, titleOf } from "#lib/words.ts";
+
+  let { data } = $props();
 
   const parts = createInfiniteQuery(() => ({
     ...allNews,
@@ -31,57 +34,29 @@
     if (unseen[0]) sawNews(unseen[0].id);
   });
 
-  function hrefOf({ kind, item, isFolder, name }: News) {
-    if (kind === "newDevice") return "/settings#devices";
-    if (kind !== "shared") return kind === "virus" ? undefined : "/admin/server";
-    if (!item) return undefined;
-    if (isFolder) return `/folder/${item}`;
-    return isZip({ name: name ?? "", isFolder }) ? `/zip/${item}` : `/shared?open=${item}`;
-  }
-
-  const looks: Record<
-    News["kind"],
-    { icon: typeof Bug; title: (it: News) => string; text?: string }
-  > = {
-    shared: {
-      icon: Users,
-      title: ({ by, name }) => m.news_shared({ who: by ?? m.news_somebody(), name: name ?? "" }),
-    },
-    newDevice: {
-      icon: LogIn,
-      title: ({ name }) => m.news_device({ device: name ?? "" }),
-      text: m.news_device_text(),
-    },
-    virus: {
-      icon: Bug,
-      title: ({ name }) => m.news_virus({ name: name ?? "" }),
-      text: m.news_virus_text(),
-    },
-    diskLow: { icon: HardDrive, title: () => m.news_disk_low(), text: m.news_disk_low_text() },
-    diskFull: { icon: HardDrive, title: () => m.news_disk_full(), text: m.news_disk_full_text() },
-    damaged: {
-      icon: TriangleAlert,
-      title: ({ count }) => m.news_damaged({ count: count ?? 1 }),
-      text: m.news_damaged_text(),
-    },
-    scannerGone: {
-      icon: ShieldAlert,
-      title: () => m.news_scanner(),
-      text: m.news_scanner_text(),
-    },
+  const icons: Record<News["kind"], typeof Bug> = {
+    shared: Users,
+    newDevice: LogIn,
+    virus: Bug,
+    diskLow: HardDrive,
+    diskFull: HardDrive,
+    damaged: TriangleAlert,
+    scannerGone: ShieldAlert,
   };
 </script>
 
 <Title text={m.news()} />
 
 <div class="mt-2 max-w-160">
+  <Offer person={data.me.id} />
   <Loaded name="news" query={parts} rows={6}>
     {#snippet children(news)}
       {#if news.length}
         <ul class="-mx-3">
           {#each news as it (it.id)}
-            {const { icon: Icon, title, text } = $derived(looks[it.kind])}
-            {const href = $derived(hrefOf(it))}
+            {const Icon = $derived(icons[it.kind])}
+            {const text = $derived(textOf(it))}
+            {const href = $derived(placeOf(it))}
             {const isNew = $derived(fresh.has(it.id) || !it.isSeen)}
             <li>
               <svelte:element
@@ -104,7 +79,7 @@
                 </span>
                 <div class="min-w-0 flex-1">
                   <p class={["wrap-anywhere", isNew ? "font-semibold" : "font-medium"]}>
-                    {title(it)}
+                    {titleOf(it)}
                   </p>
                   {#if text}<p class="text-mute">{text}</p>{/if}
                   <p class="text-small text-mute">
