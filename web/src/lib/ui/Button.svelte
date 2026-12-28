@@ -6,7 +6,12 @@
     busy = false,
     children,
     ...rest
-  }: { look?: keyof typeof looks; busy?: boolean } & HTMLButtonAttributes = $props();
+  }: {
+    look?: keyof typeof looks;
+    busy?: boolean;
+    /** It leads somewhere. Then it is a link that looks the same. */
+    href?: string;
+  } & HTMLButtonAttributes = $props();
 
   const looks = {
     main: "px-4.25 bg-button text-button-ink hover:brightness-90",
@@ -19,13 +24,14 @@
 </script>
 
 <!-- Breathes while it works. Words and width stay, so nothing around it moves. -->
-<button
+<svelte:element
+  this={rest.href ? "a" : "button"}
   class="inline-flex min-h-11.5 items-center justify-center gap-2 rounded-control font-semibold transition disabled:opacity-45 aria-busy:breathing aria-busy:cursor-progress {looks[
     look
   ]}"
   aria-busy={busy}
   {...rest}
-  onclick={busy ? (event) => event.preventDefault() : rest.onclick}
+  onclick={busy ? (event: Event) => event.preventDefault() : rest.onclick}
 >
   {@render children?.()}
-</button>
+</svelte:element>

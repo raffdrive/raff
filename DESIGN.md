@@ -129,7 +129,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 
 ### Secondary
 - **Brass** (`gold`): the add button on the phone, the account badge and the storage bar. Nowhere else.
-- **Glaze Green** (`second`): every third tile in the upload line. Nowhere else.
+- **Glaze Green** (`second`): every third tile in the upload line, and the older versions where it shows what takes the space. Nowhere else.
 
 ### Neutral
 - **Skeletons** use `line`, the same grey as the lines between rows.

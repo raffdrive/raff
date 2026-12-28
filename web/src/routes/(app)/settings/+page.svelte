@@ -1,12 +1,14 @@
 <script lang="ts">
   import Keyboard from "@lucide/svelte/icons/keyboard";
+  import HardDrive from "@lucide/svelte/icons/hard-drive";
   import CircleUser from "@lucide/svelte/icons/circle-user";
   import { page } from "$app/state";
-  import { createStart, createLogout } from "#lib/api/index.ts";
+  import { createLogout, createMyDrives, createStart } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { help } from "#lib/help.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { explainSso } from "#lib/problem.ts";
+  import { usedOf } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";
   import Row from "#lib/ui/Row.svelte";
@@ -26,6 +28,9 @@
   const logout = createLogout(() => ({
     mutation: { onSuccess: () => location.assign("/login") },
   }));
+  const drives = createMyDrives();
+  const mine = $derived(drives.data?.find(({ isMine }) => isMine));
+  const used = $derived(mine && usedOf(mine));
   const colours = [
     { value: "auto", name: m.colours_auto() },
     { value: "light", name: m.colours_light() },
@@ -41,6 +46,14 @@
       <Button look="plain" busy={logout.isPending} onclick={() => logout.mutate()}>
         {m.log_out()}
       </Button>
+    </Row>
+  </ul>
+</Section>
+
+<Section title={m.storage()}>
+  <ul>
+    <Row icon={HardDrive} name={used || m.my_files()} text={m.storage_text()}>
+      <Button look="plain" href="/storage">{m.show()}</Button>
     </Row>
   </ul>
 </Section>

@@ -2,6 +2,7 @@
   import { createQuery } from "@tanstack/svelte-query";
   import { createEmpty, createMyDrives } from "#lib/api/index.ts";
   import type { Line } from "#lib/files/actions.ts";
+  import { chosenDrive } from "#lib/files/drive.svelte.ts";
   import Empty from "#lib/files/Empty.svelte";
   import { may } from "#lib/files/entries.ts";
   import Files from "#lib/files/Files.svelte";
@@ -15,8 +16,7 @@
   const drives = createMyDrives();
   // Every drive has its own bin, for everybody who may delete something there.
   const all = $derived(drives.data?.filter(({ level }) => may(level, "edit")) ?? []);
-  let chosen = $state<string>();
-  const drive = $derived(all.find(({ id, isMine }) => (chosen ? id === chosen : isMine)));
+  const drive = $derived(chosenDrive(all));
 
   const bin = createQuery(() => ({ ...trashOf(drive?.id ?? ""), enabled: !!drive }));
   const error = $derived(bin.error ?? drives.error);
@@ -55,7 +55,7 @@
             </span>
           {/if}
         {/if}
-        <WhichDrive label={m.trash_of()} {all} {drive} onchange={(id) => (chosen = id)} />
+        <WhichDrive label={m.trash_of()} {all} {drive} />
       </div>
     {/snippet}
     {#snippet empty()}

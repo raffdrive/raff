@@ -17,14 +17,10 @@
   /** Where it is, if that is not the open folder, or who it is from. */
   const from = $derived(isShared ? item.sharedBy : place.homeOf(item));
   const date = $derived(short(dateOf(item, place)));
+  /** Only where it is about the space, a folder has a size too. */
+  const bytes = $derived(item.isFolder && !item.bytes ? "" : size(item.bytes));
   const about = $derived(
-    [
-      item.isFolder ? undefined : size(item.bytes),
-      isShared && from ? m.from_name({ name: from }) : from,
-      date,
-    ]
-      .filter(Boolean)
-      .join(", "),
+    [bytes, isShared && from ? m.from_name({ name: from }) : from, date].filter(Boolean).join(", "),
   );
 </script>
 
@@ -62,7 +58,7 @@
   role="gridcell"
   class="w-18 shrink-0 text-end text-mute group-aria-selected/line:text-ink max-tablet:hidden @max-sm:hidden"
 >
-  {item.isFolder ? "" : size(item.bytes)}
+  {bytes}
 </span>
 <span role="gridcell" class="shrink-0">
   <IconButton

@@ -2,13 +2,9 @@
   import type { Drive } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Select from "#lib/ui/Select.svelte";
+  import { chooseDrive } from "./drive.svelte.ts";
 
-  let {
-    label,
-    all,
-    drive,
-    onchange,
-  }: { label: string; all: Drive[]; drive?: Drive; onchange: (id: string) => void } = $props();
+  let { label, all, drive }: { label: string; all: Drive[]; drive?: Drive } = $props();
 </script>
 
 <!-- Only for those who have more than their own. -->
@@ -21,7 +17,7 @@
         value: id,
         text: isMine ? m.my_files() : name,
       }))}
-      {onchange}
+      onchange={(id) => chooseDrive(all.find((it) => it.id === id)!)}
     />
   </span>
 {/if}

@@ -13,6 +13,7 @@ import {
   type Listing,
   openFolder,
   show,
+  type StorageParts,
   type Trash,
   visitFolder,
 } from "#lib/api/index.ts";
@@ -134,6 +135,16 @@ export function patch(changed: Iterable<string>, items: Found[]) {
   client.setQueriesData<Inside>(
     { queryKey: [INSIDE] },
     (known) => known && { ...known, files: fresh(known.files) },
+  );
+  client.setQueriesData<StorageParts>(
+    { predicate: ({ queryKey: [key] }) => /^\/api\/drives\/.*\/storage$/.test(String(key)) },
+    (known) => {
+      if (!known) return known;
+      // Only there a folder has a size.
+      const bytes = new Map(known.folders.map((folder) => [folder.id, folder.bytes]));
+      const large = fresh(known.folders).map((it) => ({ ...it, bytes: bytes.get(it.id) ?? 0 }));
+      return { ...known, files: fresh(known.files), folders: large };
+    },
   );
   for (const query of folders()) {
     const known = listing(query);

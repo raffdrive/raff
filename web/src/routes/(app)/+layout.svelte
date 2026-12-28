@@ -32,7 +32,7 @@
   import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { waiting } from "#lib/prove.svelte.ts";
-  import { size } from "#lib/size.ts";
+  import { usedOf } from "#lib/size.ts";
   import Badge from "#lib/ui/Badge.svelte";
   import Button from "#lib/ui/Button.svelte";
   import Logo from "#lib/ui/Logo.svelte";
@@ -57,12 +57,6 @@
 
   const drives = createMyDrives();
   const mine = $derived(drives.data?.find(({ isMine }) => isMine));
-  const used = $derived.by(() => {
-    if (!mine) return "";
-    const { usedBytes, limitBytes } = mine;
-    if (!limitBytes) return m.used_only({ used: size(usedBytes) });
-    return m.used_of({ used: size(usedBytes), limit: size(limitBytes) });
-  });
 
   const places = $derived([
     { href: "/", icon: Folder, name: m.my_files(), short: m.files_short() },
@@ -108,6 +102,7 @@
   onMount(() => {
     for (const { href } of places) void preloadData(href);
     void preloadData("/settings");
+    void preloadData("/storage");
     void preloadCode("/(app)/folder/[id]");
     void import("#lib/files/Viewer.svelte");
   });
@@ -204,7 +199,11 @@
 
     <div class="mt-auto hidden pt-4 tablet:block">
       {#if mine}
-        <div class="hidden px-3 pb-3 text-small desktop:group-data-[wide=true]:block">
+        <a
+          href="/storage"
+          aria-current={isHere("/storage") ? "page" : undefined}
+          class="mb-1 hidden rounded-control px-3 py-3 text-small outline-offset-[-3px] outline-bar-ink hover:bg-bar-ink/10 aria-[current=page]:font-semibold desktop:group-data-[wide=true]:block"
+        >
           {#if mine.limitBytes}
             <div class="mb-2 h-1.5 overflow-hidden rounded-full bg-bar-ink/25">
               <div
@@ -213,8 +212,8 @@
               ></div>
             </div>
           {/if}
-          {used}
-        </div>
+          {usedOf(mine)}
+        </a>
       {/if}
       <a
         href="/settings"

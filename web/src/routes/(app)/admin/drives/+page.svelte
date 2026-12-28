@@ -6,7 +6,7 @@
   import { createListDrives, type DriveDetails } from "#lib/api/index.ts";
   import Share from "#lib/files/Share.svelte";
   import { m } from "#lib/paraglide/messages.js";
-  import { size } from "#lib/size.ts";
+  import { usedOf } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -29,11 +29,6 @@
 
   let open = $state.raw<DriveDetails | "new">();
   let sharing = $state.raw<{ id: string; name: string }>();
-
-  function about({ usedBytes, limitBytes }: DriveDetails) {
-    const used = size(usedBytes);
-    return limitBytes ? m.used_of({ used, limit: size(limitBytes) }) : m.used_only({ used });
-  }
 </script>
 
 <div class="mt-6 flex max-w-160 flex-wrap items-end gap-3">
@@ -51,7 +46,7 @@
     {#snippet children(drives)}
       <ul>
         {#each drives.slice(0, MOST) as drive (drive.id)}
-          <Row icon={drive.isShared ? HardDrive : User} name={drive.name} text={about(drive)}>
+          <Row icon={drive.isShared ? HardDrive : User} name={drive.name} text={usedOf(drive)}>
             {#if drive.isShared}
               <Button
                 look="plain"

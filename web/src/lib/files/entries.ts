@@ -33,7 +33,7 @@ export const may = (is: Level | undefined, wanted: Level) =>
   !!is && levels.indexOf(is) >= levels.indexOf(wanted);
 
 /** What a list is about decides what it says about every file. */
-export type About = "shared" | "recent" | "links" | "trash";
+export type About = "shared" | "recent" | "links" | "trash" | "storage";
 
 /** Where files are shown, and what somebody may do there. */
 export interface Place {

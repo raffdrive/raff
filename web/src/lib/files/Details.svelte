@@ -153,7 +153,7 @@
           ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
           : exactly(item.changedAt),
       )}
-      {#if !item.isFolder}{@render fact(m.size(), size(item.bytes))}{/if}
+      {#if !item.isFolder || item.bytes}{@render fact(m.size(), size(item.bytes))}{/if}
       {#if home}{@render fact(m.place(), home)}{/if}
       {#if !item.isFolder && !place.isVisitor}
         <dt class="text-mute">{m.versions()}</dt>
