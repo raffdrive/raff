@@ -176,6 +176,17 @@ class DownloadsTest {
         assertEquals(9, saved().size)
     }
 
+    /** Android itself only counts to 32. */
+    @Test fun theSameNameAgainAndAgain() {
+        val places = List(40) { outside.begin("", "$name.txt", 0) }
+        try {
+            places.forEach(outside::finish)
+            assertTrue(places.all { outside.lengthOf(it) != null })
+        } finally {
+            places.forEach { if (Build.VERSION.SDK_INT >= 29) outside.forget(it) else File(it).delete() }
+        }
+    }
+
     @Test fun whoeverStopsItHasNothingHalf() = runBlocking {
         raff.put("a", "$name.bin", bytes = 3_000_000)
         files.open("top")

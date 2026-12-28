@@ -12,6 +12,7 @@ import android.os.storage.StorageManager
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.core.net.toUri
+import app.raffdrive.files.split
 import app.raffdrive.files.typeOf
 import app.raffdrive.net.NoRoom
 import java.io.File
@@ -19,6 +20,9 @@ import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.OutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** The phone gives up what it does not need itself, such as copies that other apps can load again. */
 fun Context.makeRoom(place: File, bytes: Long) = getSystemService(StorageManager::class.java).run {
@@ -50,7 +54,20 @@ class Outside(private val context: Context) {
     }
 
     @RequiresApi(29)
-    private fun beginNew(folder: String, name: String): String {
+    private fun beginNew(folder: String, name: String): String = try {
+        beginAs(folder, name)
+    } catch (_: IllegalStateException) {
+        beginAs(folder, another(name))
+    }
+
+    /** Android counts up to "Boat (32).jpg", and then it gives up. */
+    private fun another(name: String): String {
+        val (first, ending) = split(name)
+        return "$first ${SimpleDateFormat("yyyy-MM-dd HH-mm-ss-SSS", Locale.ROOT).format(Date())}$ending"
+    }
+
+    @RequiresApi(29)
+    private fun beginAs(folder: String, name: String): String {
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$folder")
@@ -63,8 +80,6 @@ class Outside(private val context: Context) {
             open(place, false).close()
             return place
         } catch (error: IllegalArgumentException) {
-            throw IOException(error)
-        } catch (error: IllegalStateException) {
             throw IOException(error)
         }
     }
@@ -107,20 +122,23 @@ class Outside(private val context: Context) {
 
     fun finish(place: String) {
         if (isNew) {
-            resolver.update(
-                place.toUri(),
-                ContentValues().apply {
-                    put(MediaStore.Downloads.IS_PENDING, 0)
-                },
-                null,
-                null
-            )
+            val done = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
+            try {
+                resolver.update(place.toUri(), done, null, null)
+            } catch (_: IllegalStateException) {
+                done.put(MediaStore.Downloads.DISPLAY_NAME, another(nameOf(place)))
+                resolver.update(place.toUri(), done, null, null)
+            }
         } else {
             val part = File("$place.part")
             if (part.exists() && !part.renameTo(File(place))) throw IOException("it cannot get its name")
             MediaScannerConnection.scanFile(context, arrayOf(place), null, null)
         }
     }
+
+    private fun nameOf(place: String): String =
+        resolver.query(place.toUri(), arrayOf(MediaStore.Downloads.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null } ?: "Raff"
 
     fun forget(place: String) {
         if (isNew) resolver.delete(place.toUri(), null, null) else File("$place.part").delete()
