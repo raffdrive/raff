@@ -528,3 +528,25 @@ async fn a_table_can_be_read() {
     let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
     assert_eq!(max.ask("GET", &path, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn a_letter_has_a_picture_and_becomes_a_pdf() {
+    const TRIP: &[u8] = include_bytes!("../../../helper/tests/files/trip.docx");
+    let mut lit = lit().await;
+    lit.ida.upload_bytes(&lit.top.clone(), "trip.docx", TRIP).await;
+    lit.looked().await;
+    let item = lit.item("trip.docx").await;
+    assert_eq!((&item["hasSmall"], &item["fileKind"]), (&json!(true), &json!("doc")));
+    let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap().to_owned());
+    let path = format!("/api/files/{id}/pdf?version={version}");
+    let (status, headers, pdf) = lit.ida.ask("GET", &path, &[], Body::empty()).await;
+    assert_eq!(
+        (status, &headers[header::CONTENT_TYPE]),
+        (StatusCode::OK, &"application/pdf".parse().unwrap())
+    );
+    assert!(pdf.starts_with(b"%PDF-"));
+    assert_eq!(lit.ida.ask("GET", &path, &[], Body::empty()).await.2, pdf, "it is kept");
+    let max = person(&lit.db, "max").await;
+    let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
+    assert_eq!(max.ask("GET", &path, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
+}

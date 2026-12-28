@@ -19,8 +19,9 @@ use tokio::time::timeout;
 
 /// It gives up by itself after 20 seconds of work. A slow disk can make it longer.
 pub const PATIENCE: Duration = Duration::from_mins(2);
-/// More than the longest text and the largest picture together. It never says more at once.
-const MOST: u64 = 16 * 1024 * 1024;
+/// More than the longest text and the largest picture together, and enough for a long document with
+/// many pictures. It never says more at once.
+const MOST: u64 = 64 * 1024 * 1024;
 
 /// The program, next to our own.
 #[derive(Debug, Clone)]
@@ -147,6 +148,18 @@ impl Helper {
         let job = self.give("table", file, megabytes, &[&sheet.to_string()])?;
         let (answer, status) = listen(job).await?;
         Ok(status.is_some_and(|status| status.success()).then_some(answer))
+    }
+
+    /// A document of Office as a PDF. Nothing if it is none, or cannot be read.
+    pub async fn pdf(&self, file: File, megabytes: u32) -> io::Result<Option<Vec<u8>>> {
+        let (answer, status) = listen(self.give("pdf", file, megabytes, &[])?).await?;
+        Ok(status.is_some_and(|status| status.success()).then_some(answer))
+    }
+
+    /// A small picture of its first page.
+    pub async fn cover(&self, file: File, megabytes: u32) -> io::Result<Option<Vec<u8>>> {
+        let (answer, _) = listen(self.give("cover", file, megabytes, &[])?).await?;
+        Ok(understand(&answer).small)
     }
 
     /// Looks into a zip or takes something out of it: see the helper for the words.

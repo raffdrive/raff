@@ -153,14 +153,17 @@ impl<Out: Write> Answer<Out> {
         self.send(Part::Large, &large)
     }
 
-    /// One letter, the length in four bytes, and then the part itself.
     fn send(&mut self, part: Part, bytes: &[u8]) -> Result<()> {
-        let Self(out) = self;
-        out.write_all(&[part as u8])?;
-        out.write_all(&u32::try_from(bytes.len())?.to_be_bytes())?;
-        out.write_all(bytes)?;
-        Ok(out.flush()?)
+        send(&mut self.0, part, bytes)
     }
+}
+
+/// One letter, the length in four bytes, and then the part itself.
+pub fn send(mut out: impl Write, part: Part, bytes: &[u8]) -> Result<()> {
+    out.write_all(&[part as u8])?;
+    out.write_all(&u32::try_from(bytes.len())?.to_be_bytes())?;
+    out.write_all(bytes)?;
+    Ok(out.flush()?)
 }
 
 fn kind(start: &[u8]) -> Kind {

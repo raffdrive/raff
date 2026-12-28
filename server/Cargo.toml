@@ -30,6 +30,14 @@ allow_attributes_without_reason = "deny"
 strip = "symbols"
 lto = "thin"
 
+# These know every part of every document. Small is better than a little faster.
+[profile.release.package]
+ooxmlsdk.opt-level = "s"
+ooxmlsdk-fonts.opt-level = "s"
+ooxmlsdk-layout.opt-level = "s"
+ooxmlsdk-pdf.opt-level = "s"
+ooxmlsdk-render.opt-level = "s"
+
 # Checking a password is slow on purpose, and without this a hundred times slower in tests. So are
 # photos and long texts.
 [profile.dev.package]
@@ -41,6 +49,9 @@ image-webp.opt-level = 3
 jpeg-decoder.opt-level = 3
 libwebp-sys.opt-level = 3
 lz4_flex.opt-level = 3
+ooxmlsdk.opt-level = 1
+ooxmlsdk-layout.opt-level = 1
+ooxmlsdk-pdf.opt-level = 1
 moxcms.opt-level = 3
 serde_json.opt-level = 3
 tantivy.opt-level = 3

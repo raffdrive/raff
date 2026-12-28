@@ -20,7 +20,7 @@ deny = [
   # SQL lives in db/ only.
   { crate = "sqlx", wrappers = ["raff-db"] },
   # Only the helper reads what is inside a file.
-  { crate = "office_oxide", wrappers = ["raff-helper", "pdf_oxide"] },
+  { crate = "office_oxide", wrappers = ["raff-helper"] },
   { crate = "pdf_oxide", wrappers = ["raff-helper"] },
   { crate = "tantivy", wrappers = ["raff-helper"] },
 ]
@@ -28,16 +28,22 @@ deny = [
 [licenses]
 private = { ignore = true }
 unused-allowed-license = "allow"
-# The passkey library has the licence of Firefox. We may use it anywhere; only changes to its own
-# files would have to be shared.
-exceptions = [
-  { allow = ["MPL-2.0"], crate = "webauthn-rs" },
-  { allow = ["MPL-2.0"], crate = "webauthn-rs-core" },
-  { allow = ["MPL-2.0"], crate = "webauthn-rs-proto" },
-  { allow = ["MPL-2.0"], crate = "webauthn-attestation-ca" },
-  { allow = ["MPL-2.0"], crate = "crypto-glue" },
+# MPL-2.0 is the licence of Firefox. We may use it anywhere; only changes to its own files would have
+# to be shared. IJG and SunPro only want to be named.
+allow = [
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "CC0-1.0",
+  "IJG",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "MPL-2.0",
+  "SunPro",
+  "Unicode-3.0",
+  "Zlib",
 ]
-allow = ["Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "MIT", "MIT-0", "Unicode-3.0", "Zlib"]
 
 [sources]
 unknown-registry = "deny"

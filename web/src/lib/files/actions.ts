@@ -285,6 +285,8 @@ export interface Source {
   film?: (id: string, version: string | null | undefined, from: number, all: boolean) => string;
   /** Moments of a film, all in one picture. */
   scenes?: (id: string, version: string) => string;
+  /** A letter or slides, as a PDF. */
+  pdf?: (id: string, version: string) => string;
   /** One sheet of a table. */
   table?: (id: string, version: string, sheet: number) => string;
   /** What is in it. The same address always has the same picture, so the browser keeps it. */
@@ -302,6 +304,7 @@ export const sourceAt = (at: string, isInside = false): Source => ({
         `${at}/files/${id}/film?from=${from}&convert=${all}` +
         (version ? `&version=${version}` : ""),
   scenes: isInside ? undefined : (id, version) => `${at}/files/${id}/scenes?version=${version}`,
+  pdf: isInside ? undefined : (id, version) => `${at}/files/${id}/pdf?version=${version}`,
   table: isInside
     ? undefined
     : (id, version, sheet) => `${at}/files/${id}/table?version=${version}&sheet=${sheet}`,

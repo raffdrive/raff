@@ -16,6 +16,8 @@ pub enum Size {
     Large,
     /// 50 moments of a film on one picture. It is only made when somebody watches the film.
     Scenes,
+    /// A document of Office as a PDF. It is only made when somebody opens it.
+    Pages,
 }
 
 #[derive(Debug, Clone)]
@@ -65,16 +67,17 @@ impl Cache {
     /// The same bytes have the same picture, in whichever drive they are.
     fn path(&self, hash: &[u8], size: Size) -> PathBuf {
         let name = hex(hash);
-        let size = match size {
-            Size::Small => "small",
-            Size::Large => "large",
-            Size::Scenes => "scenes",
+        let ending = match size {
+            Size::Small => "small.webp",
+            Size::Large => "large.webp",
+            Size::Scenes => "scenes.webp",
+            Size::Pages => "pdf",
         };
         let folder = self.root.join("pictures").join(name.get(..2).unwrap_or_default());
-        folder.join(format!("{name}.{size}.webp"))
+        folder.join(format!("{name}.{ending}"))
     }
 
-    pub async fn save(&self, hash: &[u8], size: Size, webp: Vec<u8>) -> io::Result<()> {
+    pub async fn save(&self, hash: &[u8], size: Size, picture: Vec<u8>) -> io::Result<()> {
         let path = self.path(hash, size);
         let new = self.root.join(NEW).join(key::new()?);
         blocking(move || {
@@ -82,7 +85,7 @@ impl Cache {
                 fs::create_dir_all(folder)?;
             }
             // Nobody ever gets half of it, and if the disk is full, nothing stays.
-            let saved = fs::write(&new, webp).and_then(|()| fs::rename(&new, path));
+            let saved = fs::write(&new, picture).and_then(|()| fs::rename(&new, path));
             saved.inspect_err(|_| drop(fs::remove_file(new)))
         })
         .await
@@ -92,14 +95,15 @@ impl Cache {
     pub async fn picture(&self, hash: &[u8], size: Size) -> io::Result<Option<Vec<u8>>> {
         let path = self.path(hash, size);
         match blocking(move || fs::read(path)).await {
-            Ok(webp) => Ok(is_whole(&webp).then_some(webp)),
+            Ok(picture) => Ok(is_whole(&picture, size).then_some(picture)),
             Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error),
         }
     }
 
     pub async fn remove(&self, hash: &[u8]) -> io::Result<()> {
-        let all = [Size::Small, Size::Large, Size::Scenes].map(|size| self.path(hash, size));
+        let all =
+            [Size::Small, Size::Large, Size::Scenes, Size::Pages].map(|size| self.path(hash, size));
         blocking(move || {
             for path in all {
                 match fs::remove_file(path) {
@@ -113,8 +117,11 @@ impl Cache {
     }
 }
 
-/// A WebP says how long it is: "RIFF", then the number of bytes after that.
-fn is_whole(webp: &[u8]) -> bool {
+/// A WebP says how long it is: "RIFF", then the number of bytes after that. A PDF says where it ends.
+fn is_whole(webp: &[u8], size: Size) -> bool {
+    if size == Size::Pages {
+        return webp.trim_ascii_end().ends_with(b"%%EOF");
+    }
     let length = webp.get(4..8).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
     webp.starts_with(b"RIFF") && length.is_some_and(|length| length as usize + 8 == webp.len())
 }

@@ -329,11 +329,9 @@
         </div>
       {/if}
       {#if
-        (kind === "pdf" && zoom.isOn) ||
+        ((kind === "pdf" || kind === "doc") && zoom.isOn) ||
         (!isBlocked &&
-          (kind === "sheet"
-            ? !!place.source.table && isShown(item)
-            : kind === "text" && isCode(item)))
+          (kind === "sheet" ? isShown(item, place.source) : kind === "text" && isCode(item)))
       }
         {@render tool(Search, m.pdf_search(), () => {
           reading.isSearching = !reading.isSearching;
@@ -386,12 +384,7 @@
           </div>
         {:else if !item}
           <p class="grid h-full place-content-center p-6 text-center text-mute">{m.file_gone()}</p>
-        {:else if
-          isBlocked ||
-          !isShown(item) ||
-          (isFilm && !place.source.film) ||
-          (kind === "sheet" && !place.source.table)
-        }
+        {:else if isBlocked || !isShown(item, place.source)}
           <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
             <span class="w-20"><FileIcon {...item} /></span>
             <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
@@ -420,9 +413,14 @@
               onfail={fail}
             />
           {/await}
-        {:else if kind === "pdf"}
+        {:else if kind === "pdf" || kind === "doc"}
           {#await bring(() => import("./Pdf.svelte")) then { default: Pdf }}
-            <Pdf {src} {reading} {zoom} onfail={fail} />
+            <Pdf
+              src={kind === "doc" ? place.source.pdf!(id, item.version ?? "") : src}
+              {reading}
+              {zoom}
+              onfail={fail}
+            />
           {/await}
           {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}
         {:else if kind === "text"}

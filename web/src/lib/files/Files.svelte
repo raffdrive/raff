@@ -92,7 +92,7 @@
   // Showing some files takes a lot of code. It is there before somebody opens the first one.
   const kinds = $derived(new Set(files.map(kindOf)));
   $effect(() => {
-    if (kinds.has("pdf")) void import("./Pdf.svelte");
+    if (kinds.has("pdf") || kinds.has("doc")) void import("./Pdf.svelte");
     if (kinds.has("video") || kinds.has("sound")) void import("./Player.svelte");
   });
 

@@ -32,6 +32,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `img-parts` | Puts them into a WebP picture | WebP needs another kind of box for that |
 | `webp` | Writes them small | Google's own code; the ones written in Rust only write big files |
 | `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
+| `ooxmlsdk-pdf` | Makes a PDF of a letter or slides, and a picture of their first page | 29 of 31 pages like LibreOffice, which is 600 MB. Very young, so the version is fixed and it runs in the locked helper |
 | `tantivy` | Finds words in all files | Years of work, as fast as the big ones, and it is a library, not one more server to run |
 | `quick-xml` | Reads the XML of LibreOffice and books | Already inside |
 | `chardetng` | In which alphabet an old text file is written | Firefox asks it too |

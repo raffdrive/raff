@@ -24,6 +24,8 @@ const TOGETHER: usize = 2;
 const MEMORY: u32 = 130;
 /// For a file that needs more. Then it is the only one.
 pub const MORE_MEMORY: u32 = 400;
+/// For drawing the first page of a letter or a table, which is also alone then.
+const COVER: u32 = 600;
 /// What is seen waits this long for more, because writing it down takes a moment too.
 const MOMENT: Duration = Duration::from_millis(500);
 /// After this time, what is gone is forgotten first, also if very many files are waiting.
@@ -213,9 +215,17 @@ impl Work {
             let _alone = self.both.is_alone.write().await;
             inside = self.look(&content, MORE_MEMORY).await?;
         }
-        let Some(Inside { kind, text, small, large, problem, .. }) = inside else {
+        let Some(Inside { kind, text, mut small, large, problem, .. }) = inside else {
             return Ok((content.id, None));
         };
+        let is_office = matches!(kind.as_deref(), Some("doc" | "sheet"));
+        if is_office && problem.is_none() {
+            let _alone = self.both.is_alone.write().await;
+            // Without a picture nothing is wrong with it. Some are too strange to be drawn.
+            let place = (content.position.cast_unsigned(), content.bytes.cast_unsigned());
+            let file = self.disk.alone(&content.path, place.0, place.1).await?;
+            small = self.both.helper.cover(file, COVER).await?;
+        }
         if let Some(text) = text {
             self.keep(drive, &content, &text).await?;
         }

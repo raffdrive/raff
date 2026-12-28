@@ -160,7 +160,7 @@ async fn send(
         looking::picture_again(db, content.id, which.large).await?; // somebody emptied the folder
         return Err(gone());
     };
-    Ok(webp_of(webp))
+    Ok(kept("image/webp", webp))
 }
 
 /// 50 moments of a film on one picture, evenly spread, in rows of ten: number `n` shows the film at
@@ -195,7 +195,7 @@ impl Player {
     pub async fn scenes(&self, who: Somebody, stored: &Stored) -> ApiResult<Response> {
         let cache = &self.looking.cache;
         if let Some(webp) = cache.picture(&stored.hash, Size::Scenes).await? {
-            return Ok(webp_of(webp));
+            return Ok(kept("image/webp", webp));
         }
         let helper = self.looking.helper().ok_or_else(gone)?;
         let one = self.turns.one_more(who).await?;
@@ -219,14 +219,14 @@ impl Player {
             }
             Ok::<_, ApiError>(webp)
         });
-        Ok(webp_of(scenes.await.map_err(ApiError::internal)??))
+        Ok(kept("image/webp", scenes.await.map_err(ApiError::internal)??))
     }
 }
 
 /// The browser keeps it: the address has the version in it, and a version never changes.
-fn webp_of(webp: Vec<u8>) -> Response {
+pub fn kept(kind: &'static str, bytes: Vec<u8>) -> Response {
     let headers = [
-        (header::CONTENT_TYPE, "image/webp"),
+        (header::CONTENT_TYPE, kind),
         (header::CACHE_CONTROL, "private, max-age=31536000, immutable"),
         // Whoever logs in to this browser next has to ask for them again. Emptying its cache at the
         // logout would do that too, but it can take minutes, and nobody can log out meanwhile.
@@ -234,5 +234,5 @@ fn webp_of(webp: Vec<u8>) -> Response {
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'"),
     ];
-    (headers, webp).into_response()
+    (headers, bytes).into_response()
 }

@@ -39,6 +39,18 @@ RUN tar xf ffmpeg-*.tar.xz && cd ffmpeg-8.1.4 && \
       --enable-filter=bwdif,zscale,tonemap,aresample,aformat,anull && \
     make -j"$(nproc)" && strip ffmpeg ffprobe
 
+# Letters and slides need fonts. These have the same widths as the usual ones of Microsoft, and
+# letters for nearly every language. The list of them is only used if a folder has the same time as
+# when it was made, and an image keeps no parts of a second.
+FROM debian:trixie-slim AS fonts
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig \
+    fonts-crosextra-caladea fonts-crosextra-carlito fonts-liberation fonts-noto-core && \
+    find /usr/share/fonts -type d -exec touch -d @0 {} + && fc-cache -sf && \
+    ldd /usr/lib/*/libfontconfig.so.1 | grep -o '/[^ ]*' | sed 's|^/lib|/usr/lib|' | grep -v 'libc\.\|libm\.\|/ld-' | \
+      xargs tar chf - -C / /usr/lib/*/libfontconfig.so.1 \
+        /etc/fonts /usr/share/fontconfig /usr/share/fonts /var/cache/fontconfig | \
+      (mkdir /all && tar xf - -C /all)
+
 FROM rust:1.99.0-slim-trixie AS server
 WORKDIR /raff
 COPY server server
@@ -54,6 +66,7 @@ RUN mkdir /data
 # Nothing but our programs: no shell, no package manager, not root.
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=ffmpeg /build/ffmpeg-8.1.4/ffmpeg /build/ffmpeg-8.1.4/ffprobe /usr/local/bin/
+COPY --from=fonts /all/ /
 COPY --from=server /usr/local/bin/raff /usr/local/bin/raff-helper /usr/local/bin/
 COPY --from=server --chown=nonroot:nonroot /data /data
 ENV RAFF__DATA=/data

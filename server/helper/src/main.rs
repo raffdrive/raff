@@ -10,6 +10,8 @@
 //!   second on.
 //! - `raff-helper scenes <megabytes> <what film said> < film` puts 50 moments of it on one picture.
 //! - `raff-helper table <megabytes> <sheet> < file` writes one sheet of a table, as JSON in gzip.
+//! - `raff-helper pdf <megabytes> < file` writes a document of Office as a PDF, and `cover` only a
+//!   small picture of its first page.
 //! - `raff-helper zip <megabytes> list <folder> < zip` says what is in this folder of a zip. `file`
 //!   with its number writes one file of it, `some` with a list writes a new zip, and `all` writes
 //!   everything, one after the other.
@@ -28,6 +30,7 @@ mod film;
 mod find;
 mod index;
 mod limits;
+mod office;
 mod pictures;
 mod read;
 mod scenes;
@@ -74,6 +77,15 @@ fn main() -> Result<()> {
         ["table", megabytes, sheet] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
             table::table(&input()?, sheet.parse()?, io::stdout().lock())
+        }
+        ["pdf", megabytes] => {
+            limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
+            office::pdf(&input()?, io::stdout().lock())
+        }
+        ["cover", megabytes] => {
+            limits::not_in_a_hurry()?;
+            limits::only_what_is_open(megabytes.parse()?, Some(SECONDS / 2))?;
+            office::cover(&input()?, io::stdout().lock())
         }
         // It works as long as somebody watches.
         ["play", megabytes, from, film] => {

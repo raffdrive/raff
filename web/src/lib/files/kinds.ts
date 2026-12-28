@@ -1,4 +1,5 @@
 import type { FileKind } from "#lib/api/index.ts";
+import type { Source } from "./actions.ts";
 
 /** Decides the icon of a file and how it opens. */
 export type Kind = FileKind | "other";
@@ -11,7 +12,7 @@ export interface Named {
 
 const endings: Record<Exclude<Kind, "other">, string> = {
   pdf: "pdf",
-  doc: "doc docx odt rtf pages ppt pptx odp key epub",
+  doc: "doc docx docm odt rtf pages ppt pptx pptm odp key epub",
   sheet: "xls xlsx xlsm xlsb ods csv tsv numbers",
   picture: "jpg jpeg png gif webp avif svg bmp ico heic heif tif tiff raw dng cr2 nef arw psd",
   video: "mp4 m4v mov webm mkv avi divx wmv mpg mpeg vob m2ts mts 3gp 3g2 flv f4v mxf ogv",
@@ -57,7 +58,7 @@ export const isDrawn = ({ name, fileKind }: Named) => {
 };
 
 /** As small as an icon, a page is only white. */
-export const isPage = (file: Named) => kindOf(file) === "pdf";
+export const isPage = (file: Named) => /^(pdf|doc|sheet)$/.test(kindOf(file));
 
 /** Drawn with lines. The server makes no pictures of these, and the browser needs none. */
 export const isDrawing = ({ name }: Named) => /^(svg|ico)$/.test(endingOf(name));
@@ -82,13 +83,15 @@ export const isZip = (item: Named & { isFolder: boolean }) =>
   kindOf(item) === "zip" &&
   !/^(tar|t?gz|bz2|xz|zst|7z|rar|iso|dmg|deb|rpm)$/.test(endingOf(item.name));
 
-/** What opens here. Everything else can only be downloaded. */
-export const isShown = (file: Named & { hasLarge: boolean }) => {
+/** What the server can make a PDF of. */
+const isOffice = (file: Named) =>
+  kindOf(file) === "doc" && /^(doc|docx|docm|ppt|pptx|pptm)$/.test(endingOf(file.name));
+
+/** What opens here. Everything else can only be downloaded, and so can much of what is in a zip. */
+export const isShown = (file: Named & { hasLarge: boolean }, source: Source) => {
   const kind = kindOf(file);
-  return (
-    file.hasLarge ||
-    /^(video|sound|pdf|text)$/.test(kind) ||
-    (kind === "picture" && isDrawn(file)) ||
-    isTable(file)
-  );
+  if (kind === "video" || kind === "sound") return !!source.film;
+  if (kind === "sheet") return !!source.table && isTable(file);
+  if (kind === "doc") return !!source.pdf && isOffice(file);
+  return file.hasLarge || kind === "pdf" || kind === "text" || isDrawn(file);
 };

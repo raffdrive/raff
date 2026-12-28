@@ -249,6 +249,31 @@ async fn visit_table(
     player.table(who, &content, sheet).await
 }
 
+/// A document that a public link opens, as a PDF. See `/api/files/{id}/pdf`.
+#[get(
+    "/api/links/{link}/files/{id}/pdf",
+    timeout = none,
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version),
+    responses(
+        (status = 200, content_type = "application/pdf", body = Vec<u8>),
+        (status = "4XX", body = ApiError),
+        (status = "5XX", body = ApiError),
+    )
+)]
+async fn visit_pdf(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    settings: (State<Scanning>, State<Limits>),
+    client: Client,
+    visitor: Visitor,
+    Query(Version { version }): Query<Version>,
+) -> ApiResult<Response> {
+    let (State(scanning), State(limits)) = settings;
+    limits.one_more_visit(client.ip)?;
+    let (who, _, content) = visitor.opened(&db, &scanning, &client, Some(version)).await?;
+    player.pdf(who, &content).await
+}
+
 /// Downloads a file that a public link opens. See `/api/files/{id}/content`.
 #[get(
     "/api/links/{link}/files/{id}/content",

@@ -22,8 +22,10 @@ pub fn only_what_is_open(megabytes: u64, seconds: Option<u64>) -> Result<()> {
         set(&[(Resource::Cpu, seconds)])?;
     }
     // Programs that came with the system may run, with their libraries: ffmpeg is one.
-    let programs = ["/usr", "/lib", "/lib64", "/etc/ld.so.cache"].map(Path::new);
-    lock(&programs, AccessFs::from_read(ABI::V6))
+    // Letters are drawn with the fonts of the system.
+    let system =
+        ["/usr", "/lib", "/lib64", "/etc/ld.so.cache", "/etc/fonts", "/var/cache/fontconfig"];
+    lock(&system.map(Path::new), AccessFs::from_read(ABI::V6))
 }
 
 /// For searching, which goes on for months.

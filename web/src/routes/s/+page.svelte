@@ -74,7 +74,7 @@
   const open = (file: Line) => void goto(hrefOf("open", file.id), { reset: false });
   let shown: string | undefined;
   $effect(() => {
-    if (!item || item.isFolder || shown === item.id || !isShown(item)) return;
+    if (!item || item.isFolder || shown === item.id || !isShown(item, source)) return;
     shown = item.id;
     void goto(hrefOf("open", item.id), { replace: true, reset: false });
   });
@@ -149,7 +149,7 @@
           {m.visit_from_size({ size: size(item.bytes), name: visit.data?.createdBy ?? "" })}
         </p>
         <div class="mt-5 flex flex-wrap justify-center gap-3">
-          {#if isShown(item)}
+          {#if isShown(item, source)}
             <Button onclick={() => open(item)}>{m.open()}</Button>
           {:else if isZip(item)}
             <Button onclick={() => void goto(hrefOf("zip", item.id))}>{m.open()}</Button>
