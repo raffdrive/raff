@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.raffdrive.api.models.Access
+import app.raffdrive.api.models.Activity
 import app.raffdrive.api.models.Device
 import app.raffdrive.api.models.PublicLink
 import app.raffdrive.api.models.Trash
@@ -55,6 +56,12 @@ class Answers(private val api: () -> Api) {
     fun link(item: String) = of("link of $item") { LinkNow(api().get<PublicLink?>("items/$item/link")) }
 
     fun versions(file: String) = of<List<Version>>("versions of $file") { api().get("files/$file/versions") }
+
+    /** What happened to it, the newest first. */
+    fun activity(item: String) = of("activity of $item") { activityAfter(item, null) }
+
+    suspend fun activityAfter(item: String, after: String?): Activity =
+        api().ask("GET", "items/$item/activity", null, "after" to after, "most" to "50")
 
     /** Where this person is logged in. */
     fun devices() = of<List<Device>>("devices") { api().get("devices") }

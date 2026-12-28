@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -46,7 +47,9 @@ import app.raffdrive.ui.Dialog
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.Field
+import app.raffdrive.ui.IconRow
 import app.raffdrive.ui.Icons
+import app.raffdrive.ui.LineIcon
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
@@ -149,6 +152,17 @@ fun PublicLink(item: Entry, isSaid: Boolean) {
         end?.let { words.day(it.toEpochMilli()) } ?: stringResource(R.string.never),
         does = change
     ) { if (end != null) asked = Rule.End else isTyping = Rule.End }
+    val opened = link.lastOpenedAt?.let { Instant.parse(it) }
+    IconRow(
+        { LineIcon(Icons.look) },
+        stringResource(R.string.link_opened),
+        hint = if (opened == null) {
+            stringResource(R.string.link_opened_never)
+        } else {
+            val times = pluralStringResource(R.plurals.times, link.opened.toInt(), link.opened)
+            stringResource(R.string.link_opened_times, times, words.short(opened.toEpochMilli()))
+        }
+    )
     Button(
         stringResource(R.string.public_link_remove),
         Modifier.padding(4.dp, 8.dp),

@@ -22,7 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,6 +61,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -196,6 +200,26 @@ fun Skeleton(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.clearAndSetSemantics { contentDescription = waits }) {
         // It has its room from the beginning, so nothing below it jumps.
         Box(if (isLate) Modifier.breathing(from = 1f) else Modifier.alpha(0f)) { content() }
+    }
+}
+
+/** A few choices beside each other, and always exactly one of them. */
+@Composable
+fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = Modifier, choose: (T) -> Unit) {
+    val colours = Look.colours
+    Row(modifier.fillMaxWidth().background(colours.soft, Look.control).padding(4.dp).selectableGroup()) {
+        for ((one, name) in options) {
+            val isIt = one == chosen
+            Box(
+                Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(7.dp))
+                    .background(if (isIt) colours.button else Color.Transparent)
+                    .selectable(isIt, role = Role.RadioButton) { choose(one) }.padding(8.dp),
+                Alignment.Center
+            ) {
+                val ink = if (isIt) colours.buttonInk else colours.softInk
+                Text(name, color = ink, style = if (isIt) Look.strong else Look.body, textAlign = TextAlign.Center)
+            }
+        }
     }
 }
 

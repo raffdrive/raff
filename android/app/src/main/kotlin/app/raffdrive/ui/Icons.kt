@@ -69,6 +69,8 @@ object Icons {
     val light = R.drawable.lucide_ic_sun
     val dark = R.drawable.lucide_ic_moon
     val colour = R.drawable.lucide_ic_palette
+    val unlink = R.drawable.lucide_ic_link_2_off
+    val unshare = R.drawable.lucide_ic_user_minus
     val computer = R.drawable.lucide_ic_monitor
     val logOut = R.drawable.lucide_ic_log_out
     val drive = R.drawable.lucide_ic_hard_drive

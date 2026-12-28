@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -41,6 +42,7 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LineIcon
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
+import app.raffdrive.ui.OneOf
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
@@ -92,7 +94,9 @@ fun Versions(item: Entry, onClose: () -> Unit) {
     }
 }
 
-/** Everything that Raff knows about a file. */
+private enum class Side { Details, Activity }
+
+/** Everything that Raff knows about a file, and what happened to it. */
 @Composable
 fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
     val raff = LocalContext.current.raff
@@ -105,7 +109,12 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
     val myFiles = stringResource(R.string.my_files)
     val shared = stringResource(R.string.shared)
     val place by produceState("", item.folder) { value = raff.files.placeOf(item, myFiles, shared) }
+    var side by rememberSaveable { mutableStateOf(Side.Details) }
     Drawer(item.name, onClose, isWhole = true) { close ->
+        val sides =
+            listOf(Side.Details to stringResource(R.string.details), Side.Activity to stringResource(R.string.activity))
+        OneOf(sides, side, Modifier.padding(20.dp, 4.dp, 20.dp, 12.dp)) { side = it }
+        if (side == Side.Activity) return@Drawer Activity(item)
         if (!item.isFolder) {
             Picture(
                 item,

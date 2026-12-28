@@ -156,6 +156,9 @@ class WholeAppTest {
         more("boat.jpg")
         press("Details")
         see(By.text("3 versions"))
+        press("Activity")
+        see(By.textStartsWith("New version"))
+        see(By.text("Added"))
     }
 
     @Test fun sharesWithEverybody() {
