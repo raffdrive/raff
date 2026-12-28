@@ -19,6 +19,7 @@ use crate::oidc::Oidc;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
 use crate::turns::Turns;
+use crate::watch::Watch;
 
 mod access;
 mod activity;
@@ -48,6 +49,7 @@ mod lists;
 pub mod login;
 pub mod looking;
 mod made;
+mod news;
 pub mod oidc;
 mod passkeys;
 pub mod people;
@@ -67,6 +69,7 @@ mod turns;
 mod unpack;
 mod uploads;
 mod visitors;
+pub mod watch;
 mod web;
 mod zips;
 
@@ -134,6 +137,14 @@ pub fn server(
             let (scanning, db, disk) = (scanning.clone(), db.clone(), disk.clone());
             |stop| async move {
                 stop.run_until_cancelled(scanning.run(db, disk)).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
+        .task("watch", {
+            let watch = Watch { db: db.clone(), disk: disk.clone(), scanning: scanning.clone() };
+            |stop| async move {
+                stop.run_until_cancelled(watch.run()).await;
                 stop.cancelled().await;
                 Ok::<_, String>(())
             }

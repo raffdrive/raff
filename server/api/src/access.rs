@@ -6,7 +6,7 @@ use raff_db::access::{self, Access, Given, Level, Somebody};
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::Node;
-use raff_db::{Db, PgConnection, drives};
+use raff_db::{Db, PgConnection, drives, news};
 use serde::Deserialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -96,7 +96,8 @@ async fn give(
     let mut tx = db.begin().await?;
     let node = need_to_change(&mut tx, &me, id).await?;
     match access::give(&mut *tx, id, person, group, level, me.session.person).await? {
-        Given::Yes => {}
+        Given::New => news::shared(&mut *tx, &node, (person, group), me.session.person).await?,
+        Given::Changed => {}
         Given::NoSuchPerson => return Err(ApiError::not_found("This person does not exist.")),
         Given::IsOwner => return Err(ApiError::conflict("This is the owner.")),
     }
@@ -118,6 +119,7 @@ async fn take(
     let node = need_to_change(&mut tx, &me, id).await?;
     if let Some(from) = access::take(&mut *tx, id, access).await? {
         changes::add(&mut *tx, node.drive, &[id], Kind::Shared).await?;
+        news::not_shared(&mut *tx, id, from).await?;
         let detail = json!({ "name": node.name, "from": from });
         actions::add_about(&mut *tx, me.who(), What::AccessTaken, &node, detail).await?;
         tx.commit().await?;

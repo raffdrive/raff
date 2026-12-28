@@ -23,6 +23,14 @@ const PIECE: usize = 128 * 1024;
 /// A tar file consists of blocks of this size.
 const BLOCK: usize = 512;
 
+/// In bytes.
+pub struct Room {
+    /// What still fits. The part that has to stay free is no room.
+    pub free: u64,
+    /// The whole disk.
+    pub all: u64,
+}
+
 /// The folder for all files.
 #[derive(Clone)]
 pub struct Disk {
@@ -55,6 +63,18 @@ impl Disk {
     /// Do so many bytes still fit?
     pub fn has_room(&self, bytes: u64) -> io::Result<bool> {
         has_room(&self.root, bytes.saturating_add(self.keep_free))
+    }
+
+    /// How much room there is for files.
+    pub async fn room(&self) -> io::Result<Room> {
+        let (root, keep_free) = (self.root.clone(), self.keep_free);
+        blocking(move || {
+            let disk = rustix::fs::statvfs(&root)?;
+            let bytes = |blocks: u64| blocks.saturating_mul(disk.f_frsize);
+            let free = bytes(disk.f_bavail).saturating_sub(keep_free);
+            Ok(Room { free, all: bytes(disk.f_blocks) })
+        })
+        .await
     }
 
     /// Begins a new file. `path` is a folder and a name, such as `2026-12-26/some-name.tar`.

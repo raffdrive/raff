@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update news set seen_at = now() where person_id = $1 and seen_at is null and id <= $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1c9a8c5e4fbebd4ee365736219c13bf0ad7ee3c5be4f8ea900c6ad050b07173e"
+}

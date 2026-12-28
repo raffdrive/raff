@@ -143,6 +143,8 @@ async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
     );
     let found = "select count(*) from actions where action = 'virus_found'";
     assert_eq!(testing::count(&db, found).await, 1);
+    let (_, news) = ida.bell().await;
+    assert_eq!((news.len(), news[0]["kind"].as_str()), (1, Some("virus")));
 
     // What was uploaded by Leo is Leo's own, even in a drive of Ida. And she does not know what he
     // put into it.

@@ -9,7 +9,7 @@ use axkit::prelude::*;
 use base64::{Engine, prelude::BASE64_URL_SAFE_NO_PAD};
 use raff_core::key;
 use raff_db::sessions::{self, Kind};
-use raff_db::{Db, actions, login_steps, people};
+use raff_db::{Db, actions, login_steps, news, people};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -107,6 +107,7 @@ async fn come_in(
     let session = sessions::start(&mut *tx, new).await?;
     let who =
         actions::Who { person: Some(allowed.person), session: Some(session), ip: Some(client.ip) };
+    news::new_device(&mut *tx, allowed.person, session, &allowed.name, client.ip).await?;
     let detail = json!({ "device": allowed.name, "method": method });
     actions::add(&mut *tx, who, actions::What::Login, detail).await?;
     tx.commit().await?;

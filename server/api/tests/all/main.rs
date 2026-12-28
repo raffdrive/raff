@@ -25,6 +25,7 @@ mod lists;
 mod login;
 mod looking;
 mod moving;
+mod news;
 mod only_sso;
 mod passkeys;
 mod people;

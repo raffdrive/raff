@@ -3,9 +3,9 @@
 use std::collections::BTreeSet;
 
 use axkit::prelude::*;
-use raff_db::Db;
 use raff_db::changes::{self, ChangedItem, Place};
 use raff_db::lists::{self, Found};
+use raff_db::{Db, news};
 use serde::{Deserialize, Serialize};
 
 use crate::device::LoggedIn;
@@ -33,6 +33,8 @@ struct Changes {
     /// This device has to load everything again, and forget what it knows. It was away for too long,
     /// something closed for this person, or the server was restored from a backup.
     start_again: bool,
+    /// So many news I have not seen yet, up to a hundred.
+    unseen: i64,
 }
 
 /// What changed since the last time in everything that I can open.
@@ -43,9 +45,10 @@ async fn what_changed(
     Query(since): Query<Since>,
 ) -> ApiResult<Json<Changes>> {
     let end = changes::end(&db).await?;
+    let unseen = news::unseen(&db, me.session.person, me.session.id).await?;
     let nothing = |start_again| {
         let next = end.to_string();
-        Ok(Json(Changes { next, start_again, ..Changes::default() }))
+        Ok(Json(Changes { next, start_again, unseen, ..Changes::default() }))
     };
     let Some(after) = since.after else { return nothing(false) };
     let after: Option<Place> = after.parse().ok();
@@ -67,5 +70,5 @@ async fn what_changed(
     changes.retain(|change| change.is_visible);
     let ids: BTreeSet<_> = changes.iter().map(|change| change.item).collect();
     let items = lists::some(&db, person, &Vec::from_iter(ids)).await?;
-    Ok(Json(Changes { changes, items, next, has_more, start_again: false }))
+    Ok(Json(Changes { changes, items, next, has_more, start_again: false, unseen }))
 }

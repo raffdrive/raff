@@ -9,7 +9,7 @@ use axkit::prelude::*;
 use axkit::utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme};
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
 use raff_core::{device, key};
-use raff_db::{Db, PgConnection, Tx, actions, codes, passkeys, people, sessions, sso};
+use raff_db::{Db, PgConnection, Tx, actions, codes, news, passkeys, people, sessions, sso};
 use serde_json::json;
 use sessions::Method;
 use uuid::Uuid;
@@ -275,6 +275,7 @@ pub async fn log_in(
         sessions::end_key(&mut *tx, &key::fingerprint(old.value())).await?;
     }
     let who = actions::Who { person: Some(person), session: Some(session), ip: Some(client.ip) };
+    news::new_device(&mut *tx, person, session, &name, client.ip).await?;
     let detail = json!({ "device": name, "method": method });
     actions::add(&mut *tx, who, actions::What::Login, detail).await?;
     tx.commit().await?;

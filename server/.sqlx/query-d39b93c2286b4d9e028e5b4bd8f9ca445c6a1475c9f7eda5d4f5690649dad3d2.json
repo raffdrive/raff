@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"count!\" from (\n             select from news\n             where person_id = $1 and seen_at is null and session_id is distinct from $2 limit $3\n           ) unseen",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d39b93c2286b4d9e028e5b4bd8f9ca445c6a1475c9f7eda5d4f5690649dad3d2"
+}

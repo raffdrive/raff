@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into news (person_id, kind, session_id, detail)\n         select $1, 'new_device', $2, jsonb_build_object('name', $3::text, 'ip', $4::text)\n         where exists (select from actions where person_id = $1 and action = 'login')\n           and not exists (\n             select from actions where person_id = $1 and action = 'login' and ip = $4::inet\n               and detail ->> 'device' = $3 and at > now() - interval '90 days'\n           )",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "12f979fdf5b843f8d22ea8ae874a17825007891a56b6bed9e4680268c9c11f39"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into news (person_id, kind, detail)\n         select id, $1, $2 from people where is_admin and disabled_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c5a8cdd0c0f7854be3f04a98f3f5a463d55cf09267771743af5bb83d5b1cc7a9"
+}

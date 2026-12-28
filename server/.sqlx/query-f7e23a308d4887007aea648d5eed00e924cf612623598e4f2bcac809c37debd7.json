@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into access as a (node_id, person_id, group_id, level, created_by)\n         values ($1, $2, $3, $4, $5)\n         on conflict (node_id, person_id, group_id)\n           do update set level = excluded.level where a.level < 40\n         returning xmax = 0 as \"is_new!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_new!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f7e23a308d4887007aea648d5eed00e924cf612623598e4f2bcac809c37debd7"
+}

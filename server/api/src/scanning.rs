@@ -7,11 +7,11 @@ use std::time::Duration;
 use axkit::prelude::*;
 use raff_core::disk::Disk;
 use raff_core::scanner::{Scanner, Verdict};
-use raff_db::Db;
 use raff_db::actions::{self, What, Who};
 use raff_db::cleaning::{self, OnDisk};
 use raff_db::files::Stored;
 use raff_db::scanning::{self, Scan};
+use raff_db::{Db, news};
 use futures_util::{StreamExt, stream};
 use tokio::time::sleep;
 
@@ -45,6 +45,11 @@ impl Scanning {
                 Err(ApiError::forbidden(text))
             }
         }
+    }
+
+    /// The scanner does not answer right now.
+    pub fn is_in_trouble(&self) -> bool {
+        self.progress.is_in_trouble()
     }
 
     /// Scans everything that is not scanned yet, for ever.
@@ -113,6 +118,7 @@ async fn scan_one(scanner: &Scanner, db: &Db, disk: &Disk, content: &OnDisk) -> 
         for (drive, file) in files {
             let (nobody, what) = (Who::default(), What::VirusFound);
             actions::add_all(&mut *tx, nobody, what, drive, &[file]).await?;
+            news::virus(&mut *tx, file).await?;
         }
     }
     tx.commit().await?;

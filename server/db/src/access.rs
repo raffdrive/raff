@@ -112,7 +112,10 @@ pub async fn somebody(db: impl PgExecutor<'_>, text: &str) -> Result<Vec<Somebod
 
 #[derive(Debug)]
 pub enum Given {
-    Yes,
+    /// They could not open it before.
+    New,
+    /// They may do something else now.
+    Changed,
     NoSuchPerson,
     /// They are the owner, and that never changes.
     IsOwner,
@@ -128,11 +131,11 @@ pub async fn give(
     by: Uuid,
 ) -> Result<Given> {
     let done = query_scalar!(
-        "insert into access as a (node_id, person_id, group_id, level, created_by)
+        r#"insert into access as a (node_id, person_id, group_id, level, created_by)
          values ($1, $2, $3, $4, $5)
          on conflict (node_id, person_id, group_id)
            do update set level = excluded.level where a.level < 40
-         returning id",
+         returning xmax = 0 as "is_new!""#,
         item,
         person,
         group,
@@ -140,7 +143,8 @@ pub async fn give(
         by
     );
     match done.fetch_optional(db).await {
-        Ok(Some(_)) => Ok(Given::Yes),
+        Ok(Some(true)) => Ok(Given::New),
+        Ok(Some(false)) => Ok(Given::Changed),
         Ok(None) => Ok(Given::IsOwner),
         Err(Error::Database(e)) if e.is_foreign_key_violation() => Ok(Given::NoSuchPerson),
         Err(error) => Err(error),

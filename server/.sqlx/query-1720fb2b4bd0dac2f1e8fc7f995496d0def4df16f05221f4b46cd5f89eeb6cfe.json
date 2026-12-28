@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into news (person_id, kind, node_id, detail)\n         select p.id, 'virus', n.id, jsonb_build_object('name', n.name)\n         from nodes n join versions v on v.id = n.version_id\n         join people p on (p.is_admin and p.disabled_at is null) or p.id = v.created_by\n         where n.id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1720fb2b4bd0dac2f1e8fc7f995496d0def4df16f05221f4b46cd5f89eeb6cfe"
+}
