@@ -1,4 +1,4 @@
-//! From one drive to another, with everything in it.
+//! From one drive to another, and copies, with everything in it.
 
 use std::time::Duration;
 
@@ -24,6 +24,14 @@ impl Browser {
         let items = folder["items"].as_array().unwrap();
         let item = items.iter().find(|item| item["name"] == name).unwrap();
         item["id"].as_str().unwrap().into()
+    }
+
+    /// The new thing: its ID and its name.
+    pub async fn copy(&mut self, item: &str, folder: &str) -> Result<(String, String), StatusCode> {
+        let path = format!("/api/items/{item}/copy");
+        let (status, new) = self.send("POST", &path, into(folder)).await;
+        let text = |name: &str| new[name].as_str().unwrap().to_owned();
+        if status == StatusCode::OK { Ok((text("id"), text("name"))) } else { Err(status) }
     }
 
     /// How full my drives are.
@@ -122,6 +130,88 @@ async fn not_everybody_can_take_something_out_of_a_drive() {
     all_good(&db).await;
 }
 
+#[tokio::test]
+async fn a_copy_of_everything() {
+    let (raff, db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let mine = sam.top().await;
+    let (_, family) = sam.add_drive("Family", None).await;
+    let files = [("Trip/Day 1/a", "first"), ("Trip/b", "both"), ("Trip/gone", "x"), ("c.txt", "c")];
+    sam.upload(&mine, &files).await;
+    sam.upload(&mine, &[("Trip/Day 1/a", "newer")]).await;
+    sam.upload(&family, &[("e", "both")]).await;
+    let trip = sam.inside(&mine, "Trip").await;
+    let gone = sam.inside(&trip, "gone").await;
+    sam.delete(&gone).await;
+    let used = sam.used().await;
+
+    // Beside itself: another name, and no more space.
+    let file = sam.inside(&mine, "c.txt").await;
+    let (copy, name) = sam.copy(&file, &mine).await.unwrap();
+    assert_eq!((name.as_str(), sam.download(&copy).await), ("c (2).txt", "c".into()));
+    let (second, name) = sam.copy(&trip, &mine).await.unwrap();
+    assert_eq!(
+        (name.as_str(), sam.names(&second).await),
+        ("Trip (2)", vec!["Day 1".to_owned(), "b".to_owned()])
+    );
+    assert_eq!(sam.used().await, used);
+    // One of the two changes, the other one does not.
+    let day = sam.inside(&second, "Day 1").await;
+    sam.upload(&day, &[("a", "other")]).await;
+    let old = sam.inside(&trip, "Day 1").await;
+    let [a, b] = [sam.inside(&old, "a").await, sam.inside(&day, "a").await];
+    assert_eq!((sam.download(&a).await, sam.download(&b).await), ("newer".into(), "other".into()));
+    let (_, versions) = sam.get(&format!("/api/files/{b}/versions")).await;
+    assert_eq!(versions.as_array().unwrap().len(), 2, "the older ones are not copied");
+
+    // Into another drive: there it counts, but not what is there already.
+    let (third, _) = sam.copy(&trip, &family).await.unwrap();
+    assert_eq!(sam.names(&family).await, ["Trip", "e"]);
+    assert_eq!(sam.used().await[1], 4 + 5);
+    all_good(&db).await;
+    for folder in [&trip, &second] {
+        sam.delete(folder).await;
+        sam.must("DELETE", &format!("/api/trash/{folder}"), Value::Null).await;
+    }
+    testing::run(&db, "update stored_files set removed_at = '2000-01-01' where removed_at < now()")
+        .await;
+    assert!(cleaner(&db).all().await);
+    let day = sam.inside(&third, "Day 1").await;
+    let a = sam.inside(&day, "a").await;
+    assert_eq!(sam.download(&a).await, "newer", "the first ones are gone, this one stays");
+    all_good(&db).await;
+}
+
+#[tokio::test]
+async fn who_may_copy_what() {
+    let (raff, db) = raff().await;
+    let mut sam = owner(&raff).await;
+    let id_leo = person(&db, "leo").await;
+    let mut leo = Browser::logged_in(&raff, &db, id_leo).await;
+    let mine = leo.top().await;
+    let (drive, family) = sam.add_drive("Family", None).await;
+    let trip = sam.add_folder(&family, "Trip").await;
+    let day = sam.add_folder(&trip, "Day 1").await;
+    sam.upload(&day, &[("a", "12345")]).await;
+    assert_eq!(leo.copy(&trip, &mine).await, Err(StatusCode::NOT_FOUND));
+    sam.give(&family, "person", &id_leo.to_string(), "view").await;
+    assert_eq!(leo.copy(&trip, &family).await, Err(StatusCode::FORBIDDEN));
+    let (copy, _) = leo.copy(&trip, &mine).await.unwrap();
+    assert_eq!(leo.names(&copy).await, ["Day 1"]);
+    assert_eq!(leo.copy(&copy, &copy).await, Err(StatusCode::CONFLICT), "into itself");
+    assert_eq!(leo.copy(&mine, &copy).await, Err(StatusCode::CONFLICT), "a whole drive");
+    assert_eq!(sam.copy(&trip, &day).await, Err(StatusCode::CONFLICT), "into what is in it");
+
+    let less = json!({ "limitBytes": 8 });
+    sam.must("PUT", &format!("/api/admin/drives/{drive}"), less).await;
+    sam.give(&family, "person", &id_leo.to_string(), "edit").await;
+    let other = leo.upload(&mine, &[("b", "6789")]).await;
+    let other = other[0]["id"].as_str().unwrap();
+    assert_eq!(leo.copy(other, &family).await, Err(StatusCode::INSUFFICIENT_STORAGE));
+    assert_eq!(sam.names(&family).await, ["Trip"]);
+    all_good(&db).await;
+}
+
 /// Both drives have the same bytes, but the disk lost one of the two.
 #[tokio::test]
 async fn the_good_one_of_two_stays() {
@@ -155,7 +245,7 @@ async fn the_good_one_of_two_stays() {
     all_good(&db).await;
 }
 
-/// Uploads, moves and cleaning at the same time, all with the same bytes.
+/// Uploads, moves, copies and cleaning at the same time, all with the same bytes.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_folder_moves_while_it_is_used() {
     let (raff, db) = raff().await;
@@ -163,8 +253,10 @@ async fn a_folder_moves_while_it_is_used() {
     let mine = sam.top().await;
     let (_, family) = sam.add_drive("Family", None).await;
     let trip = sam.add_folder(&mine, "Trip").await;
-    let mut again = [sam.again(), sam.again(), sam.again()];
-    let [mover, one, two] = &mut again;
+    // The copies are not in the way of the folder that moves.
+    let others = [sam.add_folder(&family, "2").await, sam.add_folder(&mine, "2").await];
+    let mut again = [sam.again(), sam.again(), sam.again(), sam.again()];
+    let [mover, one, two, three] = &mut again;
     let moves = async {
         for to in [&family, &mine].repeat(6) {
             assert_eq!(mover.change(&trip, into(to)).await, StatusCode::NO_CONTENT);
@@ -187,10 +279,17 @@ async fn a_folder_moves_while_it_is_used() {
             sleep(Duration::from_millis(5)).await;
         }
     };
-    tokio::join!(moves, uploads(one, "a"), uploads(two, "b"), cleaning);
+    let copies = async {
+        for to in others.iter().cycle().take(12) {
+            let (copy, _) = three.copy(&trip, to).await.unwrap();
+            three.delete(&copy).await;
+            sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::join!(moves, uploads(one, "a"), uploads(two, "b"), cleaning, copies);
     all_good(&db).await;
     assert_eq!(sam.names(&trip).await.len(), 62);
-    assert_eq!(sam.names(&mine).await, ["Trip"]);
+    assert_eq!(sam.names(&mine).await, ["2", "Trip"]);
 }
 
 /// Tests like this one have only a single connection to the database. So if one of these kept it

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into versions (id, node_id, content_id, changed_at, created_by)\n         select new.id, new.node, mine.id, v.changed_at,\n           case when c.scan = 'clean' then $2 else v.created_by end\n         from unnest($3::uuid[], $4::uuid[], $5::uuid[]) new (old, id, node)\n         join versions v on v.id = new.old\n         join contents c on c.id = v.content_id\n         join contents mine on mine.drive_id = $1 and mine.hash = c.hash",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c1b017212b2b0ee2ed54f413d2e658ea63c384b37227cdcc41351c85231255ee"
+}

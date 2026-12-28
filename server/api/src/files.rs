@@ -20,6 +20,7 @@ use tokio::time::{sleep, timeout};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
+use crate::saving::free_name;
 
 /// The file or folder, if I may do so much with it.
 pub async fn need(
@@ -353,6 +354,62 @@ async fn move_item(
     Ok(StatusCode::NO_CONTENT)
 }
 
+#[derive(Deserialize, ToSchema)]
+struct CopyInto {
+    folder: Uuid,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Copied {
+    id: Uuid,
+    /// The name can have a number now, if it was taken.
+    name: String,
+}
+
+/// Copies a file or folder into a folder, which can be the one it is in. Of files only the newest
+/// version. A folder with 100,000 files takes about ten seconds.
+#[post("/api/items/{id}/copy", timeout = 600)]
+async fn copy_item(
+    State(db): State<Db>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+    Json(into): Json<CopyInto>,
+) -> ApiResult<Json<Copied>> {
+    let look = async |db: &mut PgConnection| {
+        let item = need(&mut *db, &me, id, Level::View).await?;
+        item.parent.ok_or_else(top_stays)?;
+        let folder = need_folder(&mut *db, &me, into.folder, Level::Edit).await?;
+        let mut drives = vec![item.drive, folder.drive];
+        drives.sort_unstable(); // as everywhere, so nobody waits for each other
+        drives.dedup();
+        Ok::<_, ApiError>((item, folder, drives))
+    };
+    let mut before = look(&mut *db.acquire().await?).await?.2;
+    let (mut tx, item, folder) = loop {
+        let mut tx = hold(&db, &before, false).await?;
+        let (item, folder, now) = look(&mut tx).await?;
+        if now == before {
+            break (tx, item, folder);
+        }
+        before = now; // somebody just moved one of them to another drive
+    };
+    must_fit(&mut tx, &item, folder.id).await?;
+    let name = free_name(&mut tx, folder.id, &item.name, |_| false).await?;
+    let new = moving::copy(&mut tx, me.session.person, &item, &folder, &name).await?;
+    let new = new.ok_or_else(taken)?;
+    if folder.drive != item.drive
+        && drives::room(&mut *tx, folder.drive).await?.is_some_and(|room| room < 0)
+    {
+        return Err(drive_full());
+    }
+    changes::add(&mut *tx, folder.drive, &[new], Kind::Saved).await?;
+    let node = Node { id: new, name: name.clone(), ..folder };
+    let detail = json!({ "name": name, "from": item.id });
+    actions::add_about(&mut *tx, me.who(), What::Copied, &node, detail).await?;
+    tx.commit().await?;
+    Ok(Json(Copied { id: new, name }))
+}
+
 /// A folder can be nearly everywhere, but not inside itself, not too deep, and not away from where
 /// it is kept.
 async fn must_have_place(
@@ -364,6 +421,11 @@ async fn must_have_place(
     if keeps::is_lost(&mut *tx, from, to).await? {
         return Err(is_kept());
     }
+    must_fit(tx, item, to).await
+}
+
+/// Neither inside itself nor too deep.
+async fn must_fit(tx: &mut PgConnection, item: &Node, to: Uuid) -> ApiResult<()> {
     if !item.is_folder {
         return Ok(());
     }

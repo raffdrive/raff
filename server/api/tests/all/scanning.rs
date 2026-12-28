@@ -157,6 +157,14 @@ async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
     let back = versions[1]["id"].as_str().unwrap();
     let back = format!("/api/files/{file}/versions/{back}/restore");
     assert_eq!(ida.send("POST", &back, Value::Null).await.0, StatusCode::FORBIDDEN);
+    // And not by copying it.
+    let unknown = leo.upload(&top, &[("also from leo", "another virus?")]).await;
+    let unknown = unknown[0]["id"].as_str().unwrap();
+    let (copy, _) = ida.copy(unknown, &top).await.unwrap();
+    assert_eq!(ida.open(&copy).await, StatusCode::FORBIDDEN);
+    let good = ids[0];
+    let (copy, _) = ida.copy(good, &top).await.unwrap();
+    assert_eq!(ida.open(&copy).await, StatusCode::OK);
 }
 
 #[tokio::test]

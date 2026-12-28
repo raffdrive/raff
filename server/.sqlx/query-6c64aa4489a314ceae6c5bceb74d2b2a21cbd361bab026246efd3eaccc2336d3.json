@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into nodes\n           (id, drive_id, parent_id, kind, name, bytes, version_id, changed_at, changed_by)\n         select new.id, $1, new.parent, n.kind, case when n.id = $2 then $3 else n.name end,\n           coalesce(c.bytes, 0), new.version, coalesce(v.changed_at, now()), $4\n         from unnest($5::uuid[], $6::uuid[], $7::uuid[], $8::uuid[], $9::uuid[])\n           new (old, id, parent, old_version, version)\n         join nodes n on n.id = new.old\n         left join versions v on v.id = new.old_version\n         left join contents c on c.id = v.content_id\n         on conflict (parent_id, name) where trashed_at is null do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6c64aa4489a314ceae6c5bceb74d2b2a21cbd361bab026246efd3eaccc2336d3"
+}

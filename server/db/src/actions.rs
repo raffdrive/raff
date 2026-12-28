@@ -37,6 +37,7 @@ pub enum What {
     FolderAdded,
     FileSaved,
     Moved,
+    Copied,
     Renamed,
     Trashed,
     Restored,

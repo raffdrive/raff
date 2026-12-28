@@ -366,6 +366,35 @@
         ],
         "type": "object"
       },
+      "Copied": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "The name can have a number now, if it was taken.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "CopyInto": {
+        "properties": {
+          "folder": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "type": "object"
+      },
       "Crop": {
         "description": "Parts of the width and the height, all from 0 to 1.",
         "properties": {
@@ -5689,6 +5718,73 @@
           }
         ],
         "summary": "Closes this for a person or a group again. What was shared on a folder above still counts.",
+        "tags": [
+          "items"
+        ]
+      }
+    },
+    "/api/items/{id}/copy": {
+      "post": {
+        "operationId": "copy_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CopyInto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Copied"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Copies a file or folder into a folder, which can be the one it is in. Of files only the newest\nversion. A folder with 100,000 files takes about ten seconds.",
         "tags": [
           "items"
         ]

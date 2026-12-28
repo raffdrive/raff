@@ -1,10 +1,12 @@
-//! Moves things into another drive, with everything in them. Their bytes stay where they are on the
-//! disk.
+//! Moves and copies things, with everything in them. Their bytes stay where they are on the disk.
+
+use std::collections::{BTreeMap, HashMap};
 
 use sqlx::{PgConnection, Result, query, query_scalar};
 use uuid::Uuid;
 
-use crate::cleaning::{forget_contents, forget_stored};
+use crate::cleaning::{forget_contents, forget_stored, hold as hold_contents};
+use crate::files::Node;
 use crate::saving::use_space;
 
 #[derive(Debug, PartialEq, Eq)]
@@ -66,13 +68,37 @@ async fn move_contents(db: &mut PgConnection, files: &[Uuid], from: Uuid, to: Uu
     );
     let old = old.fetch_all(&mut *db).await?;
     let (old, hashes): (Vec<_>, Vec<_>) = old.into_iter().map(|old| (old.id, old.hash)).unzip();
+    let lost_by = add_to_drive(&mut *db, &old, &hashes, from, to).await?;
+    query!(
+        "update versions v set content_id = new.id
+         from contents old join contents new on new.drive_id = $3 and new.hash = old.hash
+         where v.content_id = old.id and old.id = any($1) and v.node_id = any($2)",
+        &old,
+        files,
+        to
+    )
+    .execute(&mut *db)
+    .await?;
+    forget_contents(&mut *db, old).await?;
+    forget_stored(db, &lost_by).await
+}
+
+/// Says that the other drive has these bytes too. Gives back the files on the disk that lost some of
+/// them, see [`forget_stored`].
+async fn add_to_drive(
+    db: &mut PgConnection,
+    old: &[i64],
+    hashes: &[Vec<u8>],
+    from: Uuid,
+    to: Uuid,
+) -> Result<Vec<i64>> {
     // Until this transaction ends, nobody deletes or moves any of them, in both drives.
     query!(
         "select from contents where drive_id in ($1, $2) and hash = any($3)
          order by drive_id, hash for update",
         from,
         to,
-        &hashes
+        hashes
     )
     .execute(&mut *db)
     .await?;
@@ -88,23 +114,100 @@ async fn move_contents(db: &mut PgConnection, files: &[Uuid], from: Uuid, to: Uu
              stored_file_id = excluded.stored_file_id, position = excluded.position
              where c.is_damaged and not excluded.is_damaged
            returning c.bytes, old.stored_file_id as "lost_by?""#,
-        &old,
+        old,
         to
     );
     let new = new.fetch_all(&mut *db).await?;
     let bytes = new.iter().filter(|new| new.lost_by.is_none()).map(|new| new.bytes).sum();
     use_space(&mut *db, to, bytes).await?;
-    let lost_by: Vec<_> = new.iter().filter_map(|new| new.lost_by).collect();
+    Ok(new.iter().filter_map(|new| new.lost_by).collect())
+}
+
+/// Copies a file or folder into this folder, with everything in it that is not in the trash. Only
+/// the newest versions, and without its stars, links and whoever else may open it. Inside of a drive
+/// it needs no more space. Nothing if the name is taken there.
+///
+/// Both drives must be held, see [`crate::drives::try_hold`].
+pub async fn copy(
+    db: &mut PgConnection,
+    person: Uuid,
+    item: &Node,
+    folder: &Node,
+    name: &str,
+) -> Result<Option<Uuid>> {
+    let all = query!(
+        r#"with recursive down as (
+             select $1::uuid as id, null::uuid as parent, 0 as level
+             union all
+             select n.id, down.id, level + 1 from down join nodes n on n.parent_id = down.id
+             where n.trashed_at is null and level < 101
+           )
+           select down.id as "id!", down.parent, v.id as "version?", c.id as "content?", c.hash as "hash?"
+           from down join nodes n on n.id = down.id
+           left join versions v on v.id = n.version_id
+           left join contents c on c.id = v.content_id
+           order by level"#,
+        item.id
+    );
+    let all = all.fetch_all(&mut *db).await?;
+    let ids: Vec<_> = all.iter().map(|old| old.id).collect();
+    let new_ids: Vec<_> = ids.iter().map(|_| Uuid::now_v7()).collect();
+    let new: HashMap<_, _> = ids.iter().zip(&new_ids).collect();
+    let new_of = |old: Uuid| new.get(&old).map(|id| **id);
+    let parents = all.iter().map(|old| old.parent.and_then(new_of).unwrap_or(folder.id));
+    let parents: Vec<_> = parents.collect();
+    let versions: Vec<_> = all.iter().map(|old| old.version).collect();
+    let new_versions: Vec<_> = all.iter().map(|old| old.version.map(|_| Uuid::now_v7())).collect();
+    let contents = all.into_iter().filter_map(|old| old.content.zip(old.hash));
+    let (contents, hashes): (Vec<_>, Vec<_>) =
+        contents.collect::<BTreeMap<_, _>>().into_iter().unzip();
+    if folder.drive == item.drive {
+        hold_contents(&mut *db, &contents).await?;
+    } else {
+        let lost_by = add_to_drive(&mut *db, &contents, &hashes, item.drive, folder.drive).await?;
+        forget_stored(&mut *db, &lost_by).await?;
+    }
+    let done = query!(
+        "insert into nodes
+           (id, drive_id, parent_id, kind, name, bytes, version_id, changed_at, changed_by)
+         select new.id, $1, new.parent, n.kind, case when n.id = $2 then $3 else n.name end,
+           coalesce(c.bytes, 0), new.version, coalesce(v.changed_at, now()), $4
+         from unnest($5::uuid[], $6::uuid[], $7::uuid[], $8::uuid[], $9::uuid[])
+           new (old, id, parent, old_version, version)
+         join nodes n on n.id = new.old
+         left join versions v on v.id = new.old_version
+         left join contents c on c.id = v.content_id
+         on conflict (parent_id, name) where trashed_at is null do nothing",
+        folder.drive,
+        item.id,
+        name,
+        person,
+        &ids,
+        &new_ids,
+        &parents,
+        &versions as _,
+        &new_versions as _
+    );
+    if done.execute(&mut *db).await?.rows_affected() != ids.len() as u64 {
+        return Ok(None);
+    }
+    // Whoever saved a file may open it before the virus scanner has seen it. Copying what somebody
+    // else saved must not be a way around that.
     query!(
-        "update versions v set content_id = new.id
-         from contents old join contents new on new.drive_id = $3 and new.hash = old.hash
-         where v.content_id = old.id and old.id = any($1) and v.node_id = any($2)",
-        &old,
-        files,
-        to
+        "insert into versions (id, node_id, content_id, changed_at, created_by)
+         select new.id, new.node, mine.id, v.changed_at,
+           case when c.scan = 'clean' then $2 else v.created_by end
+         from unnest($3::uuid[], $4::uuid[], $5::uuid[]) new (old, id, node)
+         join versions v on v.id = new.old
+         join contents c on c.id = v.content_id
+         join contents mine on mine.drive_id = $1 and mine.hash = c.hash",
+        folder.drive,
+        person,
+        &versions as _,
+        &new_versions as _,
+        &new_ids
     )
-    .execute(&mut *db)
+    .execute(db)
     .await?;
-    forget_contents(&mut *db, old).await?;
-    forget_stored(db, &lost_by).await
+    Ok(new_of(item.id))
 }
