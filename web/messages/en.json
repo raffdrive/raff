@@ -501,6 +501,12 @@
   "shared_by": "Shared by",
   "from_name": "from {name}",
   "anyone_with_link": "Anyone with the link",
+  "photo_taken": "Taken",
+  "photo_camera": "Camera",
+  "photo_size": "Pixels",
+  "photo_near": "Near {town}",
+  "photo_far": "Far from every town",
+  "photo_map": "Map of this place",
   "virus_check": "Virus check",
   "versions_count": [
     {

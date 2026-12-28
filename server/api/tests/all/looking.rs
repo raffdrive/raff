@@ -481,3 +481,24 @@ async fn the_same_bytes_in_two_drives() {
     let letter = lit.item("letter.pdf").await;
     assert_eq!(lit.ida.picture(&letter, "").await.0, StatusCode::OK);
 }
+
+/// A photo says when and where it was taken, but only to whoever may see it.
+#[tokio::test]
+async fn about_a_photo() {
+    let mut lit = lit().await;
+    let photo = include_bytes!("../../../helper/tests/files/place.jpg");
+    lit.ida.upload_bytes(&lit.top.clone(), "Mecca.jpg", photo).await;
+    lit.ida.upload(&lit.top.clone(), &[("words.jpg", "only words")]).await;
+    let ask = async |browser: &mut Browser, item: &Value| {
+        browser.get(&format!("/api/files/{}/about", item["id"].as_str().unwrap())).await
+    };
+    let (photo, words) = (lit.item("Mecca.jpg").await, lit.item("words.jpg").await);
+    let (status, about) = ask(&mut lit.ida, &photo).await;
+    assert_eq!((status, &about["camera"]), (StatusCode::OK, &json!("Google Pixel 9")));
+    assert_eq!(about["place"]["town"]["name"], "Makkah");
+    let (status, about) = ask(&mut lit.ida, &words).await;
+    assert_eq!((status, &about["place"]), (StatusCode::OK, &Value::Null));
+    let max = person(&lit.db, "max").await;
+    let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
+    assert_eq!(ask(&mut max, &photo).await.0, StatusCode::NOT_FOUND);
+}

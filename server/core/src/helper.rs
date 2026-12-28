@@ -107,6 +107,12 @@ impl Helper {
         self.give("edit", picture, megabytes, &[how])
     }
 
+    /// What a photo knows about itself, as JSON. Nothing if it is not one.
+    pub async fn about(&self, picture: File, megabytes: u32) -> io::Result<Option<Vec<u8>>> {
+        let (answer, _) = listen(self.give("about", picture, megabytes, &[])?).await?;
+        Ok(Some(answer).filter(|answer| !answer.is_empty()))
+    }
+
     /// Nothing if it cannot be played.
     pub async fn film(&self, file: File, megabytes: u32) -> io::Result<Option<Film>> {
         let (answer, _) = listen(self.give("film", file, megabytes, &[])?).await?;

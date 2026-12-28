@@ -1,4 +1,4 @@
-//! Small pictures of photos, films and PDFs.
+//! Small pictures of photos, films and PDFs, and what a photo knows about itself.
 
 use axkit::axum::http::header;
 use axkit::axum::response::{IntoResponse, Response};
@@ -7,15 +7,19 @@ use raff_core::cache::Size;
 use raff_db::Db;
 use raff_db::access::Level;
 use raff_db::{files, looking};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
 use crate::files::{gone, need};
+use crate::films::Player;
 use crate::looking::Looking;
 use crate::scanning::Scanning;
 use crate::trash::KeepDays;
 use crate::visitors::Visitor;
+
+/// So many megabytes are enough for what stands at the beginning of a photo.
+const BEGINNING: u32 = 100;
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -47,6 +51,68 @@ async fn picture(
     let (State(scanning), State(KeepDays(days)), State(looking)) = settings;
     need(&db, &me, id, Level::View).await?;
     send(&db, &looking, &scanning, (id, me.session.person, days), &which).await
+}
+
+/// What the camera wrote into a photo. Everything can be missing.
+#[derive(Default, Deserialize, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct PhotoAbout {
+    /// In pixels, as it is shown.
+    width: Option<u32>,
+    height: Option<u32>,
+    /// What the clock of the camera showed, such as `2026-05-06T07:08:09`. Nobody knows its time zone.
+    taken_at: Option<String>,
+    camera: Option<String>,
+    lens: Option<String>,
+    /// The number after "f/".
+    aperture: Option<f64>,
+    /// In seconds.
+    exposure: Option<f64>,
+    iso: Option<u32>,
+    /// In millimetres, as on an old camera with film.
+    focal_length: Option<u32>,
+    place: Option<PhotoPlace>,
+}
+
+#[derive(Deserialize, Serialize, ToSchema)]
+struct PhotoPlace {
+    latitude: f64,
+    longitude: f64,
+    /// The nearest one, if there is one at all.
+    town: Option<PhotoTown>,
+}
+
+#[derive(Deserialize, Serialize, ToSchema)]
+struct PhotoTown {
+    name: String,
+    /// The two letters of its country, such as "MY".
+    country: String,
+    kilometres: f64,
+}
+
+/// When a photo was taken, with what, and where.
+#[get("/api/files/{id}/about")]
+async fn about_photo(
+    State(db): State<Db>,
+    State(player): State<Player>,
+    settings: (State<Scanning>, State<KeepDays>),
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+) -> ApiResult<Json<PhotoAbout>> {
+    let (State(scanning), State(KeepDays(days))) = settings;
+    let person = me.session.person;
+    need(&db, &me, id, Level::View).await?;
+    let content = files::content(&db, person, id, None, days).await?.ok_or_else(gone)?;
+    scanning.may_open(&content)?;
+    let Some(helper) = player.looking.helper() else { return Ok(Json::default()) };
+    let _turns =
+        (player.turns.one_more((person, None)).await?, player.turns.memory(BEGINNING).await?);
+    let (position, bytes) = (content.position.cast_unsigned(), content.bytes.cast_unsigned());
+    let file = player.disk.alone(&content.path, position, bytes).await?;
+    let about = helper.about(file, BEGINNING).await?;
+    // Nothing is known about something that is no photo, and nobody needs to hear more than that.
+    let about = about.and_then(|about| serde_json::from_slice(&about).ok());
+    Ok(Json(about.unwrap_or_default()))
 }
 
 /// The same for a file that a public link opens.

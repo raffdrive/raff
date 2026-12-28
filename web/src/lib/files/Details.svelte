@@ -15,6 +15,8 @@
   import { copyLink, download, type Line } from "./actions.ts";
   import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
+  import { kindOf } from "./kinds.ts";
+  import PhotoFacts from "./PhotoFacts.svelte";
   import Picture from "./Picture.svelte";
 
   let {
@@ -146,7 +148,7 @@
           />
         </div>
       {/if}
-      <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
+      <dl class="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-5 gap-y-2.5">
         {@render fact(
           m.changed(),
           item.changedBy
@@ -209,6 +211,10 @@
           </dd>
         {/if}
         {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
+        {#if kindOf(item) === "picture" && !item.isFolder && !place.isVisitor}
+          <!-- Last, because it comes a moment later, and nothing may move for it. -->
+          <PhotoFacts {item} {isSettled} />
+        {/if}
       </dl>
     </div>
   {/if}

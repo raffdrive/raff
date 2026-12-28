@@ -4,6 +4,7 @@
 //! - `raff-helper read <megabytes> < file` says what is inside one file, and ends. It takes no more
 //!   memory than that.
 //! - `raff-helper edit <megabytes> <changes> < picture` writes the changed picture.
+//! - `raff-helper about <megabytes> < picture` says when, where and with what it was taken.
 //! - `raff-helper film <megabytes> < film` says how a browser can play it.
 //! - `raff-helper play <megabytes> <second> <what film said> < film` writes it like that, from this
 //!   second on.
@@ -18,6 +19,7 @@ use std::fs::{self, File};
 use std::io::{self, BufWriter};
 use std::os::fd::AsFd;
 
+mod about;
 mod documents;
 mod edit;
 mod film;
@@ -51,6 +53,10 @@ fn main() -> Result<()> {
         ["edit", megabytes, how] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
             edit::edit(&input()?, how, BufWriter::new(io::stdout().lock()))
+        }
+        ["about", megabytes] => {
+            limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
+            about::about(&input()?, io::stdout().lock())
         }
         ["film", megabytes] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;

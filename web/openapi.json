@@ -1867,6 +1867,153 @@
         ],
         "type": "object"
       },
+      "PhotoAbout": {
+        "description": "What the camera wrote into a photo. Everything can be missing.",
+        "properties": {
+          "aperture": {
+            "description": "The number after \"f/\".",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "camera": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exposure": {
+            "description": "In seconds.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "focalLength": {
+            "description": "In millimetres, as on an old camera with film.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "height": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "iso": {
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "lens": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoPlace"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "takenAt": {
+            "description": "What the clock of the camera showed, such as `2026-05-06T07:08:09`. Nobody knows its time zone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "width": {
+            "description": "In pixels, as it is shown.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "aperture",
+          "camera",
+          "exposure",
+          "focalLength",
+          "height",
+          "iso",
+          "lens",
+          "place",
+          "takenAt",
+          "width"
+        ],
+        "type": "object"
+      },
+      "PhotoPlace": {
+        "properties": {
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "town": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PhotoTown",
+                "description": "The nearest one, if there is one at all."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "town"
+        ],
+        "type": "object"
+      },
+      "PhotoTown": {
+        "properties": {
+          "country": {
+            "description": "The two letters of its country, such as \"MY\".",
+            "type": "string"
+          },
+          "kilometres": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "country",
+          "kilometres",
+          "name"
+        ],
+        "type": "object"
+      },
       "Problem": {
         "properties": {
           "path": {
@@ -4981,6 +5128,63 @@
         "summary": "What is in the trash of a drive, the newest first.",
         "tags": [
           "drives"
+        ]
+      }
+    },
+    "/api/files/{id}/about": {
+      "get": {
+        "operationId": "about_photo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotoAbout"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "When a photo was taken, with what, and where.",
+        "tags": [
+          "files"
         ]
       }
     },

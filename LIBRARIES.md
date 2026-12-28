@@ -24,7 +24,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `jpeg-decoder` | Reads a very big photo at a quarter of its size | Five times less memory; made by the people of `image` |
 | `fast_image_resize` | Makes them small | Uses what the processor has for it |
 | `moxcms` | The colours of phones on every screen | Already inside `image` |
-| `kamadak-exif` | Keeps the date and the place when a photo is changed, without the small picture hidden beside them | Every camera writes them in its own way |
+| `kamadak-exif` | Says when and where a photo was taken, and keeps that when it is changed, without the small picture hidden beside it | Every camera writes them in its own way |
 | `img-parts` | Puts them into a WebP picture | WebP needs another kind of box for that |
 | `webp` | Writes them small | Google's own code; the ones written in Rust only write big files |
 | `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
@@ -88,6 +88,9 @@ One more program is in the image, built by us with only what we need (39 MB, wit
 | `@codemirror/commands` | Its keys, and taking back what was written | Same project |
 | `@codemirror/search` | Its search | Same project |
 | `@lezer/highlight` | The names of what gets a colour | Same project |
+| `world-atlas` | The countries on the small map of a photo. Loaded only when somebody looks at one with a place | Natural Earth, free for everybody, already made small. A map from outside would learn where every photo was taken |
+| `topojson-client` | Reads it | By the same person |
+| `@types/topojson-client` | Its types | |
 | `@videojs/html` | The buttons of a film: time, sound, speed, full screen, keys, fingers. Loaded only when somebody opens one | Video.js, made since 2010. `media-chrome` is as small, but has no double tap and tells screen readers less |
 | `uqr` | Draws the QR code for an authenticator app | The rules of QR codes; without any library of its own |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
@@ -98,6 +101,8 @@ One more program is in the image, built by us with only what we need (39 MB, wit
 | `@fontsource-variable/readex-pro` | The letters, Latin and Arabic | Shipped with Raff, not loaded from others |
 | `@playwright/test` | Uses the website like a person, in a real browser | Nobody writes this again |
 | `@axe-core/playwright` | Finds what people with a screen reader or weak eyes cannot use | Years of rules |
+
+The towns of the world, so a photo can say where it was taken without asking anybody, are in `server/helper/src/towns.tsv`: from [GeoNames](https://www.geonames.org), CC BY 4.0.
 
 ## Android
 
