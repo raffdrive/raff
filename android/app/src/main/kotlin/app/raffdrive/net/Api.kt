@@ -51,11 +51,15 @@ val json = Json {
     explicitNulls = false
 }
 
-fun httpClient(name: String, fit: MutableStateFlow<Fit>) = OkHttpClient.Builder()
+/** `language`: in which the server should say why something does not work. */
+fun httpClient(name: String, fit: MutableStateFlow<Fit>, language: () -> String) = OkHttpClient.Builder()
     .connectTimeout(10, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .writeTimeout(30, TimeUnit.SECONDS)
-    .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", name).build()) }
+    .addInterceptor { chain ->
+        val request = chain.request().newBuilder().header("User-Agent", name).header("Accept-Language", language())
+        chain.proceed(request.build())
+    }
     .addInterceptor(watch(fit))
     .build()
 

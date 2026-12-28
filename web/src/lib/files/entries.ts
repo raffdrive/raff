@@ -16,7 +16,7 @@ import Trash from "@lucide/svelte/icons/trash-2";
 import Users from "@lucide/svelte/icons/users";
 import { type Access, Level, type Tag } from "#lib/api/index.ts";
 import type { Entry } from "#lib/menu.svelte.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 import {
   type At,
   copyLink,

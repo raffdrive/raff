@@ -1,6 +1,6 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 </script>
 
 <!-- The phone has no room for a field on every screen. -->

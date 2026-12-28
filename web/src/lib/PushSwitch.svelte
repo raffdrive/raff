@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createMutation } from "@tanstack/svelte-query";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { push, switchOff, switchOn } from "#lib/push.svelte.ts";
   import Check from "#lib/ui/Check.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";

@@ -9,7 +9,7 @@
   import { Refused } from "#lib/ask.ts";
   import { client } from "#lib/client.ts";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { explain } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";

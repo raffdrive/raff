@@ -6,7 +6,7 @@
     type Person,
   } from "#lib/api/index.ts";
   import { MAILS } from "#lib/ask.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Check from "#lib/ui/Check.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";

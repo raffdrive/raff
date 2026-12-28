@@ -38,7 +38,7 @@
   import Volume2 from "@lucide/svelte/icons/volume-2";
   import VolumeX from "@lucide/svelte/icons/volume-x";
   import type { Snippet } from "svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { type Film, play, scenesOf } from "./film.ts";
 
   let {

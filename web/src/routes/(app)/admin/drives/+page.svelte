@@ -5,7 +5,7 @@
   import User from "@lucide/svelte/icons/user";
   import { createListDrives, type DriveDetails } from "#lib/api/index.ts";
   import Share from "#lib/files/Share.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { usedOf } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";

@@ -111,6 +111,7 @@ async fn come_in(
     let session = sessions::start(&mut *tx, new).await?;
     let who =
         actions::Who { person: Some(allowed.person), session: Some(session), ip: Some(client.ip) };
+    people::reads(&mut *tx, allowed.person, client.language.name()).await?;
     news::new_device(&mut *tx, allowed.person, session, &allowed.name, client.ip).await?;
     let detail = json!({ "device": allowed.name, "method": method });
     actions::add(&mut *tx, who, actions::What::Login, detail).await?;

@@ -8,7 +8,7 @@
 
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { explain } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
 

@@ -1,6 +1,6 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import type { Line, Source } from "./actions.ts";
   import FileIcon from "./FileIcon.svelte";
   import Picture from "./Picture.svelte";

@@ -3,7 +3,7 @@
   import FileSearch from "@lucide/svelte/icons/file-search";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import { createFailed, createTasks, createTryAgain, type Task } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import { count, size } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
@@ -28,7 +28,7 @@
       );
       now.push(m.upload_left({ time: roughly((left / perMinute) * 60) }));
     } else if (!trouble) now.push(m.task_started());
-    return now.join(" · ");
+    return line(now);
   }
 </script>
 
@@ -91,7 +91,7 @@
         {const all = $derived(tasks.data?.looking?.failed ?? 0)}
         <ul>
           {#each files as { id, name, drive, bytes, why } (id)}
-            <Row icon={FileQuestion} {name} text="{drive} · {size(bytes)} · {why}" />
+            <Row icon={FileQuestion} {name} text={line([drive, size(bytes), why])} />
           {:else}
             <li class="text-mute">{m.task_failed_none()}</li>
           {/each}

@@ -2,7 +2,7 @@
   import { createMutation } from "@tanstack/svelte-query";
   import { page } from "$app/state";
   import { createConfirm, createWays, type SsoButton } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { passkeysWork, proveWithPasskey } from "#lib/passkey.ts";
   import Button from "./Button.svelte";
   import Dialog from "./Dialog.svelte";

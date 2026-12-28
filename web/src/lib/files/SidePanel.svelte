@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import type { ClassValue } from "svelte/elements";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   let {
     asks,

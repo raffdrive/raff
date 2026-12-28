@@ -20,8 +20,8 @@ android {
         applicationId = "app.raffdrive"
         minSdk = 26
         targetSdk = 37
-        versionCode = 7
-        versionName = "0.4.0"
+        versionCode = 8
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -40,6 +40,8 @@ android {
             }
         }
     }
+    // Lets people choose a language for this app alone, from Android 13 on.
+    androidResources { generateLocaleConfig = true }
     // Dates follow the language of our words, so every language has to be there.
     bundle { language { enableSplit = false } }
     buildFeatures {

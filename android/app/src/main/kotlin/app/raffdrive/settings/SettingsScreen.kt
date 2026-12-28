@@ -3,6 +3,8 @@ package app.raffdrive.settings
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
 import androidx.compose.foundation.background
@@ -61,6 +63,7 @@ import app.raffdrive.ui.Theme
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.readable
 import java.time.Instant
+import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Who is logged in and where, and how this app looks. Everything else about an account is on the website. */
@@ -99,6 +102,7 @@ fun SettingsScreen(who: Who.Somebody, showsDevices: Boolean, open: (Place) -> Un
             Section(stringResource(R.string.this_app), inset)
             Looks()
             Hues()
+            LanguageRow()
             LockRow()
 
             Section(stringResource(R.string.news), inset)
@@ -147,6 +151,22 @@ fun Context.browse(address: String, tell: (String) -> Unit) = try {
     startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
 } catch (_: ActivityNotFoundException) {
     tell(getString(R.string.login_no_browser))
+}
+
+/** Android has its own list of languages for every app. Older phones speak the same one everywhere. */
+@Composable
+private fun LanguageRow() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val now = stringResource(R.string.language)
+    val name =
+        remember(now) {
+            Locale.forLanguageTag(now).run { getDisplayName(this).replaceFirstChar { it.titlecase(this) } }
+        }
+    MoreRow(Icons.languages, stringResource(R.string.languages), name, does = stringResource(R.string.change)) {
+        val app = "package:${context.packageName}".toUri()
+        runCatching { context.startActivity(Intent(Settings.ACTION_APP_LOCALE_SETTINGS, app)) }
+    }
 }
 
 @Composable
@@ -278,9 +298,10 @@ private const val FEW = 10
 @Composable
 private fun DeviceRow(one: Device, end: () -> Unit) {
     val isPhone = remember(one.name) { Regex("Android|iPhone|iPad").containsMatchIn(one.name) || one.kind == "android" }
-    val used = LocalWords.current.short(Instant.parse(one.lastUsedAt).toEpochMilli())
+    val words = LocalWords.current
+    val used = words.short(Instant.parse(one.lastUsedAt).toEpochMilli())
     val about = if (one.current) stringResource(R.string.this_device) else stringResource(R.string.used, used)
-    IconRow({ LineIcon(if (isPhone) Icons.kept else Icons.computer) }, one.name, hint = "$about · ${one.lastIp}") {
+    IconRow({ LineIcon(if (isPhone) Icons.kept else Icons.computer) }, one.name, hint = words.line(about, one.lastIp)) {
         if (!one.current) {
             Button(stringResource(R.string.log_out), look = ButtonLook.Plain, onClick = end)
         }

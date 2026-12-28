@@ -4,35 +4,38 @@ use std::fmt::Write;
 
 use raff_db::news::{NewsKind, ToMail};
 
+use crate::languages::Language;
+
 pub struct Letter {
     pub title: String,
     lines: Vec<String>,
     /// The words on the button, and where it leads.
-    button: (&'static str, String),
+    button: (String, String),
     /// Why they get it.
-    end: &'static str,
+    end: String,
+    language: Language,
 }
 
 /// So many names are in one mail.
 const MOST: usize = 20;
-const CHOOSE: &str = "You can choose in the settings of Raff which emails you get.";
 
 impl Letter {
     pub fn text(&self) -> String {
-        let Self { title, lines, button: (words, link), end } = self;
+        let Self { title, lines, button: (words, link), end, .. } = self;
         format!("{title}\n\n{}\n\n{words}:\n{link}\n\n--\n{end}\n", lines.join("\n"))
     }
 
     /// The simplest that looks right in every mail program, also in the dark.
     pub fn html(&self) -> String {
-        let Self { title, lines, button: (words, link), end } = self;
+        let Self { title, lines, button: (words, link), end, .. } = self;
         let mut all = String::new();
         for line in lines {
             let _ = write!(all, "<p style=\"margin:0 0 12px\">{}</p>", safe(line));
         }
         let (title, link) = (safe(title), safe(link));
+        let (language, direction) = (self.language.name(), self.language.direction());
         format!(
-            "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\">\
+            "<!doctype html><html lang=\"{language}\" dir=\"{direction}\"><meta charset=\"utf-8\">\
              <meta name=\"color-scheme\" content=\"light dark\">\
              <body style=\"margin:0;padding:24px;font:16px/1.5 system-ui,sans-serif\">\
              <div style=\"max-width:520px;margin:0 auto\">\
@@ -51,122 +54,130 @@ fn safe(text: &str) -> String {
 }
 
 /// To see whether the mail server works.
-pub fn test(address: &str) -> Letter {
+pub fn test(language: Language, address: &str) -> Letter {
+    let say = |text| language.say(text, &[]);
     Letter {
-        title: "Emails from Raff work".into(),
-        lines: vec![
-            "From now on Raff sends invitations and notifications from this address.".into(),
-        ],
-        button: ("Open Raff", address.into()),
-        end: "An admin of Raff asked for this email.",
+        title: say("Emails from Raff work"),
+        lines: vec![say(
+            "From now on Raff sends invitations and notifications from this address.",
+        )],
+        button: (say("Open Raff"), address.into()),
+        end: say("An admin of Raff asked for this email."),
+        language,
     }
 }
 
 /// `by` invites somebody, or helps them to get in again.
-pub fn invitation(by: &str, link: &str) -> Letter {
+pub fn invitation(language: Language, by: &str, link: &str) -> Letter {
+    let say = |text| language.say(text, &[("by", by)]);
     Letter {
-        title: format!("{by} invites you to Raff"),
+        title: say("{by} invites you to Raff"),
         lines: vec![
-            "Raff is the place for your files. With this link you choose how you log in.".into(),
-            "It works once, and for a week.".into(),
+            say("Raff is the place for your files. With this link you choose how you log in."),
+            say("It works once, and for a week."),
         ],
-        button: ("Open the invitation", link.into()),
-        end: "If you do not know what this is about, you can ignore this email.",
+        button: (say("Open the invitation"), link.into()),
+        end: say("If you do not know what this is about, you can ignore this email."),
+        language,
     }
 }
 
 /// Somebody who can log in already gets a new way in. That ends all the old ones.
-pub fn new_link(by: &str, link: &str) -> Letter {
+pub fn new_link(language: Language, by: &str, link: &str) -> Letter {
+    let say = |text| language.say(text, &[("by", by)]);
     Letter {
-        title: "A new link to log in to Raff".into(),
+        title: say("A new link to log in to Raff"),
         lines: vec![
-            format!("{by} made it for you. With this link you choose how you log in."),
-            "After that your old password, passkeys and devices do not work any more.".into(),
-            "It works once, and for a week.".into(),
+            say("{by} made it for you. With this link you choose how you log in."),
+            say("After that your old password, passkeys and devices do not work any more."),
+            say("It works once, and for a week."),
         ],
-        button: ("Open the link", link.into()),
-        end: "If you did not ask for it, you can ignore this email. Nothing changes then.",
+        button: (say("Open the link"), link.into()),
+        end: say("If you did not ask for it, you can ignore this email. Nothing changes then."),
+        language,
     }
 }
 
 /// These belong together: one kind, and from the same person.
 pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
-    let name = first.name.as_deref().unwrap_or("a file");
-    let all = format!("{address}/notifications");
-    let server = format!("{address}/admin/server");
+    let language = Language::named(&first.language).unwrap_or(Language::ENGLISH);
+    let word = |text| language.say(text, &[]);
+    let name = first.name.clone().unwrap_or_else(|| word("a file"));
+    let by = first.by.clone().unwrap_or_else(|| word("Somebody"));
+    let ip = first.ip.clone().unwrap_or_default();
+    let count = match first.kind {
+        NewsKind::Damaged => first.count.unwrap_or(1).to_string(),
+        _ => (others.len() + 1).to_string(),
+    };
+    let more = (others.len() + 1).saturating_sub(MOST);
+    let places = [("name", &*name), ("by", &by), ("ip", &ip), ("count", &count)];
+    let say = |text| language.say(text, &places);
+    let is_one = count == "1";
+    let server = || format!("{address}/admin/server");
     let (title, lines, words, link) = match first.kind {
-        NewsKind::Shared => {
-            let by = first.by.as_deref().unwrap_or("Somebody");
+        NewsKind::Shared if is_one => {
             let link = match first.item {
-                Some(id) if others.is_empty() && first.is_folder => {
-                    format!("{address}/folder/{id}")
-                }
-                Some(id) if others.is_empty() => format!("{address}/shared?open={id}"),
-                _ => format!("{address}/shared"),
+                Some(id) if first.is_folder => format!("{address}/folder/{id}"),
+                Some(id) => format!("{address}/shared?open={id}"),
+                None => format!("{address}/shared"),
             };
-            let title = match others.len() {
-                0 => format!("{by} shared “{name}” with you"),
-                more => format!("{by} shared {} files and folders with you", more + 1),
-            };
-            let names = || [first].into_iter().chain(others).filter_map(|it| it.name.clone());
-            let mut lines: Vec<_> = names().take(MOST).collect();
-            match others.len() {
-                0 => lines.clear(), // it is in the title
-                more if more >= MOST => lines.push(format!("and {} more", more + 1 - MOST)),
-                _ => {}
+            (say("{by} shared “{name}” with you"), vec![], "Open", link)
+        }
+        NewsKind::Shared => {
+            let names = [first].into_iter().chain(others).filter_map(|it| it.name.clone());
+            let mut lines: Vec<_> = names.take(MOST).collect();
+            if more > 0 {
+                lines.push(language.say("and {count} more", &[("count", &more.to_string())]));
             }
-            (title, lines, "Open", link)
+            let title = say("{by} shared {count} files and folders with you");
+            (title, lines, "Open", format!("{address}/shared"))
         }
         NewsKind::NewDevice => {
-            let place = first.ip.as_ref().map(|ip| format!("The login came from {ip}."));
-            let help = "If this was not you, log that device out and change your password.";
-            let lines = place.into_iter().chain([help.into()]).collect();
-            (
-                format!("New login: {name}"),
-                lines,
-                "Show my devices",
-                format!("{address}/settings#devices"),
-            )
+            let place = first.ip.is_some().then(|| say("The login came from {ip}."));
+            let help = say("If this was not you, log that device out and change your password.");
+            let lines = place.into_iter().chain([help]).collect();
+            let devices = format!("{address}/settings#devices");
+            (say("New login: {name}"), lines, "Show my devices", devices)
         }
         NewsKind::Virus => {
-            let title = match others.len() {
-                0 => format!("“{name}” has a virus"),
-                more => format!("{} files have a virus", more + 1),
-            };
-            (title, vec!["Nobody can open it any more, and it can be deleted.".into()], "Show", all)
+            let title =
+                say(if is_one { "“{name}” has a virus" } else { "{count} files have a virus" });
+            let line = say("Nobody can open it any more, and it can be deleted.");
+            (title, vec![line], "Show", format!("{address}/notifications"))
         }
         NewsKind::DiskLow => (
-            "The disk of the server is nearly full".into(),
-            vec!["Empty the bin, or give the server a bigger disk.".into()],
+            say("The disk of the server is nearly full"),
+            vec![say("Empty the bin, or give the server a bigger disk.")],
             "Open Raff",
-            server,
+            server(),
         ),
         NewsKind::DiskFull => (
-            "The disk of the server is full".into(),
-            vec!["Nobody can upload anything until there is room again.".into()],
+            say("The disk of the server is full"),
+            vec![say("Nobody can upload anything until there is room again.")],
             "Open Raff",
-            server,
+            server(),
         ),
         NewsKind::Damaged => (
-            match first.count {
-                Some(count) if count > 1 => format!("{count} more files on the server are damaged"),
-                _ => "One more file on the server is damaged".into(),
-            },
-            vec![
-                "The disk may be breaking. Copy the folder of Raff back from the last backup."
-                    .into(),
-            ],
+            say(if is_one {
+                "One more file on the server is damaged"
+            } else {
+                "{count} more files on the server are damaged"
+            }),
+            vec![say(
+                "The disk may be breaking. Copy the folder of Raff back from the last backup.",
+            )],
             "Open Raff",
-            server,
+            server(),
         ),
         NewsKind::ScannerGone => (
-            "The virus scanner does not answer".into(),
-            vec!["New files can only be opened by whoever uploaded them until it is back.".into()],
+            say("The virus scanner does not answer"),
+            vec![say("New files can only be opened by whoever uploaded them until it is back.")],
             "Open Raff",
-            server,
+            server(),
         ),
     };
-    Letter { title, lines, button: (words, link), end: CHOOSE }
+    let end = word("You can choose in the settings of Raff which emails you get.");
+    Letter { title, lines, button: (word(words), link), end, language }
 }
 
 #[cfg(test)]
@@ -175,8 +186,16 @@ mod tests {
 
     #[test]
     fn a_name_stays_a_name() {
-        let letter = invitation("<b onclick=\"x\">Ida</b> & Leo", "https://a.example/invited#key");
+        let letter = invitation(
+            Language::ENGLISH,
+            "<b onclick=\"x\">Ida</b> & Leo",
+            "https://a.example/invited#key",
+        );
         assert!(letter.html().contains("&lt;b onclick=&quot;x&quot;&gt;Ida&lt;/b&gt; &amp; Leo"));
         assert!(letter.text().contains("Open the invitation:\nhttps://a.example/invited#key"));
+        // Everybody reads it in their own language, and from the right side.
+        let arabic = invitation(Language::named("ar").unwrap(), "Ida", "https://a.example");
+        assert!(arabic.html().contains("<html lang=\"ar\" dir=\"rtl\">"));
+        assert!(arabic.title.contains("Ida") && !arabic.title.contains("invites"));
     }
 }

@@ -4,7 +4,7 @@
   import Replace from "@lucide/svelte/icons/replace";
   import Search from "@lucide/svelte/icons/search";
   import X from "@lucide/svelte/icons/x";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
   import type { Reading } from "./reading.svelte.ts";

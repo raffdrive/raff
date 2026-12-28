@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import { preloadData } from "$app/navigation";
   import { page } from "$app/state";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Title from "#lib/ui/Title.svelte";
 
   let { children } = $props();

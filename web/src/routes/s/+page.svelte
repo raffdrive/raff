@@ -18,7 +18,7 @@
   import Zip from "#lib/files/Zip.svelte";
   import ViewSwitch from "#lib/files/ViewSwitch.svelte";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { size } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";

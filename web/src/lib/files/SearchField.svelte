@@ -2,7 +2,7 @@
   import Search from "@lucide/svelte/icons/search";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   const isHere = $derived(page.url.pathname === "/search");
   // What stands in the address counts, also after "back".

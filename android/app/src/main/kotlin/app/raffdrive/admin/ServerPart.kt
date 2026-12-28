@@ -81,7 +81,7 @@ private fun Storage() {
         val name = stringResource(R.string.storage_limit)
         val limit = now.limitBytes?.let { words.size(it) } ?: stringResource(R.string.storage_limit_none)
         if (now.isFixed) {
-            IconRow({ LineIcon(Icons.limit) }, name, hint = "$limit · ${stringResource(R.string.is_fixed)}")
+            IconRow({ LineIcon(Icons.limit) }, name, hint = words.line(limit, stringResource(R.string.is_fixed)))
         } else {
             MoreRow(Icons.limit, name, limit, does = stringResource(R.string.change)) { isAsking = true }
         }
@@ -119,7 +119,7 @@ private fun Holds() {
             val day = words.day(Instant.parse(one.createdAt).toEpochMilli())
             val since = one.createdBy?.let { stringResource(R.string.when_by, day, it) } ?: day
             val does = stringResource(R.string.hold_remove)
-            MoreRow(Icons.hold, nameOf(one), "${one.reason} · $since", does = does) { ending = one }
+            MoreRow(Icons.hold, nameOf(one), words.line(one.reason, since), does = does) { ending = one }
         }
         if (all.isEmpty()) {
             Text(stringResource(R.string.hold_none), Modifier.padding(16.dp), Look.colours.mute, style = Look.body)
@@ -184,6 +184,7 @@ private fun Tasks() {
 private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
     val left = task?.left ?: 0
     val speed = task?.perMinute
+    val words = LocalWords.current
     val parts = mutableListOf<String>()
     if (task == null || left == 0L) {
         parts += over
@@ -198,12 +199,12 @@ private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
                 } else {
                     stringResource(R.string.task_speed, NumberFormat.getInstance().format(speed.roundToLong()))
                 }
-                val rest = LocalWords.current.roughly((left / speed * 60).roundToLong())
+                val rest = words.roughly((left / speed * 60).roundToLong())
                 parts += stringResource(R.string.upload_left, rest)
             }
         }
     }
-    val hint = listOfNotNull(parts.joinToString(" · "), task?.trouble).joinToString("\n")
+    val hint = listOfNotNull(words.line(parts), task?.trouble).joinToString("\n")
     IconRow({ LineIcon(icon) }, name, hint = hint, isTrouble = task?.trouble != null)
     if (task != null && left > 0 && task.done > 0) {
         val part = task.done.toFloat() / (task.done + left)
@@ -238,7 +239,7 @@ private fun Failed(count: Long, onClose: () -> Unit) {
             for (one in all) {
                 IconRow({
                     LineIcon(Icons.unreadable)
-                }, one.name, hint = "${one.drive} · ${words.size(one.bytes)} · ${one.why}")
+                }, one.name, hint = words.line(one.drive, words.size(one.bytes), one.why))
             }
             val says = when {
                 all.isEmpty() -> stringResource(R.string.task_failed_none)

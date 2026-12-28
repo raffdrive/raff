@@ -8,7 +8,7 @@
   import { createQuery } from "@tanstack/svelte-query";
   import { createAboutPhoto } from "#lib/api/index.ts";
   import { locale } from "#lib/locale.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import { exactly } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
 
@@ -31,14 +31,12 @@
     const { aperture, exposure, iso, focalLength } = photo;
     const time =
       exposure && (exposure < 0.5 ? `1/${number(1 / exposure, 0)} s` : `${number(exposure)} s`);
-    return [
+    return line([
       aperture && `ƒ/${number(aperture)}`,
       time,
       iso && `ISO ${iso}`,
       focalLength && `${focalLength} mm`,
-    ]
-      .filter(Boolean)
-      .join(" · ");
+    ]);
   });
   const countries = new Intl.DisplayNames(locale, { type: "region" });
   const where = $derived.by(() => {

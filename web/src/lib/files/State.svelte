@@ -11,7 +11,7 @@
   import TagIcon from "@lucide/svelte/icons/tag";
   import Users from "@lucide/svelte/icons/users";
   import { page } from "$app/state";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
   import type { Place } from "./entries.ts";
@@ -41,7 +41,7 @@
 
 <!-- What is special about a file, if anything. -->
 {#if tags.length}
-  {const all = $derived(`${m.tags()}: ${tags.join(", ")}`)}
+  {const all = $derived(`${m.tags()}: ${line(tags, ", ")}`)}
   {#if isShort}
     {@render state(TagIcon, all)}
   {:else}

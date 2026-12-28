@@ -275,6 +275,7 @@ pub struct ToMail {
     pub person: Uuid,
     pub to: String,
     pub email: String,
+    pub language: String,
     pub kind: NewsKind,
     pub by: Option<String>,
     pub item: Option<Uuid>,
@@ -289,7 +290,7 @@ pub struct ToMail {
 pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
     query_as!(
         ToMail,
-        r#"select w.id, p.id as person, p.name as "to", p.email, w.kind as "kind: NewsKind",
+        r#"select w.id, p.id as person, p.name as "to", p.email, p.language, w.kind as "kind: NewsKind",
              (select name from people where id = w.by_id) as by, n.id as "item?",
              coalesce(n.kind = 'folder', false) as "is_folder!",
              coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,

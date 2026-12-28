@@ -1,7 +1,7 @@
 <script lang="ts">
   import X from "@lucide/svelte/icons/x";
   import { notices } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { explain } from "#lib/problem.ts";
   import IconButton from "./IconButton.svelte";
 

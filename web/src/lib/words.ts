@@ -1,6 +1,6 @@
 import type { News } from "#lib/api/index.ts";
 import { isZip } from "#lib/files/kinds.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 
 /** One of the news. In a message on the device it can stand for some more of the same kind. */
 export type Told = News & { others?: number };

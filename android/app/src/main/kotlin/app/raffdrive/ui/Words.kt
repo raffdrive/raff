@@ -46,6 +46,17 @@ class Words(phone: Context) {
     private fun pattern(parts: String) =
         DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, parts), locale)
 
+    /**
+     * Several things on one line. In a language from right to left each stays whole. Otherwise an English
+     * name next to a date gets mixed up with it.
+     */
+    fun line(parts: List<String>, between: String = " · "): String {
+        if (direction == LayoutDirection.Ltr) return parts.joinToString(between)
+        return parts.joinToString(between.replace(',', '،')) { "\u2068$it\u2069" }
+    }
+
+    fun line(vararg parts: String?) = line(parts.filterNotNull())
+
     /** "2.4 MB" */
     fun size(bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 

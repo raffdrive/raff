@@ -4,7 +4,7 @@
   import { createRecent, type Found } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { menu, whereOf } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import { mine } from "./actions.ts";
   import { isZip } from "./kinds.ts";

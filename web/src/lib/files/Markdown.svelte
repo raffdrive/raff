@@ -1,6 +1,6 @@
 <script module lang="ts">
   import MarkdownIt from "markdown-it";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   // A page inside the text is shown as letters, and dangerous links are not links. So nothing in a
   // file from somebody else can run here.

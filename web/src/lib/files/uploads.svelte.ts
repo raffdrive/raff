@@ -2,7 +2,7 @@ import { addTree, compare, IfExists, type Outcome } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { tell } from "#lib/notices.svelte.ts";
 import { explain } from "#lib/problem.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 import { askNow } from "./live.svelte.ts";
 import { forgetBig, sendBig, sendBundle } from "./sending.ts";
 

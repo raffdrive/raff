@@ -12,7 +12,11 @@ export const push = $state({
   isOn: false,
 });
 
-const register = () => navigator.serviceWorker.register("/service-worker.js", { type: "module" });
+/** It cannot see the page, so it hears here which language to speak. */
+const register = () => {
+  const worker = `/service-worker.js?language=${document.documentElement.lang}`;
+  return navigator.serviceWorker.register(worker, { type: "module" });
+};
 
 const go = ({ data }: MessageEvent<string>) => void goto(data);
 

@@ -9,7 +9,7 @@
   import type { Snippet } from "svelte";
   import { choices } from "#lib/choices.svelte.ts";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import type { Place } from "./entries.ts";
   import type { Sort } from "./folder.ts";
   import ViewSwitch from "./ViewSwitch.svelte";

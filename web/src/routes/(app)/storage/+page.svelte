@@ -5,7 +5,7 @@
   import Files from "#lib/files/Files.svelte";
   import { chosenDrive } from "#lib/files/drive.svelte.ts";
   import WhichDrive from "#lib/files/WhichDrive.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { size, usedOf } from "#lib/size.ts";
   import Loaded from "#lib/ui/Loaded.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";

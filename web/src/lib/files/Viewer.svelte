@@ -19,7 +19,7 @@
   import { client } from "#lib/client.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { part } from "#lib/part.ts";
   import Button from "#lib/ui/Button.svelte";
   import Notice from "#lib/ui/Notice.svelte";

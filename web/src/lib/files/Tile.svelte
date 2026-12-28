@@ -1,6 +1,6 @@
 <script lang="ts">
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";

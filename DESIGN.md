@@ -175,7 +175,7 @@ With large letters rows grow in height, buttons go below, and text is never cut 
 - List rows are 46px on the web and 66px on the phone. Tiles of files are at least 170px wide, those of folders 220px, and as many fit in a row as there is room for.
 - Everything you can press is at least 44px on the web and 48dp on Android.
 - Quick access is only on the start page: one row, four things at most, and it folds away.
-- Right-to-left languages mirror the whole layout. File names keep their own direction.
+- Right-to-left languages mirror the whole layout. File names keep their own direction, and several things on one line go through `line`, so names and dates do not mix. German and French need more room than English: nothing has a fixed width because an English word fits.
 
 ## Elevation & Depth
 

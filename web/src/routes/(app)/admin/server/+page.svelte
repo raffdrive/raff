@@ -8,7 +8,7 @@
     createMoveHere,
     type SsoDetails,
   } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Mail from "./Mail.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -54,9 +54,11 @@
           <Row
             icon={Building}
             name={sso.name}
-            text="{sso.issuer} · {isFixed ? `${m.sso_fixed()} · ` : ''}{sso.isOn
-              ? m.sso_people({ people: sso.people })
-              : m.sso_off()}"
+            text={line([
+              sso.issuer,
+              isFixed && m.sso_fixed(),
+              sso.isOn ? m.sso_people({ people: sso.people }) : m.sso_off(),
+            ])}
           >
             {#if !isFixed}
               <Button

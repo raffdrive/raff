@@ -2,7 +2,7 @@
   import { createMyDrives, createSharedWithMe } from "#lib/api/index.ts";
   import FileIcon from "#lib/files/FileIcon.svelte";
   import List from "#lib/files/List.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   const files = createSharedWithMe();
   const drives = createMyDrives();

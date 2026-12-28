@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Leave, SsoButton } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { createTrip } from "#lib/sso.svelte.ts";
   import Button from "./Button.svelte";
   import Trouble from "./Trouble.svelte";

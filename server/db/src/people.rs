@@ -184,6 +184,18 @@ pub async fn lock(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
     Ok(found.fetch_optional(db).await?.is_some())
 }
 
+/// The language they read in, for the emails they get. Most of the time it is the same as before.
+pub async fn reads(db: impl PgExecutor<'_>, person: Uuid, language: &str) -> Result<()> {
+    query!("update people set language = $2 where id = $1 and language <> $2", person, language)
+        .execute(db)
+        .await?;
+    Ok(())
+}
+
+pub async fn language(db: impl PgExecutor<'_>, person: Uuid) -> Result<String> {
+    query_scalar!("select language from people where id = $1", person).fetch_one(db).await
+}
+
 /// Is somebody with this email switched off?
 pub async fn is_email_off(db: impl PgExecutor<'_>, email: &str) -> Result<bool> {
     query_scalar!(

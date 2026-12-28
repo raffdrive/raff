@@ -19,7 +19,7 @@ import {
 } from "#lib/api/index.ts";
 import { page } from "$app/state";
 import { client } from "#lib/client.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 import { beginAt } from "./live.svelte.ts";
 
 /** The first screen comes alone, so it is there quickly. first.js asks for exactly the same. */

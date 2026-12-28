@@ -1,6 +1,6 @@
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Skeleton from "./Skeleton.svelte";
   import Button from "./Button.svelte";
   import Trouble from "./Trouble.svelte";

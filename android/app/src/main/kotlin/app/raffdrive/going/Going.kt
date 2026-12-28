@@ -54,26 +54,28 @@ data class Going(
 /** How much, how fast and how long, or why it stands still. */
 fun Resources.more(now: Going, words: Words): String {
     fun some(plural: Int, count: Int) = getQuantityString(plural, count, count)
+
+    fun list(vararg parts: String?) = words.line(parts.filterNotNull(), ", ")
     val size = getString(R.string.upload_size, words.size(now.arrived), words.size(now.bytes))
     return when {
-        now.isOver -> listOfNotNull(
+        now.isOver -> list(
             now.same.takeIf { it in 1..<now.all }?.let { some(R.plurals.upload_same, it) },
             now.skipped.takeIf { it > 0 }?.let { some(R.plurals.upload_skipped, it) }
-        ).joinToString(", ")
+        )
 
         now.reading != null -> ""
 
         now.isFull -> getString(R.string.phone_full)
 
-        now.isPaused -> "${getString(R.string.upload_paused)}, $size"
+        now.isPaused -> list(getString(R.string.upload_paused), size)
 
-        now.isWaiting -> "${getString(R.string.upload_offline)}, $size"
+        now.isWaiting -> list(getString(R.string.upload_offline), size)
 
-        else -> listOfNotNull(
+        else -> list(
             size,
             now.speed?.let { getString(R.string.upload_speed, words.size(it)) },
             now.secondsLeft?.let { getString(R.string.upload_left, words.roughly(it)) }
-        ).joinToString(", ")
+        )
     }
 }
 

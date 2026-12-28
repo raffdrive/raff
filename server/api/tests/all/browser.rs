@@ -87,6 +87,7 @@ pub struct Browser {
     pub origin: &'static str,
     /// Another website that sends something to Raff.
     pub sent_from: Option<&'static str>,
+    pub language: &'static str,
 }
 
 impl Browser {
@@ -100,6 +101,7 @@ impl Browser {
             forwarded_for: None,
             origin: "https://files.example.com",
             sent_from: None,
+            language: "en",
         }
     }
 
@@ -172,6 +174,7 @@ impl Browser {
             .extension(ConnectInfo(SocketAddr::new(self.peer, 40000)))
             .header(header::HOST, self.origin.split_once("://").unwrap().1)
             .header(header::USER_AGENT, "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0")
+            .header(header::ACCEPT_LANGUAGE, self.language)
             .header(header::COOKIE, cookies.join("; "));
         if method != "GET" {
             request = request.header(header::ORIGIN, self.sent_from.unwrap_or(self.origin));

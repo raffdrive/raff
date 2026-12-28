@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createChooseMails, createMyMails, type Topic } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Check from "#lib/ui/Check.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";

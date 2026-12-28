@@ -1,7 +1,7 @@
 <script lang="ts">
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import { createOnlySso, type SsoSettings } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Form from "#lib/ui/Form.svelte";
@@ -16,7 +16,7 @@
 <Row
   icon={ShieldCheck}
   name={m.only_sso()}
-  text="{only ? m.only_sso_on() : m.only_sso_off()}{onlyIsFixed ? ` · ${m.sso_fixed()}` : ''}"
+  text={line([only ? m.only_sso_on() : m.only_sso_off(), onlyIsFixed && m.sso_fixed()])}
   error={asking ? null : save.error}
 >
   {#if !onlyIsFixed}

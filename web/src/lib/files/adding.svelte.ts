@@ -2,7 +2,7 @@ import FolderPlus from "@lucide/svelte/icons/folder-plus";
 import FolderUp from "@lucide/svelte/icons/folder-up";
 import Upload from "@lucide/svelte/icons/upload";
 import type { Entry } from "#lib/menu.svelte.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 import { type Found, uploads } from "./uploads.svelte.ts";
 
 class Adding {

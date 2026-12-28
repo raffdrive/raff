@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createLogin, createLoginWithCode } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { logInWithPasskey, passkeysWork } from "#lib/passkey.ts";
   import { explainSso } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";

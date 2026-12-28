@@ -77,7 +77,7 @@ private fun about(one: Person): String {
         seen != null -> stringResource(R.string.person_seen, words.at(seen))
         else -> stringResource(R.string.person_never)
     }
-    return "${one.email} · $state"
+    return words.line(one.email, state)
 }
 
 @Composable

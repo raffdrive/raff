@@ -9,7 +9,7 @@
   } from "#lib/api/index.ts";
   import { MAILS } from "#lib/ask.ts";
   import { tell } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";
@@ -67,11 +67,7 @@
         <Row
           icon={Mail}
           name={server?.from ?? m.mail_none()}
-          text={
-            server
-              ? [server.host, isFixed && m.sso_fixed()].filter(Boolean).join(" · ")
-              : m.mail_none_text()
-          }
+          text={server ? line([server.host, isFixed && m.sso_fixed()]) : m.mail_none_text()}
           error={test.error}
           trouble={test.error || !trouble ? null : m.mail_trouble({ why: trouble })}
         >

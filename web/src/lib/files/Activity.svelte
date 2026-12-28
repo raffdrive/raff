@@ -23,7 +23,7 @@
     getActivityQueryKey,
   } from "#lib/api/index.ts";
   import { locale } from "#lib/locale.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import { exactly, short } from "#lib/when.ts";
@@ -100,9 +100,7 @@
     trashEmptied: () => m.did_empty(),
     virusFound: () => m.state_virus(),
     accessGiven: ({ whom, level }) =>
-      [whom ? m.did_share({ name: whom }) : m.did_share_somebody(), level && levels[level]]
-        .filter(Boolean)
-        .join(" · "),
+      line([whom ? m.did_share({ name: whom }) : m.did_share_somebody(), level && levels[level]]),
     accessTaken: ({ whom }) => (whom ? m.did_unshare({ name: whom }) : m.did_unshare_somebody()),
     linkMade: () => m.did_link(),
     linkChanged: () => m.did_link_change(),

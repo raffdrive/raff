@@ -1,6 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
 
   const missing = $derived(page.status === 404);

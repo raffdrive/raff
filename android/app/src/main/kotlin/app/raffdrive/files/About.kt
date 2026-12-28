@@ -77,7 +77,7 @@ fun Versions(item: Entry, onClose: () -> Unit) {
             val date = words.exactly(Instant.parse(one.createdAt).toEpochMilli())
             val name = if (one.isNewest) stringResource(R.string.version_now) else date
             val about = listOfNotNull(date.takeIf { one.isNewest }, one.createdBy, words.size(one.bytes))
-            IconRow({ LineIcon(Icons.versions) }, name, hint = about.joinToString(" · ")) {
+            IconRow({ LineIcon(Icons.versions) }, name, hint = words.line(about)) {
                 IconButton(Icons.download, stringResource(R.string.download)) { raff.actions.saveVersion(item, one) }
                 if (!one.isNewest && may(item.level, Level.edit)) {
                     Button(
@@ -117,7 +117,7 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
     LaunchedEffect(access) { if (mayShare) access.load() }
     val myFiles = stringResource(R.string.my_files)
     val shared = stringResource(R.string.shared)
-    val place by produceState("", item.folder) { value = raff.files.placeOf(item, myFiles, shared) }
+    val place by produceState("", item.folder) { value = words.line(raff.files.placeOf(item, myFiles, shared), " / ") }
     var side by rememberSaveable { mutableStateOf(Side.Details) }
     var height by remember { mutableStateOf(ROW * 3) }
     val density = LocalDensity.current
@@ -151,7 +151,7 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
                     count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
                 ) { close { ask(Question.Versions) } }
             }
-            val tags = tagsOf(item).joinToString(", ").ifEmpty { stringResource(R.string.add) }
+            val tags = words.line(tagsOf(item), ", ").ifEmpty { stringResource(R.string.add) }
             Fact(stringResource(R.string.tags), tags) { close { ask(Question.Tags) } }
             if (mayShare) {
                 Fact(stringResource(R.string.seen_by), seenBy(access.now))
@@ -223,14 +223,14 @@ private fun PhotoFacts(item: Entry) {
     val number = remember(locale) { NumberFormat.getInstance(locale).apply { maximumFractionDigits = 1 } }
     val camera = listOfNotNull(
         photo.camera,
-        listOfNotNull(
+        words.line(
             photo.aperture?.let { "ƒ/${number.format(it)}" },
             photo.exposure?.takeIf { it > 0 }?.let {
                 if (it < 0.5) "1/${(1 / it).roundToInt()} s" else "${number.format(it)} s"
             },
             photo.iso?.let { "ISO $it" },
             photo.focalLength?.let { "$it mm" }
-        ).joinToString(" · ").ifEmpty { null }
+        ).ifEmpty { null }
     )
     if (camera.isNotEmpty()) Fact(stringResource(R.string.photo_camera), camera.joinToString("\n"))
     val (width, height) = photo.width to photo.height

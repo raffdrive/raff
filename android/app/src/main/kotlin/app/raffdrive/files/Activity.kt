@@ -121,7 +121,7 @@ private fun Happened(one: Done, about: String, drives: List<Drive>) {
             }
             val who = one.person ?: stringResource(R.string.did_visitor).takeIf { one.did == Did.linkOpened }
             val date = words.short(Instant.parse(one.at).toEpochMilli())
-            Text(listOfNotNull(who, date).joinToString(" · "), color = Look.colours.mute, style = Look.small)
+            Text(words.line(who, date), color = Look.colours.mute, style = Look.small)
         }
     }
 }
@@ -166,10 +166,10 @@ private fun said(one: Done, drives: List<Drive>): Pair<Int, String> {
 
         Did.virusFound -> Icons.virus to stringResource(R.string.state_virus)
 
-        Did.accessGiven -> Icons.shared to listOfNotNull(
+        Did.accessGiven -> Icons.shared to LocalWords.current.line(
             one.whom?.let { stringResource(R.string.did_share, it) } ?: stringResource(R.string.did_share_somebody),
             one.level?.let { stringResource(levels[it] ?: R.string.level_owner) }
-        ).joinToString(" · ")
+        )
 
         Did.accessTaken ->
             Icons.unshare to

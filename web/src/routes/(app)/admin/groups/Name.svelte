@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createAddGroup, createRenameGroup, type Group } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";

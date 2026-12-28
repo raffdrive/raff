@@ -4,7 +4,7 @@
   import { page } from "$app/state";
   import { accept, createInvited } from "#lib/api/index.ts";
   import { Refused } from "#lib/ask.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";

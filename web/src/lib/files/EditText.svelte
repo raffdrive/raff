@@ -7,7 +7,7 @@
   import { Refused } from "#lib/ask.ts";
   import { client } from "#lib/client.ts";
   import { tell } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";

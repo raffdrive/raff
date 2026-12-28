@@ -1,5 +1,5 @@
 import { Refused } from "#lib/ask.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 
 /** What to tell a person when something did not work: what happened, and what they can do. */
 export function explain(error: Error): string {

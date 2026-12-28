@@ -1,5 +1,5 @@
 import { locale } from "#lib/locale.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 
 const units = ["kilobyte", "megabyte", "gigabyte", "terabyte", "petabyte"].map(
   (unit) => new Intl.NumberFormat(locale, { style: "unit", unit, maximumSignificantDigits: 3 }),

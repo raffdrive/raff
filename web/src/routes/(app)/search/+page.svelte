@@ -6,7 +6,7 @@
   import Files from "#lib/files/Files.svelte";
   import SearchField from "#lib/files/SearchField.svelte";
   import ViewSwitch from "#lib/files/ViewSwitch.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Title from "#lib/ui/Title.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";

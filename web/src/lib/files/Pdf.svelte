@@ -20,7 +20,7 @@
   } from "pdfjs-dist/web/pdf_viewer.mjs";
   import { onDestroy } from "svelte";
   import { Refused } from "#lib/ask.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";
   import type { Reading } from "./reading.svelte.ts";

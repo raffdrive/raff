@@ -1,6 +1,10 @@
 import type { HandleClientError } from "@sveltejs/kit/hooks";
 import { pageBroke } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
+import { loadTexts } from "#lib/texts.ts";
+
+const texts = loadTexts(document.documentElement.lang);
+export const init = () => texts;
 
 /** No answer from the server, or a piece of the website did not come. Everything else is our fault. */
 const isLost = (error: unknown) =>

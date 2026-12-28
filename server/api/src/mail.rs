@@ -270,7 +270,7 @@ async fn save_mail(
     if !new.user.is_empty() && new.password.is_none() {
         return Err(ApiError::bad_request("Please type the password again."));
     }
-    let letter = letters::test(&login::address(&db).await?);
+    let letter = letters::test(me.client.language, &login::address(&db).await?);
     let open = new.clone().open().map_err(not_sent)?;
     open.send(&me.session.name, &me.session.email, &letter).await.map_err(not_sent)?;
     let locked = new.password.as_deref().map(|password| {
@@ -318,7 +318,7 @@ async fn test_mail(
     let server = post.open(&db).await?;
     let server = server.ok_or_else(|| ApiError::conflict("There is no mail server yet."))?;
     let server = server.map_err(not_sent)?;
-    let letter = letters::test(&login::address(&db).await?);
+    let letter = letters::test(me.client.language, &login::address(&db).await?);
     let to = (&*me.session.name, &*me.session.email);
     post.send(&server, to, &letter).await.map_err(not_sent)?;
     Ok(StatusCode::NO_CONTENT)

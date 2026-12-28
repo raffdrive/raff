@@ -1,6 +1,6 @@
 <script lang="ts">
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { short } from "#lib/when.ts";
@@ -20,7 +20,7 @@
   /** Only where it is about the space, a folder has a size too. */
   const bytes = $derived(item.isFolder && !item.bytes ? "" : size(item.bytes));
   const about = $derived(
-    [bytes, isShared && from ? m.from_name({ name: from }) : from, date].filter(Boolean).join(", "),
+    line([bytes, isShared && from ? m.from_name({ name: from }) : from, date], ", "),
   );
 </script>
 

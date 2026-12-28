@@ -4,7 +4,7 @@
   import Users from "@lucide/svelte/icons/users";
   import type { Snippet } from "svelte";
   import { createSomebody, type Somebody } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Field from "./Field.svelte";
 
   let {

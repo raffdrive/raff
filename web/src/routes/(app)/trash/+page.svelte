@@ -7,7 +7,7 @@
   import { may } from "#lib/files/entries.ts";
   import Files from "#lib/files/Files.svelte";
   import { trashOf } from "#lib/files/folder.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
   import Title from "#lib/ui/Title.svelte";
@@ -46,7 +46,7 @@
       <Title text={m.trash()} />
       <div class="flex min-h-11.5 flex-wrap items-center gap-x-4 text-mute">
         {#if bin.data?.items.length}
-          <p class="py-1">{m.trash_text({ days: bin.data.days })}</p>
+          <p class="py-1">{m.trash_text({ count: bin.data.days })}</p>
           {#if may(drive?.level, "manage")}
             <span class="-mx-3">
               <Button look="plainDanger" onclick={() => (isEmptying = true)}>
@@ -61,7 +61,7 @@
     {#snippet empty()}
       <Empty
         title={m.empty_trash()}
-        text={bin.data && m.empty_trash_text({ days: bin.data.days })}
+        text={bin.data && m.empty_trash_text({ count: bin.data.days })}
         {error}
         again={() => (drive ? bin : drives).refetch()}
       />

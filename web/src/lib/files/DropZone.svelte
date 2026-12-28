@@ -1,6 +1,6 @@
 <script lang="ts">
   import Upload from "@lucide/svelte/icons/upload";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { dropped } from "./adding.svelte.ts";
   import { uploads } from "./uploads.svelte.ts";
 

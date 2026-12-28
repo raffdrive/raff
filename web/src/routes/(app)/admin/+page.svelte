@@ -5,7 +5,7 @@
   import UserPlus from "@lucide/svelte/icons/user-plus";
   import UserX from "@lucide/svelte/icons/user-x";
   import { createListPeople, type Person } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -32,9 +32,9 @@
   );
 
   function about({ isOff, invitedUntil, lastSeenAt, email }: Person) {
-    if (isOff) return `${email} · ${m.person_off()}`;
-    if (invitedUntil) return `${email} · ${m.person_invited({ day: day(invitedUntil) })}`;
-    return `${email} · ${lastSeenAt ? m.person_seen({ when: ago(lastSeenAt) }) : m.person_never()}`;
+    if (isOff) return line([email, m.person_off()]);
+    if (invitedUntil) return line([email, m.person_invited({ day: day(invitedUntil) })]);
+    return line([email, lastSeenAt ? m.person_seen({ when: ago(lastSeenAt) }) : m.person_never()]);
   }
 </script>
 

@@ -5,7 +5,7 @@
 
 <script lang="ts">
   import { onDestroy, type Snippet } from "svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   let { rows, children }: { rows?: number; children?: Snippet } = $props();
 

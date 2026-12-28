@@ -2,7 +2,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createSetup } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { explainSso } from "#lib/problem.ts";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";

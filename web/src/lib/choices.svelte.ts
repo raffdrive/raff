@@ -7,6 +7,8 @@ const start = {
   colours: "auto" as "auto" | "light" | "dark",
   /** One of those in themes.ts. */
   theme: "blue" as "blue" | "green" | "purple" | "brown" | "grey",
+  /** Nothing: the first one of the browser that Raff has. See first.js. */
+  language: "",
   view: "list" as "list" | "tiles",
   sort: "name" as Sort,
   down: false,

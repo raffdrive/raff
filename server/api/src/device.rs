@@ -14,6 +14,8 @@ use serde_json::json;
 use sessions::Method;
 use uuid::Uuid;
 
+use crate::languages::Language;
+
 /// Over https the browser protects this name: no other website of the same domain can set it.
 const SAFE_COOKIE: &str = "__Host-raff";
 /// For a Raff at home without https. Over https nobody believes this one.
@@ -43,6 +45,7 @@ impl LoggedIn {
             user_agent: String::new(),
             https: false,
             origin: None,
+            language: Language::ENGLISH,
         };
         let session = sessions::Session {
             id: Uuid::nil(),
@@ -122,6 +125,7 @@ impl<S: Send + Sync> FromRequestParts<S> for LoggedIn {
         let session = session.ok_or_else(logged_out)?;
         if session.write_use {
             sessions::used(&db, session.id, client.ip).await?;
+            people::reads(&db, session.person, client.language.name()).await?;
         }
         Ok(Self { session, client })
     }
@@ -160,6 +164,8 @@ pub struct Client {
     /// The address in the browser, such as `https://files.example.com`. Only known when something
     /// is sent, not when a page is opened.
     pub origin: Option<String>,
+    /// In which they read, as far as Raff has it.
+    pub language: Language,
 }
 
 impl Client {
@@ -191,6 +197,7 @@ impl<S: Send + Sync> FromRequestParts<S> for Client {
             // can show our website does, and no website can change it.
             https: parts.headers.contains_key("sec-fetch-site") && !same_computer,
             origin: text(header::ORIGIN).map(Into::into),
+            language: Language::of(&parts.headers),
         })
     }
 }
@@ -287,6 +294,7 @@ pub async fn log_in(
         ip: client.ip,
     };
     let session = sessions::start(&mut *tx, new).await?;
+    people::reads(&mut *tx, person, client.language.name()).await?;
     if let Some(old) = jar.get(client.cookie()) {
         sessions::end_key(&mut *tx, &key::fingerprint(old.value())).await?;
     }

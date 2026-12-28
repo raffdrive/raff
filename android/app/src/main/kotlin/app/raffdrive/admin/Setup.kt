@@ -34,6 +34,7 @@ import app.raffdrive.ui.Field
 import app.raffdrive.ui.IconRow
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LineIcon
+import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.OneOf
@@ -57,6 +58,7 @@ fun SsoPart(address: String) {
         sso.load()
     }
     Part(R.string.sso, R.string.sso_text)
+    val words = LocalWords.current
     Loaded(sso, 2) { now ->
         for (one in now.all) {
             val used = if (one.isOn) {
@@ -65,16 +67,16 @@ fun SsoPart(address: String) {
                 stringResource(R.string.person_off)
             }
             if (one.id == now.fixed) {
-                IconRow({ LineIcon(Icons.sso) }, one.name, hint = "${one.issuer} · $fixed · $used")
+                IconRow({ LineIcon(Icons.sso) }, one.name, hint = words.line(one.issuer, fixed, used))
             } else {
-                MoreRow(Icons.sso, one.name, "${one.issuer} · $used", does = change) { editing = one }
+                MoreRow(Icons.sso, one.name, words.line(one.issuer, used), does = change) { editing = one }
             }
         }
         if (now.all.isNotEmpty() || now.only) {
             val name = stringResource(R.string.only_sso)
             val state = stringResource(if (now.only) R.string.only_sso_on else R.string.only_sso_off)
             if (now.onlyIsFixed) {
-                IconRow({ LineIcon(Icons.checking) }, name, hint = "$state · $fixed")
+                IconRow({ LineIcon(Icons.checking) }, name, hint = words.line(state, fixed))
             } else {
                 MoreRow(Icons.checking, name, state, now.only) {
                     if (now.only) doing.start { only(false) } else isAsking = true
@@ -182,7 +184,7 @@ fun MailPart() {
         val hint = if (server == null) {
             stringResource(R.string.mail_none_text)
         } else {
-            listOfNotNull(server.host, fixed).joinToString(" · ")
+            LocalWords.current.line(server.host, fixed)
         }
         val name = server?.from ?: stringResource(R.string.mail_none)
         if (now.isFixed) {

@@ -2,8 +2,14 @@
 // through it. The browser starts it only after somebody switched messages on.
 import { hrefOf, textOf, titleOf, type Told } from "#lib/words.ts";
 import { signUp } from "#lib/signup.ts";
+import { m } from "#lib/texts.ts";
 
 const worker = self as unknown as ServiceWorkerGlobalScope;
+
+// A service worker cannot load anything later, so it brings all languages.
+const all = import.meta.glob<typeof m>("../lib/paraglide/messages/[a-z]*.js", { eager: true });
+const language = new URL(location.href).searchParams.get("language");
+Object.assign(m, all[`../lib/paraglide/messages/${language}.js`]);
 
 // A new version takes over at once. There is nothing old that it could disturb.
 worker.addEventListener("install", () => void worker.skipWaiting());

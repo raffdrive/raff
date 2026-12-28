@@ -7,7 +7,7 @@
   import { createMyDrives, type Found } from "#lib/api/index.ts";
   import Bell from "#lib/Bell.svelte";
   import { type Entry, menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
   import Title from "#lib/ui/Title.svelte";

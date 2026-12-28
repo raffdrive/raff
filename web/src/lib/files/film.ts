@@ -3,7 +3,7 @@
  * watches, and this here puts the pieces together.
  */
 
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 
 export interface Moment {
   at: number;

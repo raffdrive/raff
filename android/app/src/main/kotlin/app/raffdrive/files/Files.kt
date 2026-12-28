@@ -390,8 +390,8 @@ class Files(
         return way
     }
 
-    /** Where it is, in words. The folders that this phone does not know, the server does. */
-    suspend fun placeOf(item: Entry, myFiles: String, shared: String): String {
+    /** Where it is, from the top. The folders that this phone does not know, the server does. */
+    suspend fun placeOf(item: Entry, myFiles: String, shared: String): List<String> {
         var way = wayTo(item.folder)
         val drives = drivesOnceKnown()
         fun drive() = drives.find { it.folder == way.firstOrNull()?.first }
@@ -402,7 +402,7 @@ class Files(
         val top = drive()
         // Whoever got a folder from somebody else does not see what is above it.
         val first = if (top != null) top.name.ifEmpty { myFiles } else shared.takeIf { isWhole }
-        return (listOfNotNull(first) + way.drop(if (top == null) 0 else 1).map { it.second }).joinToString(" / ")
+        return listOfNotNull(first) + way.drop(if (top == null) 0 else 1).map { it.second }
     }
 
     /** Files that somebody found. The next time they are here already. */

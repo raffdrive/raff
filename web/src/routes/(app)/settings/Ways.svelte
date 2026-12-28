@@ -10,7 +10,7 @@
     type Passkey,
     type SsoButton,
   } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import { addPasskey, passkeysWork } from "#lib/passkey.ts";
   import { createTrip } from "#lib/sso.svelte.ts";
   import Button from "#lib/ui/Button.svelte";
@@ -58,9 +58,10 @@
         {#each ways.passkeys as passkey (passkey.id)}
           <Row
             name={passkey.name}
-            text="{passkey.lastUsedAt
-              ? m.used({ when: ago(passkey.lastUsedAt) })
-              : m.not_used()} · {m.added({ day: day(passkey.createdAt) })}"
+            text={line([
+              passkey.lastUsedAt ? m.used({ when: ago(passkey.lastUsedAt) }) : m.not_used(),
+              m.added({ day: day(passkey.createdAt) }),
+            ])}
           >
             <Button
               look="plain"

@@ -12,7 +12,7 @@
   import { sawNews } from "#lib/files/live.svelte.ts";
   import { allNews } from "#lib/news.ts";
   import Offer from "./Offer.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Title from "#lib/ui/Title.svelte";

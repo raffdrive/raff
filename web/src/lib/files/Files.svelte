@@ -7,7 +7,7 @@
   import { isBusy, keysOf, type Shortcut, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { part } from "#lib/part.ts";
   import { type At, copy, type Line, mine, move, remove, setStar, type Source } from "./actions.ts";
   import { dropped } from "./adding.svelte.ts";

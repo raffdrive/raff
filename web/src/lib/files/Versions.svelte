@@ -2,7 +2,7 @@
   import Download from "@lucide/svelte/icons/download";
   import HistoryIcon from "@lucide/svelte/icons/history";
   import { createRestoreVersion, createShowVersions } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -30,9 +30,7 @@
           <Row
             icon={HistoryIcon}
             name={isNewest ? m.version_now() : exactly(createdAt)}
-            text={[isNewest && exactly(createdAt), createdBy, size(bytes)]
-              .filter(Boolean)
-              .join(" · ")}
+            text={line([isNewest && exactly(createdAt), createdBy, size(bytes)])}
             error={restore.variables?.version === id ? restore.error : undefined}
           >
             <a

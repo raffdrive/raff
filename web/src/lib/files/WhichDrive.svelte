@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Drive } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Select from "#lib/ui/Select.svelte";
   import { chooseDrive } from "./drive.svelte.ts";
 

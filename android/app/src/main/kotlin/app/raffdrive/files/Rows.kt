@@ -91,7 +91,7 @@ private fun about(line: Line, list: Lists?, isShort: Boolean = false): String {
         if (isShort) return@remember date
         // Of a folder it is only known on the page about storage.
         val size = words.size(line.item.bytes).takeIf { !line.item.isFolder || line.item.bytes > 0 }
-        listOfNotNull(size, where, date).joinToString(", ")
+        words.line(listOfNotNull(size, where, date), ", ")
     }
 }
 
@@ -140,7 +140,7 @@ private fun Marks(line: Line, isShort: Boolean = false) {
     val tags = tagsOf(item)
     if (tags.isNotEmpty()) {
         val text = tags.first() + if (tags.size > 1) " +${tags.size - 1}" else ""
-        Mark(Icons.tag, tags.joinToString(", "), text = text.takeIf { !isShort }, most = 96.dp)
+        Mark(Icons.tag, LocalWords.current.line(tags, ", "), text = text.takeIf { !isShort }, most = 96.dp)
     }
     if (line.listed?.list == Lists.Links.id) LinkMarks(line.listed)
     if (item.id in LocalHere.current) Mark(Icons.kept, stringResource(R.string.kept))

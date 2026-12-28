@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createMutation } from "@tanstack/svelte-query";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";

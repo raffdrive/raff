@@ -4,7 +4,7 @@
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
   import X from "@lucide/svelte/icons/x";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
@@ -35,12 +35,14 @@
   const more = $derived.by(() => {
     const { isPaused, isWaiting, secondsLeft, isOver, skipped, all, newFolders } = uploads;
     if (isOver) {
-      const others = [
-        arrived && newFolders && m.upload_new_folders({ count: newFolders }),
-        skipped && m.upload_skipped({ count: skipped }),
-        same && same < all && m.upload_same({ count: same }),
-      ];
-      return others.filter(Boolean).join(", ");
+      return line(
+        [
+          arrived && newFolders && m.upload_new_folders({ count: newFolders }),
+          skipped && m.upload_skipped({ count: skipped }),
+          same && same < all && m.upload_same({ count: same }),
+        ],
+        ", ",
+      );
     }
     if (isPaused) return m.upload_paused();
     if (isWaiting) return m.upload_offline();
@@ -134,7 +136,7 @@
       role="progressbar"
       aria-label={m.upload()}
       aria-valuenow={Math.floor(part * 100)}
-      aria-valuetext={uploads.isOver ? text : [text, sizes].filter(Boolean).join(", ")}
+      aria-valuetext={uploads.isOver ? text : line([text, sizes], ", ")}
       class="flex h-2.5 gap-0.75 overflow-hidden"
     >
       {#each { length: count }, index}
@@ -173,7 +175,7 @@
     >
       {#if names.length > 1}
         <p class="-mt-2 mb-3 text-mute wrap-anywhere">
-          <bdi>{names.slice(0, 3).join(", ")}{names.length > 3 ? " …" : ""}</bdi>
+          <bdi>{line(names.slice(0, 3), ", ")}{names.length > 3 ? " …" : ""}</bdi>
         </p>
       {/if}
       <div class="-mx-3 grid">

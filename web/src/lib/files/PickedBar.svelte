@@ -2,7 +2,7 @@
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
   import X from "@lucide/svelte/icons/x";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { exactly } from "#lib/when.ts";

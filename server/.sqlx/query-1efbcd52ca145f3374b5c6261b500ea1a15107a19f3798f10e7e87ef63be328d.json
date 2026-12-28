@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update people set language = $2 where id = $1 and language <> $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1efbcd52ca145f3374b5c6261b500ea1a15107a19f3798f10e7e87ef63be328d"
+}

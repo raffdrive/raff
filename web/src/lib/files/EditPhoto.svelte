@@ -6,7 +6,7 @@
   import { onDestroy } from "svelte";
   import { createEditPicture, restoreVersion } from "#lib/api/index.ts";
   import { tell } from "#lib/notices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
   import Skeleton from "#lib/ui/Skeleton.svelte";

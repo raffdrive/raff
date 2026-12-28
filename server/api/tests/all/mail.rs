@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::browser::{Browser, person};
+use crate::browser::{Browser, PASSWORD, person};
 use crate::sharing::three;
 
 /// Takes all mails, except those to somebody called "gone" or "full".
@@ -150,6 +150,27 @@ async fn an_admin_says_which_mail_server() {
 
     sam.must("DELETE", path, Value::Null).await;
     assert_eq!(sam.get(path).await.1["server"], Value::Null);
+}
+
+#[tokio::test]
+async fn everybody_reads_their_own_language() {
+    let (_, _, _, db, raff) = three().await;
+    let mut browser = Browser::new(&raff);
+    browser.language = "de-AT,de;q=0.9,en;q=0.8";
+    browser.peer = [203, 0, 113, 9].into();
+    let mut log_in = async |password: &str| {
+        let who = json!({ "email": "sam@example.com", "password": password });
+        browser.send("POST", "/api/login", who).await
+    };
+    let (_, wrong) = log_in("something else").await;
+    assert_eq!(wrong["message"], json!("E-Mail oder Passwort ist falsch."));
+
+    // Emails come in the language of the last login.
+    assert_eq!(log_in(PASSWORD).await.0, StatusCode::OK);
+    let fake = Fake::start().await;
+    assert!(fake.tell(&db).await);
+    let [mail] = &fake.take()[..] else { panic!("not one mail") };
+    assert!(mail.contains("Neue Anmeldung: Firefox"), "{mail}");
 }
 
 #[tokio::test]

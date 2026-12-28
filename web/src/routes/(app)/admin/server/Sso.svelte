@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createRemoveSso, createSaveSso, type SsoDetails } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Check from "#lib/ui/Check.svelte";
   import Copy from "#lib/ui/Copy.svelte";

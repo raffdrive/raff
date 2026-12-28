@@ -1,4 +1,4 @@
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 
 /** What somebody can do with the keyboard. The first way is the one that menus and help show. */
 const all = {

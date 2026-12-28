@@ -3,7 +3,7 @@
   import EyeOff from "@lucide/svelte/icons/eye-off";
   import Search from "@lucide/svelte/icons/search";
   import type { HTMLInputAttributes } from "svelte/elements";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   let {
     label,

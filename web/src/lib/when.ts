@@ -1,4 +1,4 @@
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 import { locale } from "#lib/locale.ts";
 
 const steps = [

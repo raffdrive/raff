@@ -6,7 +6,7 @@
   import { createMyTags, createRemoveTag, createRenameTag, createTagged } from "#lib/api/index.ts";
   import List from "#lib/files/List.svelte";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";

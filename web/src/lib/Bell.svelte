@@ -2,7 +2,7 @@
   import Bell from "@lucide/svelte/icons/bell";
   import { page } from "$app/state";
   import { live } from "#lib/files/live.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   let { isOnBar = false }: { /** On the blue bar of the phone. */ isOnBar?: boolean } = $props();
 

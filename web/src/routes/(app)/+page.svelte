@@ -4,7 +4,7 @@
   import type { Place } from "#lib/files/entries.ts";
   import Folder from "#lib/files/Folder.svelte";
   import QuickAccess from "#lib/files/QuickAccess.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Badge from "#lib/ui/Badge.svelte";
 
   let { data } = $props();

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { part } from "#lib/part.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import { isCode } from "./kinds.ts";

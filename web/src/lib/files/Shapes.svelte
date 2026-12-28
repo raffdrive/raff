@@ -1,6 +1,6 @@
 <script lang="ts">
   import { choices } from "#lib/choices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
 
   let {

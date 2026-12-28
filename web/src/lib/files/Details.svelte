@@ -4,7 +4,7 @@
   import X from "@lucide/svelte/icons/x";
   import { page } from "$app/state";
   import { createShowVersions, createWho } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { locale } from "#lib/locale.ts";
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";

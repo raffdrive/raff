@@ -139,9 +139,10 @@ private fun All(first: NewsList, answer: Answer<NewsList>) {
 @Composable
 private fun One(news: News, isNew: Boolean, open: () -> Unit) {
     val resources = LocalResources.current
-    val date = LocalWords.current.short(Instant.parse(news.at).toEpochMilli())
+    val words = LocalWords.current
+    val date = words.short(Instant.parse(news.at).toEpochMilli())
     val from = news.ip?.let { stringResource(R.string.news_from, it) }
-    val hint = listOfNotNull(resources.text(news), listOfNotNull(date, from).joinToString(" · ")).joinToString("\n")
+    val hint = listOfNotNull(resources.text(news), words.line(date, from)).joinToString("\n")
     val press = if (news.leads) Modifier.clickable(onClick = open) else Modifier.semantics(mergeDescendants = true) {}
     val ink = if (news.isTrouble) Look.colours.danger else Look.colours.accent
     IconRow({ LineIcon(news.icon, ink) }, resources.title(news), press, hint, isStrong = isNew) {

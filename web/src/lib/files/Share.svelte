@@ -12,7 +12,7 @@
     Level,
     type Somebody,
   } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import FindSomebody from "#lib/ui/FindSomebody.svelte";

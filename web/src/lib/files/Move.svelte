@@ -5,7 +5,7 @@
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
   import { page } from "$app/state";
   import { createMyDrives, createSharedWithMe } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";

@@ -6,6 +6,18 @@ try {
 } catch {
   // Nothing chosen on this device yet.
 }
+// The language too, and its words. The server needs to know it as well, for errors.
+{
+  const page = document.documentElement;
+  const wanted = [page.dataset.language, ...navigator.languages].map((one) => one?.split("-")[0]);
+  page.lang = wanted.find((one) => one && page.dataset.languages.split(" ").includes(one)) ?? "en";
+  if (["ar", "fa", "he", "ur"].includes(page.lang)) page.dir = "rtl";
+  document.cookie = `language=${page.lang}; path=/; max-age=31536000; samesite=lax`;
+  const link = document.createElement("link");
+  document.head.append(
+    Object.assign(link, { rel: "modulepreload", href: `/words/${page.lang}.js` }),
+  );
+}
 // A part of the app itself can get lost, for example when a phone changes its network. Nobody has
 // done anything here yet, so it simply starts again.
 addEventListener("unhandledrejection", ({ reason }) => {

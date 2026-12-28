@@ -1,19 +1,22 @@
 <script lang="ts">
+  import Languages from "@lucide/svelte/icons/languages";
   import Keyboard from "@lucide/svelte/icons/keyboard";
   import Check from "@lucide/svelte/icons/check";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import CircleUser from "@lucide/svelte/icons/circle-user";
+  import { tick } from "svelte";
   import { page } from "$app/state";
   import { createLogout, createMyDrives, createStart } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { help } from "#lib/help.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { explainSso } from "#lib/problem.ts";
   import { usedOf } from "#lib/size.ts";
   import PushSwitch from "#lib/PushSwitch.svelte";
   import Button from "#lib/ui/Button.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";
   import Row from "#lib/ui/Row.svelte";
+  import Select from "#lib/ui/Select.svelte";
   import Section from "#lib/ui/Section.svelte";
   import Title from "#lib/ui/Title.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
@@ -46,6 +49,23 @@
     { value: "light", name: m.colours_light() },
     { value: "dark", name: m.colours_dark() },
   ] as const;
+
+  // Each in its own language, so everybody finds theirs even if somebody chose a wrong one.
+  function own(value: string) {
+    const name = new Intl.DisplayNames(value, { type: "language" }).of(value) ?? value;
+    return name.charAt(0).toLocaleUpperCase(value) + name.slice(1);
+  }
+  const languages = [
+    { value: "", text: m.colours_auto() },
+    ...(document.documentElement.dataset.languages ?? "en")
+      .split(" ")
+      .map((value) => ({ value, text: own(value) })),
+  ];
+  async function speak(language: string) {
+    choices.language = language;
+    await tick(); // it is saved now
+    location.reload();
+  }
 </script>
 
 <Title text={m.settings()} />
@@ -83,6 +103,16 @@
 </Section>
 
 <Section title={m.appearance()}>
+  <ul>
+    <Row icon={Languages} name={m.language()}>
+      <Select
+        label={m.language()}
+        value={choices.language}
+        options={languages}
+        onchange={(language) => void speak(language)}
+      />
+    </Row>
+  </ul>
   <div class="pb-3">
     <OneOf label={m.colours()} options={colours} bind:value={choices.colours} />
     <fieldset>

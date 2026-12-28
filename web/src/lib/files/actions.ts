@@ -22,7 +22,7 @@ import {
 import { goto } from "$app/navigation";
 import { client } from "#lib/client.ts";
 import { tell, tellWhile } from "#lib/notices.svelte.ts";
-import { m } from "#lib/paraglide/messages.js";
+import { m } from "#lib/texts.ts";
 import { patch } from "./folder.ts";
 import { askListsAgain, askNow } from "./live.svelte.ts";
 

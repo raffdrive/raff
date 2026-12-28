@@ -2,7 +2,7 @@
   import LayoutGrid from "@lucide/svelte/icons/layout-grid";
   import List from "@lucide/svelte/icons/list";
   import { choices } from "#lib/choices.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   const change = () => (choices.view = choices.view === "list" ? "tiles" : "list");
 </script>

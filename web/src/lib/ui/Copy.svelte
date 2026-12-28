@@ -1,7 +1,7 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
   import CopyIcon from "@lucide/svelte/icons/copy";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import IconButton from "./IconButton.svelte";
 
   let { text, label }: { text: string; label: string } = $props();

@@ -41,10 +41,11 @@ class ApiTest {
     /** What waits to be sent has to wait for the newer app too, and not be thrown away. */
     @Test fun anAppThatIsTooOldKnowsIt() {
         val fit = MutableStateFlow(Fit.Fine)
-        val api = Api(server.url("/"), httpClient("test", fit))
+        val api = Api(server.url("/"), httpClient("test", fit) { "de" })
         server.enqueue(MockResponse(code = 426, body = """{"message":"Too old."}"""))
         assertFalse(assertThrows(Refused::class.java) { runBlocking { api.logOut() } }.isFinal)
         assertEquals(Fit.AppTooOld, fit.value)
+        assertEquals("de", server.takeRequest().headers["Accept-Language"])
         server.enqueue(MockResponse(body = "{}"))
         runBlocking { api.logOut() }
         assertEquals(Fit.Fine, fit.value)

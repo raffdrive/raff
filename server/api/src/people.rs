@@ -11,6 +11,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::{Admin, Client, Proof, log_in};
+use crate::languages::Language;
 use crate::letters::{self, Letter};
 use crate::limits::Limits;
 use crate::login::{address, checked_email, checked_name, new_password};
@@ -91,7 +92,7 @@ async fn invite(
     actions::add(&mut *tx, me.who(), actions::What::PersonAdded, detail).await?;
     let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
-    let letter = letters::invitation(&me.session.name, &link);
+    let letter = letters::invitation(me.client.language, &me.session.name, &link);
     Ok(Json(send(&db, &post, (person, link), letter).await?))
 }
 
@@ -111,10 +112,15 @@ async fn invite_again(
     let detail = json!({ "person": person });
     actions::add(&mut *tx, me.who(), actions::What::PersonInvited, detail).await?;
     let was_here = actions::has_logged_in(&mut *tx, person).await?;
+    let theirs = Language::named(&people::language(&mut *tx, person).await?);
     let link = make_link(&mut tx, person).await?;
     tx.commit().await?;
-    let letter = if was_here { letters::new_link } else { letters::invitation };
-    let letter = letter(&me.session.name, &link);
+    let letter = if was_here {
+        letters::new_link(theirs.unwrap_or(Language::ENGLISH), &me.session.name, &link)
+    } else {
+        // Nobody knows yet what they read. Most likely the same as whoever invites them.
+        letters::invitation(me.client.language, &me.session.name, &link)
+    };
     Ok(Json(send(&db, &post, (person, link), letter).await?))
 }
 

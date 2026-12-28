@@ -46,6 +46,7 @@ mod groups;
 pub mod import;
 mod inside;
 mod keeps;
+mod languages;
 mod letters;
 mod limits;
 mod links;
@@ -200,6 +201,7 @@ pub fn server(
             }
         })
         .state(Player { disk: disk.clone(), looking: looking.clone(), turns: turns.clone() })
+        .layer(|all| all.layer(axkit::axum::middleware::from_fn(languages::speak)))
         .state(turns)
         .state(db)
         .state(sso)

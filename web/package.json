@@ -8,7 +8,8 @@
   "scripts": {
     "dev": "bun run made && vite dev",
     "build": "bun run made && vite build",
-    "made": "orval && mkdir -p static/pdf && cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/iccs node_modules/pdfjs-dist/standard_fonts node_modules/pdfjs-dist/wasm static/pdf",
+    "made": "bun run words && orval && mkdir -p static/pdf && cp -r node_modules/pdfjs-dist/cmaps node_modules/pdfjs-dist/iccs node_modules/pdfjs-dist/standard_fonts node_modules/pdfjs-dist/wasm static/pdf",
+    "words": "paraglide-js compile --silent --output-structure locale-modules --outdir src/lib/paraglide && bun build src/lib/paraglide/messages/[a-z]*.js --outdir static/words --minify",
     "format": "oxfmt",
     "lint": "oxlint --deny-warnings",
     "types": "svelte-kit sync && svelte-check --fail-on-warnings && tsc -p src/service-worker"

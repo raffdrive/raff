@@ -73,6 +73,7 @@ object Icons {
     val unlink = R.drawable.lucide_ic_link_2_off
     val unshare = R.drawable.lucide_ic_user_minus
     val tag = R.drawable.lucide_ic_tag
+    val languages = R.drawable.lucide_ic_languages
     val computer = R.drawable.lucide_ic_monitor
     val logOut = R.drawable.lucide_ic_log_out
     val drive = R.drawable.lucide_ic_hard_drive

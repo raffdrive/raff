@@ -1,5 +1,4 @@
 import adapter from "@sveltejs/adapter-static";
-import { paraglideVitePlugin } from "@inlang/paraglide-js";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
@@ -10,13 +9,6 @@ const editor =
 export default defineConfig({
   plugins: [
     tailwindcss(),
-    // Texts live in messages/. This turns them into functions, so a missing one does not build.
-    paraglideVitePlugin({
-      project: "./project.inlang",
-      outdir: "./src/lib/paraglide",
-      emitTsDeclarations: true,
-      strategy: ["preferredLanguage", "baseLocale"],
-    }),
     sveltekit({
       adapter: adapter({ fallback: "200.html" }),
       // Only for whoever wants messages on this device, see push.svelte.ts.

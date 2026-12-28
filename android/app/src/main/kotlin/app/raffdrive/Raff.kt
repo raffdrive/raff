@@ -67,7 +67,9 @@ class Raff(private val context: Context) {
 
     /** Whether this app and the server still understand each other. */
     val fit = MutableStateFlow(Fit.Fine)
-    val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})", fit)
+    val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})", fit) {
+        context.getString(R.string.language)
+    }
     val login: Login = Login(store.settings(), http, Safe(), life, phoneName(context), fit, ::forgetAll)
     val files = Files(store, life, { login.api }, login::wasLoggedOut)
     val copies =

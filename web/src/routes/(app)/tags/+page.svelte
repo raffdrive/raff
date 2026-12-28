@@ -2,7 +2,7 @@
   import TagIcon from "@lucide/svelte/icons/tag";
   import { createMyTags } from "#lib/api/index.ts";
   import Empty from "#lib/files/Empty.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Title from "#lib/ui/Title.svelte";
 

@@ -33,7 +33,7 @@
   import { help } from "#lib/help.svelte.ts";
   import { isBusy, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import { followPresses, lookAtPush } from "#lib/push.svelte.ts";
   import { waiting } from "#lib/prove.svelte.ts";
   import { usedOf } from "#lib/size.ts";

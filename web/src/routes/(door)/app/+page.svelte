@@ -5,7 +5,7 @@
   import { createMutation } from "@tanstack/svelte-query";
   import { page } from "$app/state";
   import { letIn, logout, prove } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Row from "#lib/ui/Row.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Button from "./Button.svelte";
   import Dialog from "./Dialog.svelte";
   import Trouble from "./Trouble.svelte";

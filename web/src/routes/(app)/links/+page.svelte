@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createLinked } from "#lib/api/index.ts";
   import List from "#lib/files/List.svelte";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
 
   const files = createLinked();
 </script>

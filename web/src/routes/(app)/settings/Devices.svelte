@@ -7,7 +7,7 @@
     createEndOtherDevices,
     type Device,
   } from "#lib/api/index.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -37,9 +37,10 @@
         <Row
           icon={/Android|iPhone|iPad/.test(device.name) ? Smartphone : Monitor}
           name={device.name}
-          text="{device.current
-            ? m.this_device()
-            : m.used({ when: ago(device.lastUsedAt) })} · {device.lastIp}"
+          text={line([
+            device.current ? m.this_device() : m.used({ when: ago(device.lastUsedAt) }),
+            device.lastIp,
+          ])}
         >
           {#if !device.current}
             <Button

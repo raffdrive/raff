@@ -3,7 +3,7 @@
   import { untrack } from "svelte";
   import type { Table } from "#lib/api/index.ts";
   import { ask } from "#lib/ask.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import type { Reading } from "./reading.svelte.ts";
   import SearchBar from "./SearchBar.svelte";

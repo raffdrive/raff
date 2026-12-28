@@ -1,7 +1,7 @@
 <script lang="ts">
   import { createInvite } from "#lib/api/index.ts";
   import { MAILS } from "#lib/ask.ts";
-  import { m } from "#lib/paraglide/messages.js";
+  import { m } from "#lib/texts.ts";
   import Check from "#lib/ui/Check.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";

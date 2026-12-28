@@ -252,8 +252,8 @@ private fun BinRow(item: TrashItem, drive: Drive, picked: Picked, modifier: Modi
     val top = nameOf(drive)
     val hint = remember(item, words, top) {
         val date = words.short(Instant.parse(item.trashedAt).toEpochMilli())
-        listOfNotNull(words.size(item.bytes).takeIf { !item.isFolder }, item.folder?.ifEmpty { top }, date)
-            .joinToString(", ")
+        val parts = listOfNotNull(words.size(item.bytes).takeIf { !item.isFolder }, item.folder?.ifEmpty { top }, date)
+        words.line(parts, ", ")
     }
     val isPicked = item.id in picked.ids
     val press = Modifier.background(if (isPicked) Look.colours.selected else Color.Transparent)
