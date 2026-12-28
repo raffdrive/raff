@@ -35,6 +35,8 @@ pub enum What {
     OnlySsoOff,
     AddressChanged,
     FolderAdded,
+    FileAdded,
+    /// A new version of a file that is there.
     FileSaved,
     Moved,
     Copied,
@@ -97,7 +99,7 @@ pub async fn add(db: impl PgExecutor<'_>, who: Who, what: What, detail: Value) -
     .map(drop)
 }
 
-/// Adds one line about a file or folder.
+/// Adds one line about a file or folder. Always after it is done, so it knows where that is now.
 pub async fn add_about(
     db: impl PgExecutor<'_>,
     who: Who,
@@ -106,8 +108,9 @@ pub async fn add_about(
     detail: Value,
 ) -> Result<()> {
     query!(
-        "insert into actions (person_id, session_id, ip, action, drive_id, node_id, detail)
-         values ($1, $2, $3::text::inet, $4, $5, $6, $7)",
+        "insert into actions
+           (person_id, session_id, ip, action, drive_id, node_id, detail, folder_id)
+         select $1, $2, $3::text::inet, $4, $5, $6, $7, (select parent_id from nodes where id = $6)",
         who.person,
         who.session,
         who.ip.map(|ip| ip.to_string()),
@@ -121,26 +124,25 @@ pub async fn add_about(
     .map(drop)
 }
 
-/// Adds one line for each of these files. The detail is only their name.
-pub async fn add_files(
+/// Adds one line for each of these files or folders. The detail is only their name.
+pub async fn add_all(
     db: impl PgExecutor<'_>,
     who: Who,
     what: What,
     drive: Uuid,
     nodes: &[Uuid],
-    names: &[String],
 ) -> Result<()> {
     query!(
-        "insert into actions (person_id, session_id, ip, action, drive_id, node_id, detail)
-         select $1, $2, $3::text::inet, $4, $5, id, jsonb_build_object('name', name)
-         from unnest($6::uuid[], $7::text[]) file (id, name)",
+        "insert into actions
+           (person_id, session_id, ip, action, drive_id, node_id, detail, folder_id)
+         select $1, $2, $3::text::inet, $4, $5, id, jsonb_build_object('name', name), parent_id
+         from nodes where id = any($6)",
         who.person,
         who.session,
         who.ip.map(|ip| ip.to_string()),
         what as _,
         drive,
-        nodes,
-        names
+        nodes
     )
     .execute(db)
     .await

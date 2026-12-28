@@ -13,13 +13,17 @@ pub struct Link {
     pub expires_at: Option<OffsetDateTime>,
     /// The name of who made it, or changed it last.
     pub created_by: String,
+    /// How often somebody opened it, and when that was the last time.
+    pub opened: i64,
+    pub last_opened_at: Option<OffsetDateTime>,
 }
 
 /// Nothing if there is none, or if whoever made it may not share this any more.
 pub async fn of(db: impl PgExecutor<'_>, item: Uuid) -> Result<Option<Link>> {
     query_as!(
         Link,
-        "select l.id, l.key_locked, l.password_hash, l.expires_at, p.name as created_by
+        "select l.id, l.key_locked, l.password_hash, l.expires_at, p.name as created_by,
+           l.opened, l.last_opened_at
          from links l join people p on p.id = l.created_by
          where l.node_id = $1 and is_alive(l)",
         item
@@ -29,7 +33,7 @@ pub async fn of(db: impl PgExecutor<'_>, item: Uuid) -> Result<Option<Link>> {
 }
 
 /// Saves how the link of this item is now. Whoever changes it is responsible for it from now on.
-/// With a new key, the old link does not work any more.
+/// With a new key, the old link does not work any more, and nobody opened the new one yet.
 pub async fn save(
     db: impl PgExecutor<'_>,
     item: Uuid,
@@ -43,7 +47,9 @@ pub async fn save(
          values ($1, $2, $3, $4, $5, $6, $7)
          on conflict (node_id) do update set id = excluded.id, key_hash = excluded.key_hash,
            key_locked = excluded.key_locked, password_hash = excluded.password_hash,
-           expires_at = excluded.expires_at, created_by = excluded.created_by",
+           expires_at = excluded.expires_at, created_by = excluded.created_by,
+           opened = case when links.id = excluded.id then links.opened else 0 end,
+           last_opened_at = case when links.id = excluded.id then links.last_opened_at end",
         item,
         link.id,
         key_hash,
@@ -92,4 +98,12 @@ pub async fn working(
     )
     .fetch_optional(db)
     .await
+}
+
+/// Somebody opened it just now.
+pub async fn opened(db: impl PgExecutor<'_>, id: Uuid) -> Result<()> {
+    query!("update links set opened = opened + 1, last_opened_at = now() where id = $1", id)
+        .execute(db)
+        .await
+        .map(drop)
 }

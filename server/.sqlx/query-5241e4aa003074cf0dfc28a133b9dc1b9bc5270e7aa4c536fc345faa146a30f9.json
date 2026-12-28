@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update links set opened = opened + 1, last_opened_at = now() where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5241e4aa003074cf0dfc28a133b9dc1b9bc5270e7aa4c536fc345faa146a30f9"
+}

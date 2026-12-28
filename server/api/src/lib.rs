@@ -21,6 +21,7 @@ use crate::trash::KeepDays;
 use crate::turns::Turns;
 
 mod access;
+mod activity;
 mod admin;
 mod apps;
 mod broken;

@@ -1,0 +1,83 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select a.at as \"at!\", a.id as \"id!\", a.action as \"did!: Did\", a.node_id as \"node!\",\n             (select name from people where id = a.person_id) as person,\n             coalesce(n.name, a.detail ->> 'name', '') as \"name!\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\", n.id is not null as \"is_here!\",\n             a.detail as \"detail!\"\n           from (\n             select * from actions where node_id = $1\n             union all\n             select * from actions where folder_id = $1\n             union all\n             select * from actions where action = 'moved' and detail ->> 'from' = $1::uuid::text\n           ) a\n           left join nodes n\n             on n.id = a.node_id and n.trashed_at is null and (n.id = $1 or n.parent_id = $1)\n           where (a.at, a.id) < (coalesce($3, timestamptz 'infinity'),\n               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))\n             and ($2::smallint >= 30 or a.action not like all ('{access%,link%}'))\n             and ($2::smallint >= 20 or n.id is not null)\n           order by a.at desc, a.id desc\n           limit $5",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "did!: Did",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "node!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "person",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "is_folder!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_here!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "detail!",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Timestamptz",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "bc0ae964c4e54ecf7505052bddfb6ae47b0358cc7d80008387b082cffdfa473f"
+}

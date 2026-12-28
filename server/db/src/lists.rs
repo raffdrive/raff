@@ -38,6 +38,8 @@ pub struct MyLink {
     pub has_password: bool,
     #[serde(with = "rfc3339::option")]
     pub expires_at: Option<OffsetDateTime>,
+    /// How often somebody opened it.
+    pub opened: i64,
 }
 
 /// These files and folders, each once and in the same order. What this person may not open is left
@@ -53,7 +55,7 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
               where a.node_id = i.id and a.level < 40 and p.id <> $1 and (a.person_id = $1 or
                 exists (select from group_members m where m.person_id = $1 and m.group_id = a.group_id))
               order by a.created_at desc limit 1) as shared_by,
-             l.password_hash is not null as "has_password!", l.expires_at as "expires_at?",
+             l.password_hash is not null as "has_password!", l.expires_at as "expires_at?", l.opened as "opened?",
              l.id is not null as "is_mine!", i.version_id as version, i.has_small as "has_small!",
              i.has_large as "has_large!", i.file_kind as "file_kind: FileKind"
            from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)
@@ -90,9 +92,11 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
         folder: it.folder.zip(it.folder_name).map(|(id, name)| Above { id, name }),
         shared_by: it.shared_by,
         opened_at: it.opened_at,
-        link: it
-            .is_mine
-            .then_some(MyLink { has_password: it.has_password, expires_at: it.expires_at }),
+        link: it.is_mine.then_some(MyLink {
+            has_password: it.has_password,
+            expires_at: it.expires_at,
+            opened: it.opened.unwrap_or(0),
+        }),
     });
     Ok(found.collect())
 }

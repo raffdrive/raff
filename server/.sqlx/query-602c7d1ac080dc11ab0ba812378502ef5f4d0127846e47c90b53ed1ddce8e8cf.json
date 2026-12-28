@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into actions\n           (person_id, session_id, ip, action, drive_id, node_id, detail, folder_id)\n         select $1, $2, $3::text::inet, $4, $5, $6, $7, (select parent_id from nodes where id = $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Uuid",
+        "Uuid",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "602c7d1ac080dc11ab0ba812378502ef5f4d0127846e47c90b53ed1ddce8e8cf"
+}

@@ -32,6 +32,10 @@ struct PublicLink {
     expires_at: Option<OffsetDateTime>,
     /// The name of who made it, or changed it last.
     created_by: String,
+    /// How often somebody opened it. The same browser counts once a day.
+    opened: i64,
+    #[serde(with = "rfc3339::option")]
+    last_opened_at: Option<OffsetDateTime>,
 }
 
 /// For which place in the database its key is locked.
@@ -58,6 +62,8 @@ async fn show(db: impl PgExecutor<'_>, link: Link, key: &str) -> ApiResult<Publi
         has_password: link.password_hash.is_some(),
         expires_at: link.expires_at,
         created_by: link.created_by,
+        opened: link.opened,
+        last_opened_at: link.last_opened_at,
     })
 }
 
@@ -127,8 +133,16 @@ async fn set_link(
             let (id, key) = (Uuid::now_v7(), key::new()?);
             let key_locked = vault.lock(&place(id), &key);
             let key_locked = key_locked.ok_or_else(|| ApiError::internal("cannot lock a key"))?;
-            let (password_hash, expires_at, created_by) = (None, None, String::new());
-            (Link { id, key_locked, password_hash, expires_at, created_by }, key)
+            let link = Link {
+                id,
+                key_locked,
+                password_hash: None,
+                expires_at: None,
+                created_by: String::new(),
+                opened: 0,
+                last_opened_at: None,
+            };
+            (link, key)
         }
     };
     link.password_hash = new_password.unwrap_or(link.password_hash);

@@ -97,7 +97,7 @@ pub async fn save_version(
     content: &Content,
 ) -> ApiResult<()> {
     let (mut tx, file, _) = hold_item(db, me, id, None, false).await?;
-    let (person, drive, name) = (me.session.person, file.drive, file.name.clone());
+    let (person, drive) = (me.session.person, file.drive);
     let mut files = Files {
         ids: vec![id],
         versions: vec![Uuid::now_v7()],
@@ -112,7 +112,7 @@ pub async fn save_version(
     saving::replace(&mut *tx, person, &files).await?;
     saving::add_versions(&mut *tx, person, &files).await?;
     changes::add(&mut *tx, drive, &files.ids, Kind::Saved).await?;
-    actions::add_files(&mut *tx, me.who(), What::FileSaved, drive, &files.ids, &[name]).await?;
+    actions::add_all(&mut *tx, me.who(), What::FileSaved, drive, &files.ids).await?;
     if is_needed {
         saving::finish(&mut tx, arrived.on_disk.id, arrived.bytes.cast_signed()).await?;
     }
@@ -134,7 +134,7 @@ pub async fn save_folders(
     let (mut tx, folder) = hold_folder(db, me, folder).await?;
     let room = room_below(&mut tx, folder.id).await?;
     let possible = ways.iter().map(Vec::as_slice).filter(|way| way.len() <= room).collect();
-    let (found, new) = make_folders(&mut tx, me.session.person, &folder, possible).await?;
+    let (found, new) = make_folders(&mut tx, me, &folder, possible).await?;
     let missing = ways.iter().enumerate().filter(|(_, way)| !found.contains_key(way.as_slice()));
     let why = |way: &[String]| match way.len() > room {
         true => too_deep(),
@@ -272,11 +272,11 @@ impl Step<'_> {
             return Ok(None);
         }
         saving::replace(&mut *self.tx, person, &newer).await?;
-        for files in [&new, &newer] {
+        for (files, what) in [(&new, What::FileAdded), (&newer, What::FileSaved)] {
             saving::add_versions(&mut *self.tx, person, files).await?;
             changes::add(&mut *self.tx, drive, &files.ids, Kind::Saved).await?;
-            let (who, what) = (self.me.who(), What::FileSaved);
-            actions::add_files(&mut *self.tx, who, what, drive, &files.ids, &files.names).await?;
+            let who = self.me.who();
+            actions::add_all(&mut *self.tx, who, what, drive, &files.ids).await?;
         }
         if is_needed {
             let bytes = self.arrived.bytes.cast_signed();
@@ -303,7 +303,7 @@ impl Step<'_> {
                 ways.insert(file.folders.as_slice());
             }
         }
-        Ok(make_folders(self.tx, self.me.session.person, &self.folder, ways).await?.0)
+        Ok(make_folders(self.tx, self.me, &self.folder, ways).await?.0)
     }
 
     /// What is there already with the names of these files.
@@ -377,7 +377,7 @@ async fn room_below(db: &mut PgConnection, folder: Uuid) -> Result<usize, Error>
 /// ones are made. Nothing for those that cannot be there.
 async fn make_folders<'f>(
     db: &mut PgConnection,
-    person: Uuid,
+    me: &LoggedIn,
     top: &Node,
     ways: BTreeSet<&'f [String]>,
 ) -> Result<(HashMap<&'f [String], Uuid>, usize), Error> {
@@ -399,8 +399,10 @@ async fn make_folders<'f>(
         }
         let mut there = saving::folders(&mut *db, &above, &names).await?;
         if there.len() < ways.len() {
-            let new = saving::add_folders(&mut *db, top.drive, person, &above, &names).await?;
+            let new =
+                saving::add_folders(&mut *db, top.drive, me.session.person, &above, &names).await?;
             changes::add(&mut *db, top.drive, &new, Kind::Saved).await?;
+            actions::add_all(&mut *db, me.who(), What::FolderAdded, top.drive, &new).await?;
             count += new.len();
             there = saving::folders(&mut *db, &above, &names).await?;
         }

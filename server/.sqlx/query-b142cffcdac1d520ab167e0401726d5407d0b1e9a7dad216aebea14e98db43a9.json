@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select l.id, l.key_locked, l.password_hash, l.expires_at, p.name as created_by\n         from links l join people p on p.id = l.created_by\n         where l.node_id = $1 and is_alive(l)",
+  "query": "select l.id, l.key_locked, l.password_hash, l.expires_at, p.name as created_by,\n           l.opened, l.last_opened_at\n         from links l join people p on p.id = l.created_by\n         where l.node_id = $1 and is_alive(l)",
   "describe": {
     "columns": [
       {
@@ -57,6 +57,28 @@
             "name": "name"
           }
         }
+      },
+      {
+        "ordinal": 5,
+        "name": "opened",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "opened"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "last_opened_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "last_opened_at"
+          }
+        }
       }
     ],
     "parameters": {
@@ -69,8 +91,10 @@
       false,
       true,
       true,
-      false
+      false,
+      false,
+      true
     ]
   },
-  "hash": "10414fb8d5f1461570c4db39d804d252a3d4d40feff649ee5c66f25d3b0844a5"
+  "hash": "b142cffcdac1d520ab167e0401726d5407d0b1e9a7dad216aebea14e98db43a9"
 }

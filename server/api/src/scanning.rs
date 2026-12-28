@@ -112,7 +112,7 @@ async fn scan_one(scanner: &Scanner, db: &Db, disk: &Disk, content: &OnDisk) -> 
         tracing::warn!(files = files.len(), "a file has a virus");
         for (drive, file) in files {
             let (nobody, what) = (Who::default(), What::VirusFound);
-            actions::add_files(&mut *tx, nobody, what, drive, &[file], &[String::new()]).await?;
+            actions::add_all(&mut *tx, nobody, what, drive, &[file]).await?;
         }
     }
     tx.commit().await?;

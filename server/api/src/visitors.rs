@@ -148,6 +148,7 @@ async fn open_link(
         let who = Who { ip: Some(client.ip), ..Who::default() };
         let detail = json!({ "name": node.name });
         actions::add_about(&db, who, What::LinkOpened, &node, detail).await?;
+        links::opened(&db, link.id).await?;
     }
     let item = lists::some(&db, link.person, &[link.item]).await?.pop().ok_or_else(gone)?;
     let opened = OpenedLink {
