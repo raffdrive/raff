@@ -53,6 +53,8 @@ fun Drawer(
     beside: (@Composable () -> Unit)? = null,
     /** All of it, however long. */
     isWhole: Boolean = false,
+    /** Stays below the list, however long that is. */
+    foot: (@Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit)? = null,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit
 ) {
     val sheet =
@@ -80,7 +82,20 @@ fun Drawer(
             )
         }
     ) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
+        var isClosing by remember { mutableStateOf(false) }
+        val close: (then: () -> Unit) -> Unit = close@{ then ->
+            // A second tap while it slides away is not a second wish.
+            if (isClosing) return@close
+            isClosing = true
+            scope.launch { sheet.hide() }.invokeOnCompletion {
+                onClose()
+                then()
+            }
+        }
+        Column(
+            Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())
+                .padding(bottom = 12.dp)
+        ) {
             if (title != null) {
                 Row(
                     Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -98,17 +113,9 @@ fun Drawer(
                     )
                 }
             }
-            var isClosing by remember { mutableStateOf(false) }
-            content { then ->
-                // A second tap while it slides away is not a second wish.
-                if (isClosing) return@content
-                isClosing = true
-                scope.launch { sheet.hide() }.invokeOnCompletion {
-                    onClose()
-                    then()
-                }
-            }
+            content(close)
         }
+        foot?.invoke(this, close)
     }
 }
 

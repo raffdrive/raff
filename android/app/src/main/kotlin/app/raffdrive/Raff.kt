@@ -87,7 +87,7 @@ class Raff(private val context: Context) {
         store,
         life,
         uploads(Batch.Photos) { SendWork.enqueue(context, Batch.Photos, wantsWifi(), it) },
-        login::accountOnceKnown
+        account = login::accountOnceKnown
     )
 
     /** Nobody expected this. Mostly there is no room left on the phone, and then somebody can do something. */

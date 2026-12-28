@@ -101,6 +101,15 @@ class Server(private val raff: Raff) {
 
     suspend fun idOf(folder: String, name: String) = web.folder(folder, null, 100).items.single { it.name == name }.id
 
+    /** All files below this folder of "My files". */
+    suspend fun namesIn(name: String): List<String> = below(idOf(top(), name))
+
+    private suspend fun below(folder: String): List<String> = web.folder(folder, null, 100).items.flatMap {
+        if (it.isFolder) below(it.id) else listOf(it.name)
+    }
+
+    suspend fun remove(name: String) = runCatching { web.delete<Unit>("items/${idOf(top(), name)}") }
+
     suspend fun contentOf(file: String): String =
         web.send(web.request(web.at("files/$file/content")).build()) { it.body.string() }
 

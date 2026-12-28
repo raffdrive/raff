@@ -250,7 +250,7 @@ Built from Google's own Compose Material 3 parts with these colours and shapes, 
 ### Do:
 - **Do** say truthfully where a file is: on this phone, on its way, on the server, or being checked.
 - **Do** keep both switches one press away, not inside a settings page.
-- **Do** ask before what nobody can take back, and say what will be gone. Everything else happens at once, with a way back.
+- **Do** ask before what nobody can take back, and say what will be gone. Ask too before something big begins, like all photos of a phone: say how much it is and let somebody choose. Everything else happens at once, with a way back.
 - **Do** use the named colours in code, so other themes stay possible later.
 - **Do** check every screen in light, dark, list, tiles, slim, wide and right-to-left.
 

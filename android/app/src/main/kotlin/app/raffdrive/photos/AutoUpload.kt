@@ -24,6 +24,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
 /** What somebody chose. It stays on this phone. */
@@ -43,6 +45,15 @@ data class PhotoChoice(
     val albums: Set<String>? = null
 )
 
+/** The phone did not let us look for a long time, so these waited. */
+@Serializable
+data class Held(
+    val count: Int,
+    val since: Long,
+    /** Somebody saw it once. It stays until they looked at why. */
+    val isTold: Boolean = false
+)
+
 data class PhotoState(val done: Int, val waiting: Int, val now: Going)
 
 /** Photos and films go to the server by themselves, each of them once. */
@@ -51,6 +62,7 @@ class AutoUpload(
     private val store: Store,
     life: CoroutineScope,
     val uploads: Uploads,
+    private val now: () -> Long = System::currentTimeMillis,
     private val account: suspend () -> Account?
 ) {
     private val settings = store.settings()
@@ -71,6 +83,17 @@ class AutoUpload(
         PhotoState(all - now.all + now.finished - now.failed, now.all - now.finished, now)
     }
 
+    val held = settings.follow(HELD).distinctUntilChanged().map {
+        it?.let { known -> json.decodeFromString<Held>(known) }
+    }
+
+    suspend fun toldHeld() = turn.withLock {
+        val held = held.first() ?: return@withLock
+        settings.set(Setting(HELD, json.encodeToString(held.copy(isTold = true))))
+    }
+
+    suspend fun forgetHeld() = turn.withLock { settings.forget(HELD) }
+
     suspend fun isOn() = chosen().isOn
 
     private suspend fun chosen() = choice.first { it != null }!!
@@ -87,6 +110,8 @@ class AutoUpload(
         choice.first { it == next }
         if (next.isOn && !before.isOn) LookWork.begin(context)
         if (!next.isOn) LookWork.end(context)
+        // Nothing waits for us while it is off.
+        if (next.isOn != before.isOn) forgetLooks()
         if (next.isOn != before.isOn || next.albums != before.albums) {
             // Those that did not go yet are found again, if they are still wanted.
             uploads.cancel { known.forgetUnfinished() }
@@ -105,20 +130,31 @@ class AutoUpload(
 
     private fun has(permission: String) = context.checkSelfPermission(permission) == PERMISSION_GRANTED
 
-    fun albums() = gallery.albums()
+    suspend fun albums(): List<Album> = withContext(Dispatchers.IO) {
+        val isNew = isNew()
+        gallery.albums(isNew)
+    }
+
+    /** With another date alone it is still the same: phones correct dates, and other apps move photos. */
+    private suspend fun isNew(): (Shot) -> Boolean {
+        val done = known.all().associateBy { it.uri }
+        return {
+            val before = done["${it.uri}"]
+            before == null || (before.changedAt != it.changedAt && before.bytes != it.bytes)
+        }
+    }
 
     /** Is there a new one? Then it goes as soon as there is a network for it. */
     suspend fun look(): Unit = turn.withLock {
         val choice = chosen()
         val account = account() ?: return
-        if (!choice.isOn || !maySee()) return
-        val albums = choice.albums ?: gallery.albums().filter(Album::isCamera).map(Album::id).toSet()
-        val done = known.all().associateBy { it.uri }
-        // With another date alone it is still the same: phones correct dates, and other apps move photos.
-        val new = gallery.shots().filter {
-            val before = done["${it.uri}"]
-            it.album in albums && (before == null || (before.changedAt != it.changedAt && before.bytes != it.bytes))
-        }
+        if (!choice.isOn) return
+        val lookedAt = settings.get(LOOKED)?.toLongOrNull()
+        val now = now()
+        if (!maySee()) return settings.set(Setting(LOOKED, "$now"))
+        val isNew = isNew()
+        val albums = choice.albums ?: gallery.albums(isNew).filter(Album::isCamera).map(Album::id).toSet()
+        val new = gallery.shots().filter { it.album in albums && isNew(it) }
         for (some in new.chunked(200)) {
             // Both or none of them: then none is forgotten and none goes twice, whatever happens now.
             store.withWriteTransaction {
@@ -126,7 +162,22 @@ class AutoUpload(
                 known.add(some.map { Photo("${it.uri}", it.changedAt, it.bytes) })
             }
         }
+        if (lookedAt != null) noteHeld(new.filter { it.addedAt > lookedAt - 1000 && it.addedAt < now - LONG })
+        settings.set(Setting(LOOKED, "$now"))
         uploads.tryAgain()
+    }
+
+    /** A phone wakes us within a minute or so. Some do not, for example after somebody swiped the app away. */
+    private suspend fun noteHeld(late: List<Shot>) {
+        if (late.isEmpty()) return
+        val before = held.first()
+        val since = minOf(late.minOf { it.addedAt }, before?.since ?: Long.MAX_VALUE)
+        settings.set(Setting(HELD, json.encodeToString(Held(late.size + (before?.count ?: 0), since))))
+    }
+
+    private suspend fun forgetLooks() {
+        settings.forget(LOOKED)
+        settings.forget(HELD)
     }
 
     private fun toUpload(it: Shot, folder: String): Upload {
@@ -146,12 +197,18 @@ class AutoUpload(
     suspend fun forgetAll() = turn.withLock {
         LookWork.end(context)
         settings.forget(NAME)
+        forgetLooks()
         uploads.cancel()
         known.clear()
     }
 
     companion object {
         private const val NAME = "photos"
+        private const val LOOKED = "looked for photos"
+        private const val HELD = "photos held back"
+
+        /** So late is not normal any more. */
+        private const val LONG = 60 * 60 * 1000L
 
         /** In "My files". Not translated, so two phones in two languages use the same one. */
         private const val FOLDER = "Camera uploads"

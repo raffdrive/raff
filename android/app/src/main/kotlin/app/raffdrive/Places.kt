@@ -57,6 +57,7 @@ import app.raffdrive.files.MoreScreen
 import app.raffdrive.files.Question
 import app.raffdrive.files.SearchScreen
 import app.raffdrive.login.Who
+import app.raffdrive.photos.SayHeldBack
 import app.raffdrive.settings.SettingsScreen
 import app.raffdrive.ui.BottomBar
 import app.raffdrive.ui.Icons
@@ -221,6 +222,7 @@ fun Places(who: Who.Somebody) {
     }
     asked?.let { it -> Asked(it, { raff.asked.value = it }) { gone -> ways.leave(gone.map { it.id }) } }
     MaySave()
+    SayHeldBack()
     if (shared.isNotEmpty()) {
         ChooseFolder(
             stringResource(R.string.upload_to),

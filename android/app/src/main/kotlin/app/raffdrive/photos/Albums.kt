@@ -15,10 +15,22 @@ data class Shot(
     val changedAt: Long,
     /** Nothing if the phone does not know it, such as for a picture that somebody sent. */
     val takenAt: Long?,
+    /** Since when this phone has it. */
+    val addedAt: Long,
     val album: String
 )
 
-data class Album(val id: String, val name: String, val count: Int, val isCamera: Boolean, val cover: Uri)
+data class Album(
+    val id: String,
+    val name: String,
+    val count: Int,
+    val bytes: Long,
+    /** Of these, how many did not go to the server yet? */
+    val new: Int,
+    val newBytes: Long,
+    val isCamera: Boolean,
+    val cover: Uri
+)
 
 /** What is in the gallery of this phone. */
 class Gallery(private val context: Context) {
@@ -28,9 +40,19 @@ class Gallery(private val context: Context) {
     fun shots(): List<Shot> = read().map(Found::shot).sortedByDescending { it.takenAt ?: it.changedAt }
 
     /** The camera first, then the one with the most in it. */
-    fun albums(): List<Album> = read().groupBy { it.shot.album }.map { (id, some) ->
+    fun albums(isNew: (Shot) -> Boolean): List<Album> = read().groupBy { it.shot.album }.map { (id, some) ->
         val newest = some.maxBy { it.shot.changedAt }
-        Album(id, newest.albumName, some.size, some.any(::isFromCamera), newest.shot.uri)
+        val new = some.filter { isNew(it.shot) }
+        Album(
+            id,
+            newest.albumName,
+            some.size,
+            some.sumOf { it.shot.bytes },
+            new.size,
+            new.sumOf { it.shot.bytes },
+            some.any(::isFromCamera),
+            newest.shot.uri
+        )
     }.sortedWith(compareByDescending(Album::isCamera).thenByDescending(Album::count))
 
     /** Every maker names it in another way, but it is always in DCIM. Some put screenshots there too. */
@@ -65,6 +87,7 @@ class Gallery(private val context: Context) {
                     // Some apps on old phones do not say the first one.
                     changedAt = (row.getLong(3).takeIf { it > 0 } ?: row.getLong(8)) * 1000,
                     takenAt = row.getLong(4).takeIf { it > 0 },
+                    addedAt = row.getLong(8) * 1000,
                     album = album
                 )
                 all += Found(shot, row.getString(6) ?: "", row.getString(7) ?: "")

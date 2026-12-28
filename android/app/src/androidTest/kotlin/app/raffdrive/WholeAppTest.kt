@@ -10,6 +10,12 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import app.raffdrive.net.json
+import app.raffdrive.photos.Held
+import app.raffdrive.photos.PhotoChoice
+import app.raffdrive.photos.removePhotos
+import app.raffdrive.photos.takePhoto
+import app.raffdrive.store.Setting
 import java.io.File
 import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
@@ -186,6 +192,48 @@ class WholeAppTest {
         press(name)
         see(By.text(file.name))
         assertEquals("Hello team", runBlocking { server.contentOf(server.idOf(folder, file.name)) })
+    }
+
+    @Test fun uploadsPhotosOnceSomebodySaysWhich() {
+        val photos = context.raff.photos
+        removePhotos(context)
+        takePhoto(context, "raff-test-1.jpg", "DCIM/Camera", picture(Color.RED))
+        takePhoto(context, "raff-test-2.jpg", "Pictures/Raff test", picture(Color.BLUE))
+        val uploads = "Camera uploads"
+        try {
+            press("More")
+            press("Upload photos automatically")
+            see(By.text("Which photos should upload?"))
+            press("Camera")
+            see(By.text("Choose at least one album"))
+            phone.pressBack()
+            check(phone.wait(Until.gone(By.text("Start uploading")), 12_000))
+            assertEquals("closing it changes nothing", false, photos.choice.value!!.isOn)
+
+            press("Upload photos automatically")
+            press("Camera")
+            press("Raff test")
+            press("Start uploading")
+            // Only a phone that may stop us asks.
+            phone.wait(Until.findObject(By.text("Not now")), 3_000)?.click()
+            says("1 uploaded")
+            see(By.text("Raff test"))
+            assertEquals(listOf("raff-test-2.jpg"), runBlocking { server.namesIn(uploads) })
+
+            // As if the phone had not let us look since yesterday.
+            val held = Held(12, System.currentTimeMillis() - 86_400_000)
+            runBlocking { context.raff.store.settings().set(Setting("photos held back", json.encodeToString(held))) }
+            press("Why?")
+            says("None of them is lost")
+            press("Close")
+            gone("Your phone stopped Raff")
+        } finally {
+            runBlocking {
+                photos.change { PhotoChoice() }
+                server.remove(uploads)
+            }
+            removePhotos(context)
+        }
     }
 
     @Test fun putsFilesInOrder() {

@@ -3,8 +3,6 @@ package app.raffdrive.photos
 import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore.Images
 import android.provider.MediaStore.MediaColumns
 import androidx.room3.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -16,7 +14,7 @@ import app.raffdrive.store.Store
 import app.raffdrive.uploads.FakeUploads
 import app.raffdrive.uploads.Source
 import app.raffdrive.uploads.Uploads
-import java.io.File
+import java.time.Duration
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +32,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -52,20 +51,22 @@ class AutoUploadTest {
 
     /** Does the phone let it go now? */
     private var hasWifi = true
+
+    /** How far the clock of the phone went on. */
+    private var later = Duration.ZERO
     private val month = DateTimeFormatter.ofPattern("yyyy/MM").format(LocalDate.now())
 
-    private fun clean() = context.contentResolver
-        .delete(Images.Media.EXTERNAL_CONTENT_URI, "${MediaColumns.DISPLAY_NAME} like 'raff-test%'", null)
-
     @Before fun start() {
-        clean()
+        removePhotos(context)
         server.start()
         store = Room.inMemoryDatabaseBuilder<Store>(context).setDriver(AndroidSQLiteDriver()).build()
         val api = Api(server.url("/"), OkHttpClient())
         uploads = Uploads(Batch.Photos, store, Source(context), life, { api }, { "$it" }, {}, {}, {
             if (hasWifi) life.launch { uploads.finish() }
         })
-        photos = AutoUpload(context, store, life, uploads) { Account("", "", "", "", "", "top") }
+        photos = AutoUpload(context, store, life, uploads, { System.currentTimeMillis() + later.toMillis() }) {
+            Account("", "", "", "", "", "top")
+        }
     }
 
     @After fun stop() {
@@ -73,31 +74,11 @@ class AutoUploadTest {
         LookWork.end(context)
         store.close()
         server.close()
-        clean()
+        removePhotos(context)
     }
 
     private fun take(name: String, folder: String = "DCIM/Camera", bytes: Int = 100) {
-        val about = ContentValues().apply {
-            put(MediaColumns.DISPLAY_NAME, name)
-            put(MediaColumns.MIME_TYPE, "image/jpeg")
-            if (Build.VERSION.SDK_INT >= 29) {
-                put(MediaColumns.RELATIVE_PATH, folder)
-                put(MediaColumns.IS_PENDING, 1)
-            } else {
-                @Suppress("DEPRECATION")
-                val file = File(Environment.getExternalStorageDirectory(), "$folder/$name").apply {
-                    parentFile!!.mkdirs()
-                }
-                put(@Suppress("DEPRECATION") MediaColumns.DATA, file.path)
-            }
-        }
-        val uri = context.contentResolver.insert(Images.Media.EXTERNAL_CONTENT_URI, about)!!
-        context.contentResolver.openOutputStream(uri)!!.use { it.write(ByteArray(bytes)) }
-        val isReady = ContentValues().apply {
-            if (Build.VERSION.SDK_INT >= 29) put(MediaColumns.IS_PENDING, 0) else put(MediaColumns.SIZE, bytes)
-        }
-        context.contentResolver.update(uri, isReady, null, null)
-        taken += uri
+        taken += takePhoto(context, name, folder, ByteArray(bytes))
     }
 
     private fun saved() = raff.saved.map { it.path }.filter { "raff-test" in it }.sorted()
@@ -166,6 +147,51 @@ class AutoUploadTest {
         photos.change { it.copy(isOn = true, albums = setOf(other.id)) }
         untilDone()
         assertEquals(listOf("Camera uploads/$month/raff-test-2.jpg"), saved())
+    }
+
+    @Test fun saysHowMuchItWillBe() = runBlocking {
+        take("raff-test-1.jpg", "Pictures/Other", 300)
+        take("raff-test-2.jpg", "Pictures/Other", 500)
+        suspend fun other() = photos.albums().single { it.name == "Other" }
+        assertEquals(listOf(2L, 800L, 2L, 800L), other().run { listOf(count.toLong(), bytes, new.toLong(), newBytes) })
+        val id = other().id
+        photos.change { it.copy(isOn = true, albums = setOf(id)) }
+        untilDone()
+        photos.change { it.copy(isOn = false) }
+        assertEquals("they do not go again", listOf(2, 0), other().run { listOf(count, new) })
+    }
+
+    @Test fun saysWhenThePhoneHeldThemBack() = runBlocking {
+        take("raff-test-1.jpg")
+        later = Duration.ofDays(3)
+        photos.change { it.copy(isOn = true) }
+        untilDone()
+        assertNull("what was there before did not wait for us", photos.held.first())
+
+        later = Duration.ZERO
+        photos.change { it.copy(isOn = false) }
+        photos.change { it.copy(isOn = true) }
+        take("raff-test-2.jpg")
+        later = Duration.ofMinutes(2)
+        photos.look()
+        assertNull("a few minutes are normal", photos.held.first())
+
+        later = Duration.ZERO
+        photos.change { it.copy(isOn = false) }
+        photos.change { it.copy(isOn = true) }
+        take("raff-test-3.jpg")
+        take("raff-test-4.jpg")
+        later = Duration.ofHours(5)
+        photos.look()
+        val held = photos.held.first()!!
+        assertEquals(2 to false, held.count to held.isTold)
+        photos.toldHeld()
+        photos.look()
+        assertEquals("said once", held.copy(isTold = true), photos.held.first())
+        photos.forgetHeld()
+        assertNull(photos.held.first())
+        untilDone()
+        assertEquals(4, saved().size)
     }
 
     @Test fun withoutWifiTheyWait() = runBlocking {

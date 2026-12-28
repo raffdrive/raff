@@ -200,7 +200,7 @@
     <string name="upload_logged_out">Log in again to go on uploading</string>
 
     <string name="photos_upload">Upload photos automatically</string>
-    <string name="photos_hint">New photos and videos go to “Camera uploads” by themselves, also when Raff is closed.</string>
+    <string name="photos_hint">Your photos and videos go to “Camera uploads” by themselves, also when Raff is closed.</string>
     <string name="photos_where">They go to “Camera uploads”</string>
     <string name="photos_background_title">Keep uploading when Raff is closed</string>
     <string name="photos_background_text">Your phone asks next whether Raff may always run in the background. Without that, it stops uploading after a few days.</string>
@@ -211,6 +211,23 @@
     <string name="photos_wifi">Only on Wi-Fi</string>
     <string name="photos_wifi_hint">Uses no mobile data for photos</string>
     <string name="photos_albums">Albums</string>
+    <string name="photos_which">Which photos should upload?</string>
+    <string name="photos_how_wifi">They go over Wi-Fi only. New ones follow by themselves.</string>
+    <string name="photos_how">They also go over mobile data. New ones follow by themselves.</string>
+    <string name="photos_all_there">All of these are uploaded already</string>
+    <string name="photos_none">There are no photos on this phone yet</string>
+    <string name="photos_choose">Choose at least one album</string>
+    <string name="photos_start">Start uploading</string>
+    <string name="photos_held_title">Your phone stopped Raff</string>
+    <string name="photos_held_long">The first one waited for %1$s. None of them is lost.</string>
+    <string name="photos_held_text">Some phones stop an app when you swipe it away, or after a few days. Leave Raff among your open apps, and let it run in the background.</string>
+    <string name="photos_allow_background">Allow in background</string>
+    <string name="phone_settings">Phone settings</string>
+    <string name="why">Why?</string>
+    <plurals name="photos_held">
+        <item quantity="one">%1$,d photo waited until now</item>
+        <item quantity="other">%1$,d photos waited until now</item>
+    </plurals>
     <string name="allow">Allow</string>
     <plurals name="photos_done">
         <item quantity="one">%1$,d uploaded</item>
