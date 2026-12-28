@@ -48,6 +48,8 @@ pub struct Item {
     pub has_link: bool,
     /// By the person who asks.
     pub is_starred: bool,
+    /// The tags of the person who asks, by name.
+    pub tags: Vec<Uuid>,
     /// Of a file: the newest one.
     pub version: Option<Uuid>,
     /// There is a picture of what is in it, for a list.
@@ -180,6 +182,7 @@ pub async fn list(
              i.shared_with as "shared_with!", i.has_link as "has_link!",
              exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id
                and p.starred_at is not null) as "is_starred!",
+             tags_of($6, i.id) as "tags!",
              i.version_id as version, i.has_small as "has_small!", i.has_large as "has_large!",
              i.file_kind as "file_kind: FileKind"
            from items i

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             mine.starred_at is not null as \"is_starred!\", mine.opened_at as \"opened_at?\",\n             i.drive_id as \"drive!\", access.level as \"level!\", up.id as \"folder?\", up.name as \"folder_name?\",\n             (select p.name from access a join people p on p.id = a.created_by\n              where a.node_id = i.id and a.level < 40 and p.id <> $1 and (a.person_id = $1 or\n                exists (select from group_members m where m.person_id = $1 and m.group_id = a.group_id))\n              order by a.created_at desc limit 1) as shared_by,\n             l.password_hash is not null as \"has_password!\", l.expires_at as \"expires_at?\", l.opened as \"opened?\",\n             l.id is not null as \"is_mine!\", i.version_id as version, i.has_small as \"has_small!\",\n             i.has_large as \"has_large!\", i.file_kind as \"file_kind: FileKind\"\n           from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)\n                 group by id) asked\n           join items i on i.id = asked.id\n           left join person_nodes mine on mine.person_id = $1 and mine.node_id = i.id\n           left join links l on l.node_id = i.id and l.created_by = $1\n           cross join lateral (select access_of($1, i.id) as level offset 0) access\n           left join nodes up on up.id = i.parent_id and access_of($1, up.id) is not null\n           where access.level is not null\n           order by asked.at",
+  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             mine.starred_at is not null as \"is_starred!\", mine.opened_at as \"opened_at?\",\n             i.drive_id as \"drive!\", access.level as \"level!\", up.id as \"folder?\", up.name as \"folder_name?\",\n             (select p.name from access a join people p on p.id = a.created_by\n              where a.node_id = i.id and a.level < 40 and p.id <> $1 and (a.person_id = $1 or\n                exists (select from group_members m where m.person_id = $1 and m.group_id = a.group_id))\n              order by a.created_at desc limit 1) as shared_by,\n             l.password_hash is not null as \"has_password!\", l.expires_at as \"expires_at?\", l.opened as \"opened?\",\n             l.id is not null as \"is_mine!\", i.version_id as version, i.has_small as \"has_small!\",\n             tags_of($1, i.id) as \"tags!\", i.has_large as \"has_large!\", i.file_kind as \"file_kind: FileKind\"\n           from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)\n                 group by id) asked\n           join items i on i.id = asked.id\n           left join person_nodes mine on mine.person_id = $1 and mine.node_id = i.id\n           left join links l on l.node_id = i.id and l.created_by = $1\n           cross join lateral (select access_of($1, i.id) as level offset 0) access\n           left join nodes up on up.id = i.parent_id and access_of($1, up.id) is not null\n           where access.level is not null\n           order by asked.at",
   "describe": {
     "columns": [
       {
@@ -217,6 +217,12 @@
       },
       {
         "ordinal": 22,
+        "name": "tags!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 23,
         "name": "has_large!",
         "type_info": "Bool",
         "origin": {
@@ -227,7 +233,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "file_kind: FileKind",
         "type_info": "Text",
         "origin": {
@@ -267,9 +273,10 @@
       null,
       true,
       true,
+      null,
       true,
       true
     ]
   },
-  "hash": "6c2688b66f7740eca0c82e4a3329929d3b1eb8218133a6b650fabd2580fb0d90"
+  "hash": "edc172a858f69013a22af00c2521f5dcd376b3804fc81de187c5c49062e234b0"
 }

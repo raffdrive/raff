@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id\n               and p.starred_at is not null) as \"is_starred!\",\n             i.version_id as version, i.has_small as \"has_small!\", i.has_large as \"has_large!\",\n             i.file_kind as \"file_kind: FileKind\"\n           from items i\n           where i.parent_id = $1\n             and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)\n           order by i.kind = 'file', i.name collate by_name, i.id\n           limit $5",
+  "query": "select i.id as \"id!\", i.kind = 'folder' as \"is_folder!\", i.name as \"name!\",\n             i.bytes as \"bytes!\", i.changed_at as \"changed_at!\", i.changed_by, i.scan as \"scan: Scan\",\n             i.shared_with as \"shared_with!\", i.has_link as \"has_link!\",\n             exists (select from person_nodes p where p.person_id = $6 and p.node_id = i.id\n               and p.starred_at is not null) as \"is_starred!\",\n             tags_of($6, i.id) as \"tags!\",\n             i.version_id as version, i.has_small as \"has_small!\", i.has_large as \"has_large!\",\n             i.file_kind as \"file_kind: FileKind\"\n           from items i\n           where i.parent_id = $1\n             and (i.kind = 'file', i.name collate by_name, i.id) > ($2, $3, $4)\n           order by i.kind = 'file', i.name collate by_name, i.id\n           limit $5",
   "describe": {
     "columns": [
       {
@@ -105,6 +105,12 @@
       },
       {
         "ordinal": 10,
+        "name": "tags!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
         "name": "version",
         "type_info": "Uuid",
         "origin": {
@@ -115,7 +121,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "has_small!",
         "type_info": "Bool",
         "origin": {
@@ -126,7 +132,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "has_large!",
         "type_info": "Bool",
         "origin": {
@@ -137,7 +143,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
         "name": "file_kind: FileKind",
         "type_info": "Text",
         "origin": {
@@ -169,11 +175,12 @@
       true,
       true,
       null,
+      null,
       true,
       true,
       true,
       true
     ]
   },
-  "hash": "27a6394bb444ab364cb9413f238714989d330a7ab43d63f4f58b5d8add5b90cd"
+  "hash": "a399cd3497e58b2d6c65561645751fd5bd68c3aeb828e820c9e7f83184f84006"
 }

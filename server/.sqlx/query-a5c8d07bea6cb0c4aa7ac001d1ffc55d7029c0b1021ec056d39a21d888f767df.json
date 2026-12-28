@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select node_id from node_tags where tag_id = $2 and person_id = $1\n         order by at desc, node_id limit 1000",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "node_tags",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a5c8d07bea6cb0c4aa7ac001d1ffc55d7029c0b1021ec056d39a21d888f767df"
+}

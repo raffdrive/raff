@@ -56,6 +56,7 @@ mod search;
 mod sso;
 mod step;
 mod storage;
+mod tags;
 pub mod tasks;
 pub mod trash;
 mod tree;

@@ -57,7 +57,7 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
               order by a.created_at desc limit 1) as shared_by,
              l.password_hash is not null as "has_password!", l.expires_at as "expires_at?", l.opened as "opened?",
              l.id is not null as "is_mine!", i.version_id as version, i.has_small as "has_small!",
-             i.has_large as "has_large!", i.file_kind as "file_kind: FileKind"
+             tags_of($1, i.id) as "tags!", i.has_large as "has_large!", i.file_kind as "file_kind: FileKind"
            from (select id, min(at) as at from unnest($2::uuid[]) with ordinality a (id, at)
                  group by id) asked
            join items i on i.id = asked.id
@@ -82,6 +82,7 @@ pub async fn some(db: impl PgExecutor<'_>, person: Uuid, ids: &[Uuid]) -> Result
             shared_with: it.shared_with,
             has_link: it.has_link,
             is_starred: it.is_starred,
+            tags: it.tags,
             version: it.version,
             has_small: it.has_small,
             has_large: it.has_large,

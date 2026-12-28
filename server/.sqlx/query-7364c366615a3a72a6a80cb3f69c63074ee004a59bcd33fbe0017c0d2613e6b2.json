@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update tags set name = $3 where id = $2 and person_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7364c366615a3a72a6a80cb3f69c63074ee004a59bcd33fbe0017c0d2613e6b2"
+}

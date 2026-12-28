@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from node_tags where person_id = $1 and tag_id = $2 and node_id = $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b65bba880906b391fdda6123b4a0f66656b740120fec64a4ff6afa0a24042d6b"
+}

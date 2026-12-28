@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into tags (person_id, name)\n         select $1, $2 where (select count(*) from tags where person_id = $1) < $3\n           or exists (select from tags where person_id = $1 and lower(name) = lower($2))\n         on conflict (person_id, lower(name)) do update set name = tags.name\n         returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "tags",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "739e9f9175f6765803bbaf53bfa52126aa41badf39d87880585dfe3e2dac2087"
+}

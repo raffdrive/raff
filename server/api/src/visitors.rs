@@ -95,7 +95,14 @@ impl<S: Send + Sync> FromRequestParts<S> for Visitor {
 
 /// Names of people and what else is shared are not for strangers.
 fn without_names(item: Item) -> Item {
-    Item { changed_by: None, shared_with: 0, has_link: false, is_starred: false, ..item }
+    Item {
+        changed_by: None,
+        shared_with: 0,
+        has_link: false,
+        is_starred: false,
+        tags: vec![],
+        ..item
+    }
 }
 
 #[derive(Deserialize, ToSchema)]
