@@ -62,8 +62,8 @@ const MANY: &str = "
     insert into node_tags (person_id, node_id, tag_id)
       select t.person_id, n.id, t.id from tags t join drives d using (person_id)
       join nodes n on n.drive_id = d.id;
-    insert into news (person_id, kind, node_id, session_id)
-      select d.person_id, 'shared', n.id, s.id from drives d join nodes n on n.drive_id = d.id
+    insert into news (person_id, kind, node_id, session_id, at)
+      select d.person_id, 'shared', n.id, s.id, now() - random() * interval '90 days' from drives d join nodes n on n.drive_id = d.id
       join sessions s on s.person_id = d.person_id;
     insert into pushes (session_id, endpoint, key, auth) select id, id, '', '' from sessions;
     insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;

@@ -85,5 +85,5 @@ impl Telling {
 
 fn belong_together(a: &ToMail, b: &ToMail) -> bool {
     (a.person, a.kind, &a.by) == (b.person, b.kind, &b.by)
-        && !matches!(a.kind, news::Kind::NewDevice)
+        && !matches!(a.kind, news::NewsKind::NewDevice)
 }

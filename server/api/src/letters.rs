@@ -2,7 +2,7 @@
 
 use std::fmt::Write;
 
-use raff_db::news::{Kind, ToMail};
+use raff_db::news::{NewsKind, ToMail};
 
 pub struct Letter {
     pub title: String,
@@ -95,7 +95,7 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
     let all = format!("{address}/notifications");
     let server = format!("{address}/admin/server");
     let (title, lines, words, link) = match first.kind {
-        Kind::Shared => {
+        NewsKind::Shared => {
             let by = first.by.as_deref().unwrap_or("Somebody");
             let link = match first.item {
                 Some(id) if others.is_empty() && first.is_folder => {
@@ -117,7 +117,7 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
             }
             (title, lines, "Open", link)
         }
-        Kind::NewDevice => {
+        NewsKind::NewDevice => {
             let place = first.ip.as_ref().map(|ip| format!("The login came from {ip}."));
             let help = "If this was not you, log that device out and change your password.";
             let lines = place.into_iter().chain([help.into()]).collect();
@@ -128,26 +128,26 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
                 format!("{address}/settings#devices"),
             )
         }
-        Kind::Virus => {
+        NewsKind::Virus => {
             let title = match others.len() {
                 0 => format!("“{name}” has a virus"),
                 more => format!("{} files have a virus", more + 1),
             };
             (title, vec!["Nobody can open it any more, and it can be deleted.".into()], "Show", all)
         }
-        Kind::DiskLow => (
+        NewsKind::DiskLow => (
             "The disk of the server is nearly full".into(),
             vec!["Empty the bin, or give the server a bigger disk.".into()],
             "Open Raff",
             server,
         ),
-        Kind::DiskFull => (
+        NewsKind::DiskFull => (
             "The disk of the server is full".into(),
             vec!["Nobody can upload anything until there is room again.".into()],
             "Open Raff",
             server,
         ),
-        Kind::Damaged => (
+        NewsKind::Damaged => (
             match first.count {
                 Some(count) if count > 1 => format!("{count} more files on the server are damaged"),
                 _ => "One more file on the server is damaged".into(),
@@ -159,7 +159,7 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
             "Open Raff",
             server,
         ),
-        Kind::ScannerGone => (
+        NewsKind::ScannerGone => (
             "The virus scanner does not answer".into(),
             vec!["New files can only be opened by whoever uploaded them until it is back.".into()],
             "Open Raff",

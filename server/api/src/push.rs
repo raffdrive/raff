@@ -11,7 +11,7 @@ use axkit::prelude::*;
 use base64::Engine;
 use base64::prelude::BASE64_URL_SAFE_NO_PAD;
 use raff_core::vault::Vault;
-use raff_db::news::{Kind, News};
+use raff_db::news::{News, NewsKind};
 use raff_db::pushes::{self, Place, ToPush};
 use raff_db::{Db, settings};
 use futures_util::{StreamExt, stream};
@@ -190,7 +190,7 @@ enum Sent {
 }
 
 fn belong_together(a: &ToPush, b: &ToPush) -> bool {
-    (a.kind, &a.by) == (b.kind, &b.by) && a.kind != Kind::NewDevice
+    (a.kind, &a.by) == (b.kind, &b.by) && a.kind != NewsKind::NewDevice
 }
 
 /// What a device gets: the first of the news as in the list, and how many more of the same kind there

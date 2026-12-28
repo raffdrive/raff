@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select w.id, p.id as person, p.name as \"to\", p.email, w.kind as \"kind: Kind\",\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from news w join people p on p.id = w.person_id\n           left join lateral (\n             select id, kind, name, access_of(p.id, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where w.mailed_at is null and w.seen_at is null\n             and w.at between now() - interval '1 day' and now() - interval '30 seconds'\n             and p.disabled_at is null and p.mail_after <= now()\n             and (w.kind <> 'shared' or n.id is not null)\n             and case w.kind when 'shared' then 'shares' when 'new_device' then 'logins'\n                   else 'server' end <> all(p.quiet)\n           order by w.kind = 'shared', p.id, w.kind, w.by_id, w.id limit 500",
+  "query": "select w.id, p.id as person, p.name as \"to\", p.email, w.kind as \"kind: NewsKind\",\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from news w\n           cross join lateral (\n             select * from people where id = w.person_id and disabled_at is null and mail_after <= now()\n             offset 0 -- keeps Postgres looking up one person at a time\n           ) p\n           left join lateral (\n             select id, kind, name, access_of(p.id, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where w.mailed_at is null and w.seen_at is null\n             and w.at between now() - interval '1 day' and now() - interval '30 seconds'\n             and (w.kind <> 'shared' or n.id is not null)\n             and case w.kind when 'shared' then 'shares' when 'new_device' then 'logins'\n                   else 'server' end <> all(p.quiet)\n           order by w.kind = 'shared', p.id, w.kind, w.by_id, w.id limit 500",
   "describe": {
     "columns": [
       {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "kind: Kind",
+        "name": "kind: NewsKind",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -117,5 +117,5 @@
       null
     ]
   },
-  "hash": "81a7b7f155bf1e1ab60a52399040af61e082e8e9412a3466ab40f32b0b9a560c"
+  "hash": "b1a3ce2baabfdecc570431afffea0bb4a032bbd69432d83885433803c85b84f2"
 }

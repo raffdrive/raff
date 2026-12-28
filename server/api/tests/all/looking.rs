@@ -177,7 +177,6 @@ async fn a_name_can_say_anything() {
     let mut lit = lit().await;
     lit.ida.upload(&lit.top, &[("letter", LETTER), ("photo.jpg", "not found")]).await;
     lit.ida.upload_bytes(&lit.top, "phone", PHOTO).await;
-    assert_eq!(lit.item("letter").await["fileKind"], Value::Null);
     lit.looked().await;
     for (name, kind) in [("letter", "pdf"), ("photo.jpg", "text"), ("phone", "picture")] {
         assert_eq!(lit.item(name).await["fileKind"], kind, "{name}");

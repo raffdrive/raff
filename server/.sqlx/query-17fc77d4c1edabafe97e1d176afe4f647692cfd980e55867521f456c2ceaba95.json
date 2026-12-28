@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select w.id, w.kind as \"kind: Kind\", w.at, w.seen_at is not null as \"is_seen!\",\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             case when access_of($1, n.parent_id) is not null then n.parent_id end as folder,\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name,\n             w.detail ->> 'ip' as ip, (w.detail ->> 'count')::bigint as count\n           from news w\n           left join lateral (\n             select id, parent_id, kind, name, access_of($1, id) as level from nodes\n             where id = w.node_id\n           ) n on n.level is not null\n           where w.person_id = $1 and w.session_id is distinct from $2\n             and w.id < coalesce($3, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff')\n           order by w.id desc limit $4",
+  "query": "select w.id, w.kind as \"kind: NewsKind\", w.at, w.seen_at is not null as \"is_seen!\",\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             case when access_of($1, n.parent_id) is not null then n.parent_id end as folder,\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name,\n             w.detail ->> 'ip' as ip, (w.detail ->> 'count')::bigint as count\n           from news w\n           left join lateral (\n             select id, parent_id, kind, name, access_of($1, id) as level from nodes\n             where id = w.node_id\n           ) n on n.level is not null\n           where w.person_id = $1 and w.session_id is distinct from $2\n             and w.id < coalesce($3, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff')\n           order by w.id desc limit $4",
   "describe": {
     "columns": [
       {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "kind: Kind",
+        "name": "kind: NewsKind",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -112,5 +112,5 @@
       null
     ]
   },
-  "hash": "4c5f47e3db1257a2679b0ef9fdce0ed2a80b667c5b7754b9d3066d8b809b0e8c"
+  "hash": "17fc77d4c1edabafe97e1d176afe4f647692cfd980e55867521f456c2ceaba95"
 }

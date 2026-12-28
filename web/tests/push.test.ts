@@ -71,9 +71,9 @@ test("messages on this device", async ({ browser }) => {
   // A press leads there without loading the page anew: it may be uploading.
   await page.evaluate(() => Object.assign(window, { isSame: true }));
   await background!.evaluate(() => {
-    WindowClient.prototype.focus = async function () {
-      return this; // only a real press may do that
-    };
+    // Only a real press may bring a page to the front.
+    const { WindowClient } = self as unknown as { WindowClient: { prototype: object } };
+    Object.assign(WindowClient.prototype, { focus: async () => undefined });
     const notification = { close: () => undefined, data: "/recent" };
     const press = Object.assign(new Event("notificationclick"), { notification, waitUntil() {} });
     self.dispatchEvent(press);

@@ -17,7 +17,7 @@ const MANY: i64 = 100;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, sqlx::Type, Serialize, ToSchema)]
 #[sqlx(type_name = "text", rename_all = "snake_case")]
 #[serde(rename_all = "camelCase")]
-pub enum Kind {
+pub enum NewsKind {
     /// Somebody shared something with me.
     Shared,
     /// Somebody logged in as me, with a device or from a place that is new.
@@ -38,7 +38,7 @@ pub enum Kind {
 #[serde(rename_all = "camelCase")]
 pub struct News {
     pub id: Uuid,
-    pub kind: Kind,
+    pub kind: NewsKind,
     #[serde(with = "rfc3339")]
     pub at: OffsetDateTime,
     /// The name of who did it.
@@ -155,7 +155,7 @@ pub async fn virus(db: impl PgExecutor<'_>, node: Uuid) -> Result<()> {
 }
 
 /// Tells all admins that Raff needs help.
-pub async fn trouble(db: impl PgExecutor<'_>, kind: Kind, detail: Value) -> Result<()> {
+pub async fn trouble(db: impl PgExecutor<'_>, kind: NewsKind, detail: Value) -> Result<()> {
     query!(
         "insert into news (person_id, kind, detail)
          select id, $1, $2 from people where is_admin and disabled_at is null",
@@ -183,7 +183,7 @@ pub async fn list(
 ) -> Result<Vec<News>> {
     query_as!(
         News,
-        r#"select w.id, w.kind as "kind: Kind", w.at, w.seen_at is not null as "is_seen!",
+        r#"select w.id, w.kind as "kind: NewsKind", w.at, w.seen_at is not null as "is_seen!",
              (select name from people where id = w.by_id) as by, n.id as "item?",
              case when access_of($1, n.parent_id) is not null then n.parent_id end as folder,
              coalesce(n.kind = 'folder', false) as "is_folder!",
@@ -275,7 +275,7 @@ pub struct ToMail {
     pub person: Uuid,
     pub to: String,
     pub email: String,
-    pub kind: Kind,
+    pub kind: NewsKind,
     pub by: Option<String>,
     pub item: Option<Uuid>,
     pub is_folder: bool,
@@ -289,18 +289,21 @@ pub struct ToMail {
 pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
     query_as!(
         ToMail,
-        r#"select w.id, p.id as person, p.name as "to", p.email, w.kind as "kind: Kind",
+        r#"select w.id, p.id as person, p.name as "to", p.email, w.kind as "kind: NewsKind",
              (select name from people where id = w.by_id) as by, n.id as "item?",
              coalesce(n.kind = 'folder', false) as "is_folder!",
              coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,
              (w.detail ->> 'count')::bigint as count
-           from news w join people p on p.id = w.person_id
+           from news w
+           cross join lateral (
+             select * from people where id = w.person_id and disabled_at is null and mail_after <= now()
+             offset 0 -- keeps Postgres looking up one person at a time
+           ) p
            left join lateral (
              select id, kind, name, access_of(p.id, id) as level from nodes where id = w.node_id
            ) n on n.level is not null
            where w.mailed_at is null and w.seen_at is null
              and w.at between now() - interval '1 day' and now() - interval '30 seconds'
-             and p.disabled_at is null and p.mail_after <= now()
              and (w.kind <> 'shared' or n.id is not null)
              and case w.kind when 'shared' then 'shares' when 'new_device' then 'logins'
                    else 'server' end <> all(p.quiet)

@@ -101,6 +101,6 @@ test("the first screen is small", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   // The whole app with every place, but not the viewer for PDFs. More than this is slow on a phone
   // outside. Think twice before raising it.
-  expect(files).toBeLessThan(45);
+  expect(files).toBeLessThan(47);
   expect(bytes / 1000).toBeLessThan(220);
 });

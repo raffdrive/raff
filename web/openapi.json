@@ -1254,18 +1254,6 @@
         ],
         "type": "object"
       },
-      "Kind": {
-        "enum": [
-          "shared",
-          "newDevice",
-          "virus",
-          "diskLow",
-          "diskFull",
-          "damaged",
-          "scannerGone"
-        ],
-        "type": "string"
-      },
       "Leave": {
         "properties": {
           "another": {
@@ -1869,7 +1857,7 @@
             ]
           },
           "kind": {
-            "$ref": "#/components/schemas/Kind"
+            "$ref": "#/components/schemas/NewsKind"
           },
           "name": {
             "description": "What it is called, or was called then. For a new device: the name of that.",
@@ -1893,6 +1881,18 @@
           "name"
         ],
         "type": "object"
+      },
+      "NewsKind": {
+        "enum": [
+          "shared",
+          "newDevice",
+          "virus",
+          "diskLow",
+          "diskFull",
+          "damaged",
+          "scannerGone"
+        ],
+        "type": "string"
       },
       "NewsList": {
         "properties": {

@@ -31,6 +31,7 @@ unused-allowed-license = "allow"
 # MPL-2.0 is the licence of Firefox. We may use it anywhere; only changes to its own files would have
 # to be shared. IJG and SunPro only want to be named.
 allow = [
+  "0BSD",
   "Apache-2.0",
   "BSD-2-Clause",
   "BSD-3-Clause",

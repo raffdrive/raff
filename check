@@ -60,7 +60,7 @@ libraries() (
   (cd server && cargo deny --locked check)
   (cd web && bun install --frozen-lockfile && bun audit)
   docker run --rm --security-opt label=disable --volume "$PWD/android/app:/app:ro" \
-    ghcr.io/google/osv-scanner:v2.8.1 scan source --lockfile /app/gradle.lockfile --licenses=Apache-2.0,MIT
+    ghcr.io/google/osv-scanner:v2.8.1 scan source --lockfile /app/gradle.lockfile --licenses=Apache-2.0,BSD-3-Clause,MIT
   bun tests/libraries.ts
 )
 

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use raff_core::disk::{Disk, Room};
-use raff_db::news::{self, Kind};
+use raff_db::news::{self, NewsKind};
 use raff_db::{Db, settings};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -70,15 +70,15 @@ impl Watch {
         }
         let mut tx = self.db.begin().await?;
         if now.disk > known.disk {
-            let kind = if now.disk == Fill::Full { Kind::DiskFull } else { Kind::DiskLow };
+            let kind = if now.disk == Fill::Full { NewsKind::DiskFull } else { NewsKind::DiskLow };
             news::trouble(&mut *tx, kind, json!({})).await?;
         }
         if now.damaged > known.damaged {
             let count = now.damaged - known.damaged;
-            news::trouble(&mut *tx, Kind::Damaged, json!({ "count": count })).await?;
+            news::trouble(&mut *tx, NewsKind::Damaged, json!({ "count": count })).await?;
         }
         if now.scanner_gone && !known.scanner_gone {
-            news::trouble(&mut *tx, Kind::ScannerGone, json!({})).await?;
+            news::trouble(&mut *tx, NewsKind::ScannerGone, json!({})).await?;
         }
         settings::set(&mut *tx, NAME, now).await?;
         Ok(tx.commit().await?)

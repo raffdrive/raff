@@ -4,7 +4,7 @@ use sqlx::{PgExecutor, PgTransaction, Result, query, query_as, query_scalar};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::news::Kind;
+use crate::news::NewsKind;
 
 /// Where and how a device gets its messages.
 #[derive(Debug, Clone)]
@@ -66,7 +66,7 @@ pub struct ToPush {
     pub key: Vec<u8>,
     pub auth: Vec<u8>,
     pub id: Uuid,
-    pub kind: Kind,
+    pub kind: NewsKind,
     pub at: OffsetDateTime,
     pub by: Option<String>,
     pub item: Option<Uuid>,
@@ -81,7 +81,7 @@ pub struct ToPush {
 pub async fn waiting(db: impl PgExecutor<'_>) -> Result<Vec<ToPush>> {
     query_as!(
         ToPush,
-        r#"select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as "kind: Kind", w.at,
+        r#"select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as "kind: NewsKind", w.at,
              (select name from people where id = w.by_id) as by, n.id as "item?",
              coalesce(n.kind = 'folder', false) as "is_folder!",
              coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,
