@@ -12,9 +12,10 @@
   import Picture from "#lib/files/Picture.svelte";
   import Files from "#lib/files/Files.svelte";
   import { again, folderOf } from "#lib/files/folder.ts";
-  import { isShown } from "#lib/files/kinds.ts";
+  import { isShown, isZip } from "#lib/files/kinds.ts";
   import Shapes from "#lib/files/Shapes.svelte";
   import Viewer from "#lib/files/Viewer.svelte";
+  import Zip from "#lib/files/Zip.svelte";
   import ViewSwitch from "#lib/files/ViewSwitch.svelte";
   import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
@@ -58,7 +59,8 @@
   const way = $derived(known?.way ?? []);
   const name = $derived(way.at(-1)?.name ?? (at === item?.id ? item.name : undefined));
 
-  function hrefOf(param: "folder" | "open", value: string) {
+  const zip = $derived(page.url.searchParams.get("zip"));
+  function hrefOf(param: "folder" | "open" | "zip", value: string) {
     const url = new URL(page.url.href);
     url.search = "";
     url.searchParams.set(param, value);
@@ -129,6 +131,8 @@
           />
         </Form>
       </div>
+    {:else if zip && id}
+      {#key zip}<Zip id={zip} link={id} />{/key}
     {:else if item && !item.isFolder}
       <Title text={m.visit_title()} />
       <div class="mt-[12dvh] grid justify-items-center gap-1 text-center">
@@ -145,7 +149,11 @@
           {m.visit_from_size({ size: size(item.bytes), name: visit.data?.createdBy ?? "" })}
         </p>
         <div class="mt-5 flex flex-wrap justify-center gap-3">
-          {#if isShown(item)}<Button onclick={() => open(item)}>{m.open()}</Button>{/if}
+          {#if isShown(item)}
+            <Button onclick={() => open(item)}>{m.open()}</Button>
+          {:else if isZip(item)}
+            <Button onclick={() => void goto(hrefOf("zip", item.id))}>{m.open()}</Button>
+          {/if}
           <Button onclick={() => (showsDetails = true)}>{m.details()}</Button>
           <Button look="main" onclick={() => download([item], source)}>
             <Download size={18} strokeWidth={1.75} aria-hidden="true" />

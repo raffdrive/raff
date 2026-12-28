@@ -406,6 +406,28 @@
       }
     }
   ],
+  "unpack": "Unpack",
+  "unpack_here": "Unpack here",
+  "unpacking": "Unpacking {name}",
+  "unpacked": [
+    {
+      "declarations": [
+        "input files",
+        "input name",
+        "local many = files: plural",
+        "local number = files: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} file unpacked to {name}",
+        "many=other": "{number} files unpacked to {name}"
+      }
+    }
+  ],
+  "unpacked_some": "Not everything could be unpacked to {name}.",
+  "zip_closed": "This zip does not open here",
+  "zip_empty": "There is nothing in this zip.",
+  "zip_more": "Only the first 10,000 are shown. Download or unpack the zip to see the others.",
   "copying_to": "Copying {name} to {folder}",
   "copying_some": "Copying to {folder}: {done} of {count}",
   "copied_some": "Copied to {folder}: {done} of {count}.",

@@ -6,6 +6,7 @@ import FolderOpen from "@lucide/svelte/icons/folder-open";
 import History from "@lucide/svelte/icons/history";
 import Info from "@lucide/svelte/icons/info";
 import Link from "@lucide/svelte/icons/link";
+import PackageOpen from "@lucide/svelte/icons/package-open";
 import Pencil from "@lucide/svelte/icons/pencil";
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import Star from "@lucide/svelte/icons/star";
@@ -25,7 +26,9 @@ import {
   restore,
   setStar,
   type Source,
+  unpack,
 } from "./actions.ts";
+import { isZip } from "./kinds.ts";
 
 export type Question =
   | "rename"
@@ -100,7 +103,7 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
   return [
     [
       ...when(isOne && item.id !== place.opened, {
-        icon: item.isFolder ? FolderOpen : Eye,
+        icon: item.isFolder || isZip(item) ? FolderOpen : Eye,
         text: m.open(),
         run: () => open(item),
       }),
@@ -114,6 +117,18 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
         text: m.share(),
         run: question("share"),
       }),
+      ...when(
+        own &&
+          isOne &&
+          isZip(item) &&
+          !!(at ?? item.folder) &&
+          may(place.level ?? item.level, "edit"),
+        {
+          icon: PackageOpen,
+          text: m.unpack_here(),
+          run: () => void unpack(item),
+        },
+      ),
       { icon: Download, text: m.download(), run: () => download(items, source) },
     ],
     [

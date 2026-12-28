@@ -321,8 +321,8 @@ test("back closes it, and the list stands where it was", async ({ browser }) => 
 
 test("what the virus scanner says", async ({ browser }) => {
   const { page } = await newPerson(browser);
-  await putFiles(page, { "bad.txt": "a", "locked.zip": "b", "odd.txt": "c" });
-  const says = { "bad.txt": "infected", "locked.zip": "not_scannable", "odd.txt": "not_scannable" };
+  await putFiles(page, { "bad.txt": "a", "locked.pdf": "b", "odd.txt": "c" });
+  const says = { "bad.txt": "infected", "locked.pdf": "not_scannable", "odd.txt": "not_scannable" };
   await page.route(/\/api\/folders\//, async (route) => {
     const response = await route.fetch();
     const json = await response.json();
@@ -337,7 +337,7 @@ test("what the virus scanner says", async ({ browser }) => {
   await expect(dialog.getByRole("alert")).toContainText("it stays closed");
   await expect(dialog.getByText("could not be checked")).toHaveCount(0);
   await checkScreen(page);
-  await next(page, "locked.zip");
+  await next(page, "locked.pdf");
   await expect(dialog.getByText("could not be checked for viruses")).toBeVisible();
   await next(page, "odd.txt");
   await expect(dialog.getByText("c", { exact: true })).toBeVisible();

@@ -15,8 +15,10 @@ import {
   type Trash,
   type TrashItem,
   unstar,
+  unpack as unpackZip,
   untagItem,
 } from "#lib/api/index.ts";
+import { goto } from "$app/navigation";
 import { client } from "#lib/client.ts";
 import { tell, tellWhile } from "#lib/notices.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
@@ -164,6 +166,22 @@ export async function copy(items: Line[], to: { id: string; name: string }) {
   });
 }
 
+/** A new folder beside the zip. It fills while they wait, or do something else. */
+export async function unpack({ id, name }: Line) {
+  const stop = tellWhile(() => m.unpacking({ name }));
+  const done = await unpackZip(id, LONG).catch((error: Error) => error);
+  stop();
+  await askNow();
+  if (done instanceof Error) return tell({ error: done });
+  const { id: folder, failed, problems, stopped } = done;
+  const why = stopped ?? (problems[0] && `${problems[0].path}: ${problems[0].why}`);
+  tell({
+    text: failed || stopped ? m.unpacked_some({ name: done.name }) : m.unpacked(done),
+    error: why ? new Error(why) : undefined,
+    action: folder ? { text: m.open(), run: () => void goto(`/folder/${folder}`) } : undefined,
+  });
+}
+
 export async function remove(items: Line[], at: At) {
   const done = await change({ items, at, now: [], send: ({ id }) => toTrash(id) });
   if (!done.length) return;
@@ -263,16 +281,22 @@ export function download(items: Line[], source: Source) {
 export interface Source {
   /** With its version, the browser never shows the picture that was there before. */
   file: (id: string, version?: string | null) => string;
-  /** A film or a song, converted, from this second on. */
-  film: (id: string, version: string | null | undefined, from: number, all: boolean) => string;
+  /** A film or a song, converted, from this second on. Nothing in a zip can be played. */
+  film?: (id: string, version: string | null | undefined, from: number, all: boolean) => string;
   /** What is in it. The same address always has the same picture, so the browser keeps it. */
   picture: (item: Line, isLarge?: boolean) => string;
   zip: string;
+  /** What all of these addresses begin with. */
+  at: string;
 }
-export const sourceAt = (at: string): Source => ({
+export const sourceAt = (at: string, isInside = false): Source => ({
+  at,
   file: (id, version) => `${at}/files/${id}/content` + (version ? `?version=${version}` : ""),
-  film: (id, version, from, all) =>
-    `${at}/files/${id}/film?from=${from}&convert=${all}` + (version ? `&version=${version}` : ""),
+  film: isInside
+    ? undefined
+    : (id, version, from, all) =>
+        `${at}/files/${id}/film?from=${from}&convert=${all}` +
+        (version ? `&version=${version}` : ""),
   picture: ({ id, version }, isLarge = false) =>
     `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
   zip: `${at}/zip`,

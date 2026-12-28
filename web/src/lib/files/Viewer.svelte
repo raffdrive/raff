@@ -56,6 +56,7 @@
   const item = $derived(files[index]);
   const src = $derived(place.source.file(id, item?.version));
   const kind = $derived(item && kindOf(item));
+  const isFilm = $derived(kind === "video" || kind === "sound");
   /** Why it cannot be shown, in the words of the server if it has some. */
   let problem = $state.raw<{ id: string; text: string; isFile?: boolean }>();
   const now = $derived(problem?.id === id ? problem : undefined);
@@ -362,7 +363,7 @@
           </div>
         {:else if !item}
           <p class="grid h-full place-content-center p-6 text-center text-mute">{m.file_gone()}</p>
-        {:else if isBlocked || !isShown(item)}
+        {:else if isBlocked || !isShown(item) || (isFilm && !place.source.film)}
           <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
             <span class="w-20"><FileIcon {...item} /></span>
             <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
@@ -377,13 +378,13 @@
               <Button look="main" onclick={tryAgain}>{m.try_again()}</Button>
             {/if}
           </div>
-        {:else if kind === "video" || kind === "sound"}
+        {:else if isFilm}
           {#await bring(() => import("./Player.svelte"))}
             <div class={["absolute inset-0", kind === "video" && "bg-night"]}></div>
           {:then { default: Player }}
             <Player
               original={src}
-              converted={(from, all) => place.source.film(id, item.version, from, all)}
+              converted={(from, all) => place.source.film!(id, item.version, from, all)}
               start={stopped?.id === id ? stopped : undefined}
               poster={item.hasLarge ? largeOf(item, place.source) : undefined}
               cover={kind === "sound" ? cover : undefined}

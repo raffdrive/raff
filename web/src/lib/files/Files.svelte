@@ -16,7 +16,7 @@
   import { type About, entriesFor, may, type Place, type Question } from "./entries.ts";
   import { nameOfTop, sorted } from "./folder.ts";
   import Head from "./Head.svelte";
-  import { kindOf } from "./kinds.ts";
+  import { isZip, kindOf } from "./kinds.ts";
   import { Picked } from "./picked.svelte.ts";
   import PickedBar from "./PickedBar.svelte";
   import Row from "./Row.svelte";
@@ -33,6 +33,7 @@
     level,
     source = mine,
     isVisitor = false,
+    zip,
     about,
     keepsOrder = false,
     isWhole = true,
@@ -53,6 +54,8 @@
     level?: Level;
     source?: Source;
     isVisitor?: boolean;
+    /** The list shows what is in this zip. */
+    zip?: string;
     about?: About;
     /** The order means something, such as the last ones first. */
     keepsOrder?: boolean;
@@ -77,7 +80,9 @@
     keepsOrder || !items ? (items ?? []) : sorted(items, choices.sort, choices.down),
   );
   const all = $derived([...first, ...inside]);
-  const files = $derived(all.filter((item) => !item.isFolder));
+  /** It leads to another list, and nothing opens on top of this one. */
+  const isPlace = (item: Line) => item.isFolder || (!zip && isZip(item));
+  const files = $derived(all.filter((item) => !isPlace(item)));
   /** In the bin and where it is about the space, a picture says nothing. */
   const hasViews = $derived(about !== "trash" && about !== "storage");
   const view = $derived(hasViews ? choices.view : "list");
@@ -222,11 +227,15 @@
   }
 
   /** A file opens on top of this list, which stays as it is. */
-  function hrefOf({ id, isFolder }: Line) {
-    if (isFolder && !isVisitor) return `/folder/${id}`;
+  function hrefOf(item: Line) {
+    const { id, isFolder } = item;
+    if (isPlace(item) && !isVisitor) return `/${isFolder ? "folder" : "zip"}/${id}`;
     const url = new URL(page.url.href);
     url.search = "";
-    if (!isFolder) url.search = page.url.search;
+    if (!isPlace(item)) url.search = page.url.search;
+    else if (!isFolder) url.searchParams.set("zip", id);
+    else if (zip && page.url.searchParams.has("zip")) url.searchParams.set("zip", zip);
+    if (isPlace(item) && !isFolder) return url.pathname + url.search + url.hash;
     // What comes after the "#" of a public link is its key, and stays.
     url.searchParams.set(isFolder ? "folder" : "open", id);
     return url.pathname + url.search + url.hash;
@@ -234,7 +243,7 @@
   function open(item: Line) {
     // Nobody looks at what is in the bin. But they can take it out.
     if (isTrash) return showMenu(item, document.getElementById(`line-${item.id}`)!);
-    void goto(hrefOf(item), item.isFolder ? {} : { reset: false, state: { isOnTop: true } });
+    void goto(hrefOf(item), isPlace(item) ? {} : { reset: false, state: { isOnTop: true } });
   }
   // After a file is closed, the arrow keys go on where they were.
   let grid = $state<HTMLElement>();
@@ -298,7 +307,7 @@
     }
     if (isOn(event, "open")) {
       // To a folder the link goes by itself.
-      if (item.isFolder) return;
+      if (isPlace(item)) return;
       event.preventDefault();
       return open(item);
     }

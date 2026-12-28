@@ -7,6 +7,7 @@
   import { m } from "#lib/paraglide/messages.js";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import { mine } from "./actions.ts";
+  import { isZip } from "./kinds.ts";
   import { entriesFor, type Place } from "./entries.ts";
   import Picture from "./Picture.svelte";
 
@@ -27,7 +28,7 @@
     ...place,
     at: undefined,
     level: undefined,
-    hrefOf: ({ id }) => `/recent?open=${id}`,
+    hrefOf: (item) => (isZip(item) ? `/zip/${item.id}` : `/recent?open=${item.id}`),
     homeOf: ({ folder }) => folder?.name || m.my_files(),
     open: (item) => void goto(here.hrefOf(item), { state: { isOnTop: true } }),
     lineOf: (id) => recent.data?.find((item) => item.id === id),

@@ -17,7 +17,7 @@ const endings: Record<Exclude<Kind, "other">, string> = {
   video: "mp4 m4v mov webm mkv avi divx wmv mpg mpeg vob m2ts mts 3gp 3g2 flv f4v mxf ogv",
   sound: "mp3 m4a aac wav flac ogg opus oga wma mka ac3 dts amr aif aiff caf ape wv",
   text: "txt md markdown log json xml yml yaml toml ini conf env sh bat ps1 sql html htm css js mjs ts tsx jsx svelte vue py rb rs go java kt swift c h cpp hpp cs php lua srt vtt",
-  zip: "zip tar gz tgz bz2 xz zst 7z rar iso dmg apk jar deb rpm",
+  zip: "zip cbz tar gz tgz bz2 xz zst 7z rar iso dmg apk jar deb rpm",
 };
 
 const kinds = new Map(
@@ -66,6 +66,12 @@ export const isDrawing = ({ name }: Named) => /^(svg|ico)$/.test(endingOf(name))
 export const isEditable = (file: Named) =>
   kindOf(file) === "picture" &&
   /^(|jpe?g|png|webp|avif|bmp|hei[cf]|tiff?)$/.test(endingOf(file.name));
+
+/** What can be opened like a folder, whatever its name is. The other kinds of archives cannot. */
+export const isZip = (item: Named & { isFolder: boolean }) =>
+  !item.isFolder &&
+  kindOf(item) === "zip" &&
+  !/^(tar|t?gz|bz2|xz|zst|7z|rar|iso|dmg|deb|rpm)$/.test(endingOf(item.name));
 
 /** What opens here. Everything else can only be downloaded. */
 export const isShown = (file: Named & { hasLarge: boolean }) => {
