@@ -155,7 +155,7 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
 }
 
 @Composable
-fun UploadDrawer(uploads: Uploads, now: Going, onClose: () -> Unit) {
+private fun UploadDrawer(uploads: Uploads, now: Going, onClose: () -> Unit) {
     val life = LocalContext.current.raff.life
     GoingDrawer(LocalResources.current.title(now), now, onClose, uploads::list) {
         life.launch { uploads.tryAgain() }

@@ -207,7 +207,7 @@
     <string name="not_now">Not now</string>
     <string name="photos_no_name">Without a name</string>
     <string name="photos_not_allowed">Raff may not see your photos</string>
-    <string name="photos_failed_hint">Raff tries again every few hours.</string>
+    <string name="photos_failed_hint">Raff tries again every hour.</string>
     <string name="photos_wifi">Only on Wi-Fi</string>
     <string name="photos_wifi_hint">Uses no mobile data for photos</string>
     <string name="photos_albums">Albums</string>
@@ -218,6 +218,15 @@
     <string name="photos_none">There are no photos on this phone yet</string>
     <string name="photos_choose">Choose at least one album</string>
     <string name="photos_start">Start uploading</string>
+    <string name="photos_all_done">All photos are uploaded</string>
+    <string name="photos_next">New ones follow by themselves, also when Raff is closed.</string>
+    <string name="photos_stop_title">Stop uploading photos?</string>
+    <string name="photos_stop_text">What is uploaded already stays. New photos no longer upload by themselves.</string>
+    <string name="photos_stop">Stop uploading</string>
+    <plurals name="photos_not_yet">
+        <item quantity="one">%1$,d photo is not uploaded yet.</item>
+        <item quantity="other">%1$,d photos are not uploaded yet.</item>
+    </plurals>
     <string name="photos_held_title">Your phone stopped Raff</string>
     <string name="photos_held_long">The first one waited for %1$s. None of them is lost.</string>
     <string name="photos_held_text">Some phones stop an app when you swipe it away, or after a few days. Leave Raff among your open apps, and let it run in the background.</string>

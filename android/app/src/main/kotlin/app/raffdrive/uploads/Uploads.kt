@@ -260,10 +260,14 @@ class Uploads(
     suspend fun list(most: Int = 200) =
         waiting.list(batch, most).map { OneGoing(it.path, it.step, it.why) }
 
-    /** The network is back: do not wait for the next try. */
-    fun lookAgain() {
+    /** The server may be back: do not wait for the next try. */
+    fun goAgain() {
         hurry.trySend(Unit)
+        startIfNeeded()
     }
+
+    /** Stops until [goAgain]. */
+    suspend fun rest() = runner.stop()
 
     /**
      * Goes on with whatever waits. Photos only go when the phone says so, because it knows whether

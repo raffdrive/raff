@@ -144,7 +144,7 @@ class UploadsTest {
         uploads.add("top", listOf(file("a.txt", 10)))
         until { it.isWaiting }
         raff.problem = { null }
-        uploads.lookAgain()
+        uploads.goAgain()
         assertEquals(1, until(Going::isOver).done)
     }
 
@@ -215,7 +215,7 @@ class UploadsTest {
         uploads.add("top", listOf(file("a.txt", 10)))
         until { it.isWaiting }
         raff.problem = { null }
-        uploads.lookAgain()
+        uploads.goAgain()
         assertEquals(1, until(Going::isOver).done)
     }
 

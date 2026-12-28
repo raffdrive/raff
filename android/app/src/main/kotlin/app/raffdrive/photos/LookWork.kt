@@ -15,7 +15,7 @@ import androidx.work.WorkerParameters
 import app.raffdrive.raff
 import java.time.Duration
 
-/** The phone wakes us up when there is a new photo, and every few hours in case it forgot to. */
+/** The phone wakes us up when there is a new photo, and every hour in case it forgot to. */
 class LookWork(context: Context, work: WorkerParameters) : CoroutineWorker(context, work) {
     override suspend fun doWork(): Result {
         val photos = applicationContext.raff.photos
@@ -36,9 +36,9 @@ class LookWork(context: Context, work: WorkerParameters) : CoroutineWorker(conte
 
         fun begin(context: Context) {
             waitForNext(context, ExistingWorkPolicy.KEEP)
-            val work = PeriodicWorkRequestBuilder<LookWork>(Duration.ofHours(4)).build()
+            val work = PeriodicWorkRequestBuilder<LookWork>(Duration.ofHours(1)).build()
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(NOW_AND_THEN, ExistingPeriodicWorkPolicy.KEEP, work)
+                .enqueueUniquePeriodicWork(NOW_AND_THEN, ExistingPeriodicWorkPolicy.UPDATE, work)
         }
 
         fun end(context: Context) {

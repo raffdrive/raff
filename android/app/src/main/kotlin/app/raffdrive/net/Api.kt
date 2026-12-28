@@ -64,6 +64,14 @@ class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String?
 
     suspend fun start(): Start = ask("GET", "start")
 
+    /** Does it answer right now? */
+    suspend fun isThere() = try {
+        start()
+        true
+    } catch (error: IOException) {
+        error is Refused && error.isFinal
+    }
+
     suspend fun comeIn(code: String, secret: String): DeviceKey = ask("POST", "app/login", say(ComeIn(code, secret)))
 
     suspend fun logOut(): Unit = ask("POST", "logout")

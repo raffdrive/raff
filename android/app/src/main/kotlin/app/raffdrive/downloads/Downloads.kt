@@ -149,10 +149,14 @@ class Downloads(
         wakeUp()
     }
 
-    /** The network is back: do not wait for the next try. */
-    fun lookAgain() {
+    /** The server may be back: do not wait for the next try. */
+    suspend fun goAgain() {
         hurry.value += 1
+        if (!runner.isRunning && waiting.areThere()) start()
     }
+
+    /** Stops until [goAgain]. */
+    suspend fun rest() = runner.stop()
 
     private fun start() {
         runner.begin()

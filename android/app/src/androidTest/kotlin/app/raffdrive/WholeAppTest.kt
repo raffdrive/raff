@@ -1,5 +1,6 @@
 package app.raffdrive
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Color
 import androidx.core.net.toUri
@@ -10,15 +11,22 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import app.raffdrive.going.LaterWork
 import app.raffdrive.net.json
 import app.raffdrive.photos.Held
 import app.raffdrive.photos.PhotoChoice
 import app.raffdrive.photos.removePhotos
 import app.raffdrive.photos.takePhoto
 import app.raffdrive.store.Setting
+import app.raffdrive.uploads.SendWork
 import java.io.File
 import java.util.regex.Pattern
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -227,6 +235,31 @@ class WholeAppTest {
             says("None of them is lost")
             press("Close")
             gone("Your phone stopped Raff")
+
+            // A press shows how far it is. Only the switch turns it off, and it asks first.
+            press("Upload photos automatically")
+            see(By.text("All photos are uploaded"))
+            phone.pressBack()
+            gone("All photos are uploaded")
+            val switch = By.checkable(true).hasChild(By.desc("Upload photos automatically"))
+            press(switch)
+            see(By.text("Stop uploading photos?"))
+            press("Keep uploading")
+            gone("Stop uploading photos?")
+            assertEquals(true, photos.choice.value!!.isOn)
+
+            // The same from the notification, wherever somebody is.
+            press("Files")
+            context.startActivity(SendWork.showPhotos(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            see(By.text("All photos are uploaded"))
+            phone.pressBack()
+            gone("All photos are uploaded")
+
+            press("More")
+            press(switch)
+            press("Stop uploading")
+            see(switch.checked(false))
+            assertEquals(false, photos.choice.value!!.isOn)
         } finally {
             runBlocking {
                 photos.change { PhotoChoice() }
@@ -234,6 +267,34 @@ class WholeAppTest {
             }
             removePhotos(context)
         }
+    }
+
+    /** Away from home nothing moves, so nothing stays up there for hours either. */
+    @Test fun sleepsWhileTheServerIsAway() = runBlocking {
+        val folder = server.folder(own("Later"))
+        val file = File(context.cacheDir, "later.txt").apply { writeText("Later") }
+        val phoneWork = WorkManager.getInstance(context)
+        val notes = context.getSystemService(NotificationManager::class.java)
+        val uploads = context.raff.uploads
+        see(By.text("My files"))
+        try {
+            server.lose(true)
+            phone.pressHome()
+            withTimeout(10_000) { while (context.raff.isSeen) delay(100) }
+            uploads.addOwn(folder, file)
+            withTimeout(20_000) {
+                phoneWork.getWorkInfosForUniqueWorkFlow(LaterWork.NAME)
+                    .first { all -> all.any { it.state == WorkInfo.State.ENQUEUED } }
+                while (notes.activeNotifications.isNotEmpty()) delay(100)
+            }
+            assertEquals("it still waits", false, uploads.now.value.isOver)
+        } finally {
+            server.lose(false)
+        }
+        // Whoever opens the app does not wait for the next look.
+        context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        withTimeout(20_000) { uploads.now.first { it.done == 1 } }
+        assertEquals("Later", server.contentOf(server.idOf(folder, "later.txt")))
     }
 
     @Test fun putsFilesInOrder() {

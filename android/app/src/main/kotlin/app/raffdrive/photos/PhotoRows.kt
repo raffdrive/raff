@@ -10,6 +10,8 @@ import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -25,18 +27,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
+import app.raffdrive.going.more
 import app.raffdrive.raff
 import app.raffdrive.ui.Dialog
 import app.raffdrive.ui.Icons
+import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Mosaic
-import app.raffdrive.uploads.UploadDrawer
 import kotlinx.coroutines.launch
 
 /** Everything about photos that upload by themselves: whether, when, and which ones. */
@@ -60,7 +64,7 @@ fun PhotoRows() {
     var asksWhy by rememberSaveable { mutableStateOf(false) }
     val held by photos.held.collectAsStateWithLifecycle(null)
     var isExplaining by rememberSaveable { mutableStateOf(false) }
-    var showsFailed by rememberSaveable { mutableStateOf(false) }
+    var isStopping by rememberSaveable { mutableStateOf(false) }
 
     fun change(how: (PhotoChoice) -> PhotoChoice) {
         raff.life.launch { photos.change(how) }
@@ -94,8 +98,19 @@ fun PhotoRows() {
             }
         ).joinToString(", ")
     }
-    MoreRow(Icons.photos, stringResource(R.string.photos_upload), hint, choice.isOn, choice.isOn && !maySee) {
-        if (choice.isOn && maySee) change { it.copy(isOn = false) } else ask.launch(AutoUpload.needed.toTypedArray())
+    val showAll = { raff.showsPhotos.value = true }
+    val begin = { ask.launch(AutoUpload.needed.toTypedArray()) }
+    MoreRow(
+        Icons.photos,
+        stringResource(R.string.photos_upload),
+        hint,
+        choice.isOn,
+        choice.isOn && !maySee,
+        turn = { if (choice.isOn) isStopping = true else begin() },
+        open = { if (choice.isOn && maySee) showAll() else begin() }
+    )
+    if (isStopping) {
+        StopDialog(now?.waiting ?: 0, { isStopping = false }) { change { it.copy(isOn = false) } }
     }
     if (isExplaining) {
         Dialog(
@@ -125,15 +140,17 @@ fun PhotoRows() {
         if (asksWhy) HeldDialog(it) { asksWhy = false }
     }
     if (now != null && now.waiting > 0) {
-        Mosaic(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, top = 10.dp, bottom = 10.dp)) {
-            now.now.part
+        val far = resources.more(now.now, LocalWords.current)
+        val about = Modifier.clickable(role = Role.Button, onClick = showAll)
+            .padding(start = 72.dp, end = 16.dp, top = 10.dp, bottom = 12.dp)
+        Column(about) {
+            Text(far, color = Look.colours.mute, style = Look.small)
+            Mosaic(Modifier.fillMaxWidth().padding(top = 8.dp)) { now.now.part }
         }
     }
     if (now != null && now.now.failed > 0) {
         val failed = pluralStringResource(R.plurals.upload_failed, now.now.failed, now.now.failed)
-        MoreRow(Icons.failed, failed, stringResource(R.string.photos_failed_hint), isTrouble = true) {
-            showsFailed = true
-        }
+        MoreRow(Icons.failed, failed, stringResource(R.string.photos_failed_hint), isTrouble = true, open = showAll)
     }
     MoreRow(
         Icons.wifi,
@@ -159,7 +176,6 @@ fun PhotoRows() {
             if (ids != null) change { it.copy(albums = ids) }
         }
     }
-    if (showsFailed && now != null) UploadDrawer(photos.uploads, now.now) { showsFailed = false }
 }
 
 private fun Context.isMetered() = getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered

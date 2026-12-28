@@ -1,6 +1,7 @@
 package app.raffdrive.uploads
 
 import android.content.Context
+import android.content.Intent
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
@@ -9,6 +10,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.raffdrive.MainActivity
 import app.raffdrive.R
 import app.raffdrive.going.LongWork
 import app.raffdrive.going.more
@@ -28,6 +30,9 @@ class SendWork(context: Context, work: WorkerParameters) :
 
     override val isWorthIt get() = !isPhotos || uploads.now.value.let { it.bytes - it.arrived > MUCH }
 
+    /** Photos have no line at the bottom of the app, so a press on the note shows how far they are. */
+    override val open get() = if (isPhotos) showPhotos(applicationContext) else super.open
+
     override fun title() = resources.title(now())
     override fun text() = resources.more(now(), Words(applicationContext))
     override fun now() = uploads.now.value
@@ -44,11 +49,16 @@ class SendWork(context: Context, work: WorkerParameters) :
             now.failed > 0 -> resources.getQuantityString(R.plurals.upload_failed, now.failed, now.failed)
             else -> null
         }
-        // Photos try again every few hours. Once a day is enough to say that it does not work.
+        // Photos try again every hour. Once a day is enough to say that it does not work.
         return text?.takeIf { !isPhotos || raff.store.settings().isNewDay("told about photos") }
     }
 
     companion object {
+        const val SHOW_PHOTOS = "app.raffdrive.SHOW_PHOTOS"
+
+        fun showPhotos(context: Context): Intent =
+            Intent(context, MainActivity::class.java).setAction(SHOW_PHOTOS)
+
         private const val PHOTOS = "photos"
         private const val MUCH = 50_000_000
         private val WorkerParameters.isPhotos get() = inputData.getBoolean(PHOTOS, false)

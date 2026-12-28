@@ -51,7 +51,7 @@ class BringWork(context: Context, work: WorkerParameters) :
     override suspend fun result(): String? {
         val now = now()
         return when {
-            applicationContext.raff.isSeen || !now.isShown -> null
+            applicationContext.raff.isSeen || !now.isOver -> null
             now.failed > 0 -> resources.getQuantityString(R.plurals.download_failed, now.failed, now.failed)
             else -> resources.brought(now)
         }

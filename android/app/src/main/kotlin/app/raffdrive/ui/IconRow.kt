@@ -21,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -60,7 +62,10 @@ fun IconRow(
     HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = inset + 56.dp), color = Look.colours.line)
 }
 
-/** A line that opens something. With `isOn` it is a switch. `does` is the word at its end that says what a press does. */
+/**
+ * A line that opens something. With `isOn` it is a switch. With `turn` too, only the switch at its end
+ * turns it, and a press on the rest still opens something. `does` is the word at its end that says what a press does.
+ */
 @Composable
 fun MoreRow(
     @DrawableRes icon: Int,
@@ -70,9 +75,10 @@ fun MoreRow(
     isTrouble: Boolean = false,
     inset: Dp = 16.dp,
     does: String? = null,
+    turn: (() -> Unit)? = null,
     open: () -> Unit
 ) {
-    val press = if (isOn == null) {
+    val press = if (isOn == null || turn != null) {
         Modifier.clickable(onClick = open)
     } else {
         Modifier.toggleable(isOn, role = Role.Switch) { open() }
@@ -81,6 +87,12 @@ fun MoreRow(
         if (does != null) {
             Text(does, Modifier.padding(end = 12.dp), Look.colours.accent, style = Look.strong)
         }
-        if (isOn != null) Box(Modifier.padding(end = 12.dp)) { Switch(isOn) }
+        if (isOn != null && turn != null) {
+            val alone = Modifier.semantics { contentDescription = name }
+                .toggleable(isOn, role = Role.Switch) { turn() }
+            Box(alone.size(68.dp, 48.dp), Alignment.Center) { Switch(isOn) }
+        } else if (isOn != null) {
+            Box(Modifier.padding(end = 12.dp)) { Switch(isOn) }
+        }
     }
 }

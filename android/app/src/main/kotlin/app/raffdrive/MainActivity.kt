@@ -33,6 +33,7 @@ import app.raffdrive.settings.Behind
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.explain
+import app.raffdrive.uploads.SendWork
 import java.io.IOException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -80,8 +81,7 @@ class MainActivity : ComponentActivity() {
         val watch = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 raff.files.lookAgain()
-                raff.uploads.lookAgain()
-                raff.downloads.lookAgain()
+                raff.life.launch { raff.goAgain() }
             }
             override fun onLost(network: Network) = raff.files.lookAgain()
         }
@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
     private fun open(intent: Intent) {
         // Browsers without the newer way give the code to whoever opens such an address.
         intent.data?.takeIf { it.scheme == SCHEME }?.let(::comeBack)
+        if (intent.action == SendWork.SHOW_PHOTOS) raff.showsPhotos.value = true
         val stream = Intent.EXTRA_STREAM
         val shared = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, stream, Uri::class.java))

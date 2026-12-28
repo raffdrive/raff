@@ -22,7 +22,9 @@ import app.raffdrive.files.Search
 import app.raffdrive.files.pictureLoader
 import app.raffdrive.files.pictureOf
 import app.raffdrive.files.signed
+import app.raffdrive.going.LaterWork
 import app.raffdrive.login.Login
+import app.raffdrive.login.NotLoggedIn
 import app.raffdrive.login.Safe
 import app.raffdrive.login.Who
 import app.raffdrive.login.phoneName
@@ -116,6 +118,9 @@ class Raff(private val context: Context) {
     /** What somebody wants to do with a file, or with several. */
     val asked = MutableStateFlow<Asked?>(null)
 
+    /** Somebody wants to know how far the photos are. */
+    val showsPhotos = MutableStateFlow(false)
+
     /** What came from another app with Share, until somebody says where it goes. */
     val shared = MutableStateFlow(emptyList<Uri>())
 
@@ -146,6 +151,28 @@ class Raff(private val context: Context) {
         photos.uploads.wakeUp()
         downloads.wakeUp()
         photos.wakeUp()
+    }
+
+    /** Nobody is there to ask if nobody is logged in. Then the work itself says so. */
+    suspend fun isThere() = try {
+        login.apiOnceKnown().isThere()
+    } catch (_: NotLoggedIn) {
+        true
+    }
+
+    /** Whatever waits goes on right now. */
+    suspend fun goAgain() {
+        uploads.goAgain()
+        photos.uploads.goAgain()
+        downloads.goAgain()
+    }
+
+    /** The server is away and nobody looks. The phone may sleep, and asks again after a while. */
+    suspend fun rest() {
+        uploads.rest()
+        photos.uploads.rest()
+        downloads.rest()
+        LaterWork.enqueue(context)
     }
 
     private suspend fun forgetAll() {
