@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Activity
 import app.raffdrive.api.models.Device
+import app.raffdrive.api.models.NewsList
 import app.raffdrive.api.models.PhotoAbout
 import app.raffdrive.api.models.PublicLink
 import app.raffdrive.api.models.StorageParts
@@ -87,6 +88,11 @@ class Answers(private val api: () -> Api) {
         "sheet" to "$sheet",
         "short" to "true"
     )
+
+    /** What somebody should hear about, the newest first. */
+    fun news() = of("news") { newsAfter(null) }
+
+    suspend fun newsAfter(after: String?): NewsList = api().ask("GET", "news", null, "after" to after, "most" to "50")
 
     /** Where this person is logged in. */
     fun devices() = of<List<Device>>("devices") { api().get("devices") }

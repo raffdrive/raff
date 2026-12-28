@@ -116,6 +116,7 @@ object Look {
     val body = text(14.5, 1.4)
     val strong = text(14.5, 1.4, FontWeight.SemiBold)
     val small = text(12.5, 1.4)
+    val count = text(10.5, 1.5, FontWeight.Bold)
 
     val control = RoundedCornerShape(10.dp)
     val icon = RoundedCornerShape(6.dp)

@@ -70,6 +70,39 @@
     <string name="empty_links_text">Files and folders that you share with a public link show up here.</string>
     <string name="folder_gone">This folder is not here. It was moved or deleted, or it is not shared with you.</string>
 
+    <string name="file_gone">This file is not here. It was moved or deleted, or it is not shared with you any more.</string>
+
+    <string name="news">Notifications</string>
+    <plurals name="news_unseen">
+        <item quantity="one">Notifications, %1$,d new</item>
+        <item quantity="other">Notifications, %1$,d new</item>
+    </plurals>
+    <string name="news_new">New</string>
+    <string name="news_somebody">Somebody</string>
+    <string name="news_shared">%1$s shared “%2$s” with you</string>
+    <plurals name="news_shared_more">
+        <item quantity="one">%1$s shared %2$,d file or folder with you</item>
+        <item quantity="other">%1$s shared %2$,d files and folders with you</item>
+    </plurals>
+    <string name="news_device">New login: %1$s</string>
+    <string name="news_device_text">If this was not you, log this device out and change your password.</string>
+    <string name="news_from">from %1$s</string>
+    <string name="news_virus">“%1$s” has a virus</string>
+    <string name="news_virus_text">Nobody can open it. You can delete it.</string>
+    <string name="news_disk_low">The disk of the server is nearly full</string>
+    <string name="news_disk_low_text">Delete something, or give it a bigger disk.</string>
+    <string name="news_disk_full">The disk of the server is full</string>
+    <string name="news_disk_full_text">Nobody can upload anything until there is room again.</string>
+    <plurals name="news_damaged">
+        <item quantity="one">%1$,d file on the server is damaged</item>
+        <item quantity="other">%1$,d files on the server are damaged</item>
+    </plurals>
+    <string name="news_damaged_text">The disk may be breaking. Copy the folder of Raff back from the last backup.</string>
+    <string name="news_scanner">The virus scanner does not answer</string>
+    <string name="news_scanner_text">New files can only be opened by whoever uploaded them until it is back.</string>
+    <string name="news_none">Nothing new</string>
+    <string name="news_none_text">When somebody shares something with you, or a new device logs in, you see it here.</string>
+
     <string name="search">Search files</string>
     <string name="search_hint">Type part of a name, or words from inside a file</string>
     <string name="search_none">Nothing found for “%1$s”</string>

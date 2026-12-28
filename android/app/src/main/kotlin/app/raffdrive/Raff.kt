@@ -195,6 +195,7 @@ class Raff(private val context: Context) {
         answers.forgetAll()
         viewing.value = null
         asked.value = null
+        actions.toOpen.value = null
         SingletonImageLoader.get(context).run {
             memoryCache?.clear()
             diskCache?.clear()

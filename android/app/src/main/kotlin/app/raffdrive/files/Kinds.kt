@@ -72,6 +72,9 @@ private val closed = setOf("tar", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", 
 /** What can be opened like a folder, whatever its name is. The other kinds of archives cannot. */
 val Entry.isZip get() = !isFolder && what == Kind.Zip && endingOf(name) !in closed
 
+/** The same, if only the name is known. */
+fun isZip(name: String) = kindOf(name, null) == Kind.Zip && endingOf(name) !in closed
+
 val Entry.isMarkdown get() = endingOf(name) in setOf("md", "markdown")
 
 /** What other apps call this kind of file. */

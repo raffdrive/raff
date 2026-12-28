@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -31,10 +32,10 @@ val ROW = 66.dp
 
 /** The icon of a line that is no file, as big as a file's. */
 @Composable
-fun LineIcon(@DrawableRes icon: Int) = Box(
+fun LineIcon(@DrawableRes icon: Int, ink: Color = Look.colours.accent) = Box(
     Modifier.size(42.dp).background(Look.colours.soft, Look.icon),
     Alignment.Center
-) { Icon(painterResource(icon), null, Modifier.size(22.dp), Look.colours.accent) }
+) { Icon(painterResource(icon), null, Modifier.size(22.dp), ink) }
 
 /** A line of a list that is no file: an icon, a name, something about it, and what can be done. */
 @Composable

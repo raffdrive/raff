@@ -76,4 +76,8 @@ object Icons {
     val computer = R.drawable.lucide_ic_monitor
     val logOut = R.drawable.lucide_ic_log_out
     val drive = R.drawable.lucide_ic_hard_drive
+    val bell = R.drawable.lucide_ic_bell
+    val logIn = R.drawable.lucide_ic_log_in
+    val damaged = R.drawable.lucide_ic_triangle_alert
+    val unsafe = R.drawable.lucide_ic_shield_alert
 }

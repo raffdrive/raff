@@ -118,6 +118,14 @@ class Files(
     private val offline = MutableStateFlow(false)
     val isOffline = offline.asStateFlow()
 
+    /** So many news somebody has not seen yet. */
+    private val new = MutableStateFlow(0)
+    val unseen = new.asStateFlow()
+
+    fun sawNews() {
+        new.value = 0
+    }
+
     /** My own drive and the shared ones. */
     val drives = settings.follow(DRIVES).distinctUntilChanged().map(::readDrives)
         .stateIn(life, SharingStarted.Eagerly, emptyList())
@@ -498,6 +506,7 @@ class Files(
         do {
             val news = api().changes(place)
             place = news.next
+            new.value = news.unseen.toInt()
             take(news, if (isNewPlace) news.next else null)
         } while (news.hasMore)
     }
@@ -554,6 +563,7 @@ class Files(
 
     /** Somebody logged out. The next person must not see any of this. */
     suspend fun forgetAll() {
+        sawNews()
         synchronized(loading) { loading.values.toList() }.forEach { it.cancelAndJoin() }
         store.withWriteTransaction {
             entries.forgetAllItems()

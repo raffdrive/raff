@@ -170,16 +170,19 @@ class FakeRaff : Dispatcher() {
         )
     }
 
+    var unseen = 0L
+
     private fun whatChanged(after: String?): Changes {
         val next = "${changes.size}"
-        if (after == null || isOther) return Changes(emptyList(), false, emptyList(), next, isOther)
+        if (after == null || isOther) return Changes(emptyList(), false, emptyList(), next, isOther, unseen)
         val ids = changes.drop(after.toInt())
         return Changes(
             ids.map { ChangedItem("d", items[it]?.folder?.id, null, it, "saved") },
             false,
             ids.distinct().mapNotNull(items::get),
             next,
-            false
+            false,
+            unseen
         )
     }
 

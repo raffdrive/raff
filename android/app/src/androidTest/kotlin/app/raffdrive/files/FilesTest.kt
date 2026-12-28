@@ -59,6 +59,14 @@ class FilesTest {
         withTimeout(5000) { files.folder(folder).first(isGood) }?.lines?.map { it.item.name }
     }
 
+    @Test fun theBellKnowsHowMuchIsNew() = runBlocking {
+        raff.unseen = 3
+        files.askNow()
+        assertEquals(3, files.unseen.value)
+        files.sawNews()
+        assertEquals(0, files.unseen.value)
+    }
+
     @Test fun knowsWhereAFileIs() = runBlocking {
         raff.drives = listOf(Drive("top", "d", true, Level.owner, null, "", 0))
         raff.put("trips", "Trips", isFolder = true)

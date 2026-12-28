@@ -62,6 +62,7 @@ import app.raffdrive.files.TagScreen
 import app.raffdrive.files.TagsScreen
 import app.raffdrive.files.ZipScreen
 import app.raffdrive.login.Who
+import app.raffdrive.news.NewsScreen
 import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
 import app.raffdrive.photos.PhotoScreen
@@ -124,7 +125,10 @@ sealed interface Place : NavKey {
     data object Photos : Place
 
     @Serializable
-    data object Settings : Place
+    data object News : Place
+
+    @Serializable
+    data class Settings(val showsDevices: Boolean = false) : Place
 
     @Serializable
     data object More : Place
@@ -182,6 +186,9 @@ fun Places(who: Who.Somebody) {
             ways.go(place)
         }
     }
+    // The list of news is there before somebody opens it.
+    val unseen by raff.files.unseen.collectAsStateWithLifecycle()
+    LaunchedEffect(unseen) { raff.answers.news().load() }
     val toOpen by raff.actions.toOpen.collectAsStateWithLifecycle()
     LaunchedEffect(toOpen) {
         open(raff.actions.toOpen.getAndUpdate { null } ?: return@LaunchedEffect)
@@ -294,6 +301,7 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Tag> { TagScreen(it.id, it.name, open, back) }
         entry<Place.Kept> { KeptScreen(open, back) }
         entry<Place.Photos> { PhotoScreen(back) }
-        entry<Place.Settings> { SettingsScreen(who, open, back) }
+        entry<Place.News> { NewsScreen(back) }
+        entry<Place.Settings> { SettingsScreen(who, it.showsDevices, open, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

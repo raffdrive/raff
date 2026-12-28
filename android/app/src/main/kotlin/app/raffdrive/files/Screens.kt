@@ -37,6 +37,7 @@ import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.Scan
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
+import app.raffdrive.news.Bell
 import app.raffdrive.photos.PhotoLine
 import app.raffdrive.raff
 import app.raffdrive.store.Line
@@ -116,6 +117,7 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
                 val raff = LocalContext.current.raff
                 val itself = listing?.itself
                 if (back == null) {
+                    Bell(open)
                     Me(who, open)
                 } else if (itself != null) {
                     IconButton(Icons.more, stringResource(R.string.more, title), tint = Look.colours.barInk) {
@@ -203,7 +205,7 @@ fun PickBar(picked: Picked, lines: List<Line>, below: (@Composable () -> Unit)?,
 fun Me(who: Who.Somebody, open: (Place) -> Unit) {
     val settings = stringResource(R.string.settings)
     val press = Modifier.clip(Look.control).clickable(role = Role.Button, onClickLabel = settings) {
-        open(Place.Settings)
+        open(Place.Settings())
     }
     Box(Modifier.padding(end = 12.dp).then(press).semantics { contentDescription = settings }) {
         Badge(who.account.name)
@@ -238,7 +240,10 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
         PickBar(picked, listing?.lines.orEmpty(), find.takeIf { hasField }) {
             TopBar(stringResource(title), back, {
                 if (!hasField) SearchIcon(open)
-                if (back == null) Me(who, open)
+                if (back == null) {
+                    Bell(open)
+                    Me(who, open)
+                }
             }, find.takeIf { hasField })
         }
         FileList(
@@ -280,7 +285,10 @@ fun Section(name: String, modifier: Modifier = Modifier) = Text(
 @Composable
 fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.more_places), actions = { Me(who, open) })
+        TopBar(stringResource(R.string.more_places), actions = {
+            Bell(open)
+            Me(who, open)
+        })
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable()) {
             PhotoLine { open(Place.Photos) }
             val stays by LocalContext.current.raff.kept.now.collectAsStateWithLifecycle()
@@ -289,7 +297,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             MoreRow(Icons.tag, stringResource(R.string.tags)) { open(Place.Tags) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
             MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin()) }
-            MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings) }
+            MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings()) }
         }
     }
 }

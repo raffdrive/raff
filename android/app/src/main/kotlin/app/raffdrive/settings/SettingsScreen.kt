@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -62,7 +64,7 @@ import kotlinx.coroutines.launch
 
 /** Who is logged in and where, and how this app looks. Everything else about an account is on the website. */
 @Composable
-fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
+fun SettingsScreen(who: Who.Somebody, showsDevices: Boolean, open: (Place) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val raff = context.raff
     val drives by raff.files.drives.collectAsStateWithLifecycle()
@@ -89,7 +91,7 @@ fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
                 server,
                 does = stringResource(R.string.change)
             ) {
-                context.open("${account.address}settings", raff.notices::tell)
+                context.browse("${account.address}settings", raff.notices::tell)
             }
             MoreRow(Icons.logOut, stringResource(R.string.log_out)) { isLeaving = true }
 
@@ -98,14 +100,22 @@ fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
             Hues()
             LockRow()
 
-            Section(stringResource(R.string.devices), inset)
-            Text(
-                stringResource(R.string.devices_text),
-                Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp),
-                Look.colours.mute,
-                style = Look.small
-            )
-            Devices()
+            // A new login leads here, to the list where they can end it.
+            val devices = remember { BringIntoViewRequester() }
+            if (showsDevices) {
+                val list = raff.answers.devices()
+                LaunchedEffect(list.now == null) { devices.bringIntoView() }
+            }
+            Column(Modifier.bringIntoViewRequester(devices)) {
+                Section(stringResource(R.string.devices), inset)
+                Text(
+                    stringResource(R.string.devices_text),
+                    Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp),
+                    Look.colours.mute,
+                    style = Look.small
+                )
+                Devices()
+            }
 
             Text(
                 "Raff ${BuildConfig.VERSION_NAME}",
@@ -128,7 +138,8 @@ fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
     }
 }
 
-private fun Context.open(address: String, tell: (String) -> Unit) = try {
+/** Shows it in the browser of the phone. */
+fun Context.browse(address: String, tell: (String) -> Unit) = try {
     startActivity(Intent(Intent.ACTION_VIEW, address.toUri()))
 } catch (_: ActivityNotFoundException) {
     tell(getString(R.string.login_no_browser))
