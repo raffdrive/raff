@@ -82,9 +82,7 @@
       <legend class="pt-4 pb-2 text-mute">{m.theme()}</legend>
       <div class="flex flex-wrap gap-x-5 gap-y-1">
         {#each themes as { value, name } (value)}
-          <label
-            class="flex min-h-11 cursor-pointer items-center gap-2.5 has-checked:font-semibold"
-          >
+          <label class="flex min-h-11 cursor-pointer items-center gap-2.5">
             <input type="radio" class="peer sr-only" {value} bind:group={choices.theme} />
             <!-- Each shows itself, whichever is on. -->
             <span

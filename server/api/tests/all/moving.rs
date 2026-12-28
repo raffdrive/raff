@@ -182,6 +182,30 @@ async fn a_copy_of_everything() {
     all_good(&db).await;
 }
 
+/// All of them want the same name, and each gets one.
+#[tokio::test]
+async fn many_copies_at_the_same_moment() {
+    let (raff, db) = raff().await;
+    let sam = person(&db, "sam").await;
+    let mut one = Browser::logged_in(&raff, &db, sam).await;
+    let top = one.top().await;
+    one.upload(&top, &[("Trip/a", "a"), ("Trip/b", "b")]).await;
+    let trip = one.inside(&top, "Trip").await;
+    let copies: Vec<_> = (0..6)
+        .map(|_| {
+            let (raff, db, trip, top) = (raff.clone(), db.clone(), trip.clone(), top.clone());
+            tokio::spawn(async move {
+                Browser::logged_in(&raff, &db, sam).await.copy(&trip, &top).await.unwrap()
+            })
+        })
+        .collect();
+    for copy in copies {
+        assert_eq!(one.names(&copy.await.unwrap().0).await, ["a", "b"]);
+    }
+    assert_eq!(one.names(&top).await.len(), 7);
+    all_good(&db).await;
+}
+
 #[tokio::test]
 async fn who_may_copy_what() {
     let (raff, db) = raff().await;

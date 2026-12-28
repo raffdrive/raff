@@ -2,6 +2,7 @@
   import Plus from "@lucide/svelte/icons/plus";
   import { addTag, createMyTags, getMyTagsQueryKey, type Tag } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
+  import { locale } from "#lib/locale.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
@@ -23,15 +24,18 @@
   const words = $derived(typed.trim().toLocaleLowerCase());
   const known = $derived(all.data?.some(({ name }) => name.toLocaleLowerCase() === words));
 
-  /** Shows at once. If the server says no, it goes back. */
+  /** Shows at once. Where the server says no, it goes back. */
   async function set(tag: string, isOn: boolean) {
-    const before = lines;
-    lines = lines.map((item) => {
+    const having = (item: Line, has: boolean) => {
       const others = item.tags.filter((id) => id !== tag);
-      return { ...item, tags: isOn ? [...others, tag] : others };
-    });
-    const done = await setTag(before, lines, tag, isOn, place.at);
-    if (done.length < before.length) lines = before;
+      return { ...item, tags: has ? [...others, tag] : others };
+    };
+    const before = lines;
+    lines = lines.map((item) => having(item, isOn));
+    const done = new Set((await setTag(before, lines, tag, isOn, place.at)).map(({ id }) => id));
+    const had = new Set(before.filter((item) => item.tags.includes(tag)).map(({ id }) => id));
+    // Somebody can have changed other tags in the meantime.
+    lines = lines.map((item) => (done.has(item.id) ? item : having(item, had.has(item.id))));
   }
 
   async function add() {
@@ -43,7 +47,9 @@
       const { id } = await addTag({ name });
       const key = getMyTagsQueryKey();
       client.setQueryData<Tag[]>(key, (now = []) =>
-        now.some((it) => it.id === id) ? now : [...now, { id, name, count: 0 }],
+        now.some((it) => it.id === id)
+          ? now
+          : [...now, { id, name }].toSorted((a, b) => a.name.localeCompare(b.name, locale)),
       );
       typed = "";
       void set(id, true);
@@ -55,7 +61,7 @@
 </script>
 
 <!-- Every press counts at once, so there is nothing to save. -->
-<Dialog kind="drawer" title={m.tags_title({ count: items.length, name: items[0]!.name })} {onclose}>
+<Dialog title={m.tags_title({ count: items.length, name: items[0]!.name })} {onclose}>
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -99,5 +105,5 @@
       </Loaded>
     </div>
   </form>
-  <div class="mt-4 grid"><Button onclick={onclose}>{m.done()}</Button></div>
+  <div class="mt-4 grid"><Button look="main" onclick={onclose}>{m.done()}</Button></div>
 </Dialog>

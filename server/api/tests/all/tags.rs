@@ -35,7 +35,6 @@ async fn my_own_words_on_files() {
 
     let (_, all) = ida.get("/api/tags").await;
     assert_eq!(names(&all), ["Tax 9", "Tax 10"]);
-    assert_eq!((&all[0]["count"], &all[1]["count"]), (&json!(1), &json!(2)));
     let path = format!("/api/tags/{tax}/items");
     let (_, tagged) = ida.get(&path).await;
     assert_eq!(names(&tagged), ["Trip", "a"], "the last one first");
@@ -79,7 +78,7 @@ async fn my_own_words_on_files() {
     ida.must("DELETE", &format!("/api/tags/{bills}/items/{a}"), Value::Null).await;
     ida.delete(&trip).await;
     let (_, all) = ida.get("/api/tags").await;
-    assert_eq!((names(&all), &all[1]["count"]), (vec!["Tax 9".into(), "Taxes".into()], &json!(1)));
+    assert_eq!(names(&all), ["Tax 9", "Taxes"]);
     assert_eq!(ida.get(&path).await.1, json!([]), "all of it is in the trash");
     ida.must("DELETE", &one, Value::Null).await;
     assert_eq!(names(&ida.get("/api/tags").await.1), ["Tax 9"]);

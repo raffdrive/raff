@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
@@ -43,7 +42,6 @@ import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
-import app.raffdrive.ui.ROW
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
@@ -51,15 +49,14 @@ import java.time.Instant
 
 /** What happened to a file, or to a folder and everything in it. The newest first. */
 @Composable
-fun Activity(item: Entry) {
+fun Activity(item: Entry, modifier: Modifier = Modifier) {
     val raff = LocalContext.current.raff
     val drives by raff.files.drives.collectAsStateWithLifecycle()
     val answer = remember(item.id) { raff.answers.activity(item.id) }
     LaunchedEffect(answer, item) { answer.load() }
     val doing = rememberDoing()
     val first = answer.now
-    // As high as a few lines from the beginning, so the drawer does not jump when they come.
-    Column(Modifier.fillMaxWidth().heightIn(min = ROW * 3)) {
+    Column(modifier.fillMaxWidth()) {
         if (first == null) {
             return@Column if (answer.trouble !=
                 null
@@ -118,7 +115,7 @@ private fun Happened(one: Done, about: String, drives: List<Drive>) {
             if (!isSaid) {
                 val more = one.count - one.items.size
                 val names = one.items.map { it.name } +
-                    listOfNotNull(stringResource(R.string.count_more, more).takeIf { more > 0 })
+                    listOfNotNull(pluralStringResource(R.plurals.count_more, more, more).takeIf { more > 0 })
                 val list = ListFormatter.getInstance(LocalConfiguration.current.locales[0]).format(names)
                 Text(list, color = Look.colours.ink, style = Look.body, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
@@ -151,10 +148,10 @@ private fun said(one: Done, drives: List<Drive>): Pair<Int, String> {
 
         Did.copied -> Icons.copy to stringResource(R.string.did_copy)
 
-        Did.renamed -> Icons.rename to if (one.oldName == null) {
-            stringResource(R.string.did_rename_to, one.newName.orEmpty())
-        } else {
-            stringResource(R.string.did_rename, one.oldName, one.newName.orEmpty())
+        Did.renamed -> Icons.rename to when {
+            one.newName == null -> stringResource(R.string.did_rename)
+            one.oldName == null -> stringResource(R.string.did_rename_to, one.newName)
+            else -> stringResource(R.string.did_rename_from, one.oldName, one.newName)
         }
 
         Did.trashed -> Icons.bin to stringResource(R.string.did_trash)

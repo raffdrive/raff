@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update stored_files s\n         set removed_at = case when needed is null then now() end,\n           has_holes = coalesce(needed < s.bytes * 0.7, false)\n         from (\n           -- Two drives can have the same bytes at the same place.\n           select id, 1024 + sum(512 + (bytes + 511) / 512 * 512) as needed from (\n             select distinct s.id, c.position, c.bytes\n             from stored_files s left join contents c on c.stored_file_id = s.id\n             where s.id = any($1)\n           ) once\n           group by id\n         ) rest\n         where s.id = rest.id and s.removed_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "77fc65b62ae1909803ae2b2bb01cc1a6d49384cce4feec104e3cddeff93aa63d"
+}

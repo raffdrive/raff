@@ -16,7 +16,6 @@
   import { isLink, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import Picture from "./Picture.svelte";
-  import { tagsOf } from "./tags.ts";
 
   let {
     item,
@@ -38,6 +37,8 @@
   /** Stays the same while somebody goes on to the next file. */
   let part = $state<(typeof parts)[number]["value"]>("details");
 
+  let height = $state(0);
+
   const home = $derived(place.homeOf(item));
   const level = $derived(item.level ?? place.level);
   const mayShare = $derived(!place.isVisitor && may(level, "manage"));
@@ -55,7 +56,6 @@
     () => item.id,
     () => ({ query: { enabled: isSettled && !item.isFolder && !place.isVisitor } }),
   );
-  const tags = tagsOf(() => item);
   const access = createWho(
     () => item.id,
     () => ({ query: { enabled: isSettled && mayShare } }),
@@ -89,18 +89,6 @@
 {/snippet}
 
 <div class="p-4">
-  {#if !isBeside && !item.isFolder && part === "details"}
-    <div
-      class="mb-4 grid h-57.5 place-items-center overflow-hidden rounded-card border border-line bg-paper"
-    >
-      <Picture
-        {item}
-        source={place.source}
-        icon="w-20"
-        class="max-h-full max-w-full data-waits:size-full"
-      />
-    </div>
-  {/if}
   <div class="flex items-center gap-3">
     <span class="w-8 shrink-0"><FileIcon {...item} /></span>
     <h2 class="min-w-0 flex-1 text-subtitle font-semibold wrap-anywhere">
@@ -137,80 +125,91 @@
     </div>
   {/if}
   {#if !place.isVisitor}
-    <div class="mt-5">
-      <OneOf label={m.details()} isLabelHidden options={parts} bind:value={part} />
+    <div class="mt-4">
+      <OneOf label={m.show_what()} isLabelHidden options={parts} bind:value={part} />
     </div>
   {/if}
   {#if part === "activity"}
-    {#if isSettled}
-      <div class="mt-2">
-        {#key item.id}<Activity id={item.id} />{/key}
-      </div>
-    {/if}
+    <!-- As high as the other one, so a drawer does not jump. -->
+    <div class="mt-2" style:min-height="{height}px"><Activity id={item.id} {isSettled} /></div>
   {:else}
-    <dl class="mt-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
-      {@render fact(
-        m.changed(),
-        item.changedBy
-          ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
-          : exactly(item.changedAt),
-      )}
-      {#if !item.isFolder || item.bytes}{@render fact(m.size(), size(item.bytes))}{/if}
-      {#if home}{@render fact(m.place(), home)}{/if}
-      {#if !item.isFolder && !place.isVisitor}
-        <dt class="text-mute">{m.versions()}</dt>
-        <dd class="min-h-[1.4em]">
-          {#if versions.data}
-            <button
-              type="button"
-              class="rounded-icon font-semibold text-accent hover:underline"
-              onclick={() => place.ask("versions", [item])}
-            >
-              {m.versions_count({ count: versions.data.length })}
-            </button>
-          {/if}
-        </dd>
+    <div bind:offsetHeight={height} class="pt-4">
+      {#if !isBeside && !item.isFolder}
+        <div
+          class="mb-4 grid h-57.5 place-items-center overflow-hidden rounded-card border border-line bg-paper"
+        >
+          <Picture
+            {item}
+            source={place.source}
+            icon="w-20"
+            class="max-h-full max-w-full data-waits:size-full"
+          />
+        </div>
       {/if}
-      {#if !place.isVisitor}
-        <dt class="text-mute">{m.tags()}</dt>
-        <dd class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-          {#each tags() as { id, name } (id)}
-            <a
-              href="/tags/{id}"
-              class="max-w-full truncate rounded-icon bg-soft px-2 py-0.5 text-soft-ink hover:underline"
-            >
-              <bdi>{name}</bdi>
-            </a>
-          {/each}
-          <button
-            type="button"
-            class="rounded-icon font-semibold text-accent hover:underline"
-            onclick={() => place.ask("tags", [item])}
-          >
-            {item.tags.length ? m.change() : m.add()}
-          </button>
-        </dd>
-      {/if}
-      {#if item.sharedBy}{@render fact(m.shared_by(), item.sharedBy)}{/if}
-      {#if mayShare}
-        <dt class="text-mute">{m.seen_by()}</dt>
-        <dd class="min-h-[1.4em] wrap-anywhere">
-          {#if isPublic}
-            <p class="flex flex-wrap gap-x-3 font-medium">
-              {m.anyone_with_link()}
+      <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-2.5">
+        {@render fact(
+          m.changed(),
+          item.changedBy
+            ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
+            : exactly(item.changedAt),
+        )}
+        {#if !item.isFolder || item.bytes}{@render fact(m.size(), size(item.bytes))}{/if}
+        {#if home}{@render fact(m.place(), home)}{/if}
+        {#if !item.isFolder && !place.isVisitor}
+          <dt class="text-mute">{m.versions()}</dt>
+          <dd class="min-h-[1.4em]">
+            {#if versions.data}
               <button
                 type="button"
-                class="rounded-icon font-semibold text-accent hover:underline"
-                onclick={() => void copyLink(item, () => place.ask("share", [item]))}
+                class="reach rounded-icon font-semibold text-accent hover:underline"
+                onclick={() => place.ask("versions", [item])}
               >
-                {m.copy_link()}
+                {m.versions_count({ count: versions.data.length })}
               </button>
-            </p>
-          {/if}
-          {seenBy}
-        </dd>
-      {/if}
-      {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
-    </dl>
+            {/if}
+          </dd>
+        {/if}
+        {#if !place.isVisitor}
+          <dt class="text-mute">{m.tags()}</dt>
+          <dd class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            {#each place.tagsOf(item) as { id, name } (id)}
+              <a
+                href="/tags/{id}"
+                class="reach max-w-full rounded-icon bg-soft px-2 py-0.5 text-soft-ink hover:underline"
+              >
+                <bdi class="block truncate">{name}</bdi>
+              </a>
+            {/each}
+            <button
+              type="button"
+              class="reach rounded-icon font-semibold text-accent hover:underline"
+              onclick={() => place.ask("tags", [item])}
+            >
+              {item.tags.length ? m.change() : m.add()}
+            </button>
+          </dd>
+        {/if}
+        {#if item.sharedBy}{@render fact(m.shared_by(), item.sharedBy)}{/if}
+        {#if mayShare}
+          <dt class="text-mute">{m.seen_by()}</dt>
+          <dd class="min-h-[1.4em] wrap-anywhere">
+            {#if isPublic}
+              <p class="flex flex-wrap gap-x-3 font-medium">
+                {m.anyone_with_link()}
+                <button
+                  type="button"
+                  class="reach rounded-icon font-semibold text-accent hover:underline"
+                  onclick={() => void copyLink(item, () => place.ask("share", [item]))}
+                >
+                  {m.copy_link()}
+                </button>
+              </p>
+            {/if}
+            {seenBy}
+          </dd>
+        {/if}
+        {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
+      </dl>
+    </div>
   {/if}
 </div>

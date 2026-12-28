@@ -10,10 +10,10 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import Star from "@lucide/svelte/icons/star";
 import StarOff from "@lucide/svelte/icons/star-off";
-import Tag from "@lucide/svelte/icons/tag";
+import TagIcon from "@lucide/svelte/icons/tag";
 import Trash from "@lucide/svelte/icons/trash-2";
 import Users from "@lucide/svelte/icons/users";
-import { type Access, Level } from "#lib/api/index.ts";
+import { type Access, Level, type Tag } from "#lib/api/index.ts";
 import type { Entry } from "#lib/menu.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import {
@@ -57,6 +57,8 @@ export interface Place {
   isVisitor: boolean;
   /** Where its name leads. */
   hrefOf: (item: Line) => string;
+  /** Your own words on it, in their order. */
+  tagsOf: (item: Line) => Tag[];
   /** The name of the folder it is in, in a list where that is not the open one. */
   homeOf: (item: Line) => string | undefined;
   open: (item: Line) => void;
@@ -118,26 +120,34 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
       ...when(own && isOne && all("edit"), {
         icon: Pencil,
         text: m.rename(),
+        keys: "rename",
         run: question("rename"),
       }),
-      ...when(own && all("edit"), { icon: FolderInput, text: m.move(), run: question("move") }),
-      ...when(own, { icon: Copy, text: m.copy(), run: question("copy") }),
+      ...when(own && all("edit"), {
+        icon: FolderInput,
+        text: m.move(),
+        keys: "move",
+        run: question("move"),
+      }),
+      ...when(own, { icon: Copy, text: m.copy(), keys: "copy", run: question("copy") }),
       ...when(own, {
         icon: isStarred ? StarOff : Star,
         text: isStarred ? m.unstar() : m.star(),
+        keys: "star",
         run: () => void setStar(items, !isStarred, at),
       }),
-      ...when(own, { icon: Tag, text: m.tags(), run: question("tags") }),
+      ...when(own, { icon: TagIcon, text: m.tags(), keys: "tags", run: question("tags") }),
       ...when(own && isOne && !item.isFolder, {
         icon: History,
         text: m.versions(),
         run: question("versions"),
       }),
-      ...when(isOne, { icon: Info, text: m.details(), run: question("details") }),
+      ...when(isOne, { icon: Info, text: m.details(), keys: "details", run: question("details") }),
     ],
     when(own && all("edit"), {
       icon: Trash,
       text: m.remove_file(),
+      keys: "remove",
       isDanger: true,
       run: () => void remove(items, at),
     }),

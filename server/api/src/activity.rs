@@ -113,9 +113,10 @@ impl Done {
         let folder = |key| Some(Above { id: id_in(line, key)?, name: called(key)? });
         let (mut old_name, mut new_name, mut from, mut to, mut whom) = Default::default();
         match line.did {
-            // An old name can say too much to somebody who may only look.
+            // A name from before can say too much to somebody who may only look.
             Did::Renamed => {
-                (old_name, new_name) = (text("from").filter(|_| level >= Level::Edit), text("to"))
+                let may_know = |name: &String| level >= Level::Edit || *name == line.name;
+                (old_name, new_name) = (text("from").filter(may_know), text("to").filter(may_know));
             }
             Did::Moved => (from, to) = (folder("from"), folder("to")),
             Did::AccessGiven => whom = called("to"),

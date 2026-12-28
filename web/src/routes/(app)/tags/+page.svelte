@@ -14,7 +14,7 @@
   <Loaded name="all tags" query={tags} rows={3}>
     {#snippet children(tags)}
       <ul>
-        {#each tags as { id, name, count } (id)}
+        {#each tags as { id, name } (id)}
           <li class="border-t border-line first:border-0">
             <a
               href="/tags/{id}"
@@ -27,7 +27,6 @@
                 aria-hidden="true"
               />
               <bdi class="min-w-0 flex-1 truncate text-name font-medium">{name}</bdi>
-              <span class="shrink-0 text-mute">{m.tag_count({ count })}</span>
             </a>
           </li>
         {/each}

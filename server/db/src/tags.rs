@@ -9,17 +9,13 @@ use uuid::Uuid;
 pub struct Tag {
     pub id: Uuid,
     pub name: String,
-    /// On so many files and folders.
-    pub count: i64,
 }
 
 /// All of this person, by name.
 pub async fn list(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Tag>> {
     query_as!(
         Tag,
-        r#"select t.id, t.name, (select count(*) from node_tags nt join nodes n on n.id = nt.node_id
-             where nt.tag_id = t.id and n.trashed_at is null) as "count!"
-           from tags t where t.person_id = $1 order by t.name collate by_name, t.id"#,
+        "select id, name from tags where person_id = $1 order by name collate by_name, id",
         person
     )
     .fetch_all(db)
@@ -104,11 +100,14 @@ pub async fn take_off(db: impl PgExecutor<'_>, person: Uuid, tag: Uuid, node: Uu
     .map(drop)
 }
 
-/// Everything with this tag, the last one first.
+/// Everything with this tag that this person may open, the last one first.
 pub async fn with(db: impl PgExecutor<'_>, person: Uuid, tag: Uuid) -> Result<Vec<Uuid>> {
     query_scalar!(
-        "select node_id from node_tags where tag_id = $2 and person_id = $1
-         order by at desc, node_id limit 1000",
+        "select node_id from (
+           select node_id from node_tags where tag_id = $2 and person_id = $1
+           order by at desc, node_id offset 0
+         ) tagged
+         where access_of($1, node_id) is not null limit 1000",
         person,
         tag
     )

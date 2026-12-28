@@ -83,6 +83,7 @@ pub async fn of(
              select * from actions where folder_id = $1
              union all
              select * from actions where action = 'moved' and detail ->> 'from' = $1::uuid::text
+               and folder_id is distinct from $1
            ) a
            left join nodes n
              on n.id = a.node_id and n.trashed_at is null and (n.id = $1 or n.parent_id = $1)

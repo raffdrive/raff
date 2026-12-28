@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with old as (\n           update versions set replaced_at = now()\n           where id in (select version_id from nodes where id = any($2))\n         )\n         update nodes n\n         set version_id = new.version, bytes = new.bytes, has_old = true,\n           changed_at = coalesce(new.changed_at, now()), changed_by = $1\n         from unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::timestamptz[])\n           new (id, version, bytes, changed_at)\n         where n.id = new.id",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "10a9dc8e7d74c476644778ac50fa5580c931c8c1073716886466892582c9bfb1"
+}

@@ -16,6 +16,7 @@ import app.raffdrive.api.models.TagName
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
 import app.raffdrive.net.json
+import app.raffdrive.raff
 import app.raffdrive.store.Entries
 import app.raffdrive.store.Entry
 import app.raffdrive.store.Known
@@ -283,23 +284,14 @@ class Files(
      * how it was. `now` is how it will be, and nothing means that it is gone.
      */
     suspend fun change(items: List<Entry>, now: (Entry) -> Entry?, send: suspend (Entry) -> Unit): Changed {
-        val next = items.associate { it.id to now(it) }
+        // How much is in a folder is only of interest on the page about storage.
+        val next = items.associate { item -> item.id to now(item)?.let { if (it.isFolder) it.copy(bytes = 0) else it } }
         soon.update { it + next }
-        val failed: MutableMap<String, IOException> = ConcurrentHashMap()
+        val failed: Map<String, IOException>
         try {
-            val turns = Semaphore(TOGETHER)
-            coroutineScope {
-                for (it in items) {
-                    launch {
-                        try {
-                            turns.withPermit { send(it) }
-                        } catch (error: IOException) {
-                            failed[it.id] = error
-                        }
-                    }
-                }
-            }
-            val done = items.map { it.id }.filter { it !in failed }
+            failed = each(items, send)
+            // Somebody may have done something else with it meanwhile. That is newer.
+            val done = items.map { it.id }.filter { it !in failed && soon.value[it] === next[it] }
             val (gone, new) = done.partition { next[it] == null }
             asking.withLock {
                 store.withWriteTransaction {
@@ -314,6 +306,24 @@ class Files(
         }
         inBackground { askNow() }
         return Changed(items.filter { it.id !in failed }, failed.values.firstOrNull())
+    }
+
+    /** Does this for all of them, some at the same time. Those that did not work come back. */
+    suspend fun each(items: List<Entry>, send: suspend (Entry) -> Unit): Map<String, IOException> {
+        val failed = ConcurrentHashMap<String, IOException>()
+        val turns = Semaphore(TOGETHER)
+        coroutineScope {
+            for (it in items) {
+                launch {
+                    try {
+                        turns.withPermit { send(it) }
+                    } catch (error: IOException) {
+                        failed[it.id] = error
+                    }
+                }
+            }
+        }
+        return failed
     }
 
     /** These files and folders as they are now, in this order. */
@@ -460,6 +470,7 @@ class Files(
                 askNow()
                 misses = 0
                 offline.value = false
+                if (tags.value == null) inBackground { loadTags() }
                 entries.anOldFolder()?.let { load(it) }
                 Lists.entries.find { entries.known(it.id) == null }?.let { load(it) }
             } catch (error: Refused) {

@@ -15,7 +15,6 @@
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
   import type { Place } from "./entries.ts";
-  import { tagsOf } from "./tags.ts";
 
   let {
     item,
@@ -28,7 +27,7 @@
     isShort?: boolean;
   } = $props();
 
-  const tags = tagsOf(() => item);
+  const tags = $derived(place.tagsOf(item).map(({ name }) => name));
 
   const checks = $derived(page.data.scansFiles && !item.isFolder && !item.scan);
 </script>
@@ -41,18 +40,18 @@
 {/snippet}
 
 <!-- What is special about a file, if anything. -->
-{#each isShort ? [] : tags().slice(0, 2) as { id, name } (id)}
-  <span class="max-w-28 truncate rounded-icon bg-soft px-2 text-small text-soft-ink">
-    <bdi>{name}</bdi>
-  </span>
-{/each}
-{#if tags().length > (isShort ? 0 : 2)}
-  {const names = $derived(
-    tags()
-      .map(({ name }) => name)
-      .join(", "),
-  )}
-  {@render state(TagIcon, isShort ? names : m.count_more({ count: tags().length - 2 }))}
+{#if tags.length}
+  {const all = $derived(`${m.tags()}: ${tags.join(", ")}`)}
+  {#if isShort}
+    {@render state(TagIcon, all)}
+  {:else}
+    <span class="flex min-w-0 items-center gap-1.5" title={all}>
+      <TagIcon size={16} strokeWidth={1.75} aria-hidden="true" class="shrink-0" />
+      <span class="sr-only">{all}</span>
+      <bdi class="max-w-32 truncate" aria-hidden="true">{tags[0]}</bdi>
+      {#if tags.length > 1}<span aria-hidden="true">+{tags.length - 1}</span>{/if}
+    </span>
+  {/if}
 {/if}
 {#if item.scan === "infected"}
   <span class="font-medium text-danger">{@render state(Bug, m.state_virus())}</span>

@@ -176,7 +176,9 @@ fun PickBar(picked: Picked, lines: List<Line>, below: (@Composable () -> Unit)?,
     TopBar(title, picked::clear, {
         val ink = Look.colours.barInk
         if (chosen.size < lines.size) {
-            IconButton(Icons.all, stringResource(R.string.select_all), tint = ink) { picked.take(lines) }
+            IconButton(Icons.all, stringResource(R.string.select_all), tint = ink) {
+                picked.take(lines.map { it.item.id })
+            }
         }
         if (chosen.all { may(it.level, Level.edit) }) {
             IconButton(Icons.move, stringResource(R.string.move), tint = ink) {

@@ -269,7 +269,7 @@ pub async fn replace(db: impl PgExecutor<'_>, person: Uuid, files: &Files) -> Re
            where id in (select version_id from nodes where id = any($2))
          )
          update nodes n
-         set version_id = new.version, bytes = new.bytes,
+         set version_id = new.version, bytes = new.bytes, has_old = true,
            changed_at = coalesce(new.changed_at, now()), changed_by = $1
          from unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::timestamptz[])
            new (id, version, bytes, changed_at)

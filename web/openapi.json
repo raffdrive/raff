@@ -2283,11 +2283,6 @@
       },
       "Tag": {
         "properties": {
-          "count": {
-            "description": "On so many files and folders.",
-            "format": "int64",
-            "type": "integer"
-          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2297,7 +2292,6 @@
           }
         },
         "required": [
-          "count",
           "id",
           "name"
         ],

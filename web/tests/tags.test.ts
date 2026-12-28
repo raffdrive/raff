@@ -20,7 +20,7 @@ test("tags: my own words, across folders", async ({ browser, isMobile }) => {
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Done" }).click();
-  await expect(line(page, "Bill.txt")).toContainText("Tax");
+  await expect(line(page, "Bill.txt")).toContainText("Tags: Italy, Tax");
 
   // Two at once, and one of them has it already.
   await line(page, "Bill.txt").getByRole("checkbox").click();
@@ -38,7 +38,7 @@ test("tags: my own words, across folders", async ({ browser, isMobile }) => {
   await page.keyboard.press("Escape");
 
   await goTo(page, "Tags");
-  await expect(page.getByRole("link", { name: /Italy/ })).toContainText("2 items");
+  await expect(page.getByRole("link", { name: /Italy/ })).toBeVisible();
   await checkScreen(page);
   await page.getByRole("link", { name: /Italy/ }).click();
   await expect(page.getByRole("row")).toHaveCount(2);
@@ -53,7 +53,7 @@ test("tags: my own words, across folders", async ({ browser, isMobile }) => {
   await page.getByRole("menuitem", { name: "Rename" }).click();
   await dialog.getByLabel("Name").fill("Rome");
   await dialog.getByRole("button", { name: "Rename" }).click();
-  await expect(page.getByRole("heading", { name: "Rome" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rome", exact: true })).toBeVisible();
   await expect(line(page, "Bill.txt")).toContainText("Rome");
   await page.getByRole("button", { name: "More options for Rome" }).click();
   await page.getByRole("menuitem", { name: "Delete tag" }).click();

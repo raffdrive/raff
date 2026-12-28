@@ -30,10 +30,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +52,7 @@ import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
+import app.raffdrive.ui.Button
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.Field
@@ -68,22 +69,24 @@ import app.raffdrive.ui.breathing
 import app.raffdrive.ui.cover
 import app.raffdrive.ui.readable
 import app.raffdrive.ui.rememberDoing
+import kotlinx.coroutines.launch
 
 /** The tags of these files, over everything else, because somebody types here. Every press counts at once. */
 @Composable
 fun Tags(items: List<Entry>, onClose: () -> Unit) {
     val raff = LocalContext.current.raff
     val all by raff.files.tags.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { quietly { raff.files.loadTags() } }
+    val trouble = ask("tags") { raff.files.loadTags() }
     val text = rememberTextFieldState()
     val typed = text.text.toString().trim()
-    val isNew = typed.isNotEmpty() && all?.none { it.name.equals(typed, true) } == true
+    val same = all?.find { it.name.equals(typed, true) }
+    val isNew = typed.isNotEmpty() && all != null && same == null
     val doing = rememberDoing()
 
     fun add() {
-        if (!isNew) return
+        if (typed.isEmpty() || all == null) return
         doing.start {
-            raff.actions.tag(items, raff.files.addTag(typed), true)
+            raff.actions.tag(items, same?.id ?: raff.files.addTag(typed), true)
             text.clearText()
         }
     }
@@ -107,7 +110,7 @@ fun Tags(items: List<Entry>, onClose: () -> Unit) {
             )
             Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
             val tags = all
-            if (tags == null) return@Column Skeleton { Column { repeat(3) { RowBones(it) } } }
+            if (tags == null) return@Column NoTagsYet(trouble, 3)
             if (isNew) {
                 val press = Modifier.clickable(role = Role.Button, onClick = ::add).breathing(doing.isBusy)
                 TagLine(press) {
@@ -142,9 +145,20 @@ fun Tags(items: List<Entry>, onClose: () -> Unit) {
     }
 }
 
+/** They are on their way, or something is wrong. */
 @Composable
-private fun TagLine(press: Modifier, content: @Composable RowScope.() -> Unit) = Row(
-    press.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+private fun NoTagsYet(trouble: String?, rows: Int) {
+    val files = LocalContext.current.raff.files
+    val scope = rememberCoroutineScope()
+    if (trouble == null) return Skeleton { Column { repeat(rows) { RowBones(it) } } }
+    Nothing(trouble, null, isTrouble = true) {
+        Button(stringResource(R.string.try_again)) { scope.launch { quietly { files.loadTags() } } }
+    }
+}
+
+@Composable
+private fun TagLine(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 6.dp),
     Arrangement.spacedBy(18.dp),
     Alignment.CenterVertically,
     content
@@ -155,19 +169,17 @@ private fun TagLine(press: Modifier, content: @Composable RowScope.() -> Unit) =
 fun TagsScreen(open: (Place) -> Unit, back: () -> Unit) {
     val files = LocalContext.current.raff.files
     val tags by files.tags.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { quietly { files.loadTags() } }
+    val trouble = ask("tags") { files.loadTags() }
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.tags), back)
-        val all = tags ?: return@Column Skeleton { Column { repeat(6) { RowBones(it) } } }
+        val all = tags ?: return@Column NoTagsYet(trouble, 6)
         if (all.isEmpty()) {
             return@Column Nothing(stringResource(R.string.empty_tags), stringResource(R.string.empty_tags_text))
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
             items(all, { it.id }) { tag ->
-                val count = tag.count.toInt()
-                val hint = pluralStringResource(R.plurals.tag_count, count, count)
                 Box(Modifier.animateItem().readable()) {
-                    MoreRow(Icons.tag, tag.name, hint) { open(Place.Tag(tag.id, tag.name)) }
+                    MoreRow(Icons.tag, tag.name) { open(Place.Tag(tag.id, tag.name)) }
                 }
             }
         }
@@ -213,7 +225,7 @@ fun TagScreen(id: String, name: String, open: (Place) -> Unit, back: () -> Unit)
 
         TagQuestion.Rename -> NameDialog(
             stringResource(R.string.rename_title, title),
-            stringResource(R.string.save),
+            stringResource(R.string.rename),
             title,
             close
         ) { files.renameTag(id, it) }

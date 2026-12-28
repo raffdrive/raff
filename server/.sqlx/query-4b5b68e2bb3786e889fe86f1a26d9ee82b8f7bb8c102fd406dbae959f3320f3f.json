@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select a.at as \"at!\", a.id as \"id!\", a.action as \"did!: Did\", a.node_id as \"node!\",\n             (select name from people where id = a.person_id) as person,\n             coalesce(n.name, a.detail ->> 'name', '') as \"name!\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\", n.id is not null as \"is_here!\",\n             a.detail as \"detail!\"\n           from (\n             select * from actions where node_id = $1\n             union all\n             select * from actions where folder_id = $1\n             union all\n             select * from actions where action = 'moved' and detail ->> 'from' = $1::uuid::text\n           ) a\n           left join nodes n\n             on n.id = a.node_id and n.trashed_at is null and (n.id = $1 or n.parent_id = $1)\n           where (a.at, a.id) < (coalesce($3, timestamptz 'infinity'),\n               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))\n             and ($2::smallint >= 30 or a.action not like all ('{access%,link%}'))\n             and ($2::smallint >= 20 or n.id is not null)\n           order by a.at desc, a.id desc\n           limit $5",
+  "query": "select a.at as \"at!\", a.id as \"id!\", a.action as \"did!: Did\", a.node_id as \"node!\",\n             (select name from people where id = a.person_id) as person,\n             coalesce(n.name, a.detail ->> 'name', '') as \"name!\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\", n.id is not null as \"is_here!\",\n             a.detail as \"detail!\"\n           from (\n             select * from actions where node_id = $1\n             union all\n             select * from actions where folder_id = $1\n             union all\n             select * from actions where action = 'moved' and detail ->> 'from' = $1::uuid::text\n               and folder_id is distinct from $1\n           ) a\n           left join nodes n\n             on n.id = a.node_id and n.trashed_at is null and (n.id = $1 or n.parent_id = $1)\n           where (a.at, a.id) < (coalesce($3, timestamptz 'infinity'),\n               coalesce($4, uuid 'ffffffff-ffff-ffff-ffff-ffffffffffff'))\n             and ($2::smallint >= 30 or a.action not like all ('{access%,link%}'))\n             and ($2::smallint >= 20 or n.id is not null)\n           order by a.at desc, a.id desc\n           limit $5",
   "describe": {
     "columns": [
       {
@@ -79,5 +79,5 @@
       null
     ]
   },
-  "hash": "bc0ae964c4e54ecf7505052bddfb6ae47b0358cc7d80008387b082cffdfa473f"
+  "hash": "4b5b68e2bb3786e889fe86f1a26d9ee82b8f7bb8c102fd406dbae959f3320f3f"
 }

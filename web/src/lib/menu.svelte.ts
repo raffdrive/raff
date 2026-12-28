@@ -1,4 +1,5 @@
 import type { Component } from "svelte";
+import type { Shortcut } from "./keys.ts";
 
 export interface Entry {
   icon: Component;
@@ -7,6 +8,8 @@ export interface Entry {
   href?: string;
   run?: () => void;
   isDanger?: boolean;
+  /** The keyboard can do it too. */
+  keys?: Shortcut;
   /** One of several, and this is the one right now. */
   isOn?: boolean;
 }

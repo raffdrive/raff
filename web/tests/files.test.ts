@@ -197,6 +197,17 @@ test("everything with the keyboard", async ({ browser, isMobile }) => {
   await expect(page.getByText("This folder is empty")).toBeVisible();
   await keys.press("Control+v");
   await expect(page.getByRole("row")).toHaveCount(2);
+  // The names are in the clipboard of the computer. Whoever copies something else means that.
+  await keys.press("/");
+  await keys.press("Control+v");
+  const field = page.getByRole("searchbox", { name: "Search files" });
+  await expect(field).toHaveValue(/Budget\.txt.*Notes\.md/);
+  await field.fill("words");
+  await keys.press("Control+a");
+  await keys.press("Control+x");
+  await page.getByRole("grid").focus();
+  await keys.press("Control+v");
+  await expect(page.getByRole("row"), "words are no files").toHaveCount(2);
   await page.goBack();
   await page.getByRole("grid").focus();
   await keys.type("plan");
@@ -204,6 +215,10 @@ test("everything with the keyboard", async ({ browser, isMobile }) => {
   await expect(line(page, "Plan.txt").getByText("Starred").first()).toBeAttached();
   await keys.press("Control+x");
   await expect(line(page, "Plan.txt")).toHaveCSS("opacity", "0.5");
+  await keys.press("Escape");
+  await expect(line(page, "Plan.txt"), "it stays after all").toHaveCSS("opacity", "1");
+  await keys.type("plan");
+  await keys.press("Control+x");
   await line(page, "Copies").getByRole("link").click();
   await expect(page.getByRole("row")).toHaveCount(2);
   await keys.press("Control+v");

@@ -31,7 +31,7 @@
       class="pointer-events-auto flex max-w-140 items-center gap-1 rounded-control bg-ink ps-4 text-paper shadow-float transition starting:translate-y-2 starting:opacity-0"
     >
       <p class={["flex-1 py-3 wrap-anywhere", notice.isGoingOn && "breathing"]}>
-        {notice.error ? explain(notice.error) : notice.text}
+        {[notice.text, notice.error && explain(notice.error)].filter(Boolean).join(" ")}
       </p>
       {#if notice.action}
         {const action = $derived(notice.action!)}
@@ -51,7 +51,10 @@
         icon={X}
         label={m.close()}
         class="outline-paper"
-        onclick={() => (notices.now = undefined)}
+        onclick={() => {
+          notice.onclose?.();
+          notices.now = undefined;
+        }}
       />
     </div>
   {/if}

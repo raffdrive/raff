@@ -152,9 +152,13 @@ pub(crate) async fn count_needed(db: impl PgExecutor<'_>, stored: &[i64]) -> Res
          set removed_at = case when needed is null then now() end,
            has_holes = coalesce(needed < s.bytes * 0.7, false)
          from (
-           select s.id, 1024 + sum(512 + (c.bytes + 511) / 512 * 512) as needed
-           from stored_files s left join contents c on c.stored_file_id = s.id
-           where s.id = any($1) group by s.id
+           -- Two drives can have the same bytes at the same place.
+           select id, 1024 + sum(512 + (bytes + 511) / 512 * 512) as needed from (
+             select distinct s.id, c.position, c.bytes
+             from stored_files s left join contents c on c.stored_file_id = s.id
+             where s.id = any($1)
+           ) once
+           group by id
          ) rest
          where s.id = rest.id and s.removed_at is null",
         stored

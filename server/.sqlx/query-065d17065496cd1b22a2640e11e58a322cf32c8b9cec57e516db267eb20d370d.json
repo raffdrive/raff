@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "with recursive down as (\n             select $1::uuid as id, null::uuid as parent, 0 as level\n             union all\n             select n.id, down.id, level + 1 from down join nodes n on n.parent_id = down.id\n             where n.trashed_at is null and level < 101\n           )\n           select down.id as \"id!\", down.parent, v.id as \"version?\", c.id as \"content?\", c.hash as \"hash?\"\n           from down join nodes n on n.id = down.id\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           order by level",
+  "query": "with recursive down as (\n             select $1::uuid as id, null::uuid as parent, 0 as level\n             union all\n             select n.id, down.id, level + 1 from down join nodes n on n.parent_id = down.id\n             where n.trashed_at is null and level < 101\n           )\n           select down.id as \"id!\", down.parent, v.id as \"version?\", c.id as \"content?\", c.hash as \"hash?\"\n           from down join nodes n on n.id = down.id\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           order by level\n           limit $2",
   "describe": {
     "columns": [
       {
@@ -51,7 +51,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Int8"
       ]
     },
     "nullable": [
@@ -62,5 +63,5 @@
       false
     ]
   },
-  "hash": "c6c30aa5fa9b5166d7163ed31834a285692f0f4926116385dda881dfcfed3656"
+  "hash": "065d17065496cd1b22a2640e11e58a322cf32c8b9cec57e516db267eb20d370d"
 }

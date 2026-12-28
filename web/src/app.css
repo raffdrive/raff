@@ -81,6 +81,15 @@
 @utility tap {
   @apply size-[min(2.875rem,56px)] shrink-0;
 }
+/* Words that can be pressed. A finger gets more room than they take. */
+@utility reach {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -0.75rem -0.375rem;
+  }
+}
 /* The grey shape of something that is still on its way. */
 @utility bone {
   display: block;

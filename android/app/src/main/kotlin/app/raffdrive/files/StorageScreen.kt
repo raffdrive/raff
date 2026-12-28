@@ -110,8 +110,11 @@ private fun Biggest(
             )
         }
     }.collectAsStateWithLifecycle(first)
-    // Once more after something of it was deleted.
-    LaunchedEffect(lines?.size) { answer.load() }
+    LaunchedEffect(answer) { answer.load() }
+    // Something of it is gone. Once the server knows it too, it says what is left.
+    if (lines.orEmpty().size < first.orEmpty().size) {
+        LaunchedEffect(answer) { raff.files.news.collect { answer.load() } }
+    }
     PickBar(picked, lines.orEmpty(), null, bar)
     FileList(
         lines?.let { Listing(it, drive.level, true) },
@@ -122,7 +125,10 @@ private fun Biggest(
         trouble = answer.trouble?.let { resources.explain(it) },
         heading = {
             val sides = listOf(false to stringResource(R.string.files), true to stringResource(R.string.folders))
-            OneOf(sides, isFolders, Modifier.padding(16.dp, 4.dp, 16.dp, 8.dp)) { isFolders = it }
+            Column(Modifier.padding(16.dp, 4.dp, 16.dp, 8.dp), Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.storage_biggest), color = Look.colours.mute, style = Look.body)
+                OneOf(sides, isFolders) { isFolders = it }
+            }
         }
     ) {
         whole("parts") {
@@ -143,10 +149,15 @@ private fun Parts(drive: Drive, parts: StorageParts?, openBin: () -> Unit) {
     val panel = Modifier.fillMaxWidth().padding(16.dp, 12.dp).background(Look.colours.panel, Look.panel).padding(16.dp)
     if (parts == null) {
         return Skeleton {
-            Column(panel, Arrangement.spacedBy(14.dp)) {
-                Bone(Modifier.size(180.dp, 18.dp))
-                Bone(Modifier.fillMaxWidth().height(12.dp), CircleShape)
-                repeat(3) { Bone(Modifier.fillMaxWidth(0.6f).height(14.dp)) }
+            // As high as what comes.
+            Column(panel) {
+                Bone(Modifier.padding(vertical = 4.dp).size(180.dp, 18.dp))
+                Bone(Modifier.padding(top = 12.dp, bottom = 8.dp).fillMaxWidth().height(12.dp), CircleShape)
+                repeat(if (drive.limitBytes == null) 3 else 4) {
+                    Box(Modifier.height(if (it == 2) 48.dp else 32.dp), Alignment.CenterStart) {
+                        Bone(Modifier.fillMaxWidth(0.6f).height(14.dp))
+                    }
+                }
             }
         }
     }
@@ -185,9 +196,13 @@ private fun Parts(drive: Drive, parts: StorageParts?, openBin: () -> Unit) {
             Piece(name, words.size(bytes), colour, openBin.takeIf { isBin })
         }
         if (free != null) Piece(stringResource(R.string.storage_free), words.size(free), Look.colours.track)
-        if (parts.versionBytes > 0) {
+        val hints = listOfNotNull(
+            stringResource(R.string.old_versions_text).takeIf { parts.versionBytes > 0 },
+            stringResource(R.string.storage_trash_text).takeIf { parts.trashBytes > 0 }
+        )
+        if (hints.isNotEmpty()) {
             Text(
-                stringResource(R.string.old_versions_text),
+                hints.joinToString(" "),
                 Modifier.padding(top = 8.dp),
                 Look.colours.mute,
                 style = Look.small

@@ -2,7 +2,7 @@
   import { onMount, type Snippet } from "svelte";
   import { afterNavigate, goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { createMyDrives, type Level } from "#lib/api/index.ts";
+  import { createMyDrives, createMyTags, type Level } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { isBusy, keysOf, type Shortcut, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
@@ -78,7 +78,10 @@
   );
   const all = $derived([...first, ...inside]);
   const files = $derived(all.filter((item) => !item.isFolder));
-  const isList = $derived(choices.view === "list");
+  /** In the bin and where it is about the space, a picture says nothing. */
+  const hasViews = $derived(about !== "trash" && about !== "storage");
+  const view = $derived(hasViews ? choices.view : "list");
+  const isList = $derived(view === "list");
   const isTrash = $derived(about === "trash");
 
   // Showing some files takes a lot of code. It is there before somebody opens the first one.
@@ -144,6 +147,13 @@
     if (isAny) asked = undefined;
   });
 
+  // One question for the whole list, and not one for every line.
+  const tags = createMyTags(() => ({
+    query: { enabled: !isVisitor && (all.some((item) => item.tags.length > 0) || !!asked) },
+  }));
+  const tagsOf = (item: Line) =>
+    item.tags.length ? (tags.data?.filter(({ id }) => item.tags.includes(id)) ?? []) : [];
+
   // The panel makes the list narrower. Whoever opens a file with two clicks does not want to see
   // that, and whoever opens a menu with the right button wants nothing to move below it.
   let hasPanel = $state(false);
@@ -179,6 +189,13 @@
     grid?.focus({ preventScroll: true });
   }
 
+  /** Also for what was cut: it stays where it is. */
+  function close() {
+    if (clipboard.now?.isCut) clipboard.now = undefined;
+    typed = "";
+    closePanel();
+  }
+
   let question = $state.raw<{ what: Question; items: Line[]; other?: Place }>();
   const opened = $derived(page.url.searchParams.get("open"));
   const place: Place = $derived({
@@ -190,6 +207,7 @@
     isVisitor,
     hrefOf,
     homeOf,
+    tagsOf,
     open,
     ask: (what, these, other) => {
       if (what === "details") showDetails(these[0]!, other);
@@ -381,19 +399,31 @@
     };
   });
 
+  /** Set while the computer copies too. */
+  let isKeeping = false;
   function keep(isCut: boolean) {
+    isKeeping = true;
+    setTimeout(() => (isKeeping = false));
     const these = picked.items;
     clipboard.now = { items: these, isCut, at };
     const words = { count: these.length, name: these[0]!.name, keys: keysOf("paste").join("+") };
     tell({ text: isCut ? m.ready_to_move(words) : m.ready_to_paste(words) });
   }
 
+  function onkeep(event: ClipboardEvent) {
+    if (isKeeping && clipboard.write(event)) event.preventDefault();
+  }
+
   /** What was copied in Raff, or files from this computer. */
   function onpaste(event: ClipboardEvent) {
-    if (isBusy(event) || !at || isVisitor || !may(level, "edit") || opened) return;
+    if (isBusy(event) || isVisitor || opened) return;
     const { clipboardData: data } = event;
+    const kept = clipboard.read(event);
+    if (!data?.files.length && !kept) return;
+    if (!at) return tell({ text: m.paste_where() });
+    if (!level) return;
+    if (!may(level, "edit")) return tell({ text: `${m.view_only()}.` });
     if (data?.files.length) return void uploads.add(at, dropped(data), false);
-    const kept = clipboard.now;
     if (!kept) return;
     const to = { id: at, name };
     if (!kept.isCut) return void copy(kept.items, to);
@@ -424,11 +454,15 @@
     const run: Partial<Record<Shortcut, () => void>> = {
       ...actions,
       all: () => picked.all(),
-      ...((isAny || asked) && { close: closePanel }),
+      ...((isAny || asked || clipboard.now?.isCut) && { close }),
       ...(item && { pick: () => picked.toggle(item.id), open: () => open(item) }),
     };
     const what = shortcutOf(event);
-    if (what && run[what]) run[what]();
+    if (what && run[what]) {
+      run[what]();
+      // Otherwise the computer would not copy the names.
+      if (what === "copy" || what === "cut") return;
+    }
     // The others are for the whole page.
     else if (what) return;
     else if (!altKey && targets[key]) goTo(targets[key](), shiftKey);
@@ -500,7 +534,15 @@
     });
 </script>
 
-<svelte:document {ondragover} {ondrop} {ondragend} {onpaste} onclick={unselect} />
+<svelte:document
+  {ondragover}
+  {ondrop}
+  {ondragend}
+  {onpaste}
+  oncopy={onkeep}
+  oncut={onkeep}
+  onclick={unselect}
+/>
 
 {#snippet line(item: Line, index: number, isRow: boolean)}
   {const isPicked = $derived(picked.ids.has(item.id))}
@@ -533,18 +575,18 @@
   </div>
 {/snippet}
 
-<!-- The panel comes with a selection or by its name, and only if the list keeps enough room. On a phone it never
-     does, and there the bar for what is selected belongs to the whole screen. -->
+<!-- The panel comes with a selection or by its name, and only if the list keeps enough room.
+     On a phone it never does, and there the bar for what is selected belongs to the whole screen. -->
 <div bind:clientWidth={room} class="tablet:@container/files">
   <div class="flex items-start gap-7">
     <div bind:clientWidth={width} class="min-w-0 flex-1 tablet:@container">
       {@render head(place)}
       {#if !items}
-        <Shapes />
+        <Shapes {view} />
       {:else if !all.length && !isLooking}
         {@render empty()}
       {:else}
-        <Head {keepsOrder} {place}>
+        <Head {keepsOrder} {view} {hasViews} {place}>
           {#if isAny}<PickedBar {picked} {place} />{/if}
         </Head>
       {/if}

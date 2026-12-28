@@ -2,7 +2,7 @@ import { tick } from "svelte";
 import { whatChanged } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { client } from "#lib/client.ts";
-import { isList, patch } from "./folder.ts";
+import { isList, isStorage, patch } from "./folder.ts";
 
 // What others change shows by itself. The page that somebody looks at asks every few seconds: that
 // is one small question, works behind every proxy, and tells at the same time whether we are online.
@@ -57,13 +57,21 @@ async function ask() {
   if (!document.hidden) timer = setTimeout(askNow, PAUSE);
 }
 
-/** What is starred, shared, found or deleted, how full a drive is, and who may open what. */
-export async function askListsAgain() {
+/**
+ * What is starred, shared, found or deleted, how full a drive is, and who may open what. What takes
+ * the space is a lot of work for the server, so that only follows what somebody did here.
+ */
+export async function askListsAgain(isMine = false) {
   // First whatever is about a deleted file leaves the screen. Otherwise it asks about nothing.
   await tick();
   const details = /^(trash|\/api\/(drives|items|files|search|tags))/;
   void client.invalidateQueries({
-    predicate: ({ queryKey }) => isList(queryKey) || details.test(String(queryKey[0])),
+    predicate: ({ queryKey }) =>
+      !isStorage(queryKey) && (isList(queryKey) || details.test(String(queryKey[0]))),
+  });
+  void client.invalidateQueries({
+    predicate: ({ queryKey }) => isStorage(queryKey),
+    refetchType: isMine ? "active" : "none",
   });
 }
 

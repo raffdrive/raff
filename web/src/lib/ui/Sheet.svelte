@@ -7,6 +7,7 @@
     onopen,
     kind = "middle",
     stays = false,
+    isWide = false,
     children,
   }: {
     title: string;
@@ -21,6 +22,8 @@
     kind?: "menu" | "drawer" | "side" | "middle";
     /** Only its own button closes it. For something that nobody sees a second time. */
     stays?: boolean;
+    /** Two columns on a bigger screen. */
+    isWide?: boolean;
     children: Snippet<[leave: () => void]>;
   } = $props();
 
@@ -104,7 +107,7 @@
         ? "tablet:absolute tablet:min-w-52 tablet:top-(--y) tablet:left-(--x)"
         : kind === "side"
           ? "tablet:absolute tablet:inset-y-3 tablet:end-3 tablet:max-h-none tablet:w-95 tablet:bg-panel tablet:transition-[translate] tablet:starting:translate-x-6 rtl:tablet:starting:-translate-x-6"
-          : "w-[min(100%-2rem,28rem)]",
+          : ["w-[min(100%-2rem,28rem)]", isWide && "desktop:w-[min(100%-2rem,52rem)]"],
       (kind === "drawer" || kind === "side") && "max-tablet:w-full",
     ]}
   >
@@ -116,7 +119,8 @@
       class={[
         "shrink-0 px-6 pt-6 pb-2 text-subtitle font-semibold wrap-anywhere",
         isDrawer && "max-tablet:pt-3",
-        (kind === "menu" || kind === "side") && "tablet:sr-only",
+        kind === "menu" && "tablet:sr-only",
+        kind === "side" && "sr-only", // the name stands in it, beside its icon
       ]}
     >
       {title}

@@ -1,6 +1,7 @@
 //! Work for quiet moments: deletes what nobody can get back any more, and keeps the disk tidy.
 //! It can stop at any moment, and goes on the next time.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -145,11 +146,18 @@ impl Cleaner {
         let arriving = saving::begin(&self.db, ".tar").await?;
         let mut pack = Pack::new(self.disk.create(&arriving.path).await?);
         let (mut moved, mut damaged) = (Vec::new(), Vec::new());
+        let mut new_places = HashMap::new(); // two drives can have the same bytes at the same place
         for old in &contents {
+            if let Some(&position) = new_places.get(&(old.stored, old.position)) {
+                moved.push((old.id, position));
+                continue;
+            }
             let (position, bytes) = (old.position.cast_unsigned(), old.bytes.cast_unsigned());
             match pack.copy(&self.disk, &old.path, position, bytes).await? {
                 Some(Content { hash, position, .. }) if hash[..] == old.hash => {
-                    moved.push((old.id, position.cast_signed()));
+                    let position = position.cast_signed();
+                    new_places.insert((old.stored, old.position), position);
+                    moved.push((old.id, position));
                 }
                 _ => {
                     tracing::error!(path = old.path, position, "this file on the disk is damaged");

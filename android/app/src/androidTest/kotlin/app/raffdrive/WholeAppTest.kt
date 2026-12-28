@@ -3,6 +3,7 @@ package app.raffdrive
 import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Rect
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -142,7 +143,8 @@ class WholeAppTest {
         press("450 × 600") // it is chosen already
         phone.waitForIdle()
         // The corner above, on the left, goes a bit to the middle.
-        val all = see(By.desc("boat.jpg")).visibleBounds
+        var all = Rect()
+        press(By.desc("boat.jpg")) { all = visibleBounds }
         phone.drag(all.left + 4, all.top + 4, all.left + all.width() / 3, all.top + all.height() / 3, 20)
         press("Save")
         press("Undo")
@@ -351,7 +353,7 @@ class WholeAppTest {
         more("one.txt")
         press("Rename")
         type("first.txt")
-        press("Save")
+        press("Rename")
         see(By.text("first.txt"))
         more("first.txt")
         press("Add to starred")

@@ -24,18 +24,23 @@ export type Shortcut = keyof typeof all;
 
 const isMac = /mac|iphone|ipad/i.test(navigator.platform);
 
-/** What was pressed, such as "Ctrl+C". Letters go by their place, so they also work in Arabic. */
-function pressed({ key, code, shiftKey, altKey, ctrlKey, metaKey }: KeyboardEvent) {
-  const isLetter = code.startsWith("Key");
+/** The letter on this key. A keyboard for Arabic has none of ours, so there its place counts. */
+function letterOf({ key, code }: KeyboardEvent) {
+  if (/^\p{Script=Latin}$/u.test(key)) return key.toUpperCase();
+  return /^\p{L}/u.test(key) && key.length <= 2 && code.startsWith("Key") ? code.slice(3) : "";
+}
+
+/** What was pressed, such as "Ctrl+C". */
+function pressed(event: KeyboardEvent) {
+  const { key, shiftKey, altKey, ctrlKey, metaKey } = event;
+  const letter = letterOf(event);
   const held = [
     (isMac ? metaKey : ctrlKey) && "Ctrl",
     altKey && "Alt",
     // A sign like "?" needs Shift on one keyboard and not on another.
-    shiftKey && (isLetter || key.length > 1) && "Shift",
+    shiftKey && (!!letter || key.length > 1) && "Shift",
   ];
-  return [...held, isLetter ? code.slice(3) : key === " " ? "Space" : key]
-    .filter(Boolean)
-    .join("+");
+  return [...held, letter || (key === " " ? "Space" : key)].filter(Boolean).join("+");
 }
 
 export function shortcutOf(event: KeyboardEvent): Shortcut | undefined {
@@ -45,7 +50,7 @@ export function shortcutOf(event: KeyboardEvent): Shortcut | undefined {
 
 /** Somebody types, or something lies on top of the page. Then a letter is only a letter. */
 export const isBusy = ({ target }: Event) =>
-  (target as Element).matches("input:not([type=checkbox]), textarea, select") ||
+  (target as Element).matches("input:not([type=checkbox], [type=radio]), textarea, select") ||
   !!document.querySelector("dialog[open]");
 
 const names: Record<string, string> = {

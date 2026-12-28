@@ -73,8 +73,12 @@ async fn what_happened_here() {
         ["ida moved b from \"Trip\" to \"Other\"", "ida fileAdded b"]
     );
 
-    // Leo may look, and only sees what is there.
+    // Leo may look, and only sees what is there, and no name from before.
+    ida.change(&a, json!({ "name": "secret" })).await;
+    ida.change(&a, json!({ "name": "plan" })).await;
     let seen = [
+        r#"ida renamed plan to "plan""#,
+        r#"ida renamed plan from "plan""#,
         r#"ida renamed plan to "plan""#,
         "ida fileSaved plan",
         "ida fileAdded plan",

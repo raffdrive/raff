@@ -1,5 +1,6 @@
 <script lang="ts">
   import Check from "@lucide/svelte/icons/check";
+  import { keysOf } from "#lib/keys.ts";
   import { menu, type Menu } from "#lib/menu.svelte.ts";
   import Sheet from "./Sheet.svelte";
 
@@ -55,7 +56,7 @@
     >
       {#each entries.filter((group) => group.length) as group, index (index)}
         <div role="group" class="border-line not-first:mt-2 not-first:border-t not-first:pt-2">
-          {#each group as { icon: Icon, text, href, run, isDanger, isOn } (text)}
+          {#each group as { icon: Icon, text, href, run, isDanger, isOn, keys } (text)}
             <svelte:element
               this={href ? "a" : "button"}
               role={isOn === undefined ? "menuitem" : "menuitemradio"}
@@ -73,6 +74,11 @@
             >
               <Icon size={19} strokeWidth={1.75} class="shrink-0" aria-hidden="true" />
               <span class="flex-1">{text}</span>
+              {#if keys}
+                <span class="ps-4 text-small text-mute max-tablet:hidden" aria-hidden="true">
+                  {keysOf(keys).join("+")}
+                </span>
+              {/if}
               {#if isOn}
                 <Check size={17} strokeWidth={2} class="text-accent" aria-hidden="true" />
               {/if}

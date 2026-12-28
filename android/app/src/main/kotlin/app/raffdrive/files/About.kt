@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -20,8 +21,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
@@ -43,6 +46,7 @@ import app.raffdrive.ui.LineIcon
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.OneOf
+import app.raffdrive.ui.ROW
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.rememberDoing
@@ -110,49 +114,54 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
     val shared = stringResource(R.string.shared)
     val place by produceState("", item.folder) { value = raff.files.placeOf(item, myFiles, shared) }
     var side by rememberSaveable { mutableStateOf(Side.Details) }
+    var height by remember { mutableStateOf(ROW * 3) }
+    val density = LocalDensity.current
     Drawer(item.name, onClose, isWhole = true) { close ->
         val sides =
             listOf(Side.Details to stringResource(R.string.details), Side.Activity to stringResource(R.string.activity))
         OneOf(sides, side, Modifier.padding(20.dp, 4.dp, 20.dp, 12.dp)) { side = it }
-        if (side == Side.Activity) return@Drawer Activity(item)
-        if (!item.isFolder) {
-            Picture(
-                item,
-                Modifier.fillMaxWidth().padding(20.dp, 4.dp, 20.dp, 12.dp).height(190.dp)
-                    .background(Look.colours.panel, Look.control),
-                false,
-                Look.control
-            )
-        }
-        val date = words.exactly(item.changedAt)
-        Fact(
-            stringResource(R.string.changed),
-            item.changedBy?.let { stringResource(R.string.when_by, date, it) } ?: date
-        )
-        if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
-        Fact(stringResource(R.string.place), place)
-        if (!item.isFolder) {
-            val count = versions.now?.size
-            Fact(
-                stringResource(R.string.versions),
-                count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
-            ) { close { ask(Question.Versions) } }
-        }
-        val tags = tagsOf(item).joinToString(", ").ifEmpty { stringResource(R.string.add) }
-        Fact(stringResource(R.string.tags), tags) { close { ask(Question.Tags) } }
-        if (mayShare) {
-            Fact(stringResource(R.string.seen_by), seenBy(access.now))
-            if (access.now.orEmpty().any { it.isLink }) {
-                Fact("", stringResource(R.string.copy_link)) { raff.actions.copyLink(item) }
+        // The other side is as high as this one, so the drawer does not jump.
+        if (side == Side.Activity) return@Drawer Activity(item, Modifier.heightIn(min = height))
+        Column(Modifier.onSizeChanged { height = with(density) { it.height.toDp() } }) {
+            if (!item.isFolder) {
+                Picture(
+                    item,
+                    Modifier.fillMaxWidth().padding(20.dp, 4.dp, 20.dp, 12.dp).height(190.dp)
+                        .background(Look.colours.panel, Look.control),
+                    false,
+                    Look.control
+                )
             }
+            val date = words.exactly(item.changedAt)
+            Fact(
+                stringResource(R.string.changed),
+                item.changedBy?.let { stringResource(R.string.when_by, date, it) } ?: date
+            )
+            if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
+            Fact(stringResource(R.string.place), place)
+            if (!item.isFolder) {
+                val count = versions.now?.size
+                Fact(
+                    stringResource(R.string.versions),
+                    count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
+                ) { close { ask(Question.Versions) } }
+            }
+            val tags = tagsOf(item).joinToString(", ").ifEmpty { stringResource(R.string.add) }
+            Fact(stringResource(R.string.tags), tags) { close { ask(Question.Tags) } }
+            if (mayShare) {
+                Fact(stringResource(R.string.seen_by), seenBy(access.now))
+                if (access.now.orEmpty().any { it.isLink }) {
+                    Fact("", stringResource(R.string.copy_link)) { raff.actions.copyLink(item) }
+                }
+            }
+            val check = when (item.scan) {
+                Scan.clean -> R.string.check_clean
+                Scan.infected -> R.string.check_virus
+                Scan.not_scannable -> R.string.check_impossible
+                else -> R.string.check_waiting.takeIf { LocalAccount.current.scansFiles }
+            }
+            if (check != null && !item.isFolder) Fact(stringResource(R.string.virus_check), stringResource(check))
         }
-        val check = when (item.scan) {
-            Scan.clean -> R.string.check_clean
-            Scan.infected -> R.string.check_virus
-            Scan.not_scannable -> R.string.check_impossible
-            else -> R.string.check_waiting.takeIf { LocalAccount.current.scansFiles }
-        }
-        if (check != null && !item.isFolder) Fact(stringResource(R.string.virus_check), stringResource(check))
     }
 }
 

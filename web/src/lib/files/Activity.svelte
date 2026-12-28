@@ -29,12 +29,20 @@
   import { exactly, short } from "#lib/when.ts";
   import { nameOfTop } from "./folder.ts";
 
-  let { id }: { id: string } = $props();
+  let {
+    id,
+    isSettled,
+  }: {
+    id: string;
+    /** Somebody stays with this one, and does not only walk past it. */
+    isSettled: boolean;
+  } = $props();
 
   // Its key begins like that of every question about this item, so news about it asks again.
   const parts = createInfiniteQuery(() => ({
     queryKey: [...getActivityQueryKey(id), "all"],
     queryFn: ({ pageParam: after, signal }) => activity(id, { after, most: 50 }, { signal }),
+    enabled: isSettled,
     initialPageParam: undefined as string | undefined,
     getNextPageParam: ({ next }) => next ?? undefined,
     select: ({ pages }) => pages.flatMap(({ done }) => done),
@@ -80,9 +88,11 @@
           : m.did_move(),
     copied: () => m.did_copy(),
     renamed: ({ oldName, newName }) =>
-      oldName
-        ? m.did_rename({ from: oldName, to: newName ?? "" })
-        : m.did_rename_to({ to: newName ?? "" }),
+      !newName
+        ? m.did_rename()
+        : oldName
+          ? m.did_rename_from({ from: oldName, to: newName })
+          : m.did_rename_to({ to: newName }),
     trashed: () => m.did_trash(),
     restored: () => m.did_restore(),
     versionRestored: () => m.did_restore_version(),

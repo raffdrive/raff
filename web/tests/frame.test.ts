@@ -214,6 +214,8 @@ test("a part of the app gets lost on the way", async ({ page }) => {
     starts > 1 ? route.continue() : route.abort(),
   );
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "My files" })).toBeVisible();
+  // It waits two seconds before it starts again.
+  const heading = page.getByRole("heading", { name: "My files" });
+  await expect(heading).toBeVisible({ timeout: 15_000 });
   expect(starts).toBe(2);
 });

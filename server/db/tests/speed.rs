@@ -41,6 +41,7 @@ const MANY: &str = "
     insert into versions (node_id, content_id, changed_at, replaced_at)
       select n.id, c.id, now(), now() from nodes n join contents c using (drive_id)
       where n.kind = 'file';
+    update nodes set has_old = true where kind = 'file';
     update nodes n set version_id = v.id from versions v where v.node_id = n.id;
     insert into uploads (person_id, drive_id, folder_id, path, if_exists, stored_file_id, bytes_total)
       select d.person_id, d.id, n.id, 'x', 'x', c.stored_file_id, 1
@@ -55,6 +56,12 @@ const MANY: &str = "
     insert into person_nodes select d.person_id, n.id, now(), now() from drives d join nodes n on n.drive_id = d.id;
     insert into links (node_id, key_hash, key_locked, created_by)
       select n.id, uuid_send(n.id), '', d.person_id from drives d join nodes n on n.drive_id = d.id;
+    insert into actions (person_id, action, node_id, folder_id, detail)
+      select id, 'moved', id, id, json_build_object('from', id) from nodes;
+    insert into tags (person_id, name) select id, 'x' from people;
+    insert into node_tags (person_id, node_id, tag_id)
+      select t.person_id, n.id, t.id from tags t join drives d using (person_id)
+      join nodes n on n.drive_id = d.id;
     insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;
     analyze;
 ";

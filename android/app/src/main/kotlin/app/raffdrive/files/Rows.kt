@@ -139,7 +139,7 @@ private fun Marks(line: Line, isShort: Boolean = false) {
     val tags = tagsOf(item)
     if (tags.isNotEmpty()) {
         val text = tags.first() + if (tags.size > 1) " +${tags.size - 1}" else ""
-        Mark(Icons.tag, tags.joinToString(", "), text = text.takeIf { !isShort }, most = 120.dp)
+        Mark(Icons.tag, tags.joinToString(", "), text = text.takeIf { !isShort }, most = 96.dp)
     }
     if (line.listed?.list == Lists.Links.id) LinkMarks(line.listed)
     if (item.id in LocalHere.current) Mark(Icons.kept, stringResource(R.string.kept))

@@ -379,35 +379,43 @@ async fn copy_item(
         let item = need(&mut *db, &me, id, Level::View).await?;
         item.parent.ok_or_else(top_stays)?;
         let folder = need_folder(&mut *db, &me, into.folder, Level::Edit).await?;
-        let mut drives = vec![item.drive, folder.drive];
-        drives.sort_unstable(); // as everywhere, so nobody waits for each other
-        drives.dedup();
-        Ok::<_, ApiError>((item, folder, drives))
+        let mut both = vec![item.drive, folder.drive];
+        both.sort_unstable(); // as everywhere, so nobody waits for each other
+        both.dedup();
+        Ok::<_, ApiError>((item, folder, both))
     };
-    let mut before = look(&mut *db.acquire().await?).await?.2;
-    let (mut tx, item, folder) = loop {
-        let mut tx = hold(&db, &before, false).await?;
+    let mut drives = look(&mut *db.acquire().await?).await?.2;
+    for _ in 0..10 {
+        let mut tx = hold(&db, &drives, false).await?;
         let (item, folder, now) = look(&mut tx).await?;
-        if now == before {
-            break (tx, item, folder);
+        if now != drives {
+            drives = now; // somebody just moved one of them to another drive
+            continue;
         }
-        before = now; // somebody just moved one of them to another drive
-    };
-    must_fit(&mut tx, &item, folder.id).await?;
-    let name = free_name(&mut tx, folder.id, &item.name, |_| false).await?;
-    let new = moving::copy(&mut tx, me.session.person, &item, &folder, &name).await?;
-    let new = new.ok_or_else(taken)?;
-    if folder.drive != item.drive
-        && drives::room(&mut *tx, folder.drive).await?.is_some_and(|room| room < 0)
-    {
-        return Err(drive_full());
+        must_fit(&mut tx, &item, folder.id).await?;
+        let name = free_name(&mut tx, folder.id, &item.name, |_| false).await?;
+        let new = match moving::copy(&mut tx, me.session.person, &item, &folder, &name).await? {
+            moving::Copied::As(new) => new,
+            // Another one with this name came at the same moment.
+            moving::Copied::NameIsTaken => continue,
+            moving::Copied::TooMany => {
+                let text = "There is too much in this folder to copy it at once.";
+                return Err(ApiError::conflict(text));
+            }
+        };
+        if folder.drive != item.drive
+            && drives::room(&mut *tx, folder.drive).await?.is_some_and(|room| room < 0)
+        {
+            return Err(drive_full());
+        }
+        changes::add(&mut *tx, folder.drive, &[new], Kind::Saved).await?;
+        let node = Node { id: new, name: name.clone(), ..folder };
+        let detail = json!({ "name": name, "from": item.id });
+        actions::add_about(&mut *tx, me.who(), What::Copied, &node, detail).await?;
+        tx.commit().await?;
+        return Ok(Json(Copied { id: new, name }));
     }
-    changes::add(&mut *tx, folder.drive, &[new], Kind::Saved).await?;
-    let node = Node { id: new, name: name.clone(), ..folder };
-    let detail = json!({ "name": name, "from": item.id });
-    actions::add_about(&mut *tx, me.who(), What::Copied, &node, detail).await?;
-    tx.commit().await?;
-    Ok(Json(Copied { id: new, name }))
+    Err(taken())
 }
 
 /// A folder can be nearly everywhere, but not inside itself, not too deep, and not away from where

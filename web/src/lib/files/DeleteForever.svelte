@@ -5,18 +5,23 @@
 
   let { items, onclose }: { items: Line[]; onclose: () => void } = $props();
 
+  // svelte-ignore state_referenced_locally (one window is about these files)
+  let left = $state.raw(items);
   let busy = $state(false);
   let error = $state.raw<Error>();
   async function end() {
     busy = true;
-    error = await deleteForever(items);
+    const failed = await deleteForever(left);
     busy = false;
-    if (!error) onclose();
+    if (!failed.length) return onclose();
+    // Once more is only about these.
+    left = failed.map(({ one }) => one);
+    error = failed[0]!.error;
   }
 </script>
 
 <Confirm
-  title={m.delete_title({ count: items.length, name: items[0]!.name })}
+  title={m.delete_title({ count: left.length, name: left[0]!.name })}
   text={m.delete_text()}
   yes={m.delete()}
   {busy}

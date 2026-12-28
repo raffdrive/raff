@@ -7,8 +7,8 @@
   import WhichDrive from "#lib/files/WhichDrive.svelte";
   import { m } from "#lib/paraglide/messages.js";
   import { size, usedOf } from "#lib/size.ts";
+  import Loaded from "#lib/ui/Loaded.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";
-  import Skeleton from "#lib/ui/Skeleton.svelte";
   import Title from "#lib/ui/Title.svelte";
 
   const drives = createMyDrives();
@@ -52,52 +52,67 @@
   <Files name={m.storage()} {items} about="storage" keepsOrder level={drive?.level}>
     {#snippet head()}
       <Title text={m.storage()} />
-      <section class="mt-3 mb-6 rounded-panel bg-panel p-4" aria-label={m.storage_parts()}>
-        {#if storage.data}
-          <div class="flex min-h-11.5 flex-wrap items-center gap-x-4">
-            <h2 class="text-subtitle font-semibold">{about}</h2>
-            <WhichDrive label={m.storage_of()} {all} {drive} />
-          </div>
-          <div
-            class="mt-2 flex h-3 gap-0.5 overflow-hidden rounded-full bg-track"
-            aria-hidden="true"
-          >
-            {#each parts.filter(({ bytes }) => bytes) as { name, bytes, colour } (name)}
-              <div class="{colour} min-w-1" style:width="{(bytes / whole) * 100}%"></div>
-            {/each}
-          </div>
-          <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
-            {#each parts as { name, bytes, colour, href } (name)}
-              <li class="flex items-center gap-2">
-                <span class="size-3 shrink-0 rounded-progress {colour}" aria-hidden="true"></span>
-                {#if href}
-                  <a {href} class="rounded-icon font-semibold text-accent hover:underline">
-                    {name}
-                  </a>
-                {:else}
-                  {name}
+      <div class="flex">
+        <WhichDrive label={m.storage_of()} {all} {drive} />
+      </div>
+      {#if !error}
+        <section class="mt-3 mb-6 rounded-panel bg-panel p-4" aria-label={m.storage_parts()}>
+          <Loaded name="storage parts" query={storage}>
+            {#snippet shape()}
+              <span class="my-1 bone h-4.5 w-48"></span>
+              <span class="mt-3 bone h-3 rounded-full"></span>
+              <span class="mt-4 bone h-4 w-3/5"></span>
+            {/snippet}
+            {#snippet children({ versionBytes, trashBytes })}
+              <h2 class="text-subtitle font-semibold">{about}</h2>
+              <div
+                class="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full bg-track"
+                aria-hidden="true"
+              >
+                {#each parts.filter(({ bytes }) => bytes) as { name, bytes, colour } (name)}
+                  <div class="{colour} min-w-1" style:width="{(bytes / whole) * 100}%"></div>
+                {/each}
+              </div>
+              <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
+                {#each parts as { name, bytes, colour, href } (name)}
+                  <li class="flex items-center gap-2">
+                    <span
+                      class="size-3 shrink-0 rounded-progress {colour}"
+                      aria-hidden="true"
+                    ></span>
+                    {#if href}
+                      <a
+                        {href}
+                        class="reach rounded-icon font-semibold text-accent hover:underline"
+                      >
+                        {name}
+                      </a>
+                    {:else}
+                      {name}
+                    {/if}
+                    <span class="text-mute">{size(bytes)}</span>
+                  </li>
+                {/each}
+                {#if free !== null && free !== undefined}
+                  <li class="flex items-center gap-2">
+                    <span
+                      class="size-3 shrink-0 rounded-progress bg-track"
+                      aria-hidden="true"
+                    ></span>
+                    {m.storage_free()} <span class="text-mute">{size(free)}</span>
+                  </li>
                 {/if}
-                <span class="text-mute">{size(bytes)}</span>
-              </li>
-            {/each}
-            {#if free !== null && free !== undefined}
-              <li class="flex items-center gap-2">
-                <span class="size-3 shrink-0 rounded-progress bg-track" aria-hidden="true"></span>
-                {m.storage_free()} <span class="text-mute">{size(free)}</span>
-              </li>
-            {/if}
-          </ul>
-          {#if storage.data.versionBytes}
-            <p class="mt-3 max-w-[65ch] text-mute">{m.old_versions_text()}</p>
-          {/if}
-        {:else if !error}
-          <Skeleton>
-            <span class="my-3.5 bone h-4.5 w-48"></span>
-            <span class="mt-2 bone h-3 rounded-full"></span>
-            <span class="mt-3 bone h-5 w-3/5"></span>
-          </Skeleton>
-        {/if}
-      </section>
+              </ul>
+              {#if versionBytes || trashBytes}
+                <p class="mt-3 max-w-[65ch] text-mute">
+                  {#if versionBytes}{m.old_versions_text()}{/if}
+                  {#if trashBytes}{m.storage_trash_text()}{/if}
+                </p>
+              {/if}
+            {/snippet}
+          </Loaded>
+        </section>
+      {/if}
       <div class="max-w-160">
         <OneOf label={m.storage_biggest()} options={kinds} bind:value={kind} />
       </div>

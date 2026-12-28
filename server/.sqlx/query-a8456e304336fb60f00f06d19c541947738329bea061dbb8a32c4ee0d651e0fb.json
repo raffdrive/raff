@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select node_id from node_tags where tag_id = $2 and person_id = $1\n         order by at desc, node_id limit 1000",
+  "query": "select node_id from (\n           select node_id from node_tags where tag_id = $2 and person_id = $1\n           order by at desc, node_id offset 0\n         ) tagged\n         where access_of($1, node_id) is not null limit 1000",
   "describe": {
     "columns": [
       {
@@ -25,5 +25,5 @@
       false
     ]
   },
-  "hash": "a5c8d07bea6cb0c4aa7ac001d1ffc55d7029c0b1021ec056d39a21d888f767df"
+  "hash": "a8456e304336fb60f00f06d19c541947738329bea061dbb8a32c4ee0d651e0fb"
 }

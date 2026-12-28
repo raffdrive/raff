@@ -28,9 +28,10 @@ pub async fn parts(db: &mut PgConnection, drive: Uuid) -> Result<Parts> {
              select v.content_id from dead cross join lateral
                (select content_id from versions where node_id = dead.id offset 0) v
              union
-             select v.content_id from versions v cross join lateral
-               (select from nodes n where n.id = v.node_id and n.drive_id = $1 offset 0) n
-             where v.replaced_at is not null
+             select v.content_id from nodes n cross join lateral
+               (select content_id from versions
+                where node_id = n.id and replaced_at is not null offset 0) v
+             where n.drive_id = $1 and n.has_old
            ), once as (
              select maybe.content_id, bool_and(dead.id is not null) as is_dead
              from maybe
@@ -51,12 +52,22 @@ pub async fn parts(db: &mut PgConnection, drive: Uuid) -> Result<Parts> {
     Ok(Parts { used: parts.used, versions: parts.versions, trash: parts.trash })
 }
 
-/// The biggest files first. Some of them can be in a folder that is in the trash.
-pub async fn files(db: &mut PgConnection, drive: Uuid, most: i64) -> Result<Vec<Uuid>> {
+/// The biggest files first. Not those in a folder that is in the trash: nobody may open them there.
+pub async fn files(
+    db: &mut PgConnection,
+    person: Uuid,
+    drive: Uuid,
+    most: i64,
+) -> Result<Vec<Uuid>> {
+    // "offset 0": one after the other from the index, until there are enough.
     query_scalar!(
-        "select id from nodes where drive_id = $1 and kind = 'file' and trashed_at is null
-         order by bytes desc, id limit $2",
+        "select id from (
+           select id from nodes where drive_id = $1 and kind = 'file' and trashed_at is null
+           order by bytes desc, id offset 0
+         ) big
+         where access_of($2, id) is not null limit $3",
         drive,
+        person,
         most
     )
     .fetch_all(db)

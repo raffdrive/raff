@@ -18,7 +18,7 @@ import {
   untagItem,
 } from "#lib/api/index.ts";
 import { client } from "#lib/client.ts";
-import { type Notice, notices, tell } from "#lib/notices.svelte.ts";
+import { tell, tellWhile } from "#lib/notices.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { patch } from "./folder.ts";
 import { askListsAgain, askNow } from "./live.svelte.ts";
@@ -35,9 +35,16 @@ export type At = string | undefined;
 /** The folder that a line is in, as far as this person can see it. */
 const homeOf = (item: Line, at: At) => item.folder?.id ?? at;
 
-/** The line as it will be, for {@link patch}. */
+/** The line as it will be, for {@link patch}. Only the page about the space knows how big folders are. */
 const inFolder = (item: Line, id: At, name = item.folder?.name ?? ""): Found =>
-  ({ ...item, folder: id ? { id, name } : null }) as Found;
+  ({
+    ...item,
+    bytes: item.isFolder ? 0 : item.bytes,
+    folder: id ? { id, name } : null,
+  }) as Found;
+
+/** A folder with very much in it takes a while. The server gives up after as long. */
+const LONG = { patience: 600_000 };
 
 /** So many requests at the same time. More would only wait in the browser. */
 const TOGETHER = 6;
@@ -84,7 +91,7 @@ async function show({ items, at, now, before, send }: Change) {
       back.filter(({ id }) => ids.includes(id)),
     );
   }
-  void askListsAgain();
+  void askListsAgain(true);
   await askNow();
   const done = items.filter((item) => !failed.some(({ one }) => one === item));
   return { done, error: failed[0]?.error };
@@ -107,14 +114,14 @@ export async function rename(item: Line, name: string, at: At) {
 export async function move(items: Line[], to: { id: string; name: string }, at: At) {
   const moving = items.filter((item) => item.id !== to.id && homeOf(item, at) !== to.id);
   const now = moving.map((item) => inFolder(item, to.id, to.name));
-  const send = ({ id }: Line) => moveItem(id, { folder: to.id });
+  const send = ({ id }: Line) => moveItem(id, { folder: to.id }, LONG);
   const done = await change({ items: moving, at, now, send });
   if (!done.length) return;
   const back = () => {
     const home = done.map((item) => inFolder(item, homeOf(item, at)));
     const sendBack = ({ id }: Line) => {
       const folder = home.find((item) => item.id === id)?.folder;
-      return moveItem(id, { folder: folder?.id });
+      return moveItem(id, { folder: folder?.id }, LONG);
     };
     void change({ items: now, at: to.id, now: home, send: sendBack });
   };
@@ -129,25 +136,30 @@ export async function copy(items: Line[], to: { id: string; name: string }) {
   const [first] = items;
   if (!first) return;
   const about = { count: items.length, name: first.name, folder: to.name };
-  // Most of the time it takes no moment at all, and then nobody has to read about it.
-  const news: Notice = { text: m.copying_to(about), isGoingOn: true };
-  const wait = setTimeout(() => tell(news), 400);
   const copies: Copied[] = [];
+  const stop = tellWhile(() =>
+    items.length > 1
+      ? m.copying_some({ ...about, done: copies.length })
+      : m.copying_to({ name: first.name, folder: to.name }),
+  );
   const failed = await each(items, async ({ id }) => {
-    copies.push(await copyItem(id, { folder: to.id }));
+    copies.push(await copyItem(id, { folder: to.id }, LONG));
   });
-  clearTimeout(wait);
-  if (notices.now === news) notices.now = undefined;
-  void askListsAgain();
+  stop();
+  void askListsAgain(true);
   await askNow();
-  if (failed[0]) return tell({ error: failed[0].error });
+  const error = failed[0]?.error;
+  if (!copies.length) return tell({ error });
   const back = async () => {
     const lost = await each(copies, ({ id }) => toTrash(id));
     if (lost[0]) tell({ error: lost[0].error });
     await askNow();
   };
   tell({
-    text: m.copied_to({ ...about, name: copies[0]!.name }),
+    error,
+    text: error
+      ? m.copied_some({ done: copies.length, count: items.length, folder: to.name })
+      : m.copied_to({ ...about, name: copies[0]!.name }),
     action: { text: m.undo(), run: () => void back() },
   });
 }
@@ -177,21 +189,21 @@ async function leaveTrash<T>(items: Line[], send: (id: string) => Promise<T>) {
     answers.push(await send(id));
   });
   if (failed.length) void client.invalidateQueries({ queryKey: ["trash"] });
-  return { answers, error: failed[0]?.error };
+  return { answers, failed };
 }
 
 export async function restore(items: Line[]) {
-  const { answers, error } = await leaveTrash(items, takeBack);
-  if (error) tell({ error });
+  const { answers, failed } = await leaveTrash(items, takeBack);
+  if (failed[0]) tell({ error: failed[0].error });
   else tell({ text: m.restored({ count: answers.length, name: answers[0]!.name }) });
   void askNow();
 }
 
-/** Nothing, or why it did not work. */
+/** Those that did not work, and why. */
 export async function deleteForever(items: Line[]) {
-  const { error } = await leaveTrash(items, (id) => _delete(id));
-  void askListsAgain();
-  return error;
+  const { failed } = await leaveTrash(items, (id) => _delete(id));
+  void askListsAgain(true);
+  return failed;
 }
 
 export function setStar(items: Line[], isStarred: boolean, at: At) {

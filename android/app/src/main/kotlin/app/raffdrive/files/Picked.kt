@@ -19,8 +19,8 @@ class Picked {
         ids = if (id in ids) ids - id else ids + id
     }
 
-    fun take(lines: List<Line>) {
-        ids = lines.mapTo(HashSet()) { it.item.id }
+    fun take(all: Collection<String>) {
+        ids = all.toSet()
     }
 
     fun clear() {

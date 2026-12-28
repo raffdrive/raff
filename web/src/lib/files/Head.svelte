@@ -14,8 +14,20 @@
   import type { Sort } from "./folder.ts";
   import ViewSwitch from "./ViewSwitch.svelte";
 
-  let { keepsOrder, place, children }: { keepsOrder: boolean; place: Place; children?: Snippet } =
-    $props();
+  let {
+    keepsOrder,
+    view,
+    hasViews,
+    place,
+    children,
+  }: {
+    keepsOrder: boolean;
+    view: typeof choices.view;
+    /** Somebody can choose between the list and tiles. */
+    hasViews: boolean;
+    place: Place;
+    children?: Snippet;
+  } = $props();
 
   const orders = [
     { by: "name", down: false, icon: ArrowDownAZ, text: m.sort_name() },
@@ -42,7 +54,7 @@
     const down = choices.sort === by ? !choices.down : by !== "name";
     Object.assign(choices, { sort: by, down });
   }
-  const isList = $derived(choices.view === "list");
+  const isList = $derived(view === "list");
 </script>
 
 {#snippet order(classes: string)}
@@ -85,7 +97,9 @@
 
 <div class="flex items-center justify-between tablet:hidden">
   {@render order("")}
-  <span class="ms-auto -me-2"><ViewSwitch /></span>
+  {#if hasViews}
+    <span class="ms-auto -me-2"><ViewSwitch /></span>
+  {/if}
 </div>
 <div class="sticky top-(--bar) z-4 flex h-11 items-center bg-paper text-mute max-tablet:contents">
   <div class={["flex min-w-0 flex-1 items-center gap-3.5 max-tablet:hidden", isList && "ps-11.5"]}>

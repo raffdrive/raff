@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,10 +92,20 @@ private fun PickedBar(drive: Drive, picked: Picked) {
     val answer = remember(drive.id) { raff.answers.bin(drive.id) }
     val chosen = answer.now?.items.orEmpty().filter { it.id in picked.ids }
     var isEnding by remember { mutableStateOf(false) }
+    val doing = rememberDoing()
     if (chosen.isEmpty()) LaunchedEffect(Unit) { picked.clear() }
     BackHandler { picked.clear() }
     val ink = Look.colours.barInk
     TopBar(pluralStringResource(R.plurals.selected, chosen.size, chosen.size), picked::clear, {
+        if (chosen.size < answer.now?.items.orEmpty().size || answer.now?.next != null) {
+            IconButton(Icons.all, stringResource(R.string.select_all), tint = ink) {
+                // Also what is further down and not here yet.
+                doing.start {
+                    while (answer.now?.next != null) raff.bringMore(drive.id, answer)
+                    if (picked.isOn) picked.take(answer.now?.items.orEmpty().map { it.id })
+                }
+            }
+        }
         IconButton(Icons.again, stringResource(R.string.restore), tint = ink) {
             raff.life.launch { raff.bringBack(answer, chosen) }
             picked.clear()
@@ -177,14 +188,13 @@ private fun Bin(drive: Drive, picked: Picked) {
     val list = rememberLazyListState()
     var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(bin.next, tries) {
-        val next = bin.next ?: return@LaunchedEffect
+        if (bin.next == null) return@LaunchedEffect
         if (tries > 0) delay(3000)
         // The rest comes shortly before somebody gets there.
         snapshotFlow { list.layoutInfo.run { visibleItemsInfo.lastOrNull()?.index ?: 0 } }
             .first { it > list.layoutInfo.totalItemsCount - 50 }
         try {
-            val more = raff.answers.binAfter(drive.id, next)
-            answer.now = answer.now?.let { more.copy(items = it.items + more.items) }
+            raff.bringMore(drive.id, answer)
             tries = 0
         } catch (_: IOException) {
             tries += 1
@@ -256,12 +266,24 @@ private fun BinRow(item: TrashItem, drive: Drive, picked: Picked, modifier: Modi
         }
     }
     IconRow(icon, item.name, modifier.then(press), hint) {
-        if (!picked.isOn) IconButton(Icons.more, stringResource(R.string.more, item.name), onClick = ask)
+        if (picked.isOn) {
+            Spacer(Modifier.size(48.dp))
+        } else {
+            IconButton(Icons.more, stringResource(R.string.more, item.name), onClick = ask)
+        }
     }
 }
 
 private fun Answer<Trash>.without(item: TrashItem) {
     now = now?.let { bin -> bin.copy(items = bin.items.filter { it.id != item.id }) }
+}
+
+/** The next part of a long bin. */
+private suspend fun Raff.bringMore(drive: String, answer: Answer<Trash>) {
+    val next = answer.now?.next ?: return
+    val more = answers.binAfter(drive, next)
+    // Somebody else can have brought it meanwhile.
+    answer.now = answer.now?.let { if (it.next == next) more.copy(items = it.items + more.items) else it }
 }
 
 /** They go out of the list at once. */

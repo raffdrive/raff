@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use sqlx::{PgConnection, Result, query, query_scalar};
+use sqlx::{Error, PgConnection, Result, query, query_scalar};
 use uuid::Uuid;
 
 use crate::cleaning::{forget_contents, forget_stored, hold as hold_contents};
@@ -123,9 +123,20 @@ async fn add_to_drive(
     Ok(new.iter().filter_map(|new| new.lost_by).collect())
 }
 
+/// A copy needs no space, so nothing else would stop somebody from filling the database with them.
+const MOST_COPIED: i64 = 200_000;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Copied {
+    As(Uuid),
+    /// Somebody else was faster. Nothing of this transaction may stay.
+    NameIsTaken,
+    TooMany,
+}
+
 /// Copies a file or folder into this folder, with everything in it that is not in the trash. Only
 /// the newest versions, and without its stars, links and whoever else may open it. Inside of a drive
-/// it needs no more space. Nothing if the name is taken there.
+/// it needs no more space.
 ///
 /// Both drives must be held, see [`crate::drives::try_hold`].
 pub async fn copy(
@@ -134,7 +145,7 @@ pub async fn copy(
     item: &Node,
     folder: &Node,
     name: &str,
-) -> Result<Option<Uuid>> {
+) -> Result<Copied> {
     let all = query!(
         r#"with recursive down as (
              select $1::uuid as id, null::uuid as parent, 0 as level
@@ -146,10 +157,15 @@ pub async fn copy(
            from down join nodes n on n.id = down.id
            left join versions v on v.id = n.version_id
            left join contents c on c.id = v.content_id
-           order by level"#,
-        item.id
+           order by level
+           limit $2"#,
+        item.id,
+        MOST_COPIED + 1
     );
     let all = all.fetch_all(&mut *db).await?;
+    if all.len() as i64 > MOST_COPIED {
+        return Ok(Copied::TooMany);
+    }
     let ids: Vec<_> = all.iter().map(|old| old.id).collect();
     let new_ids: Vec<_> = ids.iter().map(|_| Uuid::now_v7()).collect();
     let new: HashMap<_, _> = ids.iter().zip(&new_ids).collect();
@@ -188,12 +204,18 @@ pub async fn copy(
         &versions as _,
         &new_versions as _
     );
-    if done.execute(&mut *db).await?.rows_affected() != ids.len() as u64 {
-        return Ok(None);
+    match done.execute(&mut *db).await {
+        Ok(done) if done.rows_affected() == ids.len() as u64 => {}
+        // Without the folder, what is in it has no place.
+        Err(Error::Database(error)) if !error.is_foreign_key_violation() => {
+            return Err(Error::Database(error));
+        }
+        Ok(_) | Err(Error::Database(_)) => return Ok(Copied::NameIsTaken),
+        Err(error) => return Err(error),
     }
     // Whoever saved a file may open it before the virus scanner has seen it. Copying what somebody
     // else saved must not be a way around that.
-    query!(
+    let done = query!(
         "insert into versions (id, node_id, content_id, changed_at, created_by)
          select new.id, new.node, mine.id, v.changed_at,
            case when c.scan = 'clean' then $2 else v.created_by end
@@ -206,8 +228,12 @@ pub async fn copy(
         &versions as _,
         &new_versions as _,
         &new_ids
-    )
-    .execute(db)
-    .await?;
-    Ok(new_of(item.id))
+    );
+    // Somebody saved a newer one meanwhile, and the old one is gone already. Better nothing than an
+    // empty file.
+    let files = versions.iter().flatten().count();
+    if done.execute(db).await?.rows_affected() != files as u64 {
+        return Err(Error::RowNotFound);
+    }
+    new_of(item.id).map(Copied::As).ok_or(Error::RowNotFound)
 }

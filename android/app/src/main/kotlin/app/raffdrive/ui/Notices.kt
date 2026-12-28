@@ -23,8 +23,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /** One short sentence about what just happened, sometimes with a way back. */
 class Notice(
@@ -43,6 +46,30 @@ class Notices {
 
     fun tell(text: String, action: String? = null, act: () -> Unit = {}) {
         now.value = Notice(text, action, act = act)
+    }
+
+    /**
+     * Says what goes on, as long as it does. Most of the time it takes no moment at all, and then
+     * nobody has to read about it.
+     */
+    suspend fun <T> tellWhile(text: () -> String, work: suspend () -> T): T = coroutineScope {
+        var mine: Notice? = null
+        val telling = launch {
+            while (true) {
+                delay(500)
+                val seen = now.value
+                // Something else was said meanwhile. It has its time first.
+                if (seen != null && (seen !== mine || seen.text == text())) continue
+                val new = Notice(text(), isGoingOn = true)
+                if (now.compareAndSet(seen, new)) mine = new
+            }
+        }
+        try {
+            work()
+        } finally {
+            telling.cancelAndJoin()
+            mine?.let { now.compareAndSet(it, null) }
+        }
     }
 }
 

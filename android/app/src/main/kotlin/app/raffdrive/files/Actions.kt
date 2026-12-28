@@ -14,14 +14,13 @@ import app.raffdrive.api.models.Version
 import app.raffdrive.downloads.Downloads
 import app.raffdrive.downloads.Outside
 import app.raffdrive.net.Api
+import app.raffdrive.raff
 import app.raffdrive.store.Entry
-import app.raffdrive.ui.Notice
 import app.raffdrive.ui.Notices
 import app.raffdrive.ui.explain
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.launch
@@ -78,34 +77,41 @@ class Actions(
 
     fun copy(items: List<Entry>, to: String, name: String) = life.launch {
         val say = context.resources
-        // Most of the time it takes no moment at all, and then nobody has to read about it.
-        val news = Notice(
-            say.getQuantityString(R.plurals.copying, items.size, items.size, items[0].name, name),
-            isGoingOn = true
-        )
-        val wait = launch {
-            delay(400)
-            notices.now.value = news
-        }
         // A folder with very many files takes the server a while.
-        val patient = api().patient()
+        val patient = api().patient(10)
         val copies = ConcurrentHashMap<String, Copied>()
-        val done = change(items, { it }) { copies[it.id] = patient.post("items/${it.id}/copy", CopyInto(to)) }
-        wait.cancel()
-        notices.now.compareAndSet(news, null)
-        if (done.size < items.size) return@launch
-        val first = copies.getValue(items[0].id).name
-        val text = say.getQuantityString(R.plurals.copied, items.size, items.size, first, name)
-        notices.tell(text, say.getString(R.string.undo)) {
-            life.launch {
-                try {
-                    for (it in copies.values) api().delete<Unit>("items/${it.id}")
-                } catch (error: IOException) {
-                    notices.tell(say.explain(error))
-                }
-                files.inBackground { files.askNow() }
+        val goesOn = {
+            if (items.size == 1) {
+                say.getString(R.string.copying, items[0].name, name)
+            } else {
+                say.getString(R.string.copying_some, copies.size, items.size, name)
             }
         }
+        val failed = notices.tellWhile(goesOn) {
+            files.each(items) { copies[it.id] = patient.post("items/${it.id}/copy", CopyInto(to)) }
+        }
+        files.inBackground { files.askNow() }
+        val why = failed.values.firstOrNull()?.let(say::explain)
+        if (copies.isEmpty()) return@launch notices.tell(why.orEmpty())
+        val text = if (why == null) {
+            say.getQuantityString(R.plurals.copied, copies.size, copies.size, copies.values.first().name, name)
+        } else {
+            say.getString(R.string.copied_some, copies.size, items.size, name) + " " + why
+        }
+        notices.tell(text, say.getString(R.string.undo)) { life.launch { takeAway(copies.values) } }
+    }
+
+    private suspend fun takeAway(copies: Collection<Copied>) {
+        var trouble: IOException? = null
+        for (it in copies) {
+            try {
+                api().delete<Unit>("items/${it.id}")
+            } catch (error: IOException) {
+                trouble = error
+            }
+        }
+        if (trouble != null) notices.tell(context.resources.explain(trouble))
+        files.inBackground { files.askNow() }
     }
 
     fun remove(items: List<Entry>) = life.launch {

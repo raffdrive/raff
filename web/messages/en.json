@@ -194,7 +194,7 @@
   "more_places": "More",
   "keyboard": "Keyboard",
   "shortcuts": "Keyboard shortcuts",
-  "shortcuts_text": "What you can press in Raff",
+  "shortcuts_text": "See all shortcuts.",
   "shortcuts_everywhere": "Everywhere",
   "shortcuts_choose": "Choose files",
   "shortcuts_selected": "With selected files",
@@ -209,6 +209,7 @@
   "key_close": "Close, or clear the selection",
   "cut": "Cut",
   "paste": "Paste",
+  "paste_where": "Open a folder to paste.",
   "search": "Search files",
   "search_short": "Search",
   "search_none": "Nothing found for “{text}”",
@@ -299,6 +300,7 @@
   ],
   "count_more": "{count} more",
   "activity": "Activity",
+  "show_what": "What to show",
   "did_create": "Created",
   "did_add": "Added",
   "did_save": "New version",
@@ -306,7 +308,8 @@
   "did_move_to": "Moved to {folder}",
   "did_move_from": "Moved from {folder}",
   "did_copy": "Added as a copy",
-  "did_rename": "Renamed from {from} to {to}",
+  "did_rename": "Renamed",
+  "did_rename_from": "Renamed from {from} to {to}",
   "did_rename_to": "Renamed to {to}",
   "did_trash": "Moved to the bin",
   "did_restore": "Restored from the bin",
@@ -337,17 +340,7 @@
       "selectors": ["many"],
       "match": {
         "many=one": "Tags of {name}",
-        "many=other": "Tags of {number}"
-      }
-    }
-  ],
-  "tag_count": [
-    {
-      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
-      "selectors": ["many"],
-      "match": {
-        "many=one": "{number} item",
-        "many=other": "{number} items"
+        "many=other": "Tags of {number} items"
       }
     }
   ],
@@ -359,7 +352,7 @@
   "tag_remove_title": "Delete the tag {name}?",
   "tag_remove_text": "The files and folders stay. They only lose this tag.",
   "empty_tags": "No tags yet",
-  "empty_tags_text": "Give files and folders your own words, and find them here together.",
+  "empty_tags_text": "Open the menu of a file and choose Tags.",
   "empty_tag": "Nothing has this tag",
   "remove_file": "Move to bin",
   "new_folder": "New folder",
@@ -413,22 +406,9 @@
       }
     }
   ],
-  "copying_to": [
-    {
-      "declarations": [
-        "input count",
-        "input name",
-        "input folder",
-        "local many = count: plural",
-        "local number = count: number"
-      ],
-      "selectors": ["many"],
-      "match": {
-        "many=one": "Copying {name} to {folder}",
-        "many=other": "Copying {number} files to {folder}"
-      }
-    }
-  ],
+  "copying_to": "Copying {name} to {folder}",
+  "copying_some": "Copying to {folder}: {done} of {count}",
+  "copied_some": "Copied to {folder}: {done} of {count}.",
   "copied_to": [
     {
       "declarations": [
@@ -833,6 +813,7 @@
   "storage_text": "See what takes the space.",
   "old_versions": "Older versions",
   "old_versions_text": "Older versions of files go away by themselves.",
+  "storage_trash_text": "What is in the bin takes space until it is deleted.",
   "empty_storage": "No files yet",
   "empty_storage_folders": "No folders yet",
   "storage_limit": "Limit per drive",

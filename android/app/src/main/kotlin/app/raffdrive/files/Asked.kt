@@ -64,7 +64,7 @@ fun Asked(asked: Asked, ask: (Asked?) -> Unit, onGone: (List<Entry>) -> Unit) {
 
         Question.Rename -> NameDialog(
             stringResource(R.string.rename_title, item.name),
-            stringResource(R.string.save),
+            stringResource(R.string.rename),
             item.name,
             close
         ) {

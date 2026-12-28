@@ -42,8 +42,8 @@ async fn storage_parts(
     need_drive(&mut db, &me, id, Level::Edit).await?;
     let parts = storage::parts(&mut db, id).await?;
     let folders = storage::folders(&mut db, id, MOST as usize).await?;
-    let files = storage::files(&mut db, id, MOST).await?;
     let person = me.session.person;
+    let files = storage::files(&mut db, person, id, MOST).await?;
     let files = lists::some(&mut *db, person, &files).await?;
     let ids: Vec<_> = folders.iter().map(|&(id, _)| id).collect();
     let sizes: HashMap<_, _> = folders.into_iter().collect();

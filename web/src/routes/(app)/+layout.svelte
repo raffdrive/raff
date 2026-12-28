@@ -104,7 +104,6 @@
   onMount(() => {
     for (const { href } of places) void preloadData(href);
     void preloadData("/settings");
-    void preloadData("/storage");
     void preloadCode("/(app)/folder/[id]");
     void import("#lib/files/Viewer.svelte");
   });
@@ -188,7 +187,9 @@
       type="button"
       aria-haspopup="menu"
       aria-current={
-        places.findIndex(({ href }) => href === here) >= ON_PHONE || isHere("/settings")
+        places.findIndex(({ href }) => href === here) >= ON_PHONE ||
+        isHere("/settings") ||
+        isHere("/storage")
           ? "page"
           : undefined
       }
@@ -199,7 +200,8 @@
       {m.more_places()}
     </button>
 
-    <div class="mt-auto hidden pt-4 tablet:block">
+    <!-- Always there, also if a low screen has no room for all places. -->
+    <div class="sticky bottom-0 mt-auto -mb-5 hidden bg-bar pt-4 pb-5 tablet:block">
       {#if mine}
         <a
           href="/storage"

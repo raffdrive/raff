@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id from nodes where drive_id = $1 and kind = 'file' and trashed_at is null\n         order by bytes desc, id limit $2",
+  "query": "select id from (\n           select id from nodes where drive_id = $1 and kind = 'file' and trashed_at is null\n           order by bytes desc, id offset 0\n         ) big\n         where access_of($2, id) is not null limit $3",
   "describe": {
     "columns": [
       {
@@ -18,6 +18,7 @@
     "parameters": {
       "Left": [
         "Uuid",
+        "Uuid",
         "Int8"
       ]
     },
@@ -25,5 +26,5 @@
       false
     ]
   },
-  "hash": "8167873997b9efc3bc9e50f373227a87082ccb83adbc0638b66f531d60d4bd94"
+  "hash": "728a9cd0ce89e4dfe3ad7afd725a6bd6d6b336023761e34e89dcef0e3675dd01"
 }

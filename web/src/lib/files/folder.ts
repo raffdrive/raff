@@ -117,6 +117,10 @@ export const isList = ([key]: readonly unknown[]) =>
   typeof key === "string" &&
   /^\/api\/(shared|starred|recent|links|search|tags\/.*\/items)$/.test(key);
 
+/** What takes the space in a drive. */
+export const isStorage = ([key]: readonly unknown[]) =>
+  /^\/api\/drives\/.*\/storage$/.test(String(key));
+
 /** Files with the words of a search in their text. */
 const [INSIDE] = getSearchInsideQueryKey();
 
@@ -138,7 +142,7 @@ export function patch(changed: Iterable<string>, items: Found[]) {
     (known) => known && { ...known, files: fresh(known.files) },
   );
   client.setQueriesData<StorageParts>(
-    { predicate: ({ queryKey: [key] }) => /^\/api\/drives\/.*\/storage$/.test(String(key)) },
+    { predicate: ({ queryKey }) => isStorage(queryKey) },
     (known) => {
       if (!known) return known;
       // Only there a folder has a size.

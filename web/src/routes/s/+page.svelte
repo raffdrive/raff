@@ -84,6 +84,7 @@
     hrefOf: (file: Line) => hrefOf("open", file.id),
     opened: page.url.searchParams.get("open") ?? undefined,
     homeOf: () => undefined,
+    tagsOf: () => [],
     open,
     // Whoever has only the link can ask nothing else about a file.
     ask: () => (showsDetails = true),

@@ -29,6 +29,7 @@ function paintAround() {
   const bar = getComputedStyle(document.documentElement).getPropertyValue("--color-bar").trim();
   for (const one of document.querySelectorAll("meta[name=theme-color]"))
     one.setAttribute("content", bar);
+  localStorage.setItem("bar", bar); // for the first moment of the next time, see first.js
 }
 const dark = new MediaQuery("(prefers-color-scheme: dark)");
 
