@@ -1,4 +1,5 @@
 import {
+  _delete,
   addFolder,
   type Copied,
   copyItem,
@@ -10,15 +11,21 @@ import {
   star,
   takeBack,
   toTrash,
+  type Trash,
+  type TrashItem,
   unstar,
 } from "#lib/api/index.ts";
+import { client } from "#lib/client.ts";
 import { type Notice, notices, tell } from "#lib/notices.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { patch } from "./folder.ts";
 import { askListsAgain, askNow } from "./live.svelte.ts";
 
 /** What a list knows about an item. Outside of its folder it also says where it is. */
-export type Line = Item & Partial<Found> & Partial<Pick<FoundInside, "text">>;
+export type Line = Item &
+  Partial<Found> &
+  Partial<Pick<FoundInside, "text">> &
+  Partial<Pick<TrashItem, "trashedAt" | "trashedBy">>;
 
 /** The folder that is open, if it is one and not a search. */
 export type At = string | undefined;
@@ -154,6 +161,35 @@ export async function remove(items: Line[], at: At) {
     text: m.removed({ count: done.length, name: done[0]!.name }),
     action: { text: m.undo(), run: back },
   });
+}
+
+/** Out of the bins at once. If the server says no to one, they are asked again. */
+async function leaveTrash<T>(items: Line[], send: (id: string) => Promise<T>) {
+  const ids = new Set(items.map(({ id }) => id));
+  client.setQueriesData<Trash>(
+    { queryKey: ["trash"] },
+    (bin) => bin && { ...bin, items: bin.items.filter(({ id }) => !ids.has(id)) },
+  );
+  const answers: T[] = [];
+  const failed = await each(items, async ({ id }) => {
+    answers.push(await send(id));
+  });
+  if (failed.length) void client.invalidateQueries({ queryKey: ["trash"] });
+  return { answers, error: failed[0]?.error };
+}
+
+export async function restore(items: Line[]) {
+  const { answers, error } = await leaveTrash(items, takeBack);
+  if (error) tell({ error });
+  else tell({ text: m.restored({ count: answers.length, name: answers[0]!.name }) });
+  void askNow();
+}
+
+/** Nothing, or why it did not work. */
+export async function deleteForever(items: Line[]) {
+  const { error } = await leaveTrash(items, (id) => _delete(id));
+  void askListsAgain();
+  return error;
 }
 
 export function setStar(items: Line[], isStarred: boolean, at: At) {

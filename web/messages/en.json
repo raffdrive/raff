@@ -552,12 +552,40 @@
   "trash_empty_title": "Empty the bin?",
   "trash_empty_text": "Everything in it is deleted forever. Nobody can bring it back.",
   "delete": "Delete forever",
-  "delete_title": "Delete {name} forever?",
+  "delete_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Delete {name} forever?",
+        "many=other": "Delete {number} files and folders forever?"
+      }
+    }
+  ],
   "delete_text": "Nobody can bring it back.",
   "deleted_at": "Deleted",
   "deleted_when": "Deleted {when}",
   "deleted_when_by": "Deleted {when} by {name}",
-  "restored": "{name} is back in its folder",
+  "restored": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} is back in its folder",
+        "many=other": "{number} are back in their folders"
+      }
+    }
+  ],
   "upload": "Upload",
   "upload_files": "Upload files",
   "upload_folder": "Upload folder",

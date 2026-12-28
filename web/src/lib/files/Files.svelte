@@ -79,6 +79,7 @@
   const all = $derived([...first, ...inside]);
   const files = $derived(all.filter((item) => !item.isFolder));
   const isList = $derived(choices.view === "list");
+  const isTrash = $derived(about === "trash");
 
   // Showing some files takes a lot of code. It is there before somebody opens the first one.
   const kinds = $derived(new Set(files.map(kindOf)));
@@ -213,6 +214,8 @@
     return url.pathname + url.search + url.hash;
   }
   function open(item: Line) {
+    // Nobody looks at what is in the bin. But they can take it out.
+    if (isTrash) return showMenu(item, document.getElementById(`line-${item.id}`)!);
     void goto(hrefOf(item), item.isFolder ? {} : { reset: false, state: { isOnTop: true } });
   }
   // After a file is closed, the arrow keys go on where they were.
@@ -359,6 +362,7 @@
     const these = picked.items;
     const ask = (what: Question) => () => place.ask(what, these);
     const mayEdit = !isVisitor && these.every((item) => may(item.level ?? level, "edit"));
+    if (isTrash) return isAny && may(level, "manage") ? { remove: ask("end") } : {};
     return {
       ...(isAny && { details: ask("details") }),
       ...(isAny &&
@@ -436,7 +440,7 @@
   const OURS = "application/x-raff";
   function ondragstart(event: DragEvent) {
     const item = lineOf(event);
-    if (!item || !event.dataTransfer || !may(item.level ?? level, "edit") || isVisitor)
+    if (!item || !event.dataTransfer || !may(item.level ?? level, "edit") || isVisitor || isTrash)
       return event.preventDefault();
     if (!picked.ids.has(item.id)) picked.only(item.id);
     event.dataTransfer.setData(OURS, "");
@@ -484,6 +488,7 @@
     share: () => import("./Share.svelte"),
     versions: () => import("./Versions.svelte"),
     details: () => import("./DetailsDialog.svelte"),
+    end: () => import("./DeleteForever.svelte"),
   };
   const bring = (what: keyof typeof loadQuestion) =>
     part(async () => loadQuestion[what]()).catch((error: Error) => {
@@ -508,7 +513,7 @@
     data-name={item.name}
     data-active={picked.active === item.id || undefined}
     data-cut={cut.has(item.id) || undefined}
-    draggable={!isVisitor}
+    draggable={!isVisitor && !isTrash}
     class={[
       "group/line flex min-w-0 items-center outline-offset-[-3px] outline-accent select-none hover:bg-panel aria-selected:bg-selected data-cut:opacity-50 data-over:bg-selected data-over:outline-3 group-focus-visible/list:data-active:outline-3",
       isRow
@@ -610,7 +615,7 @@
         onclose={closePanel}
         class="sticky top-[calc(var(--bar)+0.75rem)] hidden h-[calc(100dvh-var(--bar)-1.75rem)] rounded-panel bg-panel @min-[60rem]/files:block"
       >
-        {#if picked.items.length > 1}
+        {#if picked.items.length > 1 || isTrash}
           <PickedBar {picked} {place} isPanel />
         {:else}
           <Details

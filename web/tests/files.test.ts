@@ -87,15 +87,49 @@ test("the bin is emptied for good", async ({ browser }) => {
   const dialog = page.getByRole("dialog");
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Delete forever" }).click();
-  await expect(page.getByText("Notes.md", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("row").filter({ hasText: "Notes.md" })).toHaveCount(0);
   await page.getByRole("button", { name: "Empty bin" }).click();
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect(page.getByText("Plan.txt", { exact: true })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Plan.txt" })).toBeVisible();
   await page.getByRole("button", { name: "Empty bin" }).click();
   await dialog.getByRole("button", { name: "Empty bin" }).click();
   await expect(page.getByText("The bin is empty")).toBeVisible();
   await page.reload();
   await expect(page.getByText("The bin is empty")).toBeVisible();
+});
+
+test("several things in the bin at once", async ({ browser, isMobile }) => {
+  const page = await withFiles(browser);
+  for (const name of ["Budget.txt", "Notes.md", "Photos", "Plan.txt"]) {
+    await choose(page, name, "Move to bin");
+    await expect(line(page, name)).toHaveCount(0);
+  }
+  await goTo(page, "Bin");
+  const deleted = (name: string) => page.getByRole("row").filter({ hasText: name });
+  await expect(page.getByRole("row").first(), "the last one first").toContainText("Plan.txt");
+  await deleted("Plan.txt").getByRole("checkbox").click();
+  await deleted("Photos").getByRole("checkbox").click();
+  await expect(page.getByRole("status").filter({ hasText: "2 selected" })).toBeVisible();
+  await checkScreen(page);
+  await page.getByRole("button", { name: "Restore" }).click();
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await expect(page.getByText("2 are back in their folders")).toBeVisible();
+
+  if (!isMobile) {
+    await page.getByRole("grid").focus();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Delete");
+  } else {
+    for (const name of ["Budget.txt", "Notes.md"])
+      await deleted(name).getByRole("checkbox").click();
+    await page.getByRole("button", { name: "Delete forever" }).click();
+  }
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Delete 2 files and folders forever?");
+  await dialog.getByRole("button", { name: "Delete forever" }).click();
+  await expect(page.getByText("The bin is empty")).toBeVisible();
+  await goTo(page, "Files");
+  await expect(page.getByRole("row")).toHaveCount(2);
 });
 
 test("move into a new folder, and back", async ({ browser }) => {
@@ -454,7 +488,7 @@ test("the same menu on quick access and in the bin", async ({ browser, isMobile 
   await expect(quick).toHaveCount(0);
 
   await goTo(page, "Bin");
-  await askFor(page.getByRole("listitem").filter({ hasText: "Lake.txt" }));
+  await askFor(page.getByRole("row").filter({ hasText: "Lake.txt" }));
   await page.getByRole("menuitem", { name: "Restore" }).click();
   await expect(page.getByText("The bin is empty")).toBeVisible();
 });

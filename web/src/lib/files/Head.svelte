@@ -98,7 +98,7 @@
       {/if}
       {@render column(
         "changedAt",
-        place.about === "recent" ? m.opened_at() : m.changed(),
+        { recent: m.opened_at(), trash: m.deleted_at() }[place.about as "trash"] ?? m.changed(),
         "w-26 shrink-0 @max-md:hidden",
       )}
       {@render column("bytes", m.size(), "w-18 shrink-0 justify-end @max-sm:hidden")}

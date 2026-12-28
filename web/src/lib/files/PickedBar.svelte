@@ -5,6 +5,7 @@
   import { m } from "#lib/paraglide/messages.js";
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
+  import { exactly } from "#lib/when.ts";
   import { entriesFor, type Place } from "./entries.ts";
   import type { Picked } from "./picked.svelte.ts";
 
@@ -16,6 +17,8 @@
 
   const entries = $derived(entriesFor(picked.items, place));
   const text = $derived(m.selected({ count: picked.items.length }));
+  /** Something in the bin has no other details than these. */
+  const only = $derived(isPanel && picked.items.length === 1 ? picked.items[0] : undefined);
   // Nobody knows here how much is in a folder.
   const hasFolder = $derived(picked.items.some(({ isFolder }) => isFolder));
   const bytes = $derived(picked.items.reduce((sum, item) => sum + item.bytes, 0));
@@ -23,7 +26,11 @@
   const quick = $derived(
     entries
       .flat()
-      .filter((entry) => [m.download(), m.move(), m.remove_file()].some((it) => it === entry.text)),
+      .filter((entry) =>
+        [m.download(), m.move(), m.remove_file(), m.restore(), m.delete()].some(
+          (it) => it === entry.text,
+        ),
+      ),
   );
   const onBar = "outline-offset-[-3px] outline-current hover:bg-current/10";
 </script>
@@ -31,11 +38,21 @@
 {#if isPanel}
   <div class="p-5">
     <div class="flex items-center justify-between">
-      <div role="status"><h2 class="text-subtitle font-semibold">{text}</h2></div>
+      <div role="status" class="min-w-0">
+        <h2 class="text-subtitle font-semibold wrap-anywhere"><bdi>{only?.name ?? text}</bdi></h2>
+      </div>
       <span class="-my-3 -me-3">
         <IconButton icon={X} label={m.unselect()} onclick={() => picked.clear()} />
       </span>
     </div>
+    {#if only?.trashedAt}
+      {const when = $derived(exactly(only.trashedAt))}
+      <p class="mt-1 text-mute">
+        {only.trashedBy
+          ? m.deleted_when_by({ when, name: only.trashedBy })
+          : m.deleted_when({ when })}
+      </p>
+    {/if}
     {#if bytes && !hasFolder}<p class="text-mute">{size(bytes)}</p>{/if}
     <div class="-mx-3 mt-3 grid">
       {#each entries.flat() as { icon: Icon, text, run, isDanger } (text)}

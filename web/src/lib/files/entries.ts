@@ -7,6 +7,7 @@ import History from "@lucide/svelte/icons/history";
 import Info from "@lucide/svelte/icons/info";
 import Link from "@lucide/svelte/icons/link";
 import Pencil from "@lucide/svelte/icons/pencil";
+import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import Star from "@lucide/svelte/icons/star";
 import StarOff from "@lucide/svelte/icons/star-off";
 import Trash from "@lucide/svelte/icons/trash-2";
@@ -14,16 +15,25 @@ import Users from "@lucide/svelte/icons/users";
 import { type Access, Level } from "#lib/api/index.ts";
 import type { Entry } from "#lib/menu.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
-import { type At, copyLink, download, type Line, remove, setStar, type Source } from "./actions.ts";
+import {
+  type At,
+  copyLink,
+  download,
+  type Line,
+  remove,
+  restore,
+  setStar,
+  type Source,
+} from "./actions.ts";
 
-export type Question = "rename" | "move" | "copy" | "share" | "versions" | "details";
+export type Question = "rename" | "move" | "copy" | "share" | "versions" | "details" | "end";
 
 const levels = Object.values(Level);
 export const may = (is: Level | undefined, wanted: Level) =>
   !!is && levels.indexOf(is) >= levels.indexOf(wanted);
 
 /** What a list is about decides what it says about every file. */
-export type About = "shared" | "recent" | "links";
+export type About = "shared" | "recent" | "links" | "trash";
 
 /** Where files are shown, and what somebody may do there. */
 export interface Place {
@@ -66,6 +76,16 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
   const isStarred = items.every((one) => one.isStarred);
   const own = !place.isVisitor;
   const question = (what: Question) => () => ask(what, items);
+  if (place.about === "trash")
+    return [
+      [{ icon: RotateCcw, text: m.restore(), run: () => void restore(items) }],
+      when(all("manage"), {
+        icon: Trash,
+        text: m.delete(),
+        isDanger: true,
+        run: question("end"),
+      }),
+    ];
   return [
     [
       ...when(isOne && item.id !== place.opened, {
