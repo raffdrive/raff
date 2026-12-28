@@ -1,5 +1,6 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
+  import Bell from "#lib/Bell.svelte";
   import type { Place } from "#lib/files/entries.ts";
   import Folder from "#lib/files/Folder.svelte";
   import QuickAccess from "#lib/files/QuickAccess.svelte";
@@ -11,6 +12,7 @@
 
 <Folder id={data.me.folder}>
   {#snippet button()}
+    <Bell isOnBar />
     <a
       href="/settings"
       aria-label={m.settings()}

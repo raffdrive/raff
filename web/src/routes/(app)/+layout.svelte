@@ -18,6 +18,7 @@
   import { onMount } from "svelte";
   import { beforeNavigate, preloadCode, preloadData } from "$app/navigation";
   import { page } from "$app/state";
+  import Bell from "#lib/Bell.svelte";
   import { createMyDrives, createStart } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { adding, newFolder, uploadEntries } from "#lib/files/adding.svelte.ts";
@@ -113,6 +114,7 @@
   onMount(() => {
     for (const { href } of places) void preloadData(href);
     void preloadData("/settings");
+    void preloadData("/notifications");
     void preloadCode("/(app)/folder/[id]");
     void import("#lib/files/Viewer.svelte");
   });
@@ -244,7 +246,7 @@
   </nav>
 
   <div class="flex min-w-0 flex-1 flex-col">
-    <div class="sticky top-0 z-5 hidden h-(--bar) items-center gap-2 bg-paper px-8 tablet:flex">
+    <header class="sticky top-0 z-5 hidden h-(--bar) items-center gap-2 bg-paper px-8 tablet:flex">
       <button
         class="hidden tap place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected desktop:grid"
         aria-label={wide ? m.side_bar_slim() : m.side_bar_wide()}
@@ -254,8 +256,9 @@
         <PanelLeft size={20} strokeWidth={1.75} aria-hidden="true" class="rtl:-scale-x-100" />
       </button>
       <div class="flex max-w-125 flex-1"><SearchField /></div>
+      <span class="ms-auto"></span>
       {#if isFolder}
-        <div class="ms-auto flex shrink-0 gap-2" title={mayAdd ? undefined : m.view_only()}>
+        <div class="flex shrink-0 gap-2" title={mayAdd ? undefined : m.view_only()}>
           <Button
             disabled={!mayAdd}
             aria-label={m.new_folder()}
@@ -270,7 +273,8 @@
           </Button>
         </div>
       {/if}
-    </div>
+      <Bell />
+    </header>
     <main
       id="content"
       tabindex="-1"

@@ -5,6 +5,7 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import { createMyDrives, type Found } from "#lib/api/index.ts";
+  import Bell from "#lib/Bell.svelte";
   import { type Entry, menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
@@ -79,7 +80,12 @@
 >
   {#snippet head(place: Place)}
     <Title text={name ?? (folder.error ? m.files() : undefined)} way={crumbs}>
-      {#if button}{@render button()}{:else}<SearchLink />{/if}
+      {#if button}
+        {@render button()}
+      {:else}
+        {#if !crumbs.length}<Bell isOnBar />{/if}
+        <SearchLink />
+      {/if}
       {#if known?.itself}
         {const itself = $derived(known.itself)}
         <IconButton

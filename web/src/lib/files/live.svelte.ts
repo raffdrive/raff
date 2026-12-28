@@ -1,5 +1,5 @@
 import { tick } from "svelte";
-import { whatChanged } from "#lib/api/index.ts";
+import { getMyNewsQueryKey, seen, whatChanged } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { client } from "#lib/client.ts";
 import { isList, isStorage, patch } from "./folder.ts";
@@ -14,7 +14,11 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 let asking: Promise<void> | undefined;
 let misses = 0;
 
-export const live = $state({ isOffline: false });
+export const live = $state({
+  isOffline: false,
+  /** So many news they have not seen, for the bell. */
+  unseen: 0,
+});
 
 /** The first folder says where to begin. */
 export function beginAt(token: string) {
@@ -36,6 +40,10 @@ async function ask() {
       const news = await whatChanged({ after: place });
       place = news.next;
       hasMore = news.hasMore;
+      if (news.unseen !== live.unseen) {
+        live.unseen = news.unseen;
+        void client.invalidateQueries({ queryKey: getMyNewsQueryKey() });
+      }
       if (news.startAgain) await client.invalidateQueries();
       else if (news.changes.length) {
         const changed = news.changes.map(({ item }) => item);
@@ -55,6 +63,12 @@ async function ask() {
   asking = undefined;
   clearTimeout(timer);
   if (!document.hidden) timer = setTimeout(askNow, PAUSE);
+}
+
+/** They saw this one and all before it, on whichever device. */
+export function sawNews(last: string) {
+  live.unseen = 0;
+  void seen({ last }).then(askNow, () => undefined);
 }
 
 /**

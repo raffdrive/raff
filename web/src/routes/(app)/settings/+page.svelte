@@ -71,7 +71,7 @@
   <Ways {me} sso={now.sso} onlySso={now.onlySso} />
 </Section>
 
-<Section title={m.devices()} text={m.devices_text()}>
+<Section id="devices" title={m.devices()} text={m.devices_text()}>
   <Devices />
 </Section>
 

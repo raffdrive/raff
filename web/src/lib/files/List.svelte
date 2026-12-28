@@ -2,6 +2,7 @@
   import type { CreateQueryResult } from "@tanstack/svelte-query";
   import type { Snippet } from "svelte";
   import type { Found } from "#lib/api/index.ts";
+  import Bell from "#lib/Bell.svelte";
   import Title from "#lib/ui/Title.svelte";
   import Empty from "./Empty.svelte";
   import type { About } from "./entries.ts";
@@ -46,6 +47,7 @@
 <Files name={title ?? ""} {items} {about} {keepsOrder}>
   {#snippet head()}
     <Title text={title} {way}>
+      {#if !way?.length}<Bell isOnBar />{/if}
       <SearchLink />
       <span class="max-tablet:hidden"><ViewSwitch /></span>
       {@render buttons?.()}
