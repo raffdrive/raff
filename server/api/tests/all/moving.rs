@@ -19,7 +19,7 @@ fn into(folder: &str) -> Value {
 
 impl Browser {
     /// The ID of something in this folder.
-    async fn inside(&mut self, folder: &str, name: &str) -> String {
+    pub async fn inside(&mut self, folder: &str, name: &str) -> String {
         let (_, folder) = self.get(&format!("/api/folders/{folder}")).await;
         let items = folder["items"].as_array().unwrap();
         let item = items.iter().find(|item| item["name"] == name).unwrap();
@@ -35,7 +35,7 @@ impl Browser {
     }
 
     /// How full my drives are.
-    async fn used(&mut self) -> Vec<i64> {
+    pub async fn used(&mut self) -> Vec<i64> {
         let (_, drives) = self.get("/api/drives").await;
         drives
             .as_array()

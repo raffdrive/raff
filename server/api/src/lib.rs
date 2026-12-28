@@ -55,6 +55,7 @@ pub mod scanning;
 mod search;
 mod sso;
 mod step;
+mod storage;
 pub mod tasks;
 pub mod trash;
 mod tree;

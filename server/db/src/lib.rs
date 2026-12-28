@@ -32,6 +32,7 @@ pub mod scanning;
 pub mod sessions;
 pub mod settings;
 pub mod sso;
+pub mod storage;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod trash;

@@ -30,6 +30,7 @@ mod people;
 mod scanning;
 mod sharing;
 mod sso;
+mod storage;
 mod trash;
 mod tree;
 mod uploads;
