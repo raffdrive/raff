@@ -24,11 +24,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import app.raffdrive.api.models.News
 import app.raffdrive.files.LocalHere
 import app.raffdrive.login.LocalAccount
 import app.raffdrive.login.LoginScreen
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
+import app.raffdrive.net.json
+import app.raffdrive.news.Push
+import app.raffdrive.news.lead
+import app.raffdrive.news.leads
 import app.raffdrive.settings.Behind
 import app.raffdrive.ui.Hue
 import app.raffdrive.ui.Look
@@ -115,6 +120,12 @@ class MainActivity : ComponentActivity() {
         // Browsers without the newer way give the code to whoever opens such an address.
         intent.data?.takeIf { it.scheme == SCHEME }?.let(::comeBack)
         if (intent.action == SendWork.SHOW_PHOTOS) raff.showsPhotos.value = true
+        if (intent.action == Push.SHOW) {
+            val about = intent.getStringExtra(Push.NEWS)
+            // Another app could send this too, with anything in it.
+            val news = about?.let { runCatching { json.decodeFromString<News>(it) }.getOrNull() }
+            if (news?.leads == true) raff.lead(news, this) else raff.actions.toOpen.value = Place.News
+        }
         val stream = Intent.EXTRA_STREAM
         val shared = when (intent.action) {
             Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, stream, Uri::class.java))

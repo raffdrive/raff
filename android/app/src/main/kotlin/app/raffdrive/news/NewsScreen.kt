@@ -114,12 +114,14 @@ private fun All(first: NewsList, answer: Answer<NewsList>) {
     // What is older belongs to this end. As long as that stays the same, it stays too.
     var older by remember(first.next) { mutableStateOf(listOf<NewsList>()) }
     if (first.news.isEmpty()) {
+        PushOffer()
         return Nothing(
             stringResource(R.string.news_none),
             stringResource(R.string.news_none_text)
         )
     }
     LazyColumn(Modifier.fillMaxSize().readable().navigationBarsPadding()) {
+        item("offer") { PushOffer() }
         items((listOf(first) + older).flatMap { it.news }.distinctBy { it.id }, { it.id }) {
             One(it, !it.isSeen || it.id in fresh) { raff.lead(it, context) }
         }
@@ -157,5 +159,6 @@ private fun One(news: News, isNew: Boolean, open: () -> Unit) {
 private suspend fun Raff.saw(list: NewsList, answer: Answer<NewsList>) {
     login.api.post<Unit, _>("news/seen", Seen(list.news.first().id))
     files.sawNews()
+    push.clear()
     if (answer.now === list) answer.now = list.copy(news = list.news.map { it.copy(isSeen = true) })
 }

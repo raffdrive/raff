@@ -103,6 +103,14 @@
     <string name="news_none">Nothing new</string>
     <string name="news_none_text">When somebody shares something with you, or a new device logs in, you see it here.</string>
 
+    <string name="push">On this device, also when Raff is closed</string>
+    <string name="push_text">Your phone shows a message. Its push service only sees that one came, not what it says.</string>
+    <string name="push_offer">Do you want to hear about news on this device, also when Raff is closed?</string>
+    <string name="push_forbidden">This phone does not let Raff show messages.</string>
+    <string name="push_no_service">This phone has no push service. It needs Google Play, or an app for UnifiedPush.</string>
+    <string name="push_no_answer">The push service of this phone does not answer. Try again in a moment.</string>
+    <string name="switch_on">Switch on</string>
+
     <string name="search">Search files</string>
     <string name="search_hint">Type part of a name, or words from inside a file</string>
     <string name="search_none">Nothing found for “%1$s”</string>

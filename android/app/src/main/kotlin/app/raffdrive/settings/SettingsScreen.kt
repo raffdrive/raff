@@ -41,6 +41,7 @@ import app.raffdrive.files.Confirm
 import app.raffdrive.files.RowBones
 import app.raffdrive.files.Section
 import app.raffdrive.login.Who
+import app.raffdrive.news.PushRow
 import app.raffdrive.raff
 import app.raffdrive.ui.Badge
 import app.raffdrive.ui.Button
@@ -99,6 +100,9 @@ fun SettingsScreen(who: Who.Somebody, showsDevices: Boolean, open: (Place) -> Un
             Looks()
             Hues()
             LockRow()
+
+            Section(stringResource(R.string.news), inset)
+            PushRow()
 
             // A new login leads here, to the list where they can end it.
             val devices = remember { BringIntoViewRequester() }

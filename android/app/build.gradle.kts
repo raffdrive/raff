@@ -20,8 +20,8 @@ android {
         applicationId = "app.raffdrive"
         minSdk = 26
         targetSdk = 37
-        versionCode = 6
-        versionName = "0.3.0"
+        versionCode = 7
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -128,6 +128,8 @@ dependencies {
     implementation(libs.navigation)
     implementation(libs.okhttp)
     implementation(libs.okhttp.coroutines)
+    implementation(libs.push)
+    implementation(libs.push.google)
     implementation(libs.room)
     implementation(libs.serialization)
     implementation(libs.splash)

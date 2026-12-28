@@ -30,6 +30,7 @@ import app.raffdrive.login.Who
 import app.raffdrive.login.phoneName
 import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
+import app.raffdrive.news.Push
 import app.raffdrive.phone.FilesApp
 import app.raffdrive.phone.Written
 import app.raffdrive.photos.AutoUpload
@@ -94,6 +95,8 @@ class Raff(private val context: Context) {
         account = login::accountOnceKnown
     )
 
+    val push = Push(context, store.settings(), login, life)
+
     /** Nobody expected this. Mostly there is no room left on the phone, and then somebody can do something. */
     fun broke(error: Throwable) {
         Log.e("Raff", "something broke", error)
@@ -136,6 +139,7 @@ class Raff(private val context: Context) {
     init {
         SingletonImageLoader.setSafe { pictureLoader(it, asMe) }
         life.launch { FilesApp.follow(this@Raff, context) }
+        life.launch { push.follow() }
         life.launch {
             login.who.collectLatest {
                 if (it !is Who.Somebody) return@collectLatest
@@ -182,6 +186,7 @@ class Raff(private val context: Context) {
     }
 
     private suspend fun forgetAll() {
+        push.forgetAll()
         uploads.cancel()
         written.forgetAll()
         photos.forgetAll()

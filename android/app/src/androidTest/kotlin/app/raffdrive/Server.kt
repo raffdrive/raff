@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
+import android.util.Base64
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
@@ -18,6 +19,7 @@ import app.raffdrive.api.models.SharedDrive
 import app.raffdrive.login.Who
 import app.raffdrive.net.Api
 import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -77,6 +79,15 @@ class Server(private val raff: Raff) {
     /** As if the phone had no network. */
     fun lose(isLost: Boolean) {
         relay!!.isLost = isLost
+    }
+
+    /** With another phone, of which nobody heard before. */
+    fun logInElsewhere(name: String) = runBlocking<Unit> {
+        val secret = "a".repeat(43)
+        val asked = MessageDigest.getInstance("SHA-256").digest(secret.toByteArray())
+        val sent = Base64.encodeToString(asked, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+        val code = web.post<JsonObject, _>("app/let-in", LetIn(name, sent)).getValue("code").jsonPrimitive.content
+        Api(web.address, OkHttpClient()).comeIn(code, secret)
     }
 
     val email get() = given.getString("email")!!

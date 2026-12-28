@@ -6,6 +6,7 @@ import app.raffdrive.login.NoRaff
 import app.raffdrive.net.NoRoom
 import app.raffdrive.net.Refused
 import app.raffdrive.net.Strange
+import app.raffdrive.news.NoPush
 import app.raffdrive.uploads.Unreadable
 import java.net.SocketTimeoutException
 
@@ -27,6 +28,8 @@ fun Resources.explain(error: Throwable, offline: Int = R.string.offline_problem)
     }
 
     is Unreadable -> getString(R.string.upload_unreadable)
+
+    is NoPush -> getString(error.why)
 
     is NoRoom -> getString(R.string.phone_full)
 

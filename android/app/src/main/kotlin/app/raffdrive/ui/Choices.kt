@@ -23,7 +23,9 @@ data class Choices(
     val theme: Theme = Theme.System,
     val hue: Hue = Hue.Blue,
     /** Whoever opens the app has to show that this is their phone. */
-    val isLocked: Boolean = false
+    val isLocked: Boolean = false,
+    /** They were not asked yet if this phone should tell them what is new. */
+    val offersPush: Boolean = true
 )
 
 class ChoiceStore(private val settings: Settings, private val life: CoroutineScope) {

@@ -1,19 +1,15 @@
 package app.raffdrive.going
 
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import app.raffdrive.MainActivity
-import app.raffdrive.R
 import app.raffdrive.raff
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
@@ -104,16 +100,7 @@ abstract class LongWork(
         return ForegroundInfo(id, note(), type)
     }
 
-    private fun builder(): NotificationCompat.Builder {
-        val (name, says) = channel
-        notes.createNotificationChannel(
-            NotificationChannel(name, applicationContext.getString(says), NotificationManager.IMPORTANCE_LOW)
-        )
-        return NotificationCompat.Builder(applicationContext, name)
-            .setSmallIcon(R.drawable.star_plain)
-            .setColor(applicationContext.getColor(R.color.bar))
-            .setContentIntent(PendingIntent.getActivity(applicationContext, 0, open, PendingIntent.FLAG_IMMUTABLE))
-    }
+    private fun builder() = applicationContext.note(channel, open)
 
     private fun note() = builder().setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
         .setContentTitle(title())

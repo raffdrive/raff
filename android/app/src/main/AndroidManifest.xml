@@ -65,6 +65,15 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
+        <!-- News while the app is closed. The push service of the phone wakes it up. -->
+        <service
+            android:name=".news.NewsService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+
         <!-- PDFs of others are read in here. It can reach no file and no network, and if it breaks the app goes on. -->
         <service
             android:name=".view.PdfService"

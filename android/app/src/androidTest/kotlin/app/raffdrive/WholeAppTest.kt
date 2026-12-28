@@ -14,6 +14,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import app.raffdrive.api.models.MyPush
 import app.raffdrive.going.LaterWork
 import app.raffdrive.net.json
 import app.raffdrive.photos.Held
@@ -35,6 +36,8 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.Timeout
+import org.unifiedpush.android.connector.data.PublicKeySet
+import org.unifiedpush.android.connector.data.PushEndpoint
 
 /** The app like a person uses it, with a real Raff behind it. */
 class WholeAppTest {
@@ -489,6 +492,41 @@ class WholeAppTest {
         more(name)
         press("Remove from this device")
         see(By.text("Nothing is on this device yet"))
+    }
+
+    @Test fun hearsWhatIsNew() {
+        val phone2 = own("Phone")
+        server.logInElsewhere(phone2)
+        press(By.desc(Pattern.compile("Notifications, .* new")))
+        press("New login: $phone2")
+        says("This device")
+        phone.pressBack()
+        see(By.text("New login: $phone2"))
+        phone.pressBack()
+        see(By.desc("Notifications"))
+
+        // As if the push service brought it while the app is closed.
+        val name = own("News")
+        val folder = server.folder(name)
+        server.file(folder, "red.jpg", picture(Color.RED))
+        val on = Setting("push", "")
+        val place = "https://push.example.com/$folder"
+        val point = "BLn9b-VR0ca83knDNZ32dCHGyjJp-1riX9ZTN40MqV8K_LpQmLqxC_DoHvqvFXO_nGdAB4W9dogZb_sM-uV4JbY"
+        runBlocking {
+            context.raff.store.settings().set(on)
+            context.raff.push.take(PushEndpoint(place, PublicKeySet(point, "A".repeat(22)), false)).join()
+            assertEquals(place, context.raff.login.api.get<MyPush>("news/push").endpoint)
+        }
+        phone.pressHome()
+        phone.wait(Until.gone(By.pkg(context.packageName)), 5000)
+        context.raff.push.tell(
+            """{"id":"$folder","kind":"shared","at":"2026-12-28T10:00:00Z","isFolder":true,"isSeen":false,""" +
+                """"item":"$folder","name":"$name","by":"Ida","others":0}"""
+        )
+        phone.openNotification()
+        press("Ida shared “$name” with you")
+        see(By.text("red.jpg"))
+        runBlocking { context.raff.store.settings().forget(on.name) }
     }
 
     @Test fun givesTags() {
