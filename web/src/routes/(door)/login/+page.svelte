@@ -20,6 +20,7 @@
   // Back to where they wanted to go, but only inside this Raff.
   const to = page.url.searchParams.get("to") ?? "/";
   const inside = URL.parse(to, location.origin)?.origin === location.origin ? to : "/";
+  const another = page.url.searchParams.has("another");
   const onSuccess = () => goto(inside);
   const problem = $derived(explainSso(page.url.searchParams.get("problem"), data.onlySso));
 
@@ -68,7 +69,7 @@
   <h1 class="text-title font-semibold">{m.log_in()}</h1>
   <div class="mt-7 grid gap-3">
     <Trouble text={problem} />
-    <SsoButtons all={data.sso} only why="logIn" to={inside} />
+    <SsoButtons all={data.sso} only why="logIn" to={inside} {another} />
   </div>
 {:else}
   <h1 class="text-title font-semibold">{m.log_in()}</h1>
@@ -96,7 +97,7 @@
         {m.passkey_use()}
       </Button>
     {/if}
-    <SsoButtons all={data.sso} why="logIn" to={inside} />
+    <SsoButtons all={data.sso} why="logIn" to={inside} {another} />
     <Trouble error={withPasskey.error} />
   </div>
 {/if}

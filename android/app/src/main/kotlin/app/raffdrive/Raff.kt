@@ -25,6 +25,7 @@ import app.raffdrive.files.signed
 import app.raffdrive.login.Login
 import app.raffdrive.login.Safe
 import app.raffdrive.login.Who
+import app.raffdrive.login.phoneName
 import app.raffdrive.net.Answers
 import app.raffdrive.net.httpClient
 import app.raffdrive.phone.FilesApp
@@ -58,7 +59,7 @@ class Raff(private val context: Context) {
     val store = openStore(context)
     val choices = ChoiceStore(store.settings(), life)
     val http = httpClient("Raff/${BuildConfig.VERSION_NAME} (Android ${Build.VERSION.RELEASE}; ${Build.MODEL})")
-    val login: Login = Login(store.settings(), http, Safe(), life, ::forgetAll)
+    val login: Login = Login(store.settings(), http, Safe(), life, phoneName(context), ::forgetAll)
     val files = Files(store, life, { login.api }, login::wasLoggedOut)
     val copies =
         Copies(context.cacheDir.resolve("copies"), context.filesDir.resolve("kept"), {

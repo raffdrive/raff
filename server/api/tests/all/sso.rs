@@ -274,6 +274,17 @@ async fn a_link_and_the_sso_together() {
 }
 
 #[tokio::test]
+async fn another_account_at_the_same_sso() {
+    let (raff, _db, _sso, _owner, id) = with_sso().await;
+    let mut ida = Browser::new(&raff);
+    let question = leave(&mut ida, &id, "logIn").await;
+    assert!(!question["url"].as_str().unwrap().contains("prompt="), "it may still know her");
+    let how = json!({ "why": "logIn", "to": "/", "another": true });
+    let (_, question) = ida.send("POST", &format!("/api/sso/{id}/start"), how).await;
+    assert!(question["url"].as_str().unwrap().contains("prompt=login"));
+}
+
+#[tokio::test]
 async fn proving_again_who_i_am() {
     let (_raff, db, sso, mut owner, id) = with_sso().await;
     round_trip(&mut owner, &sso, &id, "connect", "sam").await;

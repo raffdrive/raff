@@ -74,6 +74,9 @@ struct Leave {
     invitation: Option<String>,
     /// For a new Raff: the code from the log of the server.
     code: Option<String>,
+    /// They want another account, so the SSO has to ask, even if it still knows somebody.
+    #[serde(default)]
+    another: bool,
 }
 
 #[derive(Serialize, ToSchema)]
@@ -93,7 +96,7 @@ async fn leave(
     me: Result<LoggedIn, ApiError>,
     jar: CookieJar,
     Path(id): Path<Uuid>,
-    Json(Leave { why, to, invitation, code }): Json<Leave>,
+    Json(Leave { why, to, invitation, code, another }): Json<Leave>,
 ) -> ApiResult<(CookieJar, Json<Left>)> {
     limits.one_more_visit(client.ip)?;
     let session = match why {
@@ -128,7 +131,8 @@ async fn leave(
     let to = if is_ours { to } else { "/".into() };
 
     let state = key::new()?;
-    let left = oidc.leave(&provider, &address, state.clone(), why == Why::Confirm).await;
+    let again = another || why == Why::Confirm;
+    let left = oidc.leave(&provider, &address, state.clone(), again).await;
     let (url, trip) = left.map_err(|trouble| {
         note(&provider, &trouble);
         ApiError::new(StatusCode::BAD_GATEWAY, format!("{} does not answer.", provider.name))

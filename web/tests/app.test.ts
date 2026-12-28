@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { checkScreen, logIn } from "./screens.ts";
+import { checkScreen, logIn, person } from "./screens.ts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -18,7 +18,8 @@ test("the app on a phone is let in after the login", async ({ page, request }) =
   await expect(page).toHaveURL(/\/login/);
   await logIn(page);
   await expect(page.getByRole("heading", { name: "Log in on this phone?" })).toBeVisible();
-  await expect(page.getByText("The Raff app on Pixel 9 stays logged in as Sam")).toBeVisible();
+  for (const text of [person.name, person.email, "Pixel 9"])
+    await expect(page.getByText(text, { exact: true })).toBeVisible();
   await checkScreen(page);
 
   await page.getByRole("button", { name: "Log in", exact: true }).click();
@@ -37,7 +38,7 @@ test("with another account, and without the app", async ({ page }) => {
   await page.goto(`/login?to=${encodeURIComponent(`/app?secret=${asked}`)}`);
   await logIn(page);
   await page.getByRole("button", { name: "Use another account" }).click();
-  await expect(page).toHaveURL(/\/login\?to=/);
+  await expect(page).toHaveURL(/\/login\?another&to=/);
 
   await logIn(page);
   await expect(page.getByRole("heading", { name: "Log in on this phone?" })).toBeVisible();

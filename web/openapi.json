@@ -1058,6 +1058,10 @@
       },
       "Leave": {
         "properties": {
+          "another": {
+            "description": "They want another account, so the SSO has to ask, even if it still knows somebody.",
+            "type": "boolean"
+          },
           "code": {
             "description": "For a new Raff: the code from the log of the server.",
             "type": [

@@ -1,7 +1,9 @@
 package app.raffdrive.login
 
+import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings.Global
 import android.util.Base64
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.net.toUri
@@ -57,6 +59,13 @@ class NotLoggedIn : IOException()
 @Serializable
 private data class Trip(val address: String, val secret: String)
 
+/** The name that somebody gave their phone, or the one it is sold with: "Galaxy S24 FE". */
+fun phoneName(context: Context): String {
+    Global.getString(context.contentResolver, Global.DEVICE_NAME)?.ifBlank { null }?.let { return it }
+    val maker = Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
+    return if (Build.MODEL.startsWith(maker, ignoreCase = true)) Build.MODEL else "$maker ${Build.MODEL}"
+}
+
 /**
  * Logging in, once per phone. It happens in the browser, on our own website, so every way to log in
  * works there: SSO, passkeys, passwords. See `server/api/src/apps.rs` for the other half.
@@ -66,6 +75,8 @@ class Login(
     private val http: OkHttpClient,
     private val safe: Safe,
     life: CoroutineScope,
+    /** What the list of devices calls it. */
+    private val phone: String,
     /** Everything that this phone knows from the server goes. */
     private val forgetAll: suspend () -> Unit
 ) {
@@ -102,7 +113,7 @@ class Login(
         val asked = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()), TEXT)
         return door.address.toString().toUri().buildUpon().appendPath("app")
             .appendQueryParameter("secret", asked)
-            .appendQueryParameter("phone", phoneName())
+            .appendQueryParameter("phone", phone)
             .build()
     }
 
@@ -137,11 +148,6 @@ class Login(
         settings.forget(ACCOUNT)
         forgetAll()
         runCatching { somebody?.api?.logOut() }
-    }
-
-    private fun phoneName(): String {
-        val maker = Build.MANUFACTURER.replaceFirstChar(Char::uppercase)
-        return if (Build.MODEL.startsWith(maker, ignoreCase = true)) Build.MODEL else "$maker ${Build.MODEL}"
     }
 
     private companion object {

@@ -1,9 +1,13 @@
 <script lang="ts">
+  import CircleUser from "@lucide/svelte/icons/circle-user";
+  import Server from "@lucide/svelte/icons/server";
+  import Smartphone from "@lucide/svelte/icons/smartphone";
   import { createMutation } from "@tanstack/svelte-query";
   import { page } from "$app/state";
   import { letIn, logout } from "#lib/api/index.ts";
   import { m } from "#lib/paraglide/messages.js";
   import Button from "#lib/ui/Button.svelte";
+  import Row from "#lib/ui/Row.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
 
   // The app on a phone opens this page in the browser. Whoever is logged in here lets it in.
@@ -19,7 +23,10 @@
   }));
   const change = createMutation(() => ({
     mutationFn: () => logout(),
-    onSuccess: () => location.reload(),
+    onSuccess: () => {
+      const here = encodeURIComponent(page.url.pathname + page.url.search);
+      location.assign(`/login?another&to=${here}`);
+    },
   }));
 </script>
 
@@ -37,7 +44,11 @@
   <Button look="main" onclick={() => enter.data && goBack(enter.data)}>{m.app_back()}</Button>
 {:else}
   <h1 class="text-title font-semibold">{m.app_title()}</h1>
-  <p class="mt-2 mb-7 text-mute">{m.app_text({ phone, name: data.me?.name ?? "" })}</p>
+  <ul class="mt-4 mb-7">
+    <Row icon={CircleUser} name={data.me?.name ?? ""} text={data.me?.email} />
+    <Row icon={Smartphone} name={phone} text={m.app_text()} />
+    <Row icon={Server} name={location.host} text={m.app_server()} />
+  </ul>
   <div class="grid gap-3">
     <Button look="main" busy={enter.isPending} onclick={() => enter.mutate()}>
       {m.log_in()}
