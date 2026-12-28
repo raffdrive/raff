@@ -27,6 +27,8 @@
   import NewFolder from "#lib/files/NewFolder.svelte";
   import SearchField from "#lib/files/SearchField.svelte";
   import UploadLine from "#lib/files/UploadLine.svelte";
+  import { help } from "#lib/help.svelte.ts";
+  import { isBusy, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { waiting } from "#lib/prove.svelte.ts";
@@ -37,6 +39,7 @@
   import Menu from "#lib/ui/Menu.svelte";
   import Notice from "#lib/ui/Notice.svelte";
   import Prove from "#lib/ui/Prove.svelte";
+  import Shortcuts from "#lib/ui/Shortcuts.svelte";
 
   let { children, data } = $props();
 
@@ -109,6 +112,20 @@
     void import("#lib/files/Viewer.svelte");
   });
 
+  function onkeydown(event: KeyboardEvent) {
+    if (isBusy(event)) return;
+    const [files] = uploadEntries(target);
+    const run = {
+      search: () => document.querySelector<HTMLInputElement>("[role=search] input")?.focus(),
+      help: () => (help.isOpen = true),
+      ...(isFolder &&
+        mayAdd && { newFolder: () => (adding.folderIn = target), upload: files?.run }),
+    }[shortcutOf(event) as "help"];
+    if (!run) return;
+    event.preventDefault();
+    run();
+  }
+
   function showMore({ currentTarget: at }: { currentTarget: Element }) {
     const settings = { icon: Settings, text: m.settings(), href: "/settings" };
     const others = places.slice(ON_PHONE);
@@ -130,6 +147,7 @@
   }
 </script>
 
+<svelte:window {onkeydown} />
 <a
   href="#content"
   class="absolute -top-20 z-10 rounded-control bg-button px-4 py-3 text-button-ink focus:start-4 focus:top-4"
@@ -291,4 +309,5 @@
 {#if adding.folderIn}
   <NewFolder at={adding.folderIn} onclose={() => (adding.folderIn = undefined)} />
 {/if}
+{#if help.isOpen}<Shortcuts onclose={() => (help.isOpen = false)} />{/if}
 {#if prove}<Prove done={prove} {...start.data ?? data} />{/if}

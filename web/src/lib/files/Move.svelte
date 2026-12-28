@@ -10,13 +10,18 @@
   import Dialog from "#lib/ui/Dialog.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
-  import { type Line, move } from "./actions.ts";
+  import { copy, type Line, move } from "./actions.ts";
   import { may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import { folderOf, nameOfTop } from "./folder.ts";
   import NewFolder from "./NewFolder.svelte";
 
-  let { items, place, onclose }: { items: Line[]; place: Place; onclose: () => void } = $props();
+  let {
+    items,
+    place,
+    isCopy = false,
+    onclose,
+  }: { items: Line[]; place: Place; isCopy?: boolean; onclose: () => void } = $props();
 
   // svelte-ignore state_referenced_locally (one dialog is about these files)
   const from = place.at ?? items[0]?.folder?.id;
@@ -51,7 +56,9 @@
   const mayGoUp = $derived(!!here && (way.length > 1 || tops.length + others.length > 1));
 
   function send() {
-    if (here) void move(items, { id: here, name }, place.at);
+    const to = { id: here!, name };
+    if (isCopy) void copy(items, to);
+    else void move(items, to, place.at);
     onclose();
   }
 </script>
@@ -81,7 +88,11 @@
   </ul>
 {/snippet}
 
-<Dialog kind="drawer" title={m.move_title({ count: items.length, name: items[0]!.name })} {onclose}>
+<Dialog
+  kind="drawer"
+  title={(isCopy ? m.copy_title : m.move_title)({ count: items.length, name: items[0]!.name })}
+  {onclose}
+>
   <div class="flex items-center gap-1">
     <IconButton
       icon={ArrowUp}
@@ -117,10 +128,10 @@
     <Button onclick={onclose}>{m.cancel()}</Button>
     <Button
       look="main"
-      disabled={!here || here === from || !may(folder.data?.level, "edit")}
+      disabled={!here || (here === from && !isCopy) || !may(folder.data?.level, "edit")}
       onclick={send}
     >
-      {m.move_here()}
+      {isCopy ? m.copy_here() : m.move_here()}
     </Button>
   </div>
 </Dialog>

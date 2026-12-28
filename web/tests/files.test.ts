@@ -118,6 +118,78 @@ test("move into a new folder, and back", async ({ browser }) => {
   await expect(line(page, "Plan.txt")).toBeVisible();
 });
 
+test("copy beside itself and into a folder", async ({ browser }) => {
+  const page = await withFiles(browser);
+  const dialog = page.getByRole("dialog");
+  await choose(page, "Plan.txt", "Copy");
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Copy here" }).click();
+  await expect(line(page, "Plan (2).txt")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(line(page, "Plan (2).txt")).toHaveCount(0);
+  await expect(line(page, "Plan.txt")).toBeVisible();
+
+  await choose(page, "Plan.txt", "Copy");
+  await dialog.getByRole("button", { name: "Photos" }).click();
+  await dialog.getByRole("button", { name: "Copy here" }).click();
+  await expect(page.getByText("Plan.txt copied to Photos")).toBeVisible();
+  await line(page, "Photos").getByRole("link").click();
+  await expect(line(page, "Plan.txt")).toBeVisible();
+});
+
+test("everything with the keyboard", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "a phone has no keys");
+  const page = await withFiles(browser);
+  const keys = page.keyboard;
+  const dialog = page.getByRole("dialog");
+  await keys.press("Shift+F");
+  await dialog.getByLabel("Name").fill("Copies");
+  await keys.press("Enter");
+  await expect(line(page, "Copies")).toBeVisible();
+  await keys.press("?");
+  await expect(dialog.getByText("Keyboard shortcuts")).toBeVisible();
+  await checkScreen(page);
+  await keys.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // Two files, copied and then moved into the new folder.
+  await page.getByRole("grid").focus();
+  await keys.type("bud");
+  await keys.press("Shift+ArrowDown");
+  await expect(line(page, "Notes.md")).toHaveAttribute("aria-selected", "true");
+  await keys.press("Control+c");
+  await expect(page.getByText(/2 copied\. Paste them with/)).toBeVisible();
+  await line(page, "Copies").getByRole("link").click();
+  await expect(page.getByText("This folder is empty")).toBeVisible();
+  await keys.press("Control+v");
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await page.goBack();
+  await page.getByRole("grid").focus();
+  await keys.type("plan");
+  await keys.press("Shift+S");
+  await expect(line(page, "Plan.txt").getByText("Starred").first()).toBeAttached();
+  await keys.press("Control+x");
+  await expect(line(page, "Plan.txt")).toHaveCSS("opacity", "0.5");
+  await line(page, "Copies").getByRole("link").click();
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await keys.press("Control+v");
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await page.goBack();
+  await expect(line(page, "Plan.txt")).toHaveCount(0);
+
+  await page.getByRole("grid").focus();
+  await keys.type("notes");
+  await keys.press("F2");
+  await expect(dialog.getByLabel("Name")).toHaveValue("Notes.md");
+  await keys.press("Escape");
+  await keys.press("Delete");
+  await expect(line(page, "Notes.md")).toHaveCount(0);
+  await keys.press("/");
+  await expect(page.getByRole("searchbox", { name: "Search files" })).toBeFocused();
+  await keys.type("?S");
+  await expect(dialog, "in a field a letter is only a letter").toHaveCount(0);
+});
+
 test("search finds a part of a name everywhere", async ({ browser, isMobile }) => {
   const page = await withFiles(browser);
   if (isMobile) await page.getByRole("link", { name: "Search" }).click();

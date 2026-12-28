@@ -1,5 +1,7 @@
 import {
   addFolder,
+  type Copied,
+  copyItem,
   type Found,
   type FoundInside,
   getLink,
@@ -10,7 +12,7 @@ import {
   toTrash,
   unstar,
 } from "#lib/api/index.ts";
-import { tell } from "#lib/notices.svelte.ts";
+import { type Notice, notices, tell } from "#lib/notices.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { patch } from "./folder.ts";
 import { askListsAgain, askNow } from "./live.svelte.ts";
@@ -110,6 +112,34 @@ export async function move(items: Line[], to: { id: string; name: string }, at: 
   tell({
     text: m.moved({ count: done.length, name: done[0]!.name, folder: to.name }),
     action: done.every((item) => homeOf(item, at)) ? { text: m.undo(), run: back } : undefined,
+  });
+}
+
+/** Only the server knows the new names, so the copies show when they are there. */
+export async function copy(items: Line[], to: { id: string; name: string }) {
+  const [first] = items;
+  if (!first) return;
+  const about = { count: items.length, name: first.name, folder: to.name };
+  // Most of the time it takes no moment at all, and then nobody has to read about it.
+  const news: Notice = { text: m.copying_to(about), isGoingOn: true };
+  const wait = setTimeout(() => tell(news), 400);
+  const copies: Copied[] = [];
+  const failed = await each(items, async ({ id }) => {
+    copies.push(await copyItem(id, { folder: to.id }));
+  });
+  clearTimeout(wait);
+  if (notices.now === news) notices.now = undefined;
+  void askListsAgain();
+  await askNow();
+  if (failed[0]) return tell({ error: failed[0].error });
+  const back = async () => {
+    const lost = await each(copies, ({ id }) => toTrash(id));
+    if (lost[0]) tell({ error: lost[0].error });
+    await askNow();
+  };
+  tell({
+    text: m.copied_to({ ...about, name: copies[0]!.name }),
+    action: { text: m.undo(), run: () => void back() },
   });
 }
 

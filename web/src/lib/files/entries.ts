@@ -1,3 +1,4 @@
+import Copy from "@lucide/svelte/icons/copy";
 import Download from "@lucide/svelte/icons/download";
 import Eye from "@lucide/svelte/icons/eye";
 import FolderInput from "@lucide/svelte/icons/folder-input";
@@ -15,7 +16,7 @@ import type { Entry } from "#lib/menu.svelte.ts";
 import { m } from "#lib/paraglide/messages.js";
 import { type At, copyLink, download, type Line, remove, setStar, type Source } from "./actions.ts";
 
-export type Question = "rename" | "move" | "share" | "versions" | "details";
+export type Question = "rename" | "move" | "copy" | "share" | "versions" | "details";
 
 const levels = Object.values(Level);
 export const may = (is: Level | undefined, wanted: Level) =>
@@ -91,6 +92,7 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
         run: question("rename"),
       }),
       ...when(own && all("edit"), { icon: FolderInput, text: m.move(), run: question("move") }),
+      ...when(own, { icon: Copy, text: m.copy(), run: question("copy") }),
       ...when(own, {
         icon: isStarred ? StarOff : Star,
         text: isStarred ? m.unstar() : m.star(),

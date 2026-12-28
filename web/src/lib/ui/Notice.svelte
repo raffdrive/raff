@@ -10,7 +10,7 @@
 
   // Whoever has the mouse or the keyboard on it is still reading. What went wrong stays longer.
   $effect(() => {
-    if (!notice || isRead) return;
+    if (!notice || isRead || notice.isGoingOn) return;
     const time = setTimeout(() => (notices.now = undefined), notice.error ? 15_000 : 8000);
     return () => clearTimeout(time);
   });
@@ -30,7 +30,7 @@
       onfocusout={() => (isRead = false)}
       class="pointer-events-auto flex max-w-140 items-center gap-1 rounded-control bg-ink ps-4 text-paper shadow-float transition starting:translate-y-2 starting:opacity-0"
     >
-      <p class="flex-1 py-3 wrap-anywhere">
+      <p class={["flex-1 py-3 wrap-anywhere", notice.isGoingOn && "breathing"]}>
         {notice.error ? explain(notice.error) : notice.text}
       </p>
       {#if notice.action}

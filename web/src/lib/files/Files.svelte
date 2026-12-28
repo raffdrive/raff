@@ -4,11 +4,14 @@
   import { page } from "$app/state";
   import { createMyDrives, type Level } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
+  import { isBusy, keysOf, type Shortcut, shortcutOf } from "#lib/keys.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { part } from "#lib/part.ts";
-  import { type At, type Line, mine, move, remove, type Source } from "./actions.ts";
+  import { type At, copy, type Line, mine, move, remove, setStar, type Source } from "./actions.ts";
+  import { dropped } from "./adding.svelte.ts";
+  import { clipboard } from "./clipboard.svelte.ts";
   import Details from "./Details.svelte";
   import { type About, entriesFor, may, type Place, type Question } from "./entries.ts";
   import { nameOfTop, sorted } from "./folder.ts";
@@ -20,6 +23,7 @@
   import Shapes from "./Shapes.svelte";
   import SidePanel from "./SidePanel.svelte";
   import Tile from "./Tile.svelte";
+  import { uploads } from "./uploads.svelte.ts";
   import Virtual from "./Virtual.svelte";
 
   let {
@@ -124,6 +128,10 @@
   const active = $derived(all.findIndex(({ id }) => id === picked.active));
 
   const isAny = $derived(picked.items.length > 0);
+  /** Pale until they are pasted somewhere else. */
+  const cut = $derived(
+    new Set(clipboard.now?.isCut ? clipboard.now.items.map(({ id }) => id) : undefined),
+  );
   /** Somebody asked for the details of something that is not selected, for example in quick access. */
   let asked = $state.raw<{ id: string; other?: Place }>();
   const askedLine = $derived.by(() => {
@@ -346,11 +354,52 @@
     if (index >= 0) goTo(index, false);
   }
 
+  /** What the keyboard can do with the selected files. Nothing for what is not possible here. */
+  const actions = $derived.by((): Partial<Record<Shortcut, () => void>> => {
+    const these = picked.items;
+    const ask = (what: Question) => () => place.ask(what, these);
+    const mayEdit = !isVisitor && these.every((item) => may(item.level ?? level, "edit"));
+    return {
+      ...(isAny && { details: ask("details") }),
+      ...(isAny &&
+        !isVisitor && {
+          copy: () => keep(false),
+          star: () => void setStar(these, !these.every(({ isStarred }) => isStarred), at),
+        }),
+      ...(isAny &&
+        mayEdit && {
+          cut: () => keep(true),
+          move: ask("move"),
+          remove: () => void remove(these, at),
+          ...(these.length === 1 && { rename: ask("rename") }),
+        }),
+    };
+  });
+
+  function keep(isCut: boolean) {
+    const these = picked.items;
+    clipboard.now = { items: these, isCut, at };
+    const words = { count: these.length, name: these[0]!.name, keys: keysOf("paste").join("+") };
+    tell({ text: isCut ? m.ready_to_move(words) : m.ready_to_paste(words) });
+  }
+
+  /** What was copied in Raff, or files from this computer. */
+  function onpaste(event: ClipboardEvent) {
+    if (isBusy(event) || !at || isVisitor || !may(level, "edit") || opened) return;
+    const { clipboardData: data } = event;
+    if (data?.files.length) return void uploads.add(at, dropped(data), false);
+    const kept = clipboard.now;
+    if (!kept) return;
+    const to = { id: at, name };
+    if (!kept.isCut) return void copy(kept.items, to);
+    clipboard.now = undefined;
+    void move(kept.items, to, kept.at);
+  }
+
   function onkeydown(event: KeyboardEvent) {
     // Links and buttons inside of a line are for the mouse. The list itself has the keyboard.
     const { key, shiftKey, altKey } = event;
     const isCommand = event.ctrlKey || event.metaKey;
-    if (altKey) return;
     isByMenu = false;
     const now = Math.max(active, 0);
     const item = all[active];
@@ -367,18 +416,18 @@
       PageUp: () => pages(-1),
       ...(!isList && { ArrowRight: () => now + side, ArrowLeft: () => now - side }),
     };
-    const editable = picked.items.length > 0 && !isVisitor;
-    const mayEdit = editable && picked.items.every((it) => may(it.level ?? level, "edit"));
-    if (targets[key]) goTo(targets[key](), shiftKey);
-    else if (isCommand && key.toLowerCase() === "a") picked.all();
-    else if (isCommand) return;
-    else if (key === "Escape" && (isAny || asked)) closePanel();
-    else if (key === " " && item) picked.toggle(item.id);
-    else if (key === "Enter" && item) open(item);
-    else if (key === "F2" && mayEdit && picked.items.length === 1)
-      question = { what: "rename", items: picked.items };
-    else if (key === "Delete" && mayEdit) void remove(picked.items, at);
-    else if (key.length === 1) find(key, event.timeStamp);
+    const run: Partial<Record<Shortcut, () => void>> = {
+      ...actions,
+      all: () => picked.all(),
+      ...((isAny || asked) && { close: closePanel }),
+      ...(item && { pick: () => picked.toggle(item.id), open: () => open(item) }),
+    };
+    const what = shortcutOf(event);
+    if (what && run[what]) run[what]();
+    // The others are for the whole page.
+    else if (what) return;
+    else if (!altKey && targets[key]) goTo(targets[key](), shiftKey);
+    else if (!altKey && !isCommand && key.length === 1) find(key, event.timeStamp);
     else return;
     event.preventDefault();
   }
@@ -431,6 +480,7 @@
   const loadQuestion = {
     rename: () => import("./Rename.svelte"),
     move: () => import("./Move.svelte"),
+    copy: () => import("./CopyTo.svelte"),
     share: () => import("./Share.svelte"),
     versions: () => import("./Versions.svelte"),
     details: () => import("./DetailsDialog.svelte"),
@@ -443,7 +493,7 @@
     });
 </script>
 
-<svelte:document {ondragover} {ondrop} {ondragend} onclick={unselect} />
+<svelte:document {ondragover} {ondrop} {ondragend} {onpaste} onclick={unselect} />
 
 {#snippet line(item: Line, index: number, isRow: boolean)}
   {const isPicked = $derived(picked.ids.has(item.id))}
@@ -457,9 +507,10 @@
     data-folder={item.isFolder ? item.id : undefined}
     data-name={item.name}
     data-active={picked.active === item.id || undefined}
+    data-cut={cut.has(item.id) || undefined}
     draggable={!isVisitor}
     class={[
-      "group/line flex min-w-0 items-center outline-offset-[-3px] outline-accent select-none hover:bg-panel aria-selected:bg-selected data-over:bg-selected data-over:outline-3 group-focus-visible/list:data-active:outline-3",
+      "group/line flex min-w-0 items-center outline-offset-[-3px] outline-accent select-none hover:bg-panel aria-selected:bg-selected data-cut:opacity-50 data-over:bg-selected data-over:outline-3 group-focus-visible/list:data-active:outline-3",
       isRow
         ? "relative -mx-3 gap-3.5 rounded-control ps-3 after:absolute after:start-14.5 after:end-3 after:bottom-0 after:h-px after:bg-line aria-selected:after:hidden max-tablet:after:start-17"
         : item.isFolder

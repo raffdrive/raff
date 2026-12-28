@@ -68,7 +68,6 @@
   "change": "Change",
   "choose": "Choose",
   "remove": "Remove",
-  "copy": "Copy",
   "copied": "Copied",
   "share": "Share",
   "turn_on": "Turn on",
@@ -187,6 +186,23 @@
   "trash": "Recycle bin",
   "trash_short": "Bin",
   "more_places": "More",
+  "keyboard": "Keyboard",
+  "shortcuts": "Keyboard shortcuts",
+  "shortcuts_text": "What you can press in Raff",
+  "shortcuts_everywhere": "Everywhere",
+  "shortcuts_choose": "Choose files",
+  "shortcuts_selected": "With selected files",
+  "key_help": "Show this list",
+  "key_open": "Open",
+  "key_arrows": "Go through the list",
+  "key_more": "Select several",
+  "key_letters": "Go to a name: type its first letters",
+  "key_pick": "Select or unselect",
+  "key_all": "Select all",
+  "key_star": "Star, or remove the star",
+  "key_close": "Close, or clear the selection",
+  "cut": "Cut",
+  "paste": "Paste",
   "search": "Search files",
   "search_short": "Search",
   "search_none": "Nothing found for “{text}”",
@@ -297,6 +313,87 @@
       "match": {
         "many=one": "{name} moved to the bin",
         "many=other": "{number} moved to the bin"
+      }
+    }
+  ],
+  "copy": "Copy",
+  "copy_here": "Copy here",
+  "copy_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Copy {name}",
+        "many=other": "Copy {number} files"
+      }
+    }
+  ],
+  "copying_to": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Copying {name} to {folder}",
+        "many=other": "Copying {number} files to {folder}"
+      }
+    }
+  ],
+  "copied_to": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} copied to {folder}",
+        "many=other": "{number} copied to {folder}"
+      }
+    }
+  ],
+  "ready_to_paste": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input keys",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} copied. Paste it with {keys}.",
+        "many=other": "{number} copied. Paste them with {keys}."
+      }
+    }
+  ],
+  "ready_to_move": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input keys",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} cut. Move it with {keys}.",
+        "many=other": "{number} cut. Move them with {keys}."
       }
     }
   ],

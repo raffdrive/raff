@@ -4,6 +4,8 @@ export interface Notice {
   error?: Error;
   /** For example to take it back. */
   action?: { text: string; run: () => void };
+  /** It goes on right now. Then it stays until somebody tells how it ended. */
+  isGoingOn?: boolean;
 }
 
 class Notices {

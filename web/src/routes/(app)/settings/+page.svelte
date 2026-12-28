@@ -1,8 +1,10 @@
 <script lang="ts">
+  import Keyboard from "@lucide/svelte/icons/keyboard";
   import CircleUser from "@lucide/svelte/icons/circle-user";
   import { page } from "$app/state";
   import { createStart, createLogout } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
+  import { help } from "#lib/help.svelte.ts";
   import { m } from "#lib/paraglide/messages.js";
   import { explainSso } from "#lib/problem.ts";
   import Button from "#lib/ui/Button.svelte";
@@ -66,3 +68,14 @@
     </div>
   </fieldset>
 </Section>
+
+<!-- Only for those who have keys. -->
+<div class="pointer-coarse:hidden">
+  <Section title={m.keyboard()}>
+    <ul>
+      <Row icon={Keyboard} name={m.shortcuts()} text={m.shortcuts_text()}>
+        <Button look="plain" onclick={() => (help.isOpen = true)}>{m.show()}</Button>
+      </Row>
+    </ul>
+  </Section>
+</div>
