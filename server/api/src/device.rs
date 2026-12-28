@@ -310,10 +310,8 @@ async fn logout(
     client: Client,
     headers: HeaderMap,
     jar: CookieJar,
-) -> ApiResult<([(&'static str, &'static str); 1], CookieJar)> {
-    // Whoever uses this browser next does not find the pictures in it.
-    let clear = [("clear-site-data", "\"cache\"")];
-    let Some(old) = shown_key(&headers, &client) else { return Ok((clear, jar)) };
+) -> ApiResult<CookieJar> {
+    let Some(old) = shown_key(&headers, &client) else { return Ok(jar) };
     let mut tx = db.begin().await?;
     if let Some((person, session)) = sessions::end_key(&mut *tx, &key::fingerprint(&old)).await? {
         let who =
@@ -321,7 +319,7 @@ async fn logout(
         actions::add(&mut *tx, who, actions::What::Logout, json!({})).await?;
     }
     tx.commit().await?;
-    Ok((clear, jar.remove(cookie(client.cookie(), String::new(), DAY))))
+    Ok(jar.remove(cookie(client.cookie(), String::new(), DAY)))
 }
 
 /// My devices, last used first.

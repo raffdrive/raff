@@ -438,3 +438,17 @@ test("the part that shows a PDF gets lost, or is gone after an update", async ({
   await fresh;
   await expect(dialog.getByText("Garden")).toBeVisible();
 });
+
+test("the next person in this browser does not find the pictures", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "sea.png": picture });
+  await areRead(page);
+  await page.goto("/");
+  const image = line(page, "sea.png").locator("img");
+  await expect(image).toBeVisible();
+  const address = (await image.getAttribute("src"))!;
+  const ask = () => page.evaluate(async (to) => (await fetch(to)).status, address);
+  expect(await ask()).toBe(200);
+  await page.context().clearCookies();
+  expect(await ask()).toBe(401);
+});

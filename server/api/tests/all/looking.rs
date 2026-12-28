@@ -161,6 +161,7 @@ async fn new_files_are_looked_at_by_themselves() {
     assert_eq!((status, &small[8..12]), (StatusCode::OK, &b"WEBP"[..]));
     assert_eq!(headers[header::CONTENT_TYPE], "image/webp");
     assert!(headers[header::CACHE_CONTROL].to_str().unwrap().contains("immutable"));
+    assert_eq!(headers[header::VARY], "cookie", "the next person in this browser asks again");
     assert_eq!(headers[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
     assert_eq!(lit.ida.picture(&photo, "&large=true").await.0, StatusCode::OK);
     lit.running.abort();

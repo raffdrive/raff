@@ -89,6 +89,9 @@ async fn send(
     let headers = [
         (header::CONTENT_TYPE, "image/webp"),
         (header::CACHE_CONTROL, "private, max-age=31536000, immutable"),
+        // Whoever logs in to this browser next has to ask for them again. Emptying its cache at the
+        // logout would do that too, but it can take minutes, and nobody can log out meanwhile.
+        (header::VARY, "cookie"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (header::CONTENT_SECURITY_POLICY, "sandbox; default-src 'none'"),
     ];
