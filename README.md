@@ -7,6 +7,7 @@ It is being built. What works in the browser, on a computer and on a phone:
 - Files and folders: upload whole folders, share with people, groups and by link, versions, a bin, zips
 - Search in names and in the text of PDFs, Word, Excel, PowerPoint, LibreOffice and books
 - Small pictures of photos (iPhones too), films and PDFs, and a viewer for them
+- In English, Arabic, German, French, Spanish and Turkish, see [Languages](#languages)
 - Accounts with a password, an authenticator app, a passkey or your SSO, and shared drives for teams
 
 The [app for Android](android/README.md) does all of this too. It also uploads new photos by itself, keeps files for times without a network, and shows Raff wherever another app opens or saves a file. One for iPhones comes later.
@@ -207,6 +208,16 @@ All of them are environment variables, and none is needed.
 | `RAFF__MAIL__...` | See [Mails](#mails) |
 | `RAFF__PUSH__LOCAL` | `true` lets devices use a push service in your own network, such as your own ntfy. Usually Raff sends messages only to the internet |
 | `RAFF__SSO__...` | See [Log in with your SSO](#log-in-with-your-sso) |
+
+## Languages
+
+The website and the app use the language of the browser and the phone, and everybody can choose another one in their settings. Something reads wrong, or yours is not there yet? A language is three files, each a list of short texts beside the English ones:
+
+- the website: `web/messages/de.json`
+- the app: `android/app/src/main/res/values-de/strings.xml`
+- errors and emails of the server: `server/api/languages/de.json`
+
+For a new one, also add it to `web/project.inlang/settings.json` and `web/src/app.html`. `bun tests/languages.ts` says what is missing.
 
 ## Working on it
 

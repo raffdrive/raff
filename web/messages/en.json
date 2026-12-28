@@ -14,6 +14,7 @@
   "theme_purple": "Purple",
   "theme_brown": "Brown",
   "theme_grey": "Grey",
+  "language": "Language",
   "colours_auto": "System",
   "colours_light": "Light",
   "colours_dark": "Dark",
@@ -300,7 +301,16 @@
       }
     }
   ],
-  "count_more": "{count} more",
+  "count_more": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} more",
+        "many=other": "{number} more"
+      }
+    }
+  ],
   "activity": "Activity",
   "show_what": "What to show",
   "did_create": "Created",
@@ -586,7 +596,16 @@
   "empty_links": "No public links",
   "empty_links_text": "Files and folders that you share with a public link show up here.",
   "empty_trash": "The bin is empty",
-  "empty_trash_text": "What you delete stays here for {days} days.",
+  "empty_trash_text": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "What you delete stays here for {number} day.",
+        "many=other": "What you delete stays here for {number} days."
+      }
+    }
+  ],
   "folder_gone": "This folder is not here",
   "folder_gone_text": "It was moved or deleted, or it is not shared with you.",
   "file_gone": "This file is not here any more.",
@@ -660,7 +679,16 @@
   "replace": "Replace",
   "replace_all": "Replace all",
   "match_case": "Match case",
-  "trash_text": "Things here are deleted forever after {days} days.",
+  "trash_text": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Things here are deleted forever after {number} day.",
+        "many=other": "Things here are deleted forever after {number} days."
+      }
+    }
+  ],
   "trash_of": "Bin of",
   "trash_empty": "Empty bin",
   "trash_empty_title": "Empty the bin?",

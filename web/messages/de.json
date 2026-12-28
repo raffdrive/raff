@@ -1,0 +1,1044 @@
+{
+  "skip_to_content": "Zum Inhalt springen",
+  "places": "Bereiche",
+  "side_bar_slim": "Seitenleiste einklappen",
+  "side_bar_wide": "Seitenleiste ausklappen",
+  "my_files": "Meine Dateien",
+  "files_short": "Dateien",
+  "settings": "Einstellungen",
+  "appearance": "Darstellung",
+  "colours": "Design",
+  "theme": "Farbe",
+  "theme_blue": "Blau",
+  "theme_green": "Grün",
+  "theme_purple": "Lila",
+  "theme_brown": "Braun",
+  "theme_grey": "Grau",
+  "language": "Sprache",
+  "colours_auto": "System",
+  "colours_light": "Hell",
+  "colours_dark": "Dunkel",
+  "log_in": "Anmelden",
+  "log_out": "Abmelden",
+  "app_title": "Auf diesem Handy anmelden?",
+  "app_text": "Bleibt angemeldet, bis du es abmeldest",
+  "app_server": "Dein Raff-Server",
+  "app_a_phone": "dieses Handy",
+  "app_other": "Anderes Konto verwenden",
+  "app_done_title": "Du bist angemeldet",
+  "app_done_text": "In der App geht es von selbst weiter. Wenn nicht, tippe auf den Button.",
+  "app_proof_text": "Die App auf diesem Handy möchte etwas Wichtiges ändern.",
+  "app_proof_done": "Danke",
+  "app_back": "Zurück zur App",
+  "app_only_title": "Diese Seite ist für die App",
+  "app_only_text": "Öffne die Raff-App auf deinem Handy und gib dort die Adresse dieses Servers ein.",
+  "account": "Konto",
+  "name": "Name",
+  "email": "E-Mail",
+  "password": "Passwort",
+  "password_rule": "Mindestens 10 Zeichen. Ein paar zufällige Wörter kannst du dir leicht merken.",
+  "password_show": "Passwort anzeigen",
+  "password_hide": "Passwort verbergen",
+  "setup_title": "Willkommen bei Raff",
+  "setup_text": "Erstelle das Admin-Konto für diesen Server.",
+  "setup_code": "Einrichtungscode",
+  "setup_code_where": "Du findest ihn im Server-Log:",
+  "setup_button": "Konto erstellen",
+  "problem_no_answer": "Raff ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.",
+  "problem_too_many_tries": "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.",
+  "problem_server": "Auf dem Server ist etwas schiefgelaufen. Versuch es gleich noch einmal.",
+  "no_answer_title": "Raff ist nicht erreichbar",
+  "no_answer_text": "Deine Dateien sind sicher. Vielleicht startet der Server gerade neu, oder du bist offline.",
+  "broken_title": "Etwas ist schiefgelaufen",
+  "broken_text": "Deine Dateien sind sicher. Lade die Seite neu. Wenn es wieder passiert, sag der Person Bescheid, die Raff betreibt.",
+  "try_again": "Noch einmal versuchen",
+  "not_found_title": "Seite nicht gefunden",
+  "not_found_text": "Vielleicht ist der Link alt, oder etwas wurde verschoben.",
+  "not_found_button": "Zu meinen Dateien",
+  "loading": "Wird geladen",
+  "admin": "Admin",
+  "people": "Personen",
+  "server": "Server",
+  "devices": "Geräte",
+  "logging_in": "Anmeldemethoden",
+  "devices_text": "Hier bist du angemeldet. Hast du ein Gerät verloren? Dann melde es hier ab.",
+  "this_device": "Dieses Gerät",
+  "used": "Zuletzt verwendet: {when}",
+  "not_used": "Nie verwendet",
+  "added": "hinzugefügt am {day}",
+  "log_out_others": "Alle anderen Geräte abmelden",
+  "log_out_others_title": "Alle anderen Geräte abmelden?",
+  "log_out_device_title": "{name} abmelden?",
+  "log_out_device_text": "Wer es benutzt, muss sich neu anmelden.",
+  "cancel": "Abbrechen",
+  "close": "Schließen",
+  "save": "Speichern",
+  "go_on": "Weiter",
+  "change": "Ändern",
+  "choose": "Auswählen",
+  "remove": "Entfernen",
+  "copied": "Kopiert",
+  "share": "Teilen",
+  "turn_on": "Einschalten",
+  "turn_off": "Ausschalten",
+  "set_up": "Einrichten",
+  "add": "Hinzufügen",
+  "is_set": "Festgelegt",
+  "is_not_set": "Nicht festgelegt",
+  "password_old": "Aktuelles Passwort",
+  "password_new": "Neues Passwort",
+  "password_others": "Deine anderen Geräte werden dabei abgemeldet.",
+  "code": "Code aus deiner Authenticator-App",
+  "code_title": "Zwei-Faktor-Authentifizierung",
+  "code_or_recovery": "Ein Wiederherstellungscode geht auch.",
+  "codes": "Authenticator-App",
+  "codes_off": "Fragt nach dem Passwort noch nach einem Code",
+  "codes_on": "Ein · noch {left} Wiederherstellungscodes",
+  "codes_title": "Authenticator-App einrichten",
+  "codes_scan": "Scanne das mit einer Authenticator-App, zum Beispiel Aegis oder Google Authenticator. Gib dann den Code ein, den sie anzeigt.",
+  "codes_picture": "QR-Code für die Authenticator-App",
+  "codes_by_hand": "Oder gib diesen Schlüssel von Hand ein:",
+  "codes_off_title": "Authenticator-App ausschalten?",
+  "codes_off_text": "Zum Anmelden reicht dann dein Passwort. Auch deine Wiederherstellungscodes gelten nicht mehr.",
+  "recovery_title": "Wiederherstellungscodes",
+  "recovery_text": "Bewahre sie an einem sicheren Ort auf, nicht nur auf deinem Handy. Falls du es verlierst, ersetzt jeder Code einmal die App. Du siehst sie nur dieses eine Mal.",
+  "recovery_saved": "Ich habe sie gespeichert",
+  "passkey_use": "Passkey verwenden",
+  "passkeys": "Passkeys",
+  "passkeys_text": "Melde dich mit Fingerabdruck, Gesicht oder PIN an",
+  "passkey_add": "Passkey hinzufügen",
+  "passkey_of": "Passkey, {name}",
+  "passkey_remove_title": "Diesen Passkey entfernen?",
+  "passkey_remove_text": "Du hast ihn mit {name} hinzugefügt. Danach kannst du dich nicht mehr damit anmelden.",
+  "connected": "Verbunden",
+  "not_connected": "Nicht verbunden",
+  "connect": "Verbinden",
+  "disconnect": "Trennen",
+  "prove_title": "Bestätige, dass du es bist",
+  "prove_text": "Für diese Änderung musst du dich noch einmal anmelden.",
+  "prove_sso": "Das SSO bringt dich hierher zurück. Klick dann noch einmal auf den Button.",
+  "prove_done": "Bestätigt. Klick noch einmal auf den Button, um es abzuschließen.",
+  "invited_title": "Deine Einladung",
+  "invited_hello": "Hallo {name}",
+  "invited_text": "Wähle, wie du dich anmelden möchtest.",
+  "invited_text_sso": "Dein Konto ist bereit. Melde dich an, und los geht’s.",
+  "invited_other": "Hier ist gerade {name} angemeldet. Wenn du weitermachst, wird dieses Konto im Browser abgemeldet.",
+  "people_search": "Name oder E-Mail suchen",
+  "people_none": "Niemand gefunden",
+  "people_more": "Du siehst die neuesten 100. Alle anderen findest du über die Suche.",
+  "person_off": "deaktiviert",
+  "person_invited": "eingeladen bis {day}",
+  "person_seen": "zuletzt aktiv: {when}",
+  "person_never": "noch nie angemeldet",
+  "invite": "Einladen",
+  "invite_title": "Jemanden einladen",
+  "is_admin": "Admin",
+  "is_admin_hint": "Kann Personen und den Server verwalten.",
+  "not_yourself": "Das können nur andere Admins ändern.",
+  "is_off": "Deaktiviert",
+  "is_off_hint": "Anmelden geht nicht mehr, und alle Geräte werden abgemeldet. Die Dateien bleiben erhalten.",
+  "link": "Link",
+  "link_text": "Schick diesen Link an {name}. Er funktioniert einmal und ist 7 Tage gültig. Wer ihn hat, kann sich damit anmelden, also gib ihn sonst niemandem.",
+  "link_new": "Neuen Link erstellen",
+  "link_new_text": "Wenn Einladung, Passwort oder Handy verloren sind. Sobald der Link benutzt wurde, gelten das alte Passwort, Passkeys, SSO-Verbindungen und Geräte nicht mehr.",
+  "link_new_save": "Speichere zuerst deine Änderungen.",
+  "address": "Serveradresse",
+  "address_text": "Für Links und SSO. Passkeys funktionieren nur unter dieser Adresse.",
+  "address_other": "Diese Adresse benutzt du gerade",
+  "address_move": "Diese Adresse verwenden",
+  "sso": "SSO",
+  "sso_text": "Alle melden sich mit einem Konto an, das sie schon haben, zum Beispiel von Kanidm, Authentik, Keycloak oder Google.",
+  "sso_add": "SSO hinzufügen",
+  "sso_people": "von {people} genutzt",
+  "sso_off": "deaktiviert",
+  "sso_continue": "Weiter mit {name}",
+  "sso_connect": "{name} verbinden",
+  "sso_callback": "Trage zuerst diese Redirect-URL (Callback-URL) in deinem SSO ein:",
+  "sso_name_hint": "Steht auf dem Button zum Anmelden.",
+  "sso_issuer": "Issuer-URL",
+  "sso_issuer_hint": "Die URL der OpenID-Konfiguration geht auch.",
+  "sso_unsafe": "Ohne https können andere im Netzwerk mitlesen.",
+  "sso_client": "Client-ID",
+  "sso_secret": "Client-Secret",
+  "sso_secret_stays": "Leer lassen, um das aktuelle zu behalten.",
+  "sso_new_people": "Konten automatisch erstellen",
+  "sso_new_people_hint": "Wer ein Konto in diesem SSO hat, kann sich ohne Einladung anmelden. Gut für Familie oder Firma, aber nicht für Google, wo alle ein Konto haben.",
+  "sso_is_on": "Aktiviert",
+  "sso_is_on_hint": "Ist es deaktiviert, kann sich damit niemand anmelden. Geräte bleiben angemeldet.",
+  "sso_remove_text": "Personen, die es nutzen: {people}. Wer kein Passwort hat, braucht einen neuen Link von dir.",
+  "sso_missing": "Das SSO ist noch nicht erreichbar. Raff versucht es weiter, der Grund steht im Server-Log.",
+  "sso_fixed": "durch eine Umgebungsvariable festgelegt",
+  "sso_fixed_text": "Was eine Umgebungsvariable festlegt, lässt sich nur dort ändern.",
+  "only_sso": "Nur SSO",
+  "only_sso_off": "Passwörter und Passkeys gehen auch",
+  "only_sso_on": "Passwörter und Passkeys sind deaktiviert",
+  "only_sso_title": "Nur SSO erlauben?",
+  "only_sso_text": "Passwörter, Authenticator-Apps und Passkeys funktionieren dann für niemanden mehr. Geräte bleiben angemeldet.",
+  "only_sso_without": "Wer noch kein SSO verbunden hat, kann das auf angemeldeten Geräten nachholen. Alle anderen brauchen einen neuen Link von dir.",
+  "sso_too_late": "Das hat zu lange gedauert. Versuch es noch einmal.",
+  "sso_refused": "Das SSO hat die Anmeldung abgelehnt.",
+  "sso_broken": "Das SSO funktioniert gerade nicht. Der Grund steht für Admins im Server-Log.",
+  "sso_not_invited": "Du hast hier noch kein Konto. Bitte die Admins um eine Einladung.",
+  "sso_no_email": "Das SSO hat deine E-Mail-Adresse nicht mitgeschickt. Admins können das im SSO erlauben.",
+  "sso_email_taken": "Mit dieser E-Mail-Adresse gibt es schon ein Konto. Wenn es deins ist, melde dich mit deinem Passwort an und verbinde das SSO in den Einstellungen.",
+  "sso_email_taken_only": "Mit dieser E-Mail-Adresse gibt es schon ein Konto. Wenn es deins ist, bitte die Admins um einen neuen Link.",
+  "sso_other_person": "Dieses SSO-Konto gehört hier schon zu einer anderen Person.",
+  "problem_passkey": "Es wurde kein Passkey verwendet. Versuch es noch einmal oder melde dich anders an.",
+  "problem_passkey_known": "Dieses Gerät hat schon einen Passkey für Raff.",
+  "problem_not_proved": "Es wurde nichts geändert, weil du nicht bestätigt hast, dass du es bist.",
+  "shared": "Mit mir geteilt",
+  "shared_short": "Geteilt",
+  "recent": "Zuletzt",
+  "starred": "Markiert",
+  "links": "Öffentliche Links",
+  "links_short": "Links",
+  "trash": "Papierkorb",
+  "trash_short": "Papierkorb",
+  "more_places": "Mehr",
+  "keyboard": "Tastatur",
+  "shortcuts": "Tastenkürzel",
+  "shortcuts_text": "Alle Tastenkürzel ansehen.",
+  "shortcuts_everywhere": "Überall",
+  "shortcuts_choose": "Dateien auswählen",
+  "shortcuts_selected": "Mit ausgewählten Dateien",
+  "key_help": "Diese Liste anzeigen",
+  "key_open": "Öffnen",
+  "key_arrows": "Durch die Liste gehen",
+  "key_more": "Mehrere auswählen",
+  "key_letters": "Zu einem Namen springen: Anfang tippen",
+  "key_pick": "Auswählen oder abwählen",
+  "key_all": "Alle auswählen",
+  "key_star": "Stern setzen oder entfernen",
+  "key_close": "Schließen oder Auswahl aufheben",
+  "cut": "Ausschneiden",
+  "paste": "Einfügen",
+  "paste_where": "Öffne zum Einfügen einen Ordner.",
+  "search": "Dateien suchen",
+  "search_short": "Suchen",
+  "search_none": "Nichts gefunden für „{text}“",
+  "search_none_name": "Kein Name mit „{text}“",
+  "search_none_short": "Kein Name beginnt mit „{text}“",
+  "search_short_text": "Ab drei Buchstaben findet die Suche auch die Mitte von Namen.",
+  "search_hint": "Gib einen Teil des Namens ein oder Wörter aus einer Datei",
+  "inside_files": "Im Inhalt",
+  "inside_unread": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Eine neue Datei ist noch nicht gelesen und fehlt hier vielleicht.",
+        "many=other": "{number} neue Dateien sind noch nicht gelesen und fehlen hier vielleicht."
+      }
+    }
+  ],
+  "inside_trouble": "Die Suche im Inhalt von Dateien antwortet nicht.",
+  "used_of": "{used} von {limit} belegt",
+  "used_only": "{used} belegt",
+  "offline": "Offline. Raff macht von selbst weiter, sobald die Verbindung wieder da ist.",
+  "yesterday": "Gestern",
+  "folders": "Ordner",
+  "files": "Dateien",
+  "place": "Ort",
+  "changed": "Geändert",
+  "opened_at": "Geöffnet",
+  "size": "Größe",
+  "sort_by": "Sortieren nach",
+  "sort_name": "Name",
+  "sort_newest": "Neueste zuerst",
+  "sort_oldest": "Älteste zuerst",
+  "sort_largest": "Größte zuerst",
+  "sorted_down": "absteigend sortiert",
+  "sorted_up": "aufsteigend sortiert",
+  "view_tiles": "Als Kacheln anzeigen",
+  "view_list": "Als Liste anzeigen",
+  "state_virus": "Virus gefunden",
+  "state_checking": "Wird auf Viren geprüft",
+  "state_not_checked": "Nicht geprüft",
+  "state_starred": "Markiert",
+  "state_public": "Öffentlich",
+  "state_shared": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Mit einer Person oder Gruppe geteilt",
+        "many=other": "Mit {number} Personen oder Gruppen geteilt"
+      }
+    }
+  ],
+  "select": "{name} auswählen",
+  "selected": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} ausgewählt",
+        "many=other": "{number} ausgewählt"
+      }
+    }
+  ],
+  "unselect": "Auswahl aufheben",
+  "by": "von {name}",
+  "when_by": "{when} von {name}",
+  "more": "Weitere Optionen für {name}",
+  "open": "Öffnen",
+  "download": "Herunterladen",
+  "rename": "Umbenennen",
+  "rename_title": "{name} umbenennen",
+  "move": "Verschieben",
+  "star": "Mit Stern markieren",
+  "unstar": "Stern entfernen",
+  "versions": "Versionen",
+  "details": "Details",
+  "details_of": "Details zu {name}",
+  "times": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number}-mal",
+        "many=other": "{number}-mal"
+      }
+    }
+  ],
+  "count_more": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} weitere",
+        "many=other": "{number} weitere"
+      }
+    }
+  ],
+  "activity": "Aktivität",
+  "show_what": "Was angezeigt wird",
+  "did_create": "Erstellt",
+  "did_add": "Hinzugefügt",
+  "did_save": "Neue Version",
+  "did_move": "Verschoben",
+  "did_move_to": "In „{folder}“ verschoben",
+  "did_move_from": "Aus „{folder}“ verschoben",
+  "did_copy": "Als Kopie hinzugefügt",
+  "did_rename": "Umbenannt",
+  "did_rename_from": "Von {from} in {to} umbenannt",
+  "did_rename_to": "In {to} umbenannt",
+  "did_trash": "In den Papierkorb verschoben",
+  "did_restore": "Aus dem Papierkorb wiederhergestellt",
+  "did_restore_version": "Ältere Version wiederhergestellt",
+  "did_delete": "Endgültig gelöscht",
+  "did_empty": "Papierkorb geleert",
+  "did_share": "Mit {name} geteilt",
+  "did_share_somebody": "Geteilt",
+  "did_unshare": "Nicht mehr mit {name} geteilt",
+  "did_unshare_somebody": "Nicht mehr geteilt",
+  "did_link": "Öffentlicher Link erstellt",
+  "did_link_change": "Öffentlicher Link geändert",
+  "did_link_remove": "Öffentlicher Link entfernt",
+  "did_link_open": "Öffentlicher Link geöffnet",
+  "did_visitor": "Jemand mit dem Link",
+  "did_nothing": "Noch ist nichts passiert.",
+  "show_more": "Mehr anzeigen",
+  "link_opened_never": "Noch nicht",
+  "link_opened_times": "{times}, zuletzt: {when}",
+  "tags_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Tags von {name}",
+        "many=other": "Tags von {number} Elementen"
+      }
+    }
+  ],
+  "tags": "Tags",
+  "tags_text": "Tags sind deine eigenen Stichwörter für Dateien und Ordner. Nur du siehst sie.",
+  "tag_find": "Tag suchen oder hinzufügen",
+  "tag_add": "„{name}“ hinzufügen",
+  "tag_remove": "Tag löschen",
+  "tag_remove_title": "Das Tag {name} löschen?",
+  "tag_remove_text": "Die Dateien und Ordner bleiben. Sie verlieren nur dieses Tag.",
+  "empty_tags": "Noch keine Tags",
+  "empty_tags_text": "Öffne das Menü einer Datei und wähle „Tags“.",
+  "empty_tag": "Nichts hat dieses Tag",
+  "remove_file": "In den Papierkorb",
+  "new_folder": "Neuer Ordner",
+  "create": "Erstellen",
+  "undo": "Rückgängig",
+  "moved": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} in „{folder}“ verschoben",
+        "many=other": "{number} in „{folder}“ verschoben"
+      }
+    }
+  ],
+  "removed": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} in den Papierkorb verschoben",
+        "many=other": "{number} in den Papierkorb verschoben"
+      }
+    }
+  ],
+  "copy": "Kopieren",
+  "copy_here": "Hierher kopieren",
+  "copy_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} kopieren",
+        "many=other": "{number} Dateien kopieren"
+      }
+    }
+  ],
+  "unpack_here": "Hier entpacken",
+  "unpacking": "{name} wird entpackt",
+  "unpacked": [
+    {
+      "declarations": [
+        "input files",
+        "input name",
+        "local many = files: plural",
+        "local number = files: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Datei in „{name}“ entpackt",
+        "many=other": "{number} Dateien in „{name}“ entpackt"
+      }
+    }
+  ],
+  "unpacked_some": "Nicht alles konnte in „{name}“ entpackt werden.",
+  "zip_closed": "Diese ZIP-Datei lässt sich hier nicht öffnen",
+  "zip_empty": "Diese ZIP-Datei ist leer.",
+  "zip_no_preview": "Entpacke die ZIP-Datei, um diese Datei hier zu öffnen.",
+  "zip_more": "Du siehst nur die ersten 10.000. Für alle anderen lade die ZIP-Datei herunter oder entpacke sie.",
+  "copying_to": "{name} wird in „{folder}“ kopiert",
+  "copying_some": "Kopieren in „{folder}“: {done} von {count}",
+  "copied_some": "In „{folder}“ kopiert: {done} von {count}.",
+  "copied_to": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} in „{folder}“ kopiert",
+        "many=other": "{number} in „{folder}“ kopiert"
+      }
+    }
+  ],
+  "ready_to_paste": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input keys",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} kopiert. Mit {keys} einfügen.",
+        "many=other": "{number} kopiert. Mit {keys} einfügen."
+      }
+    }
+  ],
+  "ready_to_move": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input keys",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} ausgeschnitten. Mit {keys} verschieben.",
+        "many=other": "{number} ausgeschnitten. Mit {keys} verschieben."
+      }
+    }
+  ],
+  "back_to": "Zurück zu {name}",
+  "folders_above": "Übergeordnete Ordner",
+  "only_you": "Nur du",
+  "you": "Du",
+  "you_and_others": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Du und eine weitere Person",
+        "many=other": "Du und {number} weitere"
+      }
+    }
+  ],
+  "check_clean": "Nichts gefunden",
+  "check_virus": "Virus gefunden",
+  "check_impossible": "Nicht möglich, zum Beispiel wegen eines Passworts oder der Größe",
+  "check_waiting": "Noch nicht geprüft",
+  "seen_by": "Wer Zugriff hat",
+  "shared_by": "Geteilt von",
+  "from_name": "von {name}",
+  "anyone_with_link": "Alle mit dem Link",
+  "photo_taken": "Aufgenommen",
+  "photo_camera": "Kamera",
+  "photo_size": "Abmessungen",
+  "photo_near": "Nahe {town}",
+  "photo_far": "Weit weg von jeder Stadt",
+  "photo_open_map": "In OpenStreetMap öffnen",
+  "photo_map": "Karte von diesem Ort",
+  "virus_check": "Virenprüfung",
+  "versions_count": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Version",
+        "many=other": "{number} Versionen"
+      }
+    }
+  ],
+  "version_now": "Aktuelle Version",
+  "versions_of": "Versionen von {name}",
+  "restore": "Wiederherstellen",
+  "people_of": "Personen in {name}",
+  "share_title": "{name} teilen",
+  "share_with": "Personen oder Gruppen hinzufügen",
+  "share_search": "Name oder E-Mail",
+  "share_level": "Rechte",
+  "share_found": "Gefundene Personen und Gruppen",
+  "share_nobody": "Niemand mit diesem Namen gefunden.",
+  "share_above": "Aus einem übergeordneten Ordner",
+  "group": "Gruppe",
+  "name_you": "{name} (du)",
+  "level_view": "Darf ansehen",
+  "level_edit": "Darf bearbeiten",
+  "level_manage": "Darf verwalten",
+  "level_owner": "Eigentum",
+  "level_of": "Rechte von {name}",
+  "take_access": "{name} entfernen",
+  "done": "Fertig",
+  "public_link": "Öffentlicher Link",
+  "public_link_text": "Alle mit dem Link können ansehen und herunterladen, auch ohne Konto.",
+  "public_link_make": "Link erstellen",
+  "public_link_remove": "Link entfernen",
+  "public_link_remove_title": "Öffentlichen Link entfernen?",
+  "public_link_remove_text": "Er funktioniert dann sofort für niemanden mehr. Ein neuer Link bekommt eine andere Adresse.",
+  "link_over": "Dieser Link ist abgelaufen.",
+  "link_expired": "Abgelaufen",
+  "link_until": "Bis {day}",
+  "copy_link": "Link kopieren",
+  "link_copied": "Link kopiert",
+  "link_password_hint": "Mindestens 6 Zeichen. Schick es getrennt vom Link.",
+  "link_end": "Läuft ab",
+  "never": "Nie",
+  "all_drives": "Alle Ablagen",
+  "no_folders_here": "Hier gibt es keine Ordner",
+  "folder_up": "Einen Ordner nach oben",
+  "move_here": "Hierher verschieben",
+  "move_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} verschieben",
+        "many=other": "{number} Dateien verschieben"
+      }
+    }
+  ],
+  "empty_title": "Dieser Ordner ist leer",
+  "empty_text": "Zieh Dateien hierher oder wähle sie auf diesem Gerät aus.",
+  "empty_text_view": "Hier ist noch nichts drin.",
+  "empty_shared": "Noch nichts mit dir geteilt",
+  "empty_shared_text": "Was andere mit dir teilen, erscheint hier.",
+  "empty_recent": "Noch nichts geöffnet",
+  "empty_recent_text": "Dateien, die du öffnest, erscheinen hier.",
+  "empty_starred": "Noch nichts markiert",
+  "empty_starred_text": "Gib allem, was du oft brauchst, einen Stern, und du findest es hier.",
+  "empty_links": "Keine öffentlichen Links",
+  "empty_links_text": "Dateien und Ordner, die du mit einem öffentlichen Link teilst, erscheinen hier.",
+  "empty_trash": "Der Papierkorb ist leer",
+  "empty_trash_text": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Was du löschst, bleibt {number} Tag hier.",
+        "many=other": "Was du löschst, bleibt {number} Tage hier."
+      }
+    }
+  ],
+  "folder_gone": "Dieser Ordner ist nicht hier",
+  "folder_gone_text": "Er wurde verschoben oder gelöscht, oder er ist nicht mit dir geteilt.",
+  "file_gone": "Diese Datei ist nicht mehr hier.",
+  "shared_drives": "Geteilte Ablagen",
+  "quick_access": "Schnellzugriff",
+  "previous": "Vorherige Datei",
+  "next": "Nächste Datei",
+  "no_preview": "Für diese Art von Datei gibt es keine Vorschau.",
+  "preview_broken": "Diese Datei lässt sich hier nicht anzeigen. Vielleicht ist sie beschädigt, oder dieser Browser kennt das Format nicht.",
+  "not_checked_warning": "Diese Datei konnte nicht auf Viren geprüft werden. Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat.",
+  "virus_text": "In dieser Datei wurde ein Virus gefunden, deshalb bleibt sie zu. Du kannst sie löschen.",
+  "pdf_page": "Seite {number} von {count}",
+  "slide_of": "Folie {number} von {count}",
+  "pages_slow": "Wird vorbereitet. Das kann einen Moment dauern.",
+  "pdf_search": "In dieser Datei suchen",
+  "pdf_searching": "Suche läuft",
+  "pdf_found": "{current} von {total}",
+  "pdf_not_found": "Keine Treffer",
+  "pdf_found_before": "Vorheriger Treffer",
+  "pdf_found_next": "Nächster Treffer",
+  "pdf_locked": "Diese Datei ist mit einem Passwort geschützt",
+  "pdf_wrong_password": "Dieses Passwort ist falsch.",
+  "edit_picture": "Bild bearbeiten",
+  "edit_not_there": "Das Bild ist nicht angekommen.",
+  "edit_saving": "Dein Bild wird noch gespeichert.",
+  "edit_saved": "Gespeichert",
+  "edit_saved_beside": "Als neues Bild gespeichert",
+  "rotate_left": "Nach links drehen",
+  "rotate_right": "Nach rechts drehen",
+  "mirror": "Spiegeln",
+  "width": "Breite",
+  "height": "Höhe",
+  "pixels": "Pixel",
+  "corner_top_left": "Ecke oben links",
+  "corner_top_right": "Ecke oben rechts",
+  "corner_bottom_left": "Ecke unten links",
+  "corner_bottom_right": "Ecke unten rechts",
+  "film_converting": "Der Server wandelt diese Datei um, während du zusiehst. Er ist gerade nicht schnell genug, deshalb stockt es ab und zu.",
+  "film_lost": "Raff ist gerade nicht erreichbar. Sobald die Verbindung wieder da ist, geht es weiter.",
+  "film_play": "Abspielen",
+  "film_pause": "Pause",
+  "film_play_again": "Noch einmal abspielen",
+  "film_mute": "Ton aus",
+  "film_unmute": "Ton an",
+  "film_speed": "Tempo: {rate}×",
+  "film_small": "Bild im Bild",
+  "film_full": "Vollbild",
+  "zoom_in": "Vergrößern",
+  "zoom_out": "Verkleinern",
+  "zoom_percent": "{percent} %",
+  "zoom_fit": "An Bildschirm anpassen",
+  "table_empty": "Dieses Tabellenblatt ist leer.",
+  "table_line": "Zeile",
+  "table_sheets": "Tabellenblätter",
+  "table_more": "Das sind die ersten {count} Zeilen. Lade die Datei herunter, um alle zu sehen.",
+  "text_more": "Das ist nur der Anfang. Lade die Datei herunter, um alles zu sehen.",
+  "text_plain": "Als reinen Text anzeigen",
+  "text_formatted": "Formatiert anzeigen",
+  "task_done": "Erledigt",
+  "task_open": "Noch offen",
+  "edit_text": "Bearbeiten",
+  "edit_text_old": "Dieser Text hat eine alte Kodierung und lässt sich hier nur lesen. Lade ihn herunter, um ihn zu ändern.",
+  "edit_leave": "Ohne Speichern verlassen?",
+  "edit_leave_text": "Alles, was du seit dem letzten Speichern geändert hast, geht verloren.",
+  "edit_discard": "Nicht speichern",
+  "edit_go_on": "Weiter bearbeiten",
+  "edit_conflict": "Jemand anderes hat diese Datei gespeichert",
+  "edit_conflict_text": "Das ist passiert, während du geschrieben hast. Wenn du jetzt speicherst, ist deine Version die neueste. Die andere bleibt unter „Versionen“.",
+  "edit_conflict_save": "Meine speichern",
+  "replace_with": "Ersetzen durch",
+  "replace": "Ersetzen",
+  "replace_all": "Alle ersetzen",
+  "match_case": "Groß-/Kleinschreibung beachten",
+  "trash_text": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Was hier liegt, wird nach {number} Tag endgültig gelöscht.",
+        "many=other": "Was hier liegt, wird nach {number} Tagen endgültig gelöscht."
+      }
+    }
+  ],
+  "trash_of": "Papierkorb von",
+  "trash_empty": "Papierkorb leeren",
+  "trash_empty_title": "Papierkorb leeren?",
+  "trash_empty_text": "Alles darin wird endgültig gelöscht. Niemand kann es zurückholen.",
+  "delete": "Endgültig löschen",
+  "delete_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} endgültig löschen?",
+        "many=other": "{number} Dateien und Ordner endgültig löschen?"
+      }
+    }
+  ],
+  "delete_text": "Niemand kann es zurückholen.",
+  "deleted_at": "Gelöscht",
+  "deleted_when": "Gelöscht: {when}",
+  "deleted_when_by": "Gelöscht: {when} von {name}",
+  "restored": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} ist wieder am alten Ort",
+        "many=other": "{number} sind wieder am alten Ort"
+      }
+    }
+  ],
+  "upload": "Hochladen",
+  "upload_files": "Dateien hochladen",
+  "upload_folder": "Ordner hochladen",
+  "add_menu": "Hinzufügen",
+  "view_only": "Diesen Ordner kannst du nur ansehen",
+  "drop_here": "Loslassen, um in „{folder}“ hochzuladen",
+  "upload_reading": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Datei wird durchgesehen",
+        "many=other": "{number} Dateien werden durchgesehen"
+      }
+    }
+  ],
+  "upload_now": [
+    {
+      "declarations": [
+        "input done",
+        "input all",
+        "local a = done: number",
+        "local b = all: number"
+      ],
+      "match": {
+        "done=*": "{a} von {b} hochgeladen"
+      }
+    }
+  ],
+  "upload_done": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Datei hochgeladen",
+        "many=other": "{number} Dateien hochgeladen"
+      }
+    }
+  ],
+  "upload_folders_now": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Ordner wird erstellt",
+        "many=other": "{number} Ordner werden erstellt"
+      }
+    }
+  ],
+  "upload_folders": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Ordner hochgeladen",
+        "many=other": "{number} Ordner hochgeladen"
+      }
+    }
+  ],
+  "upload_new_folders": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} neuer Ordner",
+        "many=other": "{number} neue Ordner"
+      }
+    }
+  ],
+  "upload_no_empty": "Dein Browser lässt leere Ordner weg.",
+  "upload_drop_instead": "Zieh den Ordner hierher, dann kommen auch sie mit.",
+  "upload_nothing": "Schon vorhanden",
+  "upload_same": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} war schon da",
+        "many=other": "{number} waren schon da"
+      }
+    }
+  ],
+  "upload_same_anyway": "Trotzdem hochladen",
+  "upload_none": "Nichts wurde hochgeladen",
+  "upload_skipped": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} übersprungen",
+        "many=other": "{number} übersprungen"
+      }
+    }
+  ],
+  "upload_empty": "Da ist nichts drin",
+  "upload_failed": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} konnte nicht hochgeladen werden",
+        "many=other": "{number} konnten nicht hochgeladen werden"
+      }
+    }
+  ],
+  "upload_offline": "Offline",
+  "upload_paused": "Pausiert",
+  "upload_left": "noch {time}",
+  "upload_size": "{arrived} von {all}",
+  "upload_speed": "{size}/s",
+  "upload_pause": "Upload pausieren",
+  "upload_go_on": "Upload fortsetzen",
+  "upload_stop": "Upload abbrechen",
+  "upload_stop_title": "Upload abbrechen?",
+  "upload_stop_text": "Was schon hochgeladen ist, bleibt.",
+  "upload_keep": "Weiter hochladen",
+  "taken_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{name} gibt es schon",
+        "many=other": "{number} Dateien gibt es schon"
+      }
+    }
+  ],
+  "taken_new_version": "Als neue Version speichern",
+  "taken_new_version_hint": "Die alte Version lässt sich wiederherstellen.",
+  "taken_both": "Beide behalten",
+  "taken_both_hint": "Die neue Datei bekommt eine Zahl hinter den Namen.",
+  "taken_skip": "Überspringen",
+  "taken_skip_hint": "Was schon da ist, bleibt, wie es ist.",
+  "upload_no_room": "Es ist kein Platz mehr.",
+  "visit_title": "Geteilte Dateien",
+  "visit_from": "Geteilt von {name}",
+  "visit_password": "Dieser Link hat ein Passwort",
+  "visit_open": "Öffnen",
+  "visit_all": "Alle herunterladen",
+  "visit_from_size": "{size}, geteilt von {name}",
+  "visit_missing": "Dieser Link ist nicht vollständig. Kopiere ihn ganz, auch alles nach dem „#“.",
+  "visit_gone": "Dieser Link funktioniert nicht",
+  "visit_gone_text": "Er ist abgelaufen oder wurde entfernt. Bitte die Person, von der du ihn hast, um einen neuen.",
+  "drives_text": "Für Dateien, die einem Team gehören statt einer einzelnen Person.",
+  "drives_short": "Ablagen",
+  "drive_add": "Neue geteilte Ablage",
+  "drive_none": "Noch keine geteilten Ablagen",
+  "drive_more": "Das sind die ersten 100. Alle anderen findest du über die Suche.",
+  "drive_people": "Personen",
+  "drive_limit": "Speicherlimit in GB",
+  "drive_limit_hint": "Leer lassen, damit das Limit für alle gilt.",
+  "drive_remove": "Ablage löschen",
+  "drive_remove_title": "{name} löschen?",
+  "drive_remove_text": "Nur eine leere Ablage mit leerem Papierkorb kann gelöscht werden.",
+  "drive_search": "Ablagen und Personen suchen",
+  "storage": "Speicher",
+  "storage_parts": "Was den Platz belegt",
+  "storage_of": "Speicher von",
+  "storage_free": "Frei",
+  "storage_biggest": "Größte zuerst",
+  "storage_text": "Sieh nach, was den Platz belegt.",
+  "old_versions": "Ältere Versionen",
+  "old_versions_text": "Ältere Versionen von Dateien verschwinden von selbst.",
+  "storage_trash_text": "Was im Papierkorb liegt, belegt Platz, bis es gelöscht ist.",
+  "empty_storage": "Noch keine Dateien",
+  "empty_storage_folders": "Noch keine Ordner",
+  "storage_disk": "Festplatte des Servers",
+  "storage_disk_free": "{free} von {all} frei",
+  "storage_limit": "Limit pro Ablage",
+  "storage_limit_none": "Kein Limit",
+  "tasks": "Hintergrundaufgaben",
+  "tasks_text": "Sie gehen jede neue Datei durch, und niemand muss darauf warten.",
+  "task_scanning": "Virenscanner",
+  "task_scanning_done": "Alle Dateien sind geprüft",
+  "task_scanning_off": "Nicht eingerichtet. Wie es geht, steht in der README.",
+  "task_looking": "Suche und Vorschau",
+  "task_looking_done": "Alle Dateien sind gelesen",
+  "task_looking_off": "Das Programm raff-helper fehlt, deshalb sind Dateien nur über ihren Namen zu finden.",
+  "task_left": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Noch {number} Datei",
+        "many=other": "Noch {number} Dateien"
+      }
+    }
+  ],
+  "task_speed": "{count} pro Minute",
+  "task_slow": "weniger als 1 pro Minute",
+  "task_started": "gerade gestartet",
+  "task_failed": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Datei konnte nicht gelesen werden",
+        "many=other": "{number} Dateien konnten nicht gelesen werden"
+      }
+    }
+  ],
+  "task_failed_text": "Die Suche findet nur ihre Namen.",
+  "task_failed_title": "Dateien, die nicht gelesen werden konnten",
+  "task_failed_more": "Das sind die neuesten {shown} von {count}.",
+  "task_failed_none": "Sie sind alle im Papierkorb oder ältere Versionen.",
+  "show": "Anzeigen",
+  "storage_limit_text": "Gilt für alle eigenen und geteilten Ablagen ohne eigenes Limit.",
+  "storage_limit_gb": "Limit in GB",
+  "storage_limit_hint": "Leer lassen für kein Limit.",
+  "groups": "Gruppen",
+  "groups_text": "Teile mit vielen Personen auf einmal.",
+  "group_add": "Neue Gruppe",
+  "group_none": "Noch keine Gruppen",
+  "group_people": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} Person",
+        "many=other": "{number} Personen"
+      }
+    }
+  ],
+  "group_rename": "Gruppe umbenennen",
+  "group_remove": "Gruppe löschen",
+  "group_remove_title": "{name} löschen?",
+  "group_remove_text": "Wer in dieser Gruppe ist, verliert den Zugriff auf alles, was mit ihr geteilt wurde.",
+  "group_empty": "In dieser Gruppe ist noch niemand.",
+  "group_more": "Das sind die ersten 100. Gib einen Namen ein, um andere zu finden.",
+  "group_members": "Personen hinzufügen",
+  "holds": "Löschsperre",
+  "holds_text": "Was eine Löschsperre hat, wird nie endgültig gelöscht, samt Inhalt und allen Versionen.",
+  "hold_none": "Noch keine Löschsperren.",
+  "hold_add": "Löschsperre setzen",
+  "hold_add_text": "Der Papierkorb funktioniert wie immer, aber nichts in {name} wird endgültig gelöscht.",
+  "hold_reason": "Grund",
+  "hold_of": "{name} in {drive}",
+  "hold_by": "{reason} · {day} von {name}",
+  "hold_since": "{reason} · {day}",
+  "hold_remove": "Aufheben",
+  "hold_remove_title": "Löschsperre für {name} aufheben?",
+  "hold_remove_text": "Danach ist endgültiges Löschen wieder möglich. Was schon zu lange im Papierkorb liegt, verschwindet bald.",
+  "upload_unreadable": "Diese Datei wurde auf diesem Gerät verschoben, geändert oder gelöscht. Wähle sie noch einmal aus.",
+  "news": "Benachrichtigungen",
+  "news_unseen": "Benachrichtigungen, {count} neu",
+  "news_new": "Neu",
+  "news_somebody": "Jemand",
+  "news_shared": "{who} hat „{name}“ mit dir geteilt",
+  "news_device": "Neue Anmeldung: {device}",
+  "news_device_text": "Wenn du das nicht warst, melde das Gerät ab und ändere dein Passwort.",
+  "news_from": "von {ip}",
+  "news_virus": "„{name}“ enthält einen Virus",
+  "news_virus_text": "Niemand kann die Datei öffnen. Du kannst sie löschen.",
+  "news_virus_other": "Niemand kann die Datei öffnen. Wer sie hochgeladen hat, kann sie löschen.",
+  "news_disk_low": "Die Festplatte des Servers ist fast voll",
+  "news_disk_low_text": "Leere den Papierkorb oder gib dem Server eine größere Festplatte.",
+  "news_disk_full": "Die Festplatte des Servers ist voll",
+  "news_disk_full_text": "Niemand kann etwas hochladen, bis wieder Platz ist.",
+  "news_damaged": [
+    {
+      "declarations": ["input count", "local many = count: plural"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Eine weitere Datei auf dem Server ist beschädigt",
+        "many=other": "{count} weitere Dateien auf dem Server sind beschädigt"
+      }
+    }
+  ],
+  "news_damaged_text": "Vielleicht geht die Festplatte kaputt. Stell den Raff-Ordner aus dem letzten Backup wieder her.",
+  "news_scanner": "Der Virenscanner antwortet nicht",
+  "news_scanner_text": "Bis er wieder läuft, kann neue Dateien nur öffnen, wer sie hochgeladen hat.",
+  "news_none": "Nichts Neues",
+  "news_none_text": "Wenn jemand etwas mit dir teilt oder sich ein neues Gerät anmeldet, siehst du es hier.",
+  "link_mailed": "Die Einladung ist unterwegs an {email}. Das hier ist derselbe Link. Er funktioniert einmal und ist 7 Tage gültig.",
+  "link_not_mailed": "Die E-Mail konnte nicht gesendet werden. {why}",
+  "mail": "E-Mail",
+  "mail_text": "Für Einladungen und für Benachrichtigungen, die jemand noch nicht gesehen hat. Nimm den E-Mail-Server deines Anbieters oder deinen eigenen.",
+  "mail_none": "Noch kein E-Mail-Server",
+  "mail_none_text": "Einladungen gibst du selbst weiter.",
+  "mail_trouble": "Die letzte E-Mail konnte nicht gesendet werden. {why}",
+  "mail_test": "Test senden",
+  "mail_sent": "Eine E-Mail ist unterwegs an {email}.",
+  "mail_save": "Speichern und testen",
+  "mail_from": "Absender",
+  "mail_from_hint": "Von dieser Adresse kommen die E-Mails.",
+  "mail_host": "E-Mail-Server",
+  "mail_port": "Port",
+  "mail_security": "Verschlüsselung",
+  "mail_unsafe": "Keine",
+  "mail_user": "Benutzername",
+  "mail_remove_text": "Dann bekommt niemand mehr E-Mails von Raff. Einladungen sind Links, die du selbst weitergibst.",
+  "mails_about": "Per E-Mail, was ich noch nicht gesehen habe",
+  "mails_shares": "Jemand teilt etwas mit mir",
+  "mails_logins": "Ein neues Gerät meldet sich mit meinem Konto an",
+  "mails_server": "Ein Virus oder ein Problem mit dem Server",
+  "mails_virus": "Eine meiner Dateien enthält einen Virus",
+  "mails_not_yet": "Für Benachrichtigungen per E-Mail müssen die Admins zuerst einen E-Mail-Server einrichten.",
+  "mails_not_yet_admin": "Für Benachrichtigungen per E-Mail richte zuerst unter „Admin“, „Server“ einen E-Mail-Server ein.",
+  "news_shared_more": "{who} hat {count} Dateien und Ordner mit dir geteilt",
+  "push": "Auf diesem Gerät, auch wenn Raff geschlossen ist",
+  "push_text": "Dein Browser zeigt sie an. Die Firma dahinter sieht nur, dass eine Benachrichtigung kam, nicht was drinsteht.",
+  "push_apple": "Leg Raff zuerst auf deinen Home-Bildschirm: „Teilen“, dann „Zum Home-Bildschirm“. Öffne es von dort und komm hierher zurück.",
+  "push_https": "Für Benachrichtigungen auf einem Gerät braucht Raff https.",
+  "push_not_here": "Dieser Browser kann keine Benachrichtigungen anzeigen.",
+  "push_forbidden": "Dieser Browser erlaubt Raff keine Benachrichtigungen. Das kannst du in seinen Einstellungen für diese Website ändern.",
+  "push_failed": "Der Browser konnte Benachrichtigungen nicht einschalten. Versuch es gleich noch einmal.",
+  "push_offer": "Benachrichtigungen auf diesem Gerät einschalten, auch wenn Raff geschlossen ist?",
+  "switch_on": "Einschalten",
+  "not_now": "Nicht jetzt"
+}

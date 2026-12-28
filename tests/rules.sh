@@ -36,6 +36,8 @@ sed -i '/^\[lints\]/,$d' server/core/Cargo.toml
 stopped "A part that skips the shared rules" "does not take over" "./check server"
 printf '#[derive(ToSchema)]\nstruct Person;\n' >>server/api/src/lib.rs
 stopped "Two things in the API with one name" "one would replace the other" "./check server"
+sed -i '/"language": /d' web/messages/de.json
+stopped "A text that one language does not have" "website de: language is missing" "bun tests/languages.ts"
 echo 'pub  fn a( ){}' >>server/core/src/lib.rs
 stopped "Untidy Rust" "Diff in" "cd server && cargo fmt --all --check"
 echo '#[test] fn sum() { assert_eq!(1, 2); }' >>server/core/src/lib.rs

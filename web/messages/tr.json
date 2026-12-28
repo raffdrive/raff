@@ -1,0 +1,1044 @@
+{
+  "skip_to_content": "İçeriğe geç",
+  "places": "Bölümler",
+  "side_bar_slim": "Kenar çubuğunu daralt",
+  "side_bar_wide": "Kenar çubuğunu genişlet",
+  "my_files": "Dosyalarım",
+  "files_short": "Dosyalar",
+  "settings": "Ayarlar",
+  "appearance": "Görünüm",
+  "colours": "Tema",
+  "theme": "Renk",
+  "theme_blue": "Mavi",
+  "theme_green": "Yeşil",
+  "theme_purple": "Mor",
+  "theme_brown": "Kahverengi",
+  "theme_grey": "Gri",
+  "language": "Dil",
+  "colours_auto": "Sistem",
+  "colours_light": "Açık",
+  "colours_dark": "Koyu",
+  "log_in": "Giriş yap",
+  "log_out": "Çıkış yap",
+  "app_title": "Bu telefonda giriş yapılsın mı?",
+  "app_text": "Siz çıkış yapana kadar oturum açık kalır",
+  "app_server": "Raff sunucunuz",
+  "app_a_phone": "bu telefon",
+  "app_other": "Başka bir hesap kullan",
+  "app_done_title": "Giriş yaptınız",
+  "app_done_text": "Uygulama kendiliğinden devam eder. Etmezse düğmeye basın.",
+  "app_proof_text": "Bu telefondaki uygulama önemli bir değişiklik yapmak istiyor.",
+  "app_proof_done": "Teşekkürler",
+  "app_back": "Uygulamaya dön",
+  "app_only_title": "Bu sayfa uygulama için",
+  "app_only_text": "Telefonunuzda Raff uygulamasını açın ve bu sunucunun adresini oraya girin.",
+  "account": "Hesap",
+  "name": "Ad",
+  "email": "E-posta",
+  "password": "Şifre",
+  "password_rule": "En az 10 karakter. Rastgele birkaç kelimeyi hatırlamak kolaydır.",
+  "password_show": "Şifreyi göster",
+  "password_hide": "Şifreyi gizle",
+  "setup_title": "Raff'a hoş geldiniz",
+  "setup_text": "Bu sunucunun yönetici hesabını oluşturun.",
+  "setup_code": "Kurulum kodu",
+  "setup_code_where": "Kodu sunucu günlüğünde bulabilirsiniz:",
+  "setup_button": "Hesap oluştur",
+  "problem_no_answer": "Raff'a ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.",
+  "problem_too_many_tries": "Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar deneyin.",
+  "problem_server": "Sunucuda bir sorun oluştu. Birazdan tekrar deneyin.",
+  "no_answer_title": "Raff'a ulaşılamıyor",
+  "no_answer_text": "Dosyalarınız güvende. Sunucu yeniden başlatılıyor olabilir veya çevrimdışısınız.",
+  "broken_title": "Bir sorun oluştu",
+  "broken_text": "Dosyalarınız güvende. Sayfayı yeniden yükleyin. Sorun tekrarlanırsa Raff'u yöneten kişiye haber verin.",
+  "try_again": "Tekrar dene",
+  "not_found_title": "Sayfa bulunamadı",
+  "not_found_text": "Bağlantı eski olabilir veya aradığınız şey taşınmış olabilir.",
+  "not_found_button": "Dosyalarıma git",
+  "loading": "Yükleniyor",
+  "admin": "Yönetici",
+  "people": "Kişiler",
+  "server": "Sunucu",
+  "devices": "Cihazlar",
+  "logging_in": "Giriş yöntemleri",
+  "devices_text": "Giriş yaptığınız cihazlar. Bir cihazı kaybettiyseniz oturumunu buradan kapatın.",
+  "this_device": "Bu cihaz",
+  "used": "Son kullanım: {when}",
+  "not_used": "Hiç kullanılmadı",
+  "added": "eklenme: {day}",
+  "log_out_others": "Diğer tüm cihazlardan çıkış yap",
+  "log_out_others_title": "Diğer tüm cihazlardan çıkış yapılsın mı?",
+  "log_out_device_title": "“{name}” cihazından çıkış yapılsın mı?",
+  "log_out_device_text": "Cihazı kullanan kişinin yeniden giriş yapması gerekir.",
+  "cancel": "İptal",
+  "close": "Kapat",
+  "save": "Kaydet",
+  "go_on": "Devam",
+  "change": "Değiştir",
+  "choose": "Seç",
+  "remove": "Kaldır",
+  "copied": "Kopyalandı",
+  "share": "Paylaş",
+  "turn_on": "Aç",
+  "turn_off": "Kapat",
+  "set_up": "Ayarla",
+  "add": "Ekle",
+  "is_set": "Var",
+  "is_not_set": "Yok",
+  "password_old": "Mevcut şifre",
+  "password_new": "Yeni şifre",
+  "password_others": "Diğer cihazlarınızdaki oturumlar kapatılır.",
+  "code": "Kimlik doğrulama uygulamanızdaki kod",
+  "code_title": "İki adımlı doğrulama",
+  "code_or_recovery": "Kurtarma kodu da kullanabilirsiniz.",
+  "codes": "Kimlik doğrulama uygulaması",
+  "codes_off": "Şifrenizden sonra bir kod ister",
+  "codes_on": "Açık · {left} kurtarma kodu kaldı",
+  "codes_title": "Kimlik doğrulama uygulamanızı ayarlayın",
+  "codes_scan": "Bunu Aegis veya Google Authenticator gibi bir kimlik doğrulama uygulamasıyla tarayın. Ardından uygulamada görünen kodu girin.",
+  "codes_picture": "Kimlik doğrulama uygulaması için QR kodu",
+  "codes_by_hand": "Veya bu anahtarı elle girin:",
+  "codes_off_title": "Kimlik doğrulama uygulaması kapatılsın mı?",
+  "codes_off_text": "Giriş yapmak için yalnızca şifreniz yeterli olur. Kurtarma kodlarınız da geçersiz hale gelir.",
+  "recovery_title": "Kurtarma kodları",
+  "recovery_text": "Kodları yalnızca telefonunuzda değil, başka güvenli bir yerde de saklayın. Telefonunuzu kaybederseniz uygulama yerine bu kodları kullanabilirsiniz; her kod bir kez geçerlidir. Kodlar bir daha gösterilmez.",
+  "recovery_saved": "Kodları kaydettim",
+  "passkey_use": "Geçiş anahtarı kullan",
+  "passkeys": "Geçiş anahtarları",
+  "passkeys_text": "Parmak iziniz, yüzünüz veya PIN ile giriş yapın",
+  "passkey_add": "Geçiş anahtarı ekle",
+  "passkey_of": "Geçiş anahtarı, {name}",
+  "passkey_remove_title": "Bu geçiş anahtarı kaldırılsın mı?",
+  "passkey_remove_text": "Eklendiği cihaz: {name}. Artık bu anahtarla giriş yapamazsınız.",
+  "connected": "Bağlı",
+  "not_connected": "Bağlı değil",
+  "connect": "Bağla",
+  "disconnect": "Bağlantıyı kes",
+  "prove_title": "Siz olduğunuzu doğrulayın",
+  "prove_text": "Bu değişiklik için bir kez daha giriş yapmanız gerekiyor.",
+  "prove_sso": "SSO sizi buraya geri getirir. Ardından düğmeye tekrar basın.",
+  "prove_done": "Doğrulandı. Tamamlamak için düğmeye tekrar basın.",
+  "invited_title": "Davetiniz",
+  "invited_hello": "Merhaba {name}",
+  "invited_text": "Nasıl giriş yapmak istediğinizi seçin.",
+  "invited_text_sso": "Hesabınız hazır. Başlamak için giriş yapın.",
+  "invited_other": "Burada {name} giriş yapmış. Devam ederseniz bu tarayıcıdaki oturumu kapatılır.",
+  "people_search": "Ad veya e-posta ile ara",
+  "people_none": "Kimse bulunamadı",
+  "people_more": "En yeni 100 kişi gösteriliyor. Diğerlerini bulmak için arama yapın.",
+  "person_off": "devre dışı",
+  "person_invited": "davet için son gün: {day}",
+  "person_seen": "son görülme: {when}",
+  "person_never": "hiç giriş yapmadı",
+  "invite": "Davet et",
+  "invite_title": "Birini davet et",
+  "is_admin": "Yönetici",
+  "is_admin_hint": "Kişileri ve sunucuyu yönetebilir.",
+  "not_yourself": "Bunu yalnızca başka bir yönetici değiştirebilir.",
+  "is_off": "Devre dışı",
+  "is_off_hint": "Giriş yapamaz ve tüm cihazlardaki oturumu kapatılır. Dosyaları korunur.",
+  "link": "Bağlantı",
+  "link_text": "Bu bağlantıyı şu kişiye gönderin: {name}. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir. Bağlantıyı bilen herkes giriş yapabilir, bu yüzden başka kimseye göndermeyin.",
+  "link_new": "Yeni bağlantı oluştur",
+  "link_new_text": "Davetini, şifresini veya telefonunu kaybedenler için. Bağlantı kullanıldığında eski şifre, geçiş anahtarları, SSO bağlantıları ve cihazlar geçersiz olur.",
+  "link_new_save": "Önce değişikliklerinizi kaydedin.",
+  "address": "Sunucu adresi",
+  "address_text": "Bağlantılar ve SSO için kullanılır. Geçiş anahtarları yalnızca bu adreste çalışır.",
+  "address_other": "Şu anda bu adresi kullanıyorsunuz",
+  "address_move": "Bu adresi kullan",
+  "sso": "SSO",
+  "sso_text": "Kişiler zaten sahip oldukları bir hesapla giriş yapar; örneğin Kanidm, Authentik, Keycloak veya Google hesabıyla.",
+  "sso_add": "SSO ekle",
+  "sso_people": "{people} kişi kullanıyor",
+  "sso_off": "devre dışı",
+  "sso_continue": "{name} ile devam et",
+  "sso_connect": "Bağla: {name}",
+  "sso_callback": "Önce SSO'nuza şu yönlendirme URL'sini (callback URL) ekleyin:",
+  "sso_name_hint": "Giriş düğmesinde görünür.",
+  "sso_issuer": "Yayıncı URL'si (issuer)",
+  "sso_issuer_hint": "OpenID yapılandırma URL'si de olur.",
+  "sso_unsafe": "https olmadan ağdaki başkaları verileri okuyabilir.",
+  "sso_client": "İstemci kimliği (client ID)",
+  "sso_secret": "İstemci gizli anahtarı (client secret)",
+  "sso_secret_stays": "Mevcut anahtarı korumak için boş bırakın.",
+  "sso_new_people": "Hesapları otomatik oluştur",
+  "sso_new_people_hint": "Bu SSO'daki herkes davet olmadan giriş yapabilir. Aileniz veya şirketiniz için uygundur; herkesin hesabı olan Google için uygun değildir.",
+  "sso_is_on": "Etkin",
+  "sso_is_on_hint": "Devre dışıyken kimse bununla giriş yapamaz. Cihazlardaki oturumlar açık kalır.",
+  "sso_remove_text": "Kullanan kişi sayısı: {people}. Şifresi olmayanlara yeni bir bağlantı göndermeniz gerekir.",
+  "sso_missing": "SSO'ya henüz ulaşılamıyor. Raff denemeye devam ediyor; nedenini sunucu günlüğünde görebilirsiniz.",
+  "sso_fixed": "ortam değişkeniyle ayarlandı",
+  "sso_fixed_text": "Ortam değişkeniyle ayarlananlar yalnızca orada değiştirilebilir.",
+  "only_sso": "Yalnızca SSO",
+  "only_sso_off": "Şifreler ve geçiş anahtarları da kullanılabilir",
+  "only_sso_on": "Şifreler ve geçiş anahtarları devre dışı",
+  "only_sso_title": "Yalnızca SSO'ya izin verilsin mi?",
+  "only_sso_text": "Şifreler, kimlik doğrulama uygulamaları ve geçiş anahtarları herkes için devre dışı kalır. Cihazlardaki oturumlar açık kalır.",
+  "only_sso_without": "SSO bağlamamış olanlar, giriş yapmış oldukları cihazlarda bunu hâlâ yapabilir. Diğer herkese yeni bir bağlantı göndermeniz gerekir.",
+  "sso_too_late": "Çok uzun sürdü. Tekrar deneyin.",
+  "sso_refused": "SSO giriş isteğini reddetti.",
+  "sso_broken": "SSO şu anda çalışmıyor. Yöneticiniz nedenini sunucu günlüğünde bulabilir.",
+  "sso_not_invited": "Burada henüz bir hesabınız yok. Yöneticinizden davet isteyin.",
+  "sso_no_email": "SSO e-posta adresinizi göndermedi. Yöneticiniz buna SSO'da izin verebilir.",
+  "sso_email_taken": "Bu e-posta adresiyle zaten bir hesap var. Hesap sizinse şifrenizle giriş yapın ve ayarlardan SSO'yu bağlayın.",
+  "sso_email_taken_only": "Bu e-posta adresiyle zaten bir hesap var. Hesap sizinse yöneticinizden yeni bir bağlantı isteyin.",
+  "sso_other_person": "Bu SSO hesabı burada başka birine bağlı.",
+  "problem_passkey": "Geçiş anahtarı kullanılmadı. Tekrar deneyin veya başka bir yöntemle giriş yapın.",
+  "problem_passkey_known": "Bu cihazda Raff için zaten bir geçiş anahtarı var.",
+  "problem_not_proved": "Siz olduğunuzu doğrulamadığınız için hiçbir şey değiştirilmedi.",
+  "shared": "Benimle paylaşılanlar",
+  "shared_short": "Paylaşılan",
+  "recent": "En son",
+  "starred": "Yıldızlı",
+  "links": "Herkese açık bağlantılar",
+  "links_short": "Bağlantılar",
+  "trash": "Çöp kutusu",
+  "trash_short": "Çöp",
+  "more_places": "Diğer",
+  "keyboard": "Klavye",
+  "shortcuts": "Klavye kısayolları",
+  "shortcuts_text": "Tüm kısayolları görün.",
+  "shortcuts_everywhere": "Her yerde",
+  "shortcuts_choose": "Dosya seçerken",
+  "shortcuts_selected": "Dosyalar seçiliyken",
+  "key_help": "Bu listeyi göster",
+  "key_open": "Aç",
+  "key_arrows": "Listede gezin",
+  "key_more": "Birden fazla seç",
+  "key_letters": "Bir ada git: ilk harflerini yazın",
+  "key_pick": "Seç veya seçimi kaldır",
+  "key_all": "Tümünü seç",
+  "key_star": "Yıldız ekle veya kaldır",
+  "key_close": "Kapat veya seçimi temizle",
+  "cut": "Kes",
+  "paste": "Yapıştır",
+  "paste_where": "Yapıştırmak için bir klasör açın.",
+  "search": "Dosyalarda ara",
+  "search_short": "Ara",
+  "search_none": "“{text}” için sonuç bulunamadı",
+  "search_none_name": "Adında “{text}” geçen bir şey yok",
+  "search_none_short": "Adı “{text}” ile başlayan bir şey yok",
+  "search_short_text": "Üç veya daha fazla harf yazarsanız adların ortasında da aranır.",
+  "search_hint": "Adın bir bölümünü veya dosyanın içinden kelimeler yazın",
+  "inside_files": "Dosyaların içinde",
+  "inside_unread": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Yeni bir dosya henüz okunmadı, burada eksik olabilir.",
+        "many=other": "{number} yeni dosya henüz okunmadı, burada eksik olabilir."
+      }
+    }
+  ],
+  "inside_trouble": "Dosya içi arama yanıt vermiyor.",
+  "used_of": "{used} / {limit} kullanılıyor",
+  "used_only": "{used} kullanılıyor",
+  "offline": "Çevrimdışı. Bağlantı geri geldiğinde Raff kendiliğinden devam eder.",
+  "yesterday": "Dün",
+  "folders": "Klasörler",
+  "files": "Dosyalar",
+  "place": "Konum",
+  "changed": "Değiştirilme",
+  "opened_at": "Açılma",
+  "size": "Boyut",
+  "sort_by": "Sıralama ölçütü",
+  "sort_name": "Ad",
+  "sort_newest": "Önce en yeni",
+  "sort_oldest": "Önce en eski",
+  "sort_largest": "Önce en büyük",
+  "sorted_down": "azalan sırada",
+  "sorted_up": "artan sırada",
+  "view_tiles": "Kutucuk olarak göster",
+  "view_list": "Liste olarak göster",
+  "state_virus": "Virüs bulundu",
+  "state_checking": "Virüs taraması yapılıyor",
+  "state_not_checked": "Taranmadı",
+  "state_starred": "Yıldızlı",
+  "state_public": "Herkese açık",
+  "state_shared": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Bir kişi veya grupla paylaşıldı",
+        "many=other": "{number} kişi veya grupla paylaşıldı"
+      }
+    }
+  ],
+  "select": "“{name}” öğesini seç",
+  "selected": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} öğe seçildi",
+        "many=other": "{number} öğe seçildi"
+      }
+    }
+  ],
+  "unselect": "Seçimi temizle",
+  "by": "Değiştiren: {name}",
+  "when_by": "{when} · {name}",
+  "more": "“{name}” için diğer seçenekler",
+  "open": "Aç",
+  "download": "İndir",
+  "rename": "Yeniden adlandır",
+  "rename_title": "“{name}” öğesini yeniden adlandır",
+  "move": "Taşı",
+  "star": "Yıldızlılara ekle",
+  "unstar": "Yıldızlılardan kaldır",
+  "versions": "Sürümler",
+  "details": "Ayrıntılar",
+  "details_of": "“{name}” ayrıntıları",
+  "times": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} kez",
+        "many=other": "{number} kez"
+      }
+    }
+  ],
+  "count_more": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} tane daha",
+        "many=other": "{number} tane daha"
+      }
+    }
+  ],
+  "activity": "Etkinlik",
+  "show_what": "Gösterilecekler",
+  "did_create": "Oluşturuldu",
+  "did_add": "Eklendi",
+  "did_save": "Yeni sürüm",
+  "did_move": "Taşındı",
+  "did_move_to": "“{folder}” klasörüne taşındı",
+  "did_move_from": "“{folder}” klasöründen taşındı",
+  "did_copy": "Kopya olarak eklendi",
+  "did_rename": "Yeniden adlandırıldı",
+  "did_rename_from": "Yeniden adlandırıldı: {from} → {to}",
+  "did_rename_to": "Yeniden adlandırıldı: {to}",
+  "did_trash": "Çöp kutusuna taşındı",
+  "did_restore": "Çöp kutusundan geri yüklendi",
+  "did_restore_version": "Eski sürüm geri yüklendi",
+  "did_delete": "Kalıcı olarak silindi",
+  "did_empty": "Çöp kutusu boşaltıldı",
+  "did_share": "{name} ile paylaşıldı",
+  "did_share_somebody": "Paylaşıldı",
+  "did_unshare": "{name} ile paylaşım kaldırıldı",
+  "did_unshare_somebody": "Paylaşım kaldırıldı",
+  "did_link": "Herkese açık bağlantı oluşturuldu",
+  "did_link_change": "Herkese açık bağlantı değiştirildi",
+  "did_link_remove": "Herkese açık bağlantı kaldırıldı",
+  "did_link_open": "Herkese açık bağlantı açıldı",
+  "did_visitor": "Bağlantıya sahip biri",
+  "did_nothing": "Henüz bir etkinlik yok.",
+  "show_more": "Daha fazla göster",
+  "link_opened_never": "Henüz açılmadı",
+  "link_opened_times": "{times}, son: {when}",
+  "tags_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” etiketleri",
+        "many=other": "{number} öğenin etiketleri"
+      }
+    }
+  ],
+  "tags": "Etiketler",
+  "tags_text": "Etiketler, dosya ve klasörlere verdiğiniz kendi kelimelerinizdir. Onları yalnızca siz görürsünüz.",
+  "tag_find": "Etiket bulun veya ekleyin",
+  "tag_add": "“{name}” etiketini ekle",
+  "tag_remove": "Etiketi sil",
+  "tag_remove_title": "“{name}” etiketi silinsin mi?",
+  "tag_remove_text": "Dosya ve klasörler silinmez, yalnızca bu etiket kaldırılır.",
+  "empty_tags": "Henüz etiket yok",
+  "empty_tags_text": "Bir dosyanın menüsünü açıp Etiketler'i seçin.",
+  "empty_tag": "Bu etikete sahip bir şey yok",
+  "remove_file": "Çöp kutusuna taşı",
+  "new_folder": "Yeni klasör",
+  "create": "Oluştur",
+  "undo": "Geri al",
+  "moved": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}”, “{folder}” klasörüne taşındı",
+        "many=other": "{number} öğe “{folder}” klasörüne taşındı"
+      }
+    }
+  ],
+  "removed": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” çöp kutusuna taşındı",
+        "many=other": "{number} öğe çöp kutusuna taşındı"
+      }
+    }
+  ],
+  "copy": "Kopyala",
+  "copy_here": "Buraya kopyala",
+  "copy_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” öğesini kopyala",
+        "many=other": "{number} dosyayı kopyala"
+      }
+    }
+  ],
+  "unpack_here": "Buraya ayıkla",
+  "unpacking": "“{name}” ayıklanıyor",
+  "unpacked": [
+    {
+      "declarations": [
+        "input files",
+        "input name",
+        "local many = files: plural",
+        "local number = files: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya “{name}” klasörüne ayıklandı",
+        "many=other": "{number} dosya “{name}” klasörüne ayıklandı"
+      }
+    }
+  ],
+  "unpacked_some": "Bazı dosyalar “{name}” klasörüne ayıklanamadı.",
+  "zip_closed": "Bu zip burada açılamıyor",
+  "zip_empty": "Bu zip boş.",
+  "zip_no_preview": "Bu dosyayı burada açmak için zip'i ayıklayın.",
+  "zip_more": "Yalnızca ilk 10.000 dosya gösteriliyor. Diğerlerini görmek için zip'i indirin veya ayıklayın.",
+  "copying_to": "“{name}”, “{folder}” klasörüne kopyalanıyor",
+  "copying_some": "“{folder}” klasörüne kopyalanıyor: {done} / {count}",
+  "copied_some": "“{folder}” klasörüne kopyalandı: {done} / {count}.",
+  "copied_to": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input folder",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}”, “{folder}” klasörüne kopyalandı",
+        "many=other": "{number} öğe “{folder}” klasörüne kopyalandı"
+      }
+    }
+  ],
+  "ready_to_paste": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input keys",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” kopyalandı. Yapıştırmak için: {keys}.",
+        "many=other": "{number} öğe kopyalandı. Yapıştırmak için: {keys}."
+      }
+    }
+  ],
+  "ready_to_move": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "input keys",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” kesildi. Taşımak için: {keys}.",
+        "many=other": "{number} öğe kesildi. Taşımak için: {keys}."
+      }
+    }
+  ],
+  "back_to": "Geri dön: {name}",
+  "folders_above": "Üst klasörler",
+  "only_you": "Yalnızca siz",
+  "you": "Siz",
+  "you_and_others": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Siz ve bir kişi daha",
+        "many=other": "Siz ve {number} kişi daha"
+      }
+    }
+  ],
+  "check_clean": "Virüs bulunamadı",
+  "check_virus": "Virüs bulundu",
+  "check_impossible": "Taranamıyor; örneğin şifreli veya çok büyük olabilir",
+  "check_waiting": "Henüz taranmadı",
+  "seen_by": "Erişimi olanlar",
+  "shared_by": "Paylaşan",
+  "from_name": "paylaşan: {name}",
+  "anyone_with_link": "Bağlantıya sahip herkes",
+  "photo_taken": "Çekilme",
+  "photo_camera": "Kamera",
+  "photo_size": "Boyutlar",
+  "photo_near": "{town} yakınında",
+  "photo_far": "Yerleşim yerlerinden uzakta",
+  "photo_open_map": "OpenStreetMap'te aç",
+  "photo_map": "Bu yerin haritası",
+  "virus_check": "Virüs taraması",
+  "versions_count": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} sürüm",
+        "many=other": "{number} sürüm"
+      }
+    }
+  ],
+  "version_now": "Geçerli sürüm",
+  "versions_of": "“{name}” sürümleri",
+  "restore": "Geri yükle",
+  "people_of": "“{name}” sürücüsündeki kişiler",
+  "share_title": "“{name}” öğesini paylaş",
+  "share_with": "Kişi veya grup ekle",
+  "share_search": "Ad veya e-posta",
+  "share_level": "Erişim düzeyi",
+  "share_found": "Bulunan kişi ve gruplar",
+  "share_nobody": "Bu adla kimse bulunamadı.",
+  "share_above": "Üst klasörden",
+  "group": "Grup",
+  "name_you": "{name} (siz)",
+  "level_view": "Görebilir",
+  "level_edit": "Düzenleyebilir",
+  "level_manage": "Yönetebilir",
+  "level_owner": "Sahibi",
+  "level_of": "{name} için erişim düzeyi",
+  "take_access": "Kaldır: {name}",
+  "done": "Bitti",
+  "public_link": "Herkese açık bağlantı",
+  "public_link_text": "Bağlantıya sahip herkes, hesabı olmadan görüntüleyebilir ve indirebilir.",
+  "public_link_make": "Bağlantı oluştur",
+  "public_link_remove": "Bağlantıyı kaldır",
+  "public_link_remove_title": "Herkese açık bağlantı kaldırılsın mı?",
+  "public_link_remove_text": "Bağlantı, ona sahip olan herkes için hemen geçersiz olur. Yeni bağlantının adresi farklı olur.",
+  "link_over": "Bu bağlantının süresi doldu.",
+  "link_expired": "Süresi doldu",
+  "link_until": "Bitiş: {day}",
+  "copy_link": "Bağlantıyı kopyala",
+  "link_copied": "Bağlantı kopyalandı",
+  "link_password_hint": "En az 6 karakter. Şifreyi bağlantıdan ayrı gönderin.",
+  "link_end": "Bitiş tarihi",
+  "never": "Süresiz",
+  "all_drives": "Tüm sürücüler",
+  "no_folders_here": "Burada klasör yok",
+  "folder_up": "Üst klasöre çık",
+  "move_here": "Buraya taşı",
+  "move_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” öğesini taşı",
+        "many=other": "{number} dosyayı taşı"
+      }
+    }
+  ],
+  "empty_title": "Bu klasör boş",
+  "empty_text": "Dosyaları buraya bırakın veya bu cihazdan seçin.",
+  "empty_text_view": "Henüz içinde bir şey yok.",
+  "empty_shared": "Sizinle henüz bir şey paylaşılmadı",
+  "empty_shared_text": "Başkalarının sizinle paylaştıkları burada görünür.",
+  "empty_recent": "Henüz bir şey açmadınız",
+  "empty_recent_text": "Açtığınız dosyalar burada görünür.",
+  "empty_starred": "Henüz yıldızlı öğe yok",
+  "empty_starred_text": "Sık kullandıklarınıza yıldız ekleyin, burada kolayca bulun.",
+  "empty_links": "Herkese açık bağlantı yok",
+  "empty_links_text": "Herkese açık bağlantıyla paylaştığınız dosya ve klasörler burada görünür.",
+  "empty_trash": "Çöp kutusu boş",
+  "empty_trash_text": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Sildikleriniz {number} gün boyunca burada kalır.",
+        "many=other": "Sildikleriniz {number} gün boyunca burada kalır."
+      }
+    }
+  ],
+  "folder_gone": "Bu klasör burada değil",
+  "folder_gone_text": "Taşınmış veya silinmiş olabilir ya da sizinle paylaşılmamıştır.",
+  "file_gone": "Bu dosya artık burada değil.",
+  "shared_drives": "Ortak sürücüler",
+  "quick_access": "Hızlı erişim",
+  "previous": "Önceki dosya",
+  "next": "Sonraki dosya",
+  "no_preview": "Bu dosya türü için önizleme yok.",
+  "preview_broken": "Bu dosya burada gösterilemiyor. Hasarlı olabilir veya bu tarayıcı dosya biçimini tanımıyor olabilir.",
+  "not_checked_warning": "Bu dosyada virüs taraması yapılamadı. Yalnızca gönderene güveniyorsanız açın.",
+  "virus_text": "Bu dosyada virüs bulunduğu için dosya açılamaz. Dosyayı silebilirsiniz.",
+  "pdf_page": "Sayfa {number} / {count}",
+  "slide_of": "Slayt {number} / {count}",
+  "pages_slow": "Hazırlanıyor. Bu biraz sürebilir.",
+  "pdf_search": "Bu dosyada ara",
+  "pdf_searching": "Aranıyor",
+  "pdf_found": "{current} / {total}",
+  "pdf_not_found": "Eşleşme yok",
+  "pdf_found_before": "Önceki eşleşme",
+  "pdf_found_next": "Sonraki eşleşme",
+  "pdf_locked": "Bu dosya şifreyle korunuyor",
+  "pdf_wrong_password": "Bu şifre yanlış.",
+  "edit_picture": "Resmi düzenle",
+  "edit_not_there": "Resim alınamadı.",
+  "edit_saving": "Resminiz hâlâ kaydediliyor.",
+  "edit_saved": "Kaydedildi",
+  "edit_saved_beside": "Yeni resim olarak kaydedildi",
+  "rotate_left": "Sola döndür",
+  "rotate_right": "Sağa döndür",
+  "mirror": "Aynala",
+  "width": "Genişlik",
+  "height": "Yükseklik",
+  "pixels": "piksel",
+  "corner_top_left": "Sol üst köşe",
+  "corner_top_right": "Sağ üst köşe",
+  "corner_bottom_left": "Sol alt köşe",
+  "corner_bottom_right": "Sağ alt köşe",
+  "film_converting": "Sunucu bu dosyayı siz izlerken dönüştürüyor. Şu anda yeterince hızlı olmadığı için oynatma ara sıra duraklıyor.",
+  "film_lost": "Şu anda Raff'a ulaşılamıyor. Bağlantı geri gelir gelmez devam eder.",
+  "film_play": "Oynat",
+  "film_pause": "Duraklat",
+  "film_play_again": "Yeniden oynat",
+  "film_mute": "Sesi kapat",
+  "film_unmute": "Sesi aç",
+  "film_speed": "Hız: {rate}×",
+  "film_small": "Pencere içinde pencere",
+  "film_full": "Tam ekran",
+  "zoom_in": "Yakınlaştır",
+  "zoom_out": "Uzaklaştır",
+  "zoom_percent": "%{percent}",
+  "zoom_fit": "Ekrana sığdır",
+  "table_empty": "Bu sayfa boş.",
+  "table_line": "Satır",
+  "table_sheets": "Sayfalar",
+  "table_more": "Yalnızca ilk {count} satır gösteriliyor. Tümünü görmek için dosyayı indirin.",
+  "text_more": "Bu yalnızca başlangıcı. Tamamını görmek için dosyayı indirin.",
+  "text_plain": "Düz metin olarak göster",
+  "text_formatted": "Biçimlendirilmiş göster",
+  "task_done": "Tamamlandı",
+  "task_open": "Henüz tamamlanmadı",
+  "edit_text": "Düzenle",
+  "edit_text_old": "Bu metnin eski kodlaması burada yalnızca okunabilir. Değiştirmek için dosyayı indirin.",
+  "edit_leave": "Kaydetmeden çıkılsın mı?",
+  "edit_leave_text": "Son kaydetmenizden sonra yaptığınız değişiklikler kaybolur.",
+  "edit_discard": "Kaydetme",
+  "edit_go_on": "Düzenlemeye devam et",
+  "edit_conflict": "Bu dosyayı başka biri kaydetti",
+  "edit_conflict_text": "Siz yazarken başka biri dosyayı kaydetti. Şimdi kaydederseniz en yeni sürüm sizinki olur. Diğeri “Sürümler” altında kalır.",
+  "edit_conflict_save": "Benimkini kaydet",
+  "replace_with": "Şununla değiştir",
+  "replace": "Değiştir",
+  "replace_all": "Tümünü değiştir",
+  "match_case": "Büyük/küçük harf eşleştir",
+  "trash_text": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Buradakiler {number} gün sonra kalıcı olarak silinir.",
+        "many=other": "Buradakiler {number} gün sonra kalıcı olarak silinir."
+      }
+    }
+  ],
+  "trash_of": "Hangi çöp kutusu?",
+  "trash_empty": "Çöpü boşalt",
+  "trash_empty_title": "Çöp kutusu boşaltılsın mı?",
+  "trash_empty_text": "İçindeki her şey kalıcı olarak silinir. Hiç kimse geri getiremez.",
+  "delete": "Kalıcı olarak sil",
+  "delete_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” kalıcı olarak silinsin mi?",
+        "many=other": "{number} dosya ve klasör kalıcı olarak silinsin mi?"
+      }
+    }
+  ],
+  "delete_text": "Hiç kimse geri getiremez.",
+  "deleted_at": "Silinme",
+  "deleted_when": "Silinme: {when}",
+  "deleted_when_by": "Silinme: {when} · {name}",
+  "restored": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” geri yüklendi",
+        "many=other": "{number} öğe geri yüklendi"
+      }
+    }
+  ],
+  "upload": "Yükle",
+  "upload_files": "Dosya yükle",
+  "upload_folder": "Klasör yükle",
+  "add_menu": "Ekle",
+  "view_only": "Bu klasörü yalnızca görüntüleyebilirsiniz",
+  "drop_here": "“{folder}” klasörüne yüklemek için bırakın",
+  "upload_reading": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya inceleniyor",
+        "many=other": "{number} dosya inceleniyor"
+      }
+    }
+  ],
+  "upload_now": [
+    {
+      "declarations": [
+        "input done",
+        "input all",
+        "local a = done: number",
+        "local b = all: number"
+      ],
+      "match": {
+        "done=*": "{a} / {b} yüklendi"
+      }
+    }
+  ],
+  "upload_done": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya yüklendi",
+        "many=other": "{number} dosya yüklendi"
+      }
+    }
+  ],
+  "upload_folders_now": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} klasör oluşturuluyor",
+        "many=other": "{number} klasör oluşturuluyor"
+      }
+    }
+  ],
+  "upload_folders": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} klasör yüklendi",
+        "many=other": "{number} klasör yüklendi"
+      }
+    }
+  ],
+  "upload_new_folders": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} yeni klasör",
+        "many=other": "{number} yeni klasör"
+      }
+    }
+  ],
+  "upload_no_empty": "Tarayıcınız boş klasörleri atlıyor.",
+  "upload_drop_instead": "Onları da eklemek için klasörü buraya bırakın.",
+  "upload_nothing": "Zaten var",
+  "upload_same": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya zaten vardı",
+        "many=other": "{number} dosya zaten vardı"
+      }
+    }
+  ],
+  "upload_same_anyway": "Yine de yükle",
+  "upload_none": "Hiçbir şey yüklenmedi",
+  "upload_skipped": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya atlandı",
+        "many=other": "{number} dosya atlandı"
+      }
+    }
+  ],
+  "upload_empty": "İçinde bir şey yok",
+  "upload_failed": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya yüklenemedi",
+        "many=other": "{number} dosya yüklenemedi"
+      }
+    }
+  ],
+  "upload_offline": "Çevrimdışı",
+  "upload_paused": "Duraklatıldı",
+  "upload_left": "{time} kaldı",
+  "upload_size": "{arrived} / {all}",
+  "upload_speed": "{size}/sn",
+  "upload_pause": "Yüklemeyi duraklat",
+  "upload_go_on": "Yüklemeye devam et",
+  "upload_stop": "Yüklemeyi iptal et",
+  "upload_stop_title": "Yükleme iptal edilsin mi?",
+  "upload_stop_text": "Şimdiye kadar yüklenenler kalır.",
+  "upload_keep": "Yüklemeye devam et",
+  "taken_title": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local many = count: plural",
+        "local number = count: number"
+      ],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "“{name}” zaten var",
+        "many=other": "{number} dosya zaten var"
+      }
+    }
+  ],
+  "taken_new_version": "Yeni sürüm olarak kaydet",
+  "taken_new_version_hint": "Eski sürüm geri yüklenebilir.",
+  "taken_both": "İkisini de sakla",
+  "taken_both_hint": "Yeni dosyanın adının sonuna bir sayı eklenir.",
+  "taken_skip": "Atla",
+  "taken_skip_hint": "Mevcut dosya olduğu gibi kalır.",
+  "upload_no_room": "Yer kalmadı.",
+  "visit_title": "Paylaşılan dosyalar",
+  "visit_from": "Paylaşan: {name}",
+  "visit_password": "Bu bağlantı şifreyle korunuyor",
+  "visit_open": "Aç",
+  "visit_all": "Tümünü indir",
+  "visit_from_size": "{size}, paylaşan: {name}",
+  "visit_missing": "Bu bağlantı eksik. “#” işaretinden sonrası dahil, tamamını kopyalayın.",
+  "visit_gone": "Bu bağlantı çalışmıyor",
+  "visit_gone_text": "Süresi dolmuş veya kaldırılmış. Gönderen kişiden yenisini isteyin.",
+  "drives_text": "Tek bir kişiye değil, bir ekibe ait dosyalar için.",
+  "drives_short": "Sürücüler",
+  "drive_add": "Yeni ortak sürücü",
+  "drive_none": "Henüz ortak sürücü yok",
+  "drive_more": "İlk 100 sürücü gösteriliyor. Diğerlerini bulmak için arama yapın.",
+  "drive_people": "Kişiler",
+  "drive_limit": "Depolama sınırı (GB)",
+  "drive_limit_hint": "Herkes için geçerli sınırı kullanmak için boş bırakın.",
+  "drive_remove": "Sürücüyü sil",
+  "drive_remove_title": "“{name}” silinsin mi?",
+  "drive_remove_text": "Yalnızca kendisi ve çöp kutusu boş olan bir sürücü silinebilir.",
+  "drive_search": "Sürücü ve kişi ara",
+  "storage": "Depolama alanı",
+  "storage_parts": "Yer kaplayanlar",
+  "storage_of": "Hangi depolama alanı?",
+  "storage_free": "Boş",
+  "storage_biggest": "Önce en büyük",
+  "storage_text": "Neyin yer kapladığını görün.",
+  "old_versions": "Eski sürümler",
+  "old_versions_text": "Dosyaların eski sürümleri zamanla kendiliğinden silinir.",
+  "storage_trash_text": "Çöp kutusundakiler silinene kadar yer kaplar.",
+  "empty_storage": "Henüz dosya yok",
+  "empty_storage_folders": "Henüz klasör yok",
+  "storage_disk": "Sunucu diski",
+  "storage_disk_free": "{free} / {all} boş",
+  "storage_limit": "Sürücü başına sınır",
+  "storage_limit_none": "Sınır yok",
+  "tasks": "Arka plan görevleri",
+  "tasks_text": "Yeni dosyaların hepsini arka planda işler; kimsenin beklemesi gerekmez.",
+  "task_scanning": "Virüs tarayıcı",
+  "task_scanning_done": "Tüm dosyalar tarandı",
+  "task_scanning_off": "Kurulmamış. Nasıl kurulacağı README'de yazıyor.",
+  "task_looking": "Arama ve önizlemeler",
+  "task_looking_done": "Tüm dosyalar okundu",
+  "task_looking_off": "raff-helper programı eksik olduğu için dosyalar yalnızca adlarıyla bulunabilir.",
+  "task_left": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya kaldı",
+        "many=other": "{number} dosya kaldı"
+      }
+    }
+  ],
+  "task_speed": "dakikada {count}",
+  "task_slow": "dakikada 1'den az",
+  "task_started": "yeni başladı",
+  "task_failed": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} dosya okunamadı",
+        "many=other": "{number} dosya okunamadı"
+      }
+    }
+  ],
+  "task_failed_text": "Arama yalnızca bu dosyaların adlarını bulur.",
+  "task_failed_title": "Okunamayan dosyalar",
+  "task_failed_more": "En yeni {shown} dosya gösteriliyor, toplam: {count}.",
+  "task_failed_none": "Hepsi ya çöp kutusunda ya da eski sürüm.",
+  "show": "Göster",
+  "storage_limit_text": "Kendi sınırı olmayan tüm kişisel ve ortak sürücüler için geçerlidir.",
+  "storage_limit_gb": "Sınır (GB)",
+  "storage_limit_hint": "Sınır istemiyorsanız boş bırakın.",
+  "groups": "Gruplar",
+  "groups_text": "Aynı anda birçok kişiyle paylaşın.",
+  "group_add": "Yeni grup",
+  "group_none": "Henüz grup yok",
+  "group_people": [
+    {
+      "declarations": ["input count", "local many = count: plural", "local number = count: number"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "{number} kişi",
+        "many=other": "{number} kişi"
+      }
+    }
+  ],
+  "group_rename": "Grubu yeniden adlandır",
+  "group_remove": "Grubu sil",
+  "group_remove_title": "“{name}” silinsin mi?",
+  "group_remove_text": "Gruptakiler, bu grupla paylaşılanlara artık erişemez.",
+  "group_empty": "Bu grupta henüz kimse yok.",
+  "group_more": "İlk 100 grup gösteriliyor. Diğerlerini bulmak için bir ad yazın.",
+  "group_members": "Kişi ekle",
+  "holds": "Yasal saklama",
+  "holds_text": "Saklamaya alınanlar, içlerindeki her şey ve tüm sürümleriyle birlikte korunur; hiçbir zaman kalıcı olarak silinmez.",
+  "hold_none": "Saklamaya alınan bir şey yok.",
+  "hold_add": "Saklamaya al",
+  "hold_add_text": "Çöp kutusu her zamanki gibi kullanılır, ancak “{name}” içindeki hiçbir şey kalıcı olarak silinmez.",
+  "hold_reason": "Gerekçe",
+  "hold_of": "{name} ({drive})",
+  "hold_by": "{reason} · {day} · {name}",
+  "hold_since": "{reason} · {day}",
+  "hold_remove": "Saklamayı kaldır",
+  "hold_remove_title": "“{name}” için saklama kaldırılsın mı?",
+  "hold_remove_text": "Yeniden kalıcı olarak silinebilir hale gelir. Çöp kutusunda süresi dolmuş olanlar yakında silinir.",
+  "upload_unreadable": "Bu dosya cihazınızda taşınmış, değiştirilmiş veya silinmiş. Yeniden seçin.",
+  "news": "Bildirimler",
+  "news_unseen": "Bildirimler, {count} yeni",
+  "news_new": "Yeni",
+  "news_somebody": "Birisi",
+  "news_shared": "{who} sizinle paylaştı: “{name}”",
+  "news_device": "Yeni giriş: {device}",
+  "news_device_text": "Bunu siz yapmadıysanız o cihazdan çıkış yapın ve şifrenizi değiştirin.",
+  "news_from": "{ip} adresinden",
+  "news_virus": "“{name}” virüs içeriyor",
+  "news_virus_text": "Dosyayı kimse açamaz. Silebilirsiniz.",
+  "news_virus_other": "Dosyayı kimse açamaz. Yükleyen kişi silebilir.",
+  "news_disk_low": "Sunucu diski dolmak üzere",
+  "news_disk_low_text": "Çöp kutusunu boşaltın veya sunucuya daha büyük bir disk takın.",
+  "news_disk_full": "Sunucu diski dolu",
+  "news_disk_full_text": "Yer açılana kadar kimse bir şey yükleyemez.",
+  "news_damaged": [
+    {
+      "declarations": ["input count", "local many = count: plural"],
+      "selectors": ["many"],
+      "match": {
+        "many=one": "Sunucuda hasarlı bir dosya daha var",
+        "many=other": "Sunucuda hasarlı {count} dosya daha var"
+      }
+    }
+  ],
+  "news_damaged_text": "Disk bozuluyor olabilir. Raff klasörünü son yedekten geri kopyalayın.",
+  "news_scanner": "Virüs tarayıcı yanıt vermiyor",
+  "news_scanner_text": "Tarayıcı yeniden çalışana kadar yeni dosyaları yalnızca yükleyen kişi açabilir.",
+  "news_none": "Yeni bir şey yok",
+  "news_none_text": "Biri sizinle bir şey paylaştığında veya yeni bir cihazdan giriş yapıldığında burada görürsünüz.",
+  "link_mailed": "Davet şu adrese gönderiliyor: {email}. Buradaki bağlantı, davettekiyle aynıdır. 7 gün geçerlidir ve bir kez kullanılabilir.",
+  "link_not_mailed": "E-posta gönderilemedi. {why}",
+  "mail": "E-posta",
+  "mail_text": "Davetler ve henüz görülmemiş bildirimler için. Sağlayıcınızın e-posta sunucusunu veya kendi sunucunuzu kullanın.",
+  "mail_none": "Henüz e-posta sunucusu yok",
+  "mail_none_text": "Davetleri kendiniz iletirsiniz.",
+  "mail_trouble": "Son e-posta gönderilemedi. {why}",
+  "mail_test": "Deneme gönder",
+  "mail_sent": "Şu adrese bir e-posta gönderiliyor: {email}.",
+  "mail_save": "Kaydet ve dene",
+  "mail_from": "Gönderen",
+  "mail_from_hint": "E-postaların gönderildiği adres.",
+  "mail_host": "E-posta sunucusu",
+  "mail_port": "Bağlantı noktası",
+  "mail_security": "Şifreleme",
+  "mail_unsafe": "Yok",
+  "mail_user": "Kullanıcı adı",
+  "mail_remove_text": "Artık kimse Raff'dan e-posta almaz. Davetler, kendiniz ileteceğiniz bağlantılar olur.",
+  "mails_about": "Henüz görmediklerim için bana e-posta gönder",
+  "mails_shares": "Biri benimle bir şey paylaştığında",
+  "mails_logins": "Hesabıma yeni bir cihazdan giriş yapıldığında",
+  "mails_server": "Virüs bulunduğunda veya sunucuda sorun olduğunda",
+  "mails_virus": "Dosyalarımdan birinde virüs bulunduğunda",
+  "mails_not_yet": "E-posta bildirimleri için önce bir yöneticinin e-posta sunucusu ayarlaması gerekir.",
+  "mails_not_yet_admin": "E-posta bildirimleri için Yönetici > Sunucu bölümünden bir e-posta sunucusu ayarlayın.",
+  "news_shared_more": "{who} sizinle {count} dosya ve klasör paylaştı",
+  "push": "Bu cihazda, Raff kapalıyken de",
+  "push_text": "Bildirimleri tarayıcınız gösterir. Tarayıcının arkasındaki şirket yalnızca bir bildirim geldiğini görür, içeriğini göremez.",
+  "push_apple": "Önce Raff'u Ana Ekranınıza ekleyin: Paylaş, ardından “Ana Ekrana Ekle”. Raff'u oradan açıp buraya geri dönün.",
+  "push_https": "Cihaz bildirimleri için Raff'un https kullanması gerekir.",
+  "push_not_here": "Bu tarayıcı bildirim gösteremiyor.",
+  "push_forbidden": "Bu tarayıcı, Raff'un bildirim göstermesine izin vermiyor. Bunu tarayıcının bu web sitesiyle ilgili ayarlarından değiştirebilirsiniz.",
+  "push_failed": "Tarayıcı bildirimleri açamadı. Birazdan tekrar deneyin.",
+  "push_offer": "Bu cihazda, Raff kapalıyken de bildirim almak ister misiniz?",
+  "switch_on": "Aç",
+  "not_now": "Şimdi değil"
+}
