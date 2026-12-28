@@ -22,6 +22,10 @@ test("an Excel file with its sheets", async ({ browser }) => {
   await expect(table).toContainText("1 May 2026");
   await checkScreen(page);
 
+  // The first key only shows where somebody is.
+  await table.press("ArrowDown");
+  await expect(viewer.locator("p[aria-live]")).toHaveText("Boat");
+
   // A long text is cut off, until somebody presses it. Then the keys go on from there.
   await viewer
     .getByRole("gridcell", { name: /^Tickets/ })

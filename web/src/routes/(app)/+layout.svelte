@@ -23,6 +23,7 @@
   import { adding, newFolder, uploadEntries } from "#lib/files/adding.svelte.ts";
   import DropZone from "#lib/files/DropZone.svelte";
   import { may } from "#lib/files/entries.ts";
+  import { insideOf } from "#lib/files/zip.ts";
   import { folderOf, nameOfTop } from "#lib/files/folder.ts";
   import { followChanges, live } from "#lib/files/live.svelte.ts";
   import NewFolder from "#lib/files/NewFolder.svelte";
@@ -80,6 +81,11 @@
     ...folderOf(page.data.folder ?? data.me.folder),
     enabled: !!page.data.folder,
   }));
+  // A zip belongs to the place of the folder it is in. The page itself asks the same.
+  const zip = createQuery(() => ({
+    ...insideOf(page.params.id ?? "", page.url.searchParams.get("folder") ?? ""),
+    enabled: page.url.pathname.startsWith("/zip/"),
+  }));
   const target = $derived(page.data.folder ?? data.me.folder);
   const mayAdd = $derived(!page.data.folder || !folder.data || may(folder.data.level, "edit"));
   const nameOfTarget = $derived.by(() => {
@@ -90,8 +96,11 @@
   const path = $derived(page.url.pathname);
   const isFolder = $derived(path === "/" || path.startsWith("/folder/"));
   const here = $derived.by(() => {
-    if (!path.startsWith("/folder/")) return places.find(({ href }) => isHere(href))?.href;
-    const top = folder.data?.way[0]?.id;
+    const isZip = path.startsWith("/zip/");
+    if (!isZip && !path.startsWith("/folder/")) {
+      return places.find(({ href }) => isHere(href))?.href;
+    }
+    const top = (isZip ? zip.data : folder.data)?.way[0]?.id;
     return !top || top === data.me.folder ? "/" : "/shared";
   });
   const isHere = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));

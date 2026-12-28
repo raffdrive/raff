@@ -1,6 +1,7 @@
 <script lang="ts">
   import ChevronLeft from "@lucide/svelte/icons/chevron-left";
   import ChevronRight from "@lucide/svelte/icons/chevron-right";
+  import CodeXml from "@lucide/svelte/icons/code-xml";
   import CropIcon from "@lucide/svelte/icons/crop";
   import Download from "@lucide/svelte/icons/download";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
@@ -14,7 +15,7 @@
   import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { getRecentQueryKey, opened } from "#lib/api/index.ts";
+  import { getAboutPhotoQueryOptions, getRecentQueryKey, opened } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
   import { menu } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
@@ -25,17 +26,18 @@
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
-  import { download, type Line } from "./actions.ts";
+  import { download, type Line, mine } from "./actions.ts";
   import Details from "./Details.svelte";
   import { entriesFor, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
   import FirstPage from "./FirstPage.svelte";
   import type { Moment } from "./film.ts";
-  import { isCode, isEditable, isMarkdown, isShown, kindOf } from "./kinds.ts";
+  import { isCode, isEditable, isMarkdown, isShown, isSlides, kindOf } from "./kinds.ts";
   import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
   import SidePanel from "./SidePanel.svelte";
+  import Slow from "./Slow.svelte";
   import { MOST } from "./text.ts";
   import TableFile from "./TableFile.svelte";
   import TextFile from "./TextFile.svelte";
@@ -56,8 +58,14 @@
     for (const each of now.keys()) order.add(each);
     return [...order].flatMap((each) => now.get(each) ?? []);
   });
+  /** What somebody changes right now. */
+  let editing = $state<string>();
+  const isEditing = $derived(editing === id);
   const index = $derived(files.findIndex((file) => file.id === id));
-  const item = $derived(files[index]);
+  /** Whoever writes keeps their text, also when somebody else just deleted the file. */
+  let last = $state.raw<Line>();
+  const isKept = $derived(isEditing && !!last && kindOf(last) === "text");
+  const item = $derived(files[index] ?? (isKept ? last : undefined));
   const src = $derived(place.source.file(id, item?.version));
   const kind = $derived(item && kindOf(item));
   const isFilm = $derived(kind === "video" || kind === "sound");
@@ -66,6 +74,16 @@
   const now = $derived(problem?.id === id ? problem : undefined);
   const isBlocked = $derived(!!now || item?.scan === "infected");
   const mayDownload = $derived(item?.scan !== "infected" && (!now || now.isFile));
+
+  /** Tables and code go from edge to edge, so nothing may lie on them. */
+  const isFull = $derived(
+    !!item &&
+      !isBlocked &&
+      (kind === "sheet" ? isShown(item, place.source) : kind === "text" && isCode(item)),
+  );
+  const reason = $derived(
+    item && place.source.isInside && isShown(item, mine) ? m.zip_no_preview() : m.no_preview(),
+  );
 
   function hrefOf(file?: Line) {
     const url = new URL(page.url.href);
@@ -86,9 +104,13 @@
   // It was just deleted or moved. Then the next one comes, like in every photo app.
   let before = 0;
   $effect(() => {
-    if (index >= 0) before = index;
-    else if (shown) {
-      if (editing) tell({ text: m.file_gone() });
+    if (index >= 0) {
+      before = index;
+      last = files[index];
+    } else if (isKept) {
+      return; // until they are done with it
+    } else if (shown) {
+      if (isEditing) tell({ text: m.file_gone() });
       editing = undefined;
       const next = files[before] ?? files[before - 1];
       if (next) void goto(hrefOf(next), { replace: true, reset: false, state: page.state });
@@ -106,6 +128,16 @@
     if (seen) void opened(seen).then(recent, () => undefined);
   });
 
+  // The details of a photo too, so they do not jump from one to the next.
+  $effect(() => {
+    if (!hasDetails || place.isVisitor) return;
+    for (const next of [files[index + 1], files[index - 1]]) {
+      if (next && kindOf(next) === "picture") {
+        void client.prefetchQuery({ ...getAboutPhotoQueryOptions(next.id), staleTime: 60_000 });
+      }
+    }
+  });
+
   // The pictures before and after this one are there before somebody asks for them.
   $effect(() => {
     for (const next of [files[index + 1], files[index - 1]]) {
@@ -121,9 +153,6 @@
   });
   /** Markdown is shown as it is meant, until somebody wants to see how it is written. */
   let isFormatted = $state(true);
-  /** What somebody changes right now. */
-  let editing = $state<string>();
-  const isEditing = $derived(editing === id);
   const mayEdit = $derived(
     !!item &&
       !isBlocked &&
@@ -133,6 +162,8 @@
   );
   const editor = () =>
     kind === "text" ? import("./EditText.svelte") : import("./EditPhoto.svelte");
+  /** Only a text asks before it goes away. */
+  let changing = $state<object>();
   $effect(() => {
     if (mayEdit) editor().catch(() => undefined);
   });
@@ -153,8 +184,8 @@
     }
     const answer = await fetch(src, { headers: { range: "bytes=0-0" } }).catch(() => undefined);
     if (answer?.ok) return void (problem = { id: failed, text: m.preview_broken(), isFile: true });
-    const reason = await answer?.json().catch(() => undefined);
-    const text = answer ? (reason?.message ?? m.problem_server()) : m.problem_no_answer();
+    const said = await answer?.json().catch(() => undefined);
+    const text = answer ? (said?.message ?? m.problem_server()) : m.problem_no_answer();
     problem = { id: failed, text };
   }
 
@@ -257,7 +288,7 @@
     aria-label={label}
     onclick={() => goBy(steps)}
     class={[
-      "absolute top-1/2 z-1 grid size-12 -translate-y-1/2 place-items-center rounded-control bg-paper text-ink shadow-float transition-opacity hover:bg-soft max-tablet:hidden rtl:-scale-x-100",
+      "absolute top-1/2 z-1 grid size-12 -translate-y-1/2 place-items-center rounded-control border border-line bg-paper text-ink shadow-float transition-opacity hover:bg-soft max-tablet:hidden rtl:-scale-x-100",
       // Nothing is on top of a film while somebody only watches it.
       "group-has-[media-controls-content:not([data-visible])]/stage:not-focus-visible:not-hover:opacity-0",
       side,
@@ -280,6 +311,17 @@
   {/if}
 {/snippet}
 
+{#snippet step(steps: number, icon: typeof X, label: string)}
+  <IconButton
+    {icon}
+    size={21}
+    {label}
+    disabled={!files[index + steps]}
+    class="hover:bg-soft"
+    onclick={() => goBy(steps)}
+  />
+{/snippet}
+
 {#snippet tool(icon: typeof X, label: string, onclick: () => void)}
   <IconButton {icon} size={20} {label} class="hover:bg-soft" {onclick} />
 {/snippet}
@@ -289,15 +331,16 @@
   aria-label={item?.name}
   oncancel={(event) => {
     event.preventDefault();
-    if (isEditing) endEdit();
-    else close();
+    if (!isEditing) close();
+    else if (changing && "leave" in changing) (changing.leave as () => void)();
+    else endEdit();
   }}
   tabindex="-1"
   class="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col bg-panel text-ink transition-opacity starting:opacity-0"
 >
   {#if isEditing && item}
     {#await bring(editor) then { default: Edit }}
-      <Edit {item} source={place.source} onclose={endEdit} />
+      <Edit bind:this={changing} {item} source={place.source} onclose={endEdit} />
     {/await}
   {/if}
   <div
@@ -310,7 +353,9 @@
       <div class="ms-2 min-w-14 flex-1">
         <h2 class="truncate text-name font-semibold"><bdi>{item.name}</bdi></h2>
         <p class="truncate text-small text-mute">
-          {size(item.bytes)}{#if reading.page}, {m.pdf_page(reading.page)}{/if}
+          {size(item.bytes)}{#if reading.page}
+            , {isSlides(item) ? m.slide_of(reading.page) : m.pdf_page(reading.page)}
+          {/if}
         </p>
       </div>
       {#if zoom.isOn}
@@ -328,19 +373,25 @@
           {@render tool(ZoomIn, m.zoom_in(), zoom.in)}
         </div>
       {/if}
-      {#if
-        ((kind === "pdf" || kind === "doc") && zoom.isOn) ||
-        (!isBlocked &&
-          (kind === "sheet" ? isShown(item, place.source) : kind === "text" && isCode(item)))
-      }
+      {#if isFull}
+        <div class="flex max-tablet:hidden rtl:flex-row-reverse">
+          {@render step(-1, ChevronLeft, m.previous())}
+          {@render step(1, ChevronRight, m.next())}
+        </div>
+      {/if}
+      {#if ((kind === "pdf" || kind === "doc") && zoom.isOn) || isFull}
         {@render tool(Search, m.pdf_search(), () => {
           reading.isSearching = !reading.isSearching;
         })}
       {/if}
       {#if isMarkdown(item) && !isBlocked}
-        {@render tool(LetterText, isFormatted ? m.text_plain() : m.text_formatted(), () => {
-          isFormatted = !isFormatted;
-        })}
+        {@render tool(
+          isFormatted ? CodeXml : LetterText,
+          isFormatted ? m.text_plain() : m.text_formatted(),
+          () => {
+            isFormatted = !isFormatted;
+          },
+        )}
       {/if}
       {#if mayEdit}
         {#if kind === "text"}
@@ -373,8 +424,10 @@
       {ontouchstart}
       {ontouchend}
     >
-      {#if index > 0}{@render arrow(-1, ChevronLeft, m.previous(), "start-4")}{/if}
-      {#if index >= 0 && index < files.length - 1}
+      {#if index > 0 && !isFull}
+        {@render arrow(-1, ChevronLeft, m.previous(), "start-4")}
+      {/if}
+      {#if index >= 0 && index < files.length - 1 && !isFull}
         {@render arrow(1, ChevronRight, m.next(), "end-4")}
       {/if}
       {#key id}
@@ -388,7 +441,7 @@
           <div class="grid h-full place-content-center justify-items-center gap-4 p-6 text-center">
             <span class="w-20"><FileIcon {...item} /></span>
             <p class="max-w-[44ch] text-balance" role={isBlocked ? "alert" : undefined}>
-              {item.scan === "infected" ? m.virus_text() : (now?.text ?? m.no_preview())}
+              {item.scan === "infected" ? m.virus_text() : (now?.text ?? reason)}
             </p>
             {#if mayDownload}
               <Button look="main" onclick={() => download([item], place.source)}>
@@ -422,7 +475,10 @@
               onfail={fail}
             />
           {/await}
-          {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}
+          {#if !reading.isReady}
+            <FirstPage src={smallOf(item, place.source)} isSlide={isSlides(item)} />
+            {#if kind === "doc"}<Slow />{/if}
+          {/if}
         {:else if kind === "text"}
           <TextFile
             {src}

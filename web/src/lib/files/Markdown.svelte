@@ -98,7 +98,27 @@
         margin-inline-start: -1.4em;
       }
       li input {
+        display: inline-grid;
+        place-content: center;
+        vertical-align: -0.2em;
         margin-inline-end: 0.35em;
+        border: 1.5px solid var(--color-field);
+        border-radius: 0.3em;
+        width: 1.15em;
+        height: 1.15em;
+        appearance: none;
+      }
+      li input:checked {
+        border-color: var(--color-accent);
+        background: var(--color-accent);
+      }
+      li input:checked::before {
+        transform: rotate(45deg) translate(-0.06em, -0.06em);
+        border: solid var(--color-paper);
+        border-width: 0 0.14em 0.14em 0;
+        width: 0.3em;
+        height: 0.6em;
+        content: "";
       }
       a[href] {
         color: var(--color-accent);

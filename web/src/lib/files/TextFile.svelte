@@ -44,13 +44,28 @@
   </Skeleton>
 {/snippet}
 
+{#snippet lines()}
+  <div class="h-full bg-paper py-4">
+    <Skeleton>
+      {#each [30, 45, 38, 60, 22, 0, 52, 41, 33, 12] as width, at (at)}
+        <span class="mb-3 flex h-2.5 items-center gap-6 ps-5">
+          <span class="bone h-2.5 w-3"></span>
+          <span class="bone h-2.5" style:width="{width}%"></span>
+        </span>
+      {/each}
+    </Skeleton>
+  </div>
+{/snippet}
+
 {#snippet end()}
   {#if bytes > MOST}<p class="mt-5 text-mute">{m.text_more()}</p>{/if}
 {/snippet}
 
-{#if isNumbered && text.data}
+{#if isNumbered && !text.data}
+  {@render lines()}
+{:else if isNumbered && text.data}
   {#await bring(() => import("./Code.svelte"))}
-    <div class="p-4 tablet:p-8">{@render waiting()}</div>
+    {@render lines()}
   {:then { default: Code }}
     <Code text={text.data.text} {name} {reading} />
     {#if bytes > MOST}<div class="bg-paper px-5 pb-4">{@render end()}</div>{/if}

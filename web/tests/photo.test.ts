@@ -19,7 +19,7 @@ test("a photo says when and where it was taken", async ({ browser }) => {
   await expect(details.getByText("40 × 60")).toBeVisible();
   const map = details.getByRole("link", { name: "Makkah, Saudi Arabia" });
   await expect(map).toHaveAttribute("href", /openstreetmap\.org.*21\.42250/);
-  await expect(map.locator("path")).toHaveAttribute("d", /^M/);
+  await expect(map.locator("path").first()).toHaveAttribute("d", /^M/);
   await checkScreen(page);
   expect(outside).toEqual([]); // nobody else learns where it was
 });

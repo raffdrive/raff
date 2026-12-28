@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Search from "@lucide/svelte/icons/search";
   import X from "@lucide/svelte/icons/x";
   import { createQuery } from "@tanstack/svelte-query";
   import { beforeNavigate } from "$app/navigation";
@@ -13,6 +14,7 @@
   import type { Line, Source } from "./actions.ts";
   import Code from "./Code.svelte";
   import { askNow } from "./live.svelte.ts";
+  import { Reading } from "./reading.svelte.ts";
   import { textAt } from "./text.ts";
 
   let { item, source, onclose }: { item: Line; source: Source; onclose: () => void } = $props();
@@ -24,7 +26,10 @@
   const text = createQuery(() => textAt(source.file(first.id, version), first.bytes));
 
   let code = $state<ReturnType<typeof Code>>();
+  const reading = new Reading();
   let isChanged = $state(false);
+  /** Somebody closed it while it was being saved. That comes first. */
+  let isLeaving = false;
   let question = $state<"leave" | "conflict">();
 
   const save = createWriteFile(() => ({
@@ -44,13 +49,17 @@
     const saved = await save
       .mutateAsync({ id: first.id, data, params: { version } })
       .catch(() => undefined);
-    if (!saved) return void (isChanged = true);
+    if (!saved) {
+      isLeaving = false;
+      return void (isChanged = true);
+    }
     version = saved.version;
     // The viewer behind it has the new text already when this goes away.
     const { queryKey } = textAt(source.file(first.id, version), data.size);
     client.setQueryData(queryKey, { text: now, isUsual: true });
     tell({ text: m.edit_saved() });
     void askNow();
+    if (isLeaving && !isChanged) onclose();
   }
   /** Theirs is not lost: it is the version before. */
   async function saveAnyway() {
@@ -60,10 +69,15 @@
     await send();
   }
 
-  const leave = () => (isChanged ? (question = "leave") : onclose());
+  /** Nothing that somebody wrote goes away without a question. */
+  export function leave() {
+    if (isChanged) question = "leave";
+    else if (save.isPending) isLeaving = true;
+    else onclose();
+  }
   let mayLeave = false;
   beforeNavigate(({ cancel, willUnload }) => {
-    if (!isChanged || mayLeave) return;
+    if ((!isChanged && !save.isPending) || mayLeave) return;
     cancel();
     if (!willUnload) question = "leave";
   });
@@ -94,6 +108,13 @@
   >
     <IconButton icon={X} size={21} label={m.close()} class="hover:bg-soft" onclick={leave} />
     <h2 class="ms-2 min-w-0 flex-1 truncate text-name font-semibold"><bdi>{first.name}</bdi></h2>
+    <IconButton
+      icon={Search}
+      size={20}
+      label={m.pdf_search()}
+      class="hover:bg-soft"
+      onclick={() => (reading.isSearching = !reading.isSearching)}
+    />
     <Button
       look="main"
       disabled={!isChanged && !save.isPending}
@@ -108,6 +129,7 @@
       bind:this={code}
       text={text.data.text}
       name={first.name}
+      {reading}
       onwrite={() => (isChanged = true)}
     />
   {:else if text.data || text.error}

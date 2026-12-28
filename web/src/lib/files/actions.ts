@@ -1,3 +1,4 @@
+import { SvelteSet } from "svelte/reactivity";
 import {
   _delete,
   addFolder,
@@ -166,11 +167,16 @@ export async function copy(items: Line[], to: { id: string; name: string }) {
   });
 }
 
+/** The zips that are unpacked right now. */
+export const unpacking = new SvelteSet<string>();
 /** A new folder beside the zip. It fills while they wait, or do something else. */
 export async function unpack({ id, name }: Line) {
+  if (unpacking.has(id)) return;
+  unpacking.add(id);
   const stop = tellWhile(() => m.unpacking({ name }));
   const done = await unpackZip(id, LONG).catch((error: Error) => error);
   stop();
+  unpacking.delete(id);
   await askNow();
   if (done instanceof Error) return tell({ error: done });
   const { id: folder, failed, problems, stopped } = done;
@@ -260,7 +266,8 @@ export function download(items: Line[], source: Source) {
   if (!first) return;
   if (items.length === 1 && !first.isFolder) {
     const link = Object.assign(document.createElement("a"), {
-      href: source.file(first.id),
+      // The numbers in a zip only mean something for this version of it.
+      href: source.file(first.id, source.isInside ? first.version : undefined),
       download: first.name,
     });
     link.click();
@@ -294,22 +301,29 @@ export interface Source {
   zip: string;
   /** What all of these addresses begin with. */
   at: string;
+  /** Of a zip. Much of what is in it only opens after it is unpacked. */
+  isInside: boolean;
 }
-export const sourceAt = (at: string, isInside = false): Source => ({
-  at,
-  file: (id, version) => `${at}/files/${id}/content` + (version ? `?version=${version}` : ""),
-  film: isInside
-    ? undefined
-    : (id, version, from, all) =>
-        `${at}/files/${id}/film?from=${from}&convert=${all}` +
-        (version ? `&version=${version}` : ""),
-  scenes: isInside ? undefined : (id, version) => `${at}/files/${id}/scenes?version=${version}`,
-  pdf: isInside ? undefined : (id, version) => `${at}/files/${id}/pdf?version=${version}`,
-  table: isInside
-    ? undefined
-    : (id, version, sheet) => `${at}/files/${id}/table?version=${version}&sheet=${sheet}`,
-  picture: ({ id, version }, isLarge = false) =>
-    `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
-  zip: `${at}/zip`,
-});
+/** For what is in a zip with the version of the zip, or an empty one until we know it. */
+export const sourceAt = (at: string, zip?: string): Source => {
+  const isInside = zip !== undefined;
+  return {
+    at,
+    isInside,
+    file: (id, version) => `${at}/files/${id}/content` + (version ? `?version=${version}` : ""),
+    film: isInside
+      ? undefined
+      : (id, version, from, all) =>
+          `${at}/files/${id}/film?from=${from}&convert=${all}` +
+          (version ? `&version=${version}` : ""),
+    scenes: isInside ? undefined : (id, version) => `${at}/files/${id}/scenes?version=${version}`,
+    pdf: isInside ? undefined : (id, version) => `${at}/files/${id}/pdf?version=${version}`,
+    table: isInside
+      ? undefined
+      : (id, version, sheet) => `${at}/files/${id}/table?version=${version}&sheet=${sheet}`,
+    picture: ({ id, version }, isLarge = false) =>
+      `${at}/files/${id}/picture?version=${version}&large=${isLarge}`,
+    zip: `${at}/zip` + (zip ? `?version=${zip}` : ""),
+  };
+};
 export const mine = sourceAt("/api");

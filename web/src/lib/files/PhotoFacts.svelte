@@ -1,4 +1,10 @@
+<script lang="ts" module>
+  /** The last photo had a place, so the next one probably has too. */
+  const before = { hadPlace: false };
+</script>
+
 <script lang="ts">
+  import ExternalLink from "@lucide/svelte/icons/external-link";
   import { createQuery } from "@tanstack/svelte-query";
   import { createAboutPhoto } from "#lib/api/index.ts";
   import { locale } from "#lib/locale.ts";
@@ -13,6 +19,9 @@
     () => ({ query: { enabled: isSettled } }),
   );
   const photo = $derived(about.data);
+  $effect(() => {
+    if (photo) before.hadPlace = !!photo.place;
+  });
   const place = $derived(photo?.place);
 
   const number = (value: number, digits = 1) =>
@@ -99,8 +108,25 @@
           <circle r="0.32" class="fill-accent/25" />
           <circle r="0.13" class="fill-accent stroke-paper" stroke-width="0.04" />
         </svg>
-        <span class="block bg-paper px-3 py-2 font-medium"><bdi>{where}</bdi></span>
+        <span class="block bg-paper px-3 py-2">
+          <bdi class="block font-medium">{where}</bdi>
+          <span class="flex items-center gap-1.5 text-accent">
+            {m.photo_open_map()}
+            <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />
+          </span>
+        </span>
       </a>
     </dd>
+  {/if}
+{:else if !about.error}
+  <!-- In the shape of what comes, so nothing jumps from one photo to the next. -->
+  {#each [m.photo_taken(), m.photo_camera(), m.photo_size()] as name, at (name)}
+    <dt class="text-mute">{name}</dt>
+    <dd class={["skeleton-now", at === 1 && "min-h-[2.8em]"]}>
+      <span class="bone mt-1.5 h-2.5 w-4/5"></span>
+    </dd>
+  {/each}
+  {#if before.hadPlace}
+    <dd class="skeleton-now col-span-2 mt-1"><span class="bone h-56 rounded-card!"></span></dd>
   {/if}
 {/if}

@@ -7,6 +7,7 @@
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import type { Reading } from "./reading.svelte.ts";
   import SearchBar from "./SearchBar.svelte";
+  import Slow from "./Slow.svelte";
   import { find, lettersOf, placesOf } from "./table.ts";
 
   let {
@@ -20,7 +21,7 @@
   let sheet = $state(0);
   const query = createQuery(() => ({
     queryKey: ["table", src(sheet)],
-    queryFn: ({ signal }) => ask<Table>(src(sheet), { signal }),
+    queryFn: ({ signal }) => ask<Table>(src(sheet), { signal, patience: 120_000 }),
     staleTime: Infinity, // a version never changes
     gcTime: 60_000,
     // The names of the sheets stay where they are.
@@ -106,7 +107,7 @@
   }
 
   function onkeydown(event: KeyboardEvent) {
-    if (!active || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     const page = Math.floor((seen.height - height) / height);
     const steps: Record<string, [number, number]> = {
       ArrowUp: [-1, 0],
@@ -121,6 +122,11 @@
     const step = steps[event.key];
     if (!step) return;
     event.preventDefault();
+    // The first key only shows where somebody is.
+    if (!active) {
+      const column = places.findIndex((place) => place >= seen.left);
+      return go(within(Math.ceil(seen.top / height), count), within(column, places.length - 1));
+    }
     go(within(active.row + step[0], count), within(active.column + step[1], places.length - 1));
   }
   function oncopy(event: ClipboardEvent) {
@@ -166,16 +172,23 @@
 <SearchBar {reading} {found} onsearch={(now) => (words = now)} onmove={another} />
 
 {#if !table || isOther}
-  <div class="min-h-0 flex-1 overflow-hidden bg-paper p-4">
+  <div class="relative min-h-0 flex-1 overflow-hidden bg-paper">
     <Skeleton>
-      {#each { length: 14 }}
-        <span class="mb-5 flex gap-6">
-          {#each [8, 22, 14, 18, 12] as width (width)}
-            <span class="bone h-3" style:width="{width}%"></span>
+      {#each { length: 30 }, line}
+        <span class={["flex h-8", !line && "bg-panel"]}>
+          <span class="w-12 shrink-0 border-e border-b border-line bg-panel"></span>
+          {#each [9, 14, 11, 9, 14, 11, 9, 14] as width, at (at)}
+            <span
+              class="flex shrink-0 items-center border-e border-b border-line px-2"
+              style:width="{width}rem"
+            >
+              <span class="bone h-2.5" style:width="{40 + ((line * 3 + at * 5) % 7) * 7}%"></span>
+            </span>
           {/each}
         </span>
       {/each}
     </Skeleton>
+    <Slow />
   </div>
 {:else if isEmpty}
   <p class="grid min-h-0 flex-1 place-content-center p-6 text-center text-mute">
@@ -244,7 +257,10 @@
                   tabindex="-1"
                   aria-colindex={column + 2}
                   aria-selected={active?.row === row && active.column === column}
-                  onclick={() => (active = { row, column })}
+                  onclick={() => {
+                    active = { row, column };
+                    box?.focus({ preventScroll: true }); // a line that is not drawn has no keyboard
+                  }}
                   style:width="{places[column + 1]! - places[column]!}px"
                   class={[
                     edge,
@@ -269,11 +285,12 @@
   {/if}
 {/if}
 
-{#if chosen}
+{#if active}
+  <!-- Always as high, so nothing moves while somebody goes through the table. -->
   <p
     dir="auto"
     aria-live="polite"
-    class="max-h-24 overflow-auto border-t border-line bg-paper px-4 py-2 whitespace-pre-wrap wrap-anywhere"
+    class="h-17 shrink-0 overflow-auto border-t border-line bg-paper px-4 py-2 whitespace-pre-wrap wrap-anywhere"
   >
     {chosen}
   </p>
@@ -289,7 +306,7 @@
         type="button"
         aria-pressed={index === sheet}
         onclick={() => (sheet = index)}
-        class="h-9 max-w-60 shrink-0 truncate rounded-control px-3.5 text-mute hover:text-ink aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-ink"
+        class="h-11 max-w-60 shrink-0 truncate rounded-control px-3.5 text-mute hover:text-ink aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-ink"
       >
         <bdi>{title}</bdi>
       </button>

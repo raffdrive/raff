@@ -87,6 +87,8 @@ export const isZip = (item: Named & { isFolder: boolean }) =>
 const isOffice = (file: Named) =>
   kindOf(file) === "doc" && /^(doc|docx|docm|ppt|pptx|pptm)$/.test(endingOf(file.name));
 
+export const isSlides = ({ name }: Named) => /^(ppt|pptx|pptm|odp|key)$/.test(endingOf(name));
+
 /** What opens here. Everything else can only be downloaded, and so can much of what is in a zip. */
 export const isShown = (file: Named & { hasLarge: boolean }, source: Source) => {
   const kind = kindOf(file);

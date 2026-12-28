@@ -62,12 +62,16 @@ test("code has numbers and colours", async ({ browser }) => {
   await expect(viewer.getByText("const line19999 =")).toBeVisible();
   // The browser only finds what is drawn, so the search is ours.
   await viewer.locator(".cm-scroller").press("ControlOrMeta+f");
-  await viewer.getByRole("textbox", { name: "Search for" }).pressSequentially("line777 ");
-  await page.keyboard.press("Enter");
+  await viewer.getByRole("searchbox").pressSequentially("line777");
+  const found = viewer.getByRole("search").getByRole("status");
+  await expect(found).toHaveText("1 of 11");
   await expect(viewer.locator(".cm-line", { hasText: "const line777 =" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(found).toHaveText("2 of 11");
+  await expect(viewer.getByRole("textbox", { name: "Replace with" })).toHaveCount(0);
   await checkScreen(page);
   await viewer.getByRole("button", { name: "Search in this file" }).click();
-  await expect(viewer.getByRole("textbox", { name: "Search for" })).toHaveCount(0);
+  await expect(viewer.getByRole("searchbox")).toHaveCount(0);
 });
 
 test("a text is written here, and every save is a version", async ({ browser }) => {
@@ -97,10 +101,30 @@ test("a text is written here, and every save is a version", async ({ browser }) 
   await editor.pressSequentially(", figs");
   await page.goBack();
   await page.getByRole("button", { name: "Keep editing" }).click();
+  await editor.press("Escape");
+  await page.getByRole("button", { name: "Keep editing" }).click();
   await editor.press("ControlOrMeta+s");
   await expect.poll(read).toContain("olives, figs");
+
+  // Whoever closes it while it is saved waits for that.
+  await editor.press("ControlOrMeta+f");
+  await page.getByRole("searchbox", { name: "Search in this file" }).pressSequentially("figs");
+  await page.getByRole("textbox", { name: "Replace with" }).fill("nuts, figs");
+  await page.getByRole("button", { name: "Replace all" }).click();
+  await page.getByRole("searchbox", { name: "Search in this file" }).press("Escape");
+  await page.route("**/content?version=*", async (route) => {
+    if (route.request().method() === "PUT") await new Promise((done) => setTimeout(done, 700));
+    await route.continue();
+  });
+  await editor.press("ControlOrMeta+s");
+  await editor.press("Escape");
+  await expect(editor).toHaveCount(0);
+  await page.unroute("**/content?version=*");
+  await expect.poll(read).toContain("olives, nuts, figs");
+  await viewer.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(editor).toBeVisible();
   await page.getByRole("button", { name: "Close" }).first().click();
-  await expect(viewer.getByText("olives, figs")).toBeVisible();
+  await expect(viewer.getByText("olives, nuts, figs")).toBeVisible();
 
   // Somebody else is faster. Both are kept.
   await viewer.getByRole("button", { name: "Edit", exact: true }).click();
@@ -111,9 +135,9 @@ test("a text is written here, and every save is a version", async ({ browser }) 
   await expect(page.getByText("Somebody else saved this file")).toBeVisible();
   await checkScreen(page);
   await page.getByRole("button", { name: "Save mine" }).click();
-  await expect.poll(read).toContain("olives, figs!");
+  await expect.poll(read).toContain("olives, nuts, figs!");
   await page.getByRole("button", { name: "Close" }).first().click();
   await viewer.getByRole("button", { name: "Close" }).first().click();
   await choose(page, "List.txt", "Versions");
-  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(6);
 });

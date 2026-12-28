@@ -2,7 +2,7 @@
   import Skeleton from "#lib/ui/Skeleton.svelte";
 
   /** A small picture of the first page. */
-  let { src }: { src?: string } = $props();
+  let { src, isSlide }: { src?: string; isSlide: boolean } = $props();
 
   let isThere = $state(false);
 </script>
@@ -18,6 +18,8 @@
     />
   {/if}
   {#if !isThere}
-    <Skeleton><span class="bone aspect-[1/1.414] rounded-none!"></span></Skeleton>
+    <Skeleton>
+      <span class={["bone rounded-none!", isSlide ? "aspect-video" : "aspect-[1/1.414]"]}></span>
+    </Skeleton>
   {/if}
 </div>

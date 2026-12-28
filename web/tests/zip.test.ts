@@ -41,7 +41,7 @@ test("a zip opens like a folder, and can become one", async ({ browser, isMobile
   ]);
   expect(some.suggestedFilename()).toBe("Day 1.zip");
 
-  await page.getByRole("button", { name: "Unpack" }).click();
+  await page.getByRole("button", { name: "Unpack here" }).click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Trip", exact: true })).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(4);
@@ -64,5 +64,5 @@ test("a zip behind a public link", async ({ browser }) => {
   await checkScreen(visitor);
   await line(visitor, "List.txt").getByRole("link").click();
   await expect(visitor.getByRole("dialog")).toContainText("Bread, water, a map");
-  await expect(visitor.getByRole("button", { name: "Unpack" })).toHaveCount(0);
+  await expect(visitor.getByRole("button", { name: "Unpack here" })).toHaveCount(0);
 });

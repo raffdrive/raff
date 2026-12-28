@@ -14,7 +14,7 @@
   import Button from "#lib/ui/Button.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
   import Title from "#lib/ui/Title.svelte";
-  import { download, type Line, mine, sourceAt, unpack } from "./actions.ts";
+  import { download, type Line, mine, sourceAt, unpack, unpacking } from "./actions.ts";
   import Empty, { isNo } from "./Empty.svelte";
   import { entriesFor, type Place } from "./entries.ts";
   import Files from "./Files.svelte";
@@ -94,12 +94,19 @@
   }
 </script>
 
+{#snippet unpackButton(zip: Line)}
+  <Button look="main" busy={unpacking.has(zip.id)} onclick={() => void unpack(zip)}>
+    <PackageOpen size={18} strokeWidth={1.75} aria-hidden="true" />
+    {m.unpack_here()}
+  </Button>
+{/snippet}
+
 <Files
   name={name ?? ""}
   items={zip && known ? linesOf(known) : inside.error ? [] : undefined}
   at={at || "/"}
   level="view"
-  source={sourceAt(`${from.at}/files/${id}/inside`, true)}
+  source={sourceAt(`${from.at}/files/${id}/inside`, zip?.version ?? "")}
   isVisitor
   zip={id}
 >
@@ -108,20 +115,7 @@
       {#if !link}<SearchLink />{/if}
       {#if zip}
         {#if known?.mayUnpack}
-          <span class="max-tablet:hidden">
-            <Button look="main" onclick={() => void unpack(zip)}>
-              <PackageOpen size={18} strokeWidth={1.75} aria-hidden="true" />
-              {m.unpack()}
-            </Button>
-          </span>
-          <span class="tablet:hidden">
-            <IconButton
-              icon={PackageOpen}
-              label={m.unpack()}
-              class="max-tablet:outline-bar-ink"
-              onclick={() => void unpack(zip)}
-            />
-          </span>
+          <span class="max-tablet:hidden">{@render unpackButton(zip)}</span>
         {/if}
         {#if link}
           <IconButton
@@ -142,6 +136,9 @@
       {/if}
       <span class="max-tablet:hidden"><ViewSwitch /></span>
     </Title>
+    {#if zip && known?.mayUnpack}
+      <div class="mb-3 grid tablet:hidden">{@render unpackButton(zip)}</div>
+    {/if}
   {/snippet}
   {#snippet empty()}
     <Empty

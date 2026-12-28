@@ -8,12 +8,16 @@ import {
 } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import {
-  closeSearchPanel,
+  findNext,
+  findPrevious,
+  getSearchQuery,
   highlightSelectionMatches,
   openSearchPanel,
+  replaceAll,
+  replaceNext,
   search,
-  searchKeymap,
-  searchPanelOpen,
+  SearchQuery,
+  setSearchQuery,
 } from "@codemirror/search";
 import { Compartment, EditorState, type Extension, RangeSetBuilder } from "@codemirror/state";
 import {
@@ -24,11 +28,9 @@ import {
   highlightSpecialChars,
   keymap,
   lineNumbers,
-  runScopeHandlers,
   ViewPlugin,
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
-import { m } from "#lib/paraglide/messages.js";
 
 export interface Code {
   text: string;
@@ -38,8 +40,12 @@ export interface Code {
   isCode: boolean;
   /** Without it, nobody can write here. */
   onwrite?: () => void;
-  /** The search was opened or closed, with a key or its own button. */
-  onsearch?: (isOpen: boolean) => void;
+  /** So many places have the words, and this one is chosen. */
+  onfound?: (found: Found) => void;
+}
+export interface Found {
+  current: number;
+  total: number;
 }
 
 /** Few colours, all from DESIGN.md: what was written by hand stands out, and remarks step back. */
@@ -76,31 +82,7 @@ const look = EditorView.theme({
     backgroundColor: "var(--color-gold)",
     color: "var(--color-gold-ink)",
   },
-  ".cm-panels": { backgroundColor: "var(--color-panel)", color: "var(--color-ink)", border: "0" },
-  ".cm-panel.cm-search": { padding: "0.6rem 2.75rem 0.6rem 1rem", fontSize: "var(--text-small)" },
-  ".cm-panel.cm-search .cm-textfield": {
-    minHeight: "2.25rem",
-    border: "1px solid var(--color-field)",
-    borderRadius: "var(--radius-control)",
-    backgroundColor: "var(--color-paper)",
-    padding: "0 0.6rem",
-    fontSize: "1em",
-  },
-  ".cm-panel.cm-search .cm-button": {
-    minHeight: "2.25rem",
-    border: "0",
-    borderRadius: "var(--radius-control)",
-    backgroundColor: "var(--color-soft)",
-    backgroundImage: "none",
-    padding: "0 0.75rem",
-    color: "var(--color-soft-ink)",
-    fontSize: "1em",
-  },
-  ".cm-panel.cm-search [name=close]": {
-    insetInlineEnd: "0.75rem",
-    top: "0.6rem",
-    fontSize: "1.5em",
-  },
+  ".cm-panels": { display: "none" },
 });
 
 /** Every line begins on the side of its own language. */
@@ -129,30 +111,41 @@ function sidesOf(view: EditorView) {
   return lines.finish();
 }
 
-const words = () =>
-  EditorState.phrases.of({
-    Find: m.search_for(),
-    Replace: m.replace_with(),
-    next: m.pdf_found_next(),
-    previous: m.pdf_found_before(),
-    all: m.match_all(),
-    "match case": m.match_case(),
-    regexp: m.match_pattern(),
-    "by word": m.match_words(),
-    replace: m.replace(),
-    "replace all": m.replace_all(),
-    close: m.close(),
-  });
+/** Which of the places with these words is chosen right now? */
+function countOf(state: EditorState): Found {
+  const query = getSearchQuery(state);
+  const found = { current: 0, total: 0 };
+  if (!query.valid) return found;
+  const { from, to } = state.selection.main;
+  const places = query.getCursor(state);
+  for (let next = places.next(); !next.done; next = places.next()) {
+    found.total += 1;
+    if (next.value.from === from && next.value.to === to) found.current = found.total;
+  }
+  return found;
+}
 
-export const setSearch = (view: EditorView, isOpen: boolean) => {
-  if (isOpen !== searchPanelOpen(view.state)) (isOpen ? openSearchPanel : closeSearchPanel)(view);
-};
+/** Goes to the next place with these words, from where somebody is. Without words it is over. */
+export function lookFor(view: EditorView, words: string, isExact: boolean) {
+  const query = new SearchQuery({ search: words, caseSensitive: isExact, literal: true });
+  openSearchPanel(view); // it is empty, but only with one are the words marked
+  view.dispatch({
+    effects: setSearchQuery.of(query),
+    selection: { anchor: view.state.selection.main.from },
+  });
+  if (words) findNext(view);
+}
+export const lookOn = (view: EditorView, isBack: boolean) =>
+  (isBack ? findPrevious : findNext)(view);
+export function replace(view: EditorView, text: string, isAll: boolean) {
+  const { search: words, caseSensitive, literal } = getSearchQuery(view.state);
+  const query = new SearchQuery({ search: words, caseSensitive, literal, replace: text });
+  view.dispatch({ effects: setSearchQuery.of(query) });
+  (isAll ? replaceAll : replaceNext)(view);
+}
 
 /** Shows a text, with a page that somebody can write on if they may. */
-export function show(
-  box: HTMLElement,
-  { text, name, isCode, onwrite, onsearch }: Code,
-): EditorView {
+export function show(box: HTMLElement, { text, name, isCode, onwrite, onfound }: Code): EditorView {
   const language = new Compartment();
   const writing: Extension = onwrite
     ? [
@@ -169,17 +162,15 @@ export function show(
     doc: text,
     extensions: [
       look,
-      words(),
       language.of([]),
       syntaxHighlighting(colours),
       highlightSpecialChars(),
       highlightSelectionMatches(),
       bracketMatching(),
-      search({ top: true }),
-      keymap.of(searchKeymap),
-      EditorView.updateListener.of(({ startState, state }) => {
-        const isOpen = searchPanelOpen(state);
-        if (isOpen !== searchPanelOpen(startState)) onsearch?.(isOpen);
+      search({ createPanel: () => ({ dom: document.createElement("div") }) }),
+      EditorView.updateListener.of(({ startState, state, docChanged, selectionSet }) => {
+        const isOther = getSearchQuery(startState) !== getSearchQuery(state);
+        if (isOther || docChanged || selectionSet) onfound?.(countOf(state));
       }),
       isCode ? lineNumbers() : [sides, EditorView.lineWrapping],
       // A file from Windows ends its lines in another way, and that stays so.
@@ -191,10 +182,6 @@ export function show(
   if (!onwrite) {
     view.scrollDOM.tabIndex = 0;
     view.scrollDOM.dataset.scrolls = "";
-    // Its own keys only work where somebody can write.
-    view.scrollDOM.addEventListener("keydown", (event) => {
-      if (runScopeHandlers(view, event, "editor")) event.preventDefault();
-    });
   }
   const known = LanguageDescription.matchFilename(languages, name);
   // Without its colours it is still the same text.

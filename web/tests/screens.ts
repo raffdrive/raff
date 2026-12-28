@@ -106,9 +106,14 @@ export async function newBrowser(browser: Browser) {
 export async function newPerson(browser: Browser, { isAdmin = false } = {}) {
   const email = `ida-${crypto.randomUUID()}@example.com`;
   const admin = await browser.newContext({ storageState: sam });
-  const answer = await admin.request.post("/api/admin/people", {
-    data: { name: "Ida", email, isAdmin },
-  });
+  const invite = () =>
+    admin.request.post("/api/admin/people", { data: { name: "Ida", email, isAdmin } });
+  let answer = await invite();
+  if (answer.status() === 428) {
+    // On a busy computer all tests take longer than the ten minutes that a password counts for.
+    await admin.request.post("/api/confirm", { data: { password: person.password } });
+    answer = await invite();
+  }
   const { link } = await answer.json();
   const page = await newBrowser(browser);
   await page.goto(link);
