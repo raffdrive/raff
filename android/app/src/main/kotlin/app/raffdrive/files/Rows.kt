@@ -2,13 +2,16 @@ package app.raffdrive.files
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -65,9 +68,13 @@ class Doing(private val open: (Line) -> Unit, val more: ((Line) -> Unit)? = null
 private fun Name(item: Entry) = Text(
     item.name,
     color = Look.colours.ink,
-    // Of a long name the middle goes, not the ending: that says what it is.
-    overflow = if (item.isFolder) TextOverflow.Ellipsis else TextOverflow.MiddleEllipsis,
-    maxLines = 1,
+    // Of a long name the middle goes, not the ending: that says what it is. With large letters nothing goes.
+    overflow = when {
+        Look.isLarge -> TextOverflow.Clip
+        item.isFolder -> TextOverflow.Ellipsis
+        else -> TextOverflow.MiddleEllipsis
+    },
+    maxLines = if (Look.isLarge) Int.MAX_VALUE else 1,
     style = Look.name.asWritten()
 )
 
@@ -127,13 +134,17 @@ private fun LinkMarks(link: Listed) {
 
 @Composable
 private fun Second(line: Line, list: Lists?, isShort: Boolean = false) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        maxLines = if (Look.isLarge) Int.MAX_VALUE else 1,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             about(line, list, isShort),
             Modifier.weight(1f, fill = false),
             Look.colours.mute,
             style = Look.small,
-            maxLines = 1,
+            maxLines = if (Look.isLarge) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis
         )
         Marks(line, isShort)
@@ -229,13 +240,18 @@ fun FileTile(line: Line, list: Lists?, doing: Doing, modifier: Modifier = Modifi
     Column(modifier.clip(Look.control).pressable(line, doing)) {
         if (!item.isFolder) {
             Box(
-                Modifier.fillMaxWidth().height(PICTURE).clip(Look.control).background(Look.colours.panel),
+                Modifier.fillMaxWidth().height(PICTURE).clip(Look.control).background(Look.colours.panel)
+                    .border(1.dp, Look.colours.line, Look.control),
                 Alignment.Center
             ) {
                 if (item.hasSmall) {
-                    Picture(item, Modifier.fillMaxWidth().height(PICTURE), false, Look.control)
+                    // The line around it: a white page on white paper would look like nothing.
+                    Picture(item, Modifier.fillMaxSize().padding(1.dp), false, Look.control)
                 } else {
-                    FileIcon(item, Modifier.size(56.dp))
+                    Box {
+                        FileIcon(item, Modifier.size(56.dp))
+                        if (doing.has(line)) Check()
+                    }
                 }
             }
         }
@@ -244,9 +260,11 @@ fun FileTile(line: Line, list: Lists?, doing: Doing, modifier: Modifier = Modifi
             Arrangement.spacedBy(8.dp),
             Alignment.CenterVertically
         ) {
-            Box {
-                FileIcon(item, Modifier.size(if (item.isFolder) 32.dp else 26.dp))
-                if (doing.has(line)) Check()
+            if (item.isFolder || item.hasSmall) {
+                Box {
+                    FileIcon(item, Modifier.size(if (item.isFolder) 32.dp else 26.dp))
+                    if (doing.has(line)) Check()
+                }
             }
             Column(Modifier.weight(1f)) {
                 Name(item)

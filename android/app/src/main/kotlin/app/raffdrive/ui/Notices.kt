@@ -1,20 +1,26 @@
 package app.raffdrive.ui
 
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -26,9 +32,20 @@ class Notice(val text: String, val action: String? = null, val act: () -> Unit =
 class Notices {
     val now = MutableStateFlow<Notice?>(null)
 
+    /** In pixels, as long as there is one. */
+    var height by mutableIntStateOf(0)
+
     fun tell(text: String, action: String? = null, act: () -> Unit = {}) {
         now.value = Notice(text, action, act)
     }
+}
+
+/** Goes up while there is a notice, so neither of them covers the other. */
+@Composable
+fun Modifier.above(notices: Notices): Modifier {
+    val now by notices.now.collectAsStateWithLifecycle()
+    val up by animateIntAsState(if (now == null) 0 else notices.height, label = "up")
+    return offset { IntOffset(0, -up) }
 }
 
 @Composable
@@ -40,7 +57,9 @@ fun NoticeLine(notices: Notices, modifier: Modifier = Modifier) {
         notices.now.compareAndSet(notice, null)
     }
     Row(
-        modifier.padding(12.dp).fillMaxWidth().background(Look.colours.ink, Look.control).heightIn(min = 52.dp)
+        modifier.onSizeChanged {
+            notices.height = it.height
+        }.padding(12.dp).fillMaxWidth().background(Look.colours.ink, Look.control).heightIn(min = 52.dp)
             .padding(start = 16.dp, end = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically

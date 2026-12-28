@@ -72,7 +72,7 @@ private fun Window(
     Modifier.safeDrawingPadding(),
     DialogProperties(onClose != null, dismissOnClickOutside = false, decorFitsSystemWindows = false)
 ) {
-    val edge = if (Look.room.height < 480.dp) 6.dp else 20.dp
+    val edge = if (Look.isLow) 6.dp else 20.dp
     Column(Modifier.clip(Look.panel).background(Look.colours.paper).padding(vertical = edge)) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Text(

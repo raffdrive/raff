@@ -66,7 +66,7 @@ class WholeAppTest {
         server.file(folder, "5 words.txt", "These are only words.".toByteArray())
         press(name)
         press("1 red.jpg")
-        says("Keep on this phone")
+        says("Keep on this device")
 
         val middle = phone.displayWidth / 2 to phone.displayHeight / 2
         // The first time, the picture itself may still be on its way.
@@ -191,9 +191,9 @@ class WholeAppTest {
         see(By.text("2 moved to Old"))
         press("Undo")
         press("three.txt")
-        see(By.text("Keep on this phone"))
+        see(By.text("Keep"))
         press(By.desc("Back"))
-        gone("Keep on this phone")
+        gone("Keep")
 
         more("three.txt")
         press("Move to bin")
@@ -225,10 +225,10 @@ class WholeAppTest {
         press(By.desc("Close"))
 
         press(By.desc("More options for $name"))
-        press("Keep on this phone")
+        press("Keep on this device")
         see(By.desc("2 files downloaded"))
         press(By.desc("Close"))
-        check(phone.findObjects(By.desc("On this phone")).size >= 2)
+        check(phone.findObjects(By.desc("On this device")).size >= 2)
 
         server.lose(true)
         try {
@@ -246,9 +246,9 @@ class WholeAppTest {
             server.lose(false)
         }
         press("More")
-        press("On this phone")
+        press("On this device")
         more(name)
-        press("Remove from this phone")
+        press("Remove from this device")
         see(By.text("Nothing is on this phone yet"))
     }
 

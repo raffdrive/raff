@@ -60,7 +60,7 @@ fun IconRow(
     HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = inset + 56.dp), color = Look.colours.line)
 }
 
-/** A line that opens something. With `isOn` it is a switch. */
+/** A line that opens something. With `isOn` it is a switch. `does` is the word at its end that says what a press does. */
 @Composable
 fun MoreRow(
     @DrawableRes icon: Int,
@@ -69,6 +69,7 @@ fun MoreRow(
     isOn: Boolean? = null,
     isTrouble: Boolean = false,
     inset: Dp = 16.dp,
+    does: String? = null,
     open: () -> Unit
 ) {
     val press = if (isOn == null) {
@@ -77,6 +78,9 @@ fun MoreRow(
         Modifier.toggleable(isOn, role = Role.Switch) { open() }
     }
     IconRow({ LineIcon(icon) }, name, press, hint, isTrouble, inset) {
+        if (does != null) {
+            Text(does, Modifier.padding(end = 12.dp), Look.colours.accent, style = Look.strong)
+        }
         if (isOn != null) Box(Modifier.padding(end = 12.dp)) { Switch(isOn) }
     }
 }

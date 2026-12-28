@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -155,7 +156,12 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
 
     var above by remember { mutableStateOf(0) }
     var below by remember { mutableStateOf(0) }
-    val room = with(LocalDensity.current) { PaddingValues(top = above.toDp(), bottom = below.toDp()) }
+    // On its side the film needs all of the screen. What can be done with the file is still behind the three dots.
+    val hasBelow = !(Look.isLow && here.what == Kind.Video)
+    val edge = WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding()
+    val room = with(LocalDensity.current) {
+        PaddingValues(top = above.toDp(), bottom = if (hasBelow) below.toDp() else edge)
+    }
     Box(Modifier.fillMaxSize().background(Look.colours.night)) {
         HorizontalPager(
             pager,
@@ -175,7 +181,7 @@ fun Viewer(viewing: Viewing, onClose: () -> Unit) {
         Bar(frame.hasBars, Modifier.align(Alignment.TopCenter).under(frame.editing != null)) {
             Column(Modifier.onSizeChanged { above = it.height }) { Above(now ?: here, frame, onClose) }
         }
-        Bar(frame.hasBars, Modifier.align(Alignment.BottomCenter).under(frame.editing != null)) {
+        Bar(frame.hasBars && hasBelow, Modifier.align(Alignment.BottomCenter).under(frame.editing != null)) {
             Column(Modifier.onSizeChanged { below = it.height }) { Below(now ?: here, frame) }
         }
         frame.editing?.let { picture ->
@@ -305,7 +311,7 @@ private fun Below(item: Entry, frame: Frame) {
             if (item.scan != Scan.infected && (isKept || item.id !in stays.here)) {
                 Action(
                     if (isKept) Icons.keptNot else Icons.kept,
-                    stringResource(if (isKept) R.string.keep_not else R.string.keep)
+                    stringResource(if (isKept) R.string.keep_not_short else R.string.keep_short)
                 ) { raff.life.launch { raff.kept.run { if (isKept) leave(listOf(item)) else keep(listOf(item)) } } }
             }
             if (may(item.level, Level.edit)) {

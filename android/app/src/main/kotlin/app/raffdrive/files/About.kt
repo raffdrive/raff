@@ -104,7 +104,7 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
     LaunchedEffect(access) { if (mayShare) access.load() }
     val myFiles = stringResource(R.string.my_files)
     val way by produceState(emptyList<Pair<String, String>>(), item.folder) { value = raff.files.wayTo(item.folder) }
-    Drawer(item.name, onClose) { close ->
+    Drawer(item.name, onClose, isWhole = true) { close ->
         if (!item.isFolder) {
             Picture(
                 item,
@@ -141,14 +141,22 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
 
 /** One line keeps its place also while its answer is on its way, so nothing jumps. */
 @Composable
-private fun Fact(name: String, value: String, open: (() -> Unit)? = null) = Row(
-    (if (open == null) Modifier else Modifier.clickable(onClick = open)).fillMaxWidth()
-        .semantics(mergeDescendants = true) {}.padding(20.dp, if (open == null) 7.dp else 12.dp),
-    Arrangement.spacedBy(16.dp)
-) {
-    Text(name, Modifier.width(112.dp), Look.colours.mute, style = Look.body)
+private fun Fact(name: String, value: String, open: (() -> Unit)? = null) {
+    val modifier = (if (open == null) Modifier else Modifier.clickable(onClick = open)).fillMaxWidth()
+        .semantics(mergeDescendants = true) {}.padding(20.dp, if (open == null) 7.dp else 12.dp)
     val ink = if (open == null) Look.colours.ink else Look.colours.accent
-    Text(value, Modifier.weight(1f), ink, style = if (open == null) Look.body else Look.strong, minLines = 1)
+    val style = if (open == null) Look.body else Look.strong
+    if (Look.isLarge) {
+        Column(modifier) {
+            Text(name, color = Look.colours.mute, style = Look.body)
+            Text(value, color = ink, style = style)
+        }
+    } else {
+        Row(modifier, Arrangement.spacedBy(16.dp)) {
+            Text(name, Modifier.width(112.dp), Look.colours.mute, style = Look.body)
+            Text(value, Modifier.weight(1f), ink, style = style)
+        }
+    }
 }
 
 @Composable

@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -102,6 +103,12 @@ object Look {
 
     /** How big the app is right now. Measured here, because after turning, some phones still say the old size. */
     val room: DpSize @Composable get() = LocalRoom.current
+
+    /** A phone on its side: every line that is not a file is one too many. */
+    val isLow: Boolean @Composable get() = room.height < 480.dp
+
+    /** Somebody needs letters that are much larger. Then names take as many lines as they need. */
+    val isLarge: Boolean @Composable get() = LocalDensity.current.fontScale >= 1.4f
 
     private val family = FontFamily(
         listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->

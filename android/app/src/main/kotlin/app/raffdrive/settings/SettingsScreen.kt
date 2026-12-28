@@ -75,7 +75,12 @@ fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
                 IconRow({ LineIcon(Icons.drive) }, stringResource(R.string.storage), hint = text)
             }
             val server = account.address.removePrefix("https://").trimEnd('/')
-            MoreRow(Icons.website, stringResource(R.string.on_the_website), server) {
+            MoreRow(
+                Icons.website,
+                stringResource(R.string.on_the_website),
+                server,
+                does = stringResource(R.string.change)
+            ) {
                 context.open("${account.address}settings", raff.notices::tell)
             }
             MoreRow(Icons.logOut, stringResource(R.string.log_out)) { isLeaving = true }
@@ -132,7 +137,10 @@ private fun Looks() {
     )
     val theme = (now ?: Choices()).theme
     val (icon, name) = names.getValue(theme)
-    MoreRow(icon, stringResource(R.string.theme), stringResource(name)) { isOpen = true }
+    MoreRow(icon, stringResource(R.string.theme), stringResource(name), does = stringResource(R.string.change)) {
+        isOpen =
+            true
+    }
     if (!isOpen) return
     Drawer(stringResource(R.string.theme), { isOpen = false }) { close ->
         for ((one, says) in names) {

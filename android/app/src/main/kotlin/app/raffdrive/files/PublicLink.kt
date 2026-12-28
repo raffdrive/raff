@@ -27,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -66,7 +68,7 @@ private enum class Rule { Password, End }
 
 /** For everybody who has it, without an account. */
 @Composable
-fun PublicLink(item: Entry) {
+fun PublicLink(item: Entry, isSaid: Boolean) {
     val context = LocalContext.current
     val raff = context.raff
     val words = LocalWords.current
@@ -105,7 +107,9 @@ fun PublicLink(item: Entry) {
     val link = now?.link
     Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
         if (now == null) {
-            if (answer.trouble != null) return@Column Again(answer)
+            // Without a network, one sentence for the whole page is enough.
+            if (answer.trouble != null && !isSaid) return@Column Again(answer)
+            if (answer.trouble != null) return@Column
             return@Column Skeleton { Bone(Modifier.fillMaxWidth().height(48.dp), Look.control) }
         }
         if (link == null) {
@@ -132,15 +136,18 @@ fun PublicLink(item: Entry) {
     if (link == null) return
 
     val end = link.expiresAt?.let { Instant.parse(it) }
+    val change = stringResource(R.string.change)
     MoreRow(
         Icons.password,
         stringResource(R.string.password),
-        stringResource(if (link.hasPassword) R.string.is_set else R.string.is_not_set)
+        stringResource(if (link.hasPassword) R.string.is_set else R.string.is_not_set),
+        does = change
     ) { if (link.hasPassword) asked = Rule.Password else isTyping = Rule.Password }
     MoreRow(
         Icons.expires,
         stringResource(R.string.link_end),
-        end?.let { words.day(it.toEpochMilli()) } ?: stringResource(R.string.never)
+        end?.let { words.day(it.toEpochMilli()) } ?: stringResource(R.string.never),
+        does = change
     ) { if (end != null) asked = Rule.End else isTyping = Rule.End }
     Button(
         stringResource(R.string.public_link_remove),
@@ -182,20 +189,24 @@ val Link.isOver get() = expiresAt != null && Instant.parse(expiresAt) < Instant.
 private fun PasswordDialog(onClose: () -> Unit, save: (String) -> Unit) {
     val text = rememberTextFieldState()
     val isGood = text.text.length >= SHORTEST
+    val focus = remember { FocusRequester() }
+
     fun go() {
         if (!isGood) return
         save(text.text.toString())
         onClose()
     }
-    Dialog(stringResource(R.string.password), onClose, stringResource(R.string.save), ::go, isEnabled = isGood) {
+    Dialog(stringResource(R.string.link_password), onClose, stringResource(R.string.save), ::go, isEnabled = isGood) {
         Field(
             stringResource(R.string.password),
             text,
+            Modifier.focusRequester(focus),
             hint = stringResource(R.string.link_password_hint),
             keyboard = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
             onDone = ::go
         )
     }
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 private const val SHORTEST = 6
@@ -220,7 +231,7 @@ private fun EndDialog(end: Instant?, onClose: () -> Unit, save: (Instant) -> Uni
         {
             Button(
                 stringResource(R.string.save),
-                look = ButtonLook.Plain,
+                look = ButtonLook.Main,
                 isEnabled = state.selectedDateMillis != null
             ) {
                 val day = Instant.ofEpochMilli(state.selectedDateMillis!!).atZone(ZoneOffset.UTC).toLocalDate()

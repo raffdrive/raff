@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
@@ -113,6 +114,20 @@ fun ChooseFolder(
             }
         }
         HorizontalDivider(color = Look.colours.line)
+        val why = when {
+            here != null && here.first == from -> R.string.is_here_already
+            here != null && level != null && !may(level, Level.edit) -> R.string.may_not_add
+            else -> null
+        }
+        if (why != null) {
+            val style = Look.small.copy(textAlign = TextAlign.Center)
+            Text(
+                stringResource(why),
+                Modifier.fillMaxWidth().padding(16.dp, 10.dp, 16.dp, 0.dp),
+                Look.colours.mute,
+                style = style
+            )
+        }
         Button(
             yes,
             Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 10.dp),

@@ -48,6 +48,7 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.SearchButton
 import app.raffdrive.ui.TopBar
+import app.raffdrive.ui.above
 import app.raffdrive.ui.explain
 import app.raffdrive.view.view
 import java.io.IOException
@@ -103,11 +104,13 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
     ReportDrawnWhen { listing != null } // for measuring how long it takes until the files are there
     val picked = remember(id) { Picked() }
     val doing = doing(listing?.lines.orEmpty(), picked, open)
+    val hasField = back == null && !Look.isLow
     val find = @Composable { SearchButton { open(Place.Search) } }
     val title = listing?.itself?.name ?: name ?: stringResource(R.string.my_files)
     Column(Modifier.fillMaxSize()) {
-        PickBar(picked, listing?.lines.orEmpty(), find.takeIf { back == null }) {
+        PickBar(picked, listing?.lines.orEmpty(), find.takeIf { hasField }) {
             TopBar(title, back, {
+                if (!hasField) SearchIcon(open)
                 val raff = LocalContext.current.raff
                 val itself = listing?.itself
                 if (back == null) {
@@ -117,7 +120,7 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
                         raff.asked.value = Asked(listOf(itself))
                     }
                 }
-            }, find.takeIf { back == null })
+            }, find.takeIf { hasField })
         }
         Box(Modifier.weight(1f)) {
             val canAdd = may(listing?.level, Level.edit)
@@ -130,7 +133,11 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
                 { Nothing(stringResource(R.string.empty_title), stringResource(text)) },
                 trouble = trouble
             )
-            if (canAdd && !picked.isOn) AddButton(id, Modifier.align(Alignment.BottomEnd))
+            if (canAdd &&
+                !picked.isOn
+            ) {
+                AddButton(id, Modifier.align(Alignment.BottomEnd).above(LocalContext.current.raff.notices))
+            }
         }
     }
 }
@@ -196,6 +203,11 @@ fun Me(who: Who.Somebody, open: (Place) -> Unit) {
     }
 }
 
+/** The way to the search where there is no field for it. */
+@Composable
+private fun SearchIcon(open: (Place) -> Unit) =
+    IconButton(Icons.search, stringResource(R.string.search), tint = Look.colours.barInk) { open(Place.Search) }
+
 /** What is shared with me, what I opened last, what has a star, and what has a public link. */
 @Composable
 fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (() -> Unit)?) {
@@ -214,9 +226,13 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
         Lists.Links -> Triple(R.string.links, R.string.empty_links, R.string.empty_links_text)
     }
     Column(Modifier.fillMaxSize()) {
+        val hasField = back == null && !Look.isLow
         val find = @Composable { SearchButton { open(Place.Search) } }
-        PickBar(picked, listing?.lines.orEmpty(), find.takeIf { back == null }) {
-            TopBar(stringResource(title), back, { if (back == null) Me(who, open) }, find.takeIf { back == null })
+        PickBar(picked, listing?.lines.orEmpty(), find.takeIf { hasField }) {
+            TopBar(stringResource(title), back, {
+                if (!hasField) SearchIcon(open)
+                if (back == null) Me(who, open)
+            }, find.takeIf { hasField })
         }
         FileList(
             listing,

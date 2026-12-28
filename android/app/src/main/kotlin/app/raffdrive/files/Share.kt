@@ -124,7 +124,7 @@ fun Share(item: Entry, onClose: () -> Unit) {
                     give(Give(level, line.group, line.person))
                 }
             }) { line -> change({ it - line }) { api.delete<Unit>("$path/${line.id}") } }
-            PublicLink(item)
+            PublicLink(item, access.trouble != null)
         }
     }
 }
@@ -191,8 +191,7 @@ private fun FoundRow(one: Somebody, onPick: () -> Unit) {
 private fun Seen(access: Answer<List<Access>>, onChange: (Access, Level) -> Unit, onTake: (Access) -> Unit) {
     val lines = access.now
     if (lines == null) {
-        val trouble = access.trouble ?: return Skeleton { RowBones(0) }
-        return Trouble(LocalResources.current.explain(trouble), Modifier.padding(16.dp))
+        return if (access.trouble == null) Skeleton { RowBones(0) } else Again(access)
     }
     val me = LocalAccount.current.id
     for (line in lines) {

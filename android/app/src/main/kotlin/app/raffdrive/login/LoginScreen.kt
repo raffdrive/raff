@@ -77,7 +77,7 @@ fun LoginScreen(login: Login, known: Account?, problem: String?, open: (Uri) -> 
                     else -> open(login.leave(door))
                 }
             } catch (error: IOException) {
-                trouble = resources.explain(error)
+                trouble = resources.explain(error, R.string.server_unreachable)
             } catch (_: ActivityNotFoundException) {
                 trouble = resources.getString(R.string.login_no_browser)
             } finally {
@@ -119,7 +119,7 @@ fun LoginScreen(login: Login, known: Account?, problem: String?, open: (Uri) -> 
                 )
                 Trouble(trouble ?: problem)
                 Button(
-                    stringResource(R.string.go_on),
+                    stringResource(if (isWarned && trouble != null) R.string.go_on_anyway else R.string.go_on),
                     Modifier.fillMaxWidth(),
                     ButtonLook.Main,
                     isBusy,

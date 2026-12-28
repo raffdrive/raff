@@ -211,7 +211,7 @@ fun Badge(name: String, modifier: Modifier = Modifier) {
 @Composable
 fun Switch(isOn: Boolean) {
     val at by animateFloatAsState(if (isOn) 1f else 0f, label = "switch")
-    val track = lerp(Look.colours.track, Look.colours.accent, at)
+    val track = lerp(Look.colours.field, Look.colours.accent, at)
     Box(Modifier.size(44.dp, 26.dp).background(track, CircleShape).padding(3.dp)) {
         Box(
             Modifier.offset {

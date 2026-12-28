@@ -51,6 +51,8 @@ fun Drawer(
     onClose: () -> Unit,
     /** A picture before the title. */
     beside: (@Composable () -> Unit)? = null,
+    /** All of it, however long. */
+    isWhole: Boolean = false,
     content: @Composable ColumnScope.(close: (then: () -> Unit) -> Unit) -> Unit
 ) {
     val sheet =
@@ -74,7 +76,7 @@ fun Drawer(
                 Modifier.padding(
                     top = 10.dp,
                     bottom = 6.dp
-                ).size(36.dp, 4.dp).background(Look.colours.track, CircleShape)
+                ).size(36.dp, 4.dp).background(Look.colours.field, CircleShape)
             )
         }
     ) {
@@ -91,7 +93,7 @@ fun Drawer(
                         Modifier.weight(1f).semantics { heading() },
                         Look.colours.ink,
                         style = Look.subtitle.asWritten(),
-                        maxLines = 2,
+                        maxLines = if (isWhole || Look.isLarge) Int.MAX_VALUE else 2,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

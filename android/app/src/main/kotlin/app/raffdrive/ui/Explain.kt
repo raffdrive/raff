@@ -10,7 +10,7 @@ import app.raffdrive.uploads.Unreadable
 import java.net.SocketTimeoutException
 
 /** What to tell a person when something did not work: what happened, and what they can do. */
-fun Resources.explain(error: Throwable): String = when (error) {
+fun Resources.explain(error: Throwable, offline: Int = R.string.offline_problem): String = when (error) {
     is NoRaff -> getString(R.string.server_unknown)
 
     is Strange -> getString(R.string.too_old)
@@ -32,5 +32,5 @@ fun Resources.explain(error: Throwable): String = when (error) {
 
     is SocketTimeoutException -> getString(R.string.slow_problem)
 
-    else -> getString(R.string.offline_problem)
+    else -> getString(offline)
 }
