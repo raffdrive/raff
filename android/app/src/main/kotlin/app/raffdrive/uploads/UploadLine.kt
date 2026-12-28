@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
 import app.raffdrive.api.models.IfExists
-import app.raffdrive.going.FailedDrawer
 import app.raffdrive.going.Going
+import app.raffdrive.going.GoingDrawer
 import app.raffdrive.going.GoingLine
 import app.raffdrive.going.more
 import app.raffdrive.raff
@@ -58,9 +58,15 @@ fun UploadLine() {
     if (!now.isShown) return
     val resources = LocalResources.current
     var isStopping by rememberSaveable { mutableStateOf(false) }
-    var showsFailed by rememberSaveable { mutableStateOf(false) }
-    val title = resources.title(now)
-    val more = resources.more(now, LocalWords.current)
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    val count = resources.title(now)
+    // One file has a name, and that says more than "0 of 1".
+    val name by produceState<String?>(null, now.all == 1) {
+        value = if (now.all == 1) uploads.list(1).firstOrNull()?.name else null
+    }
+    val title = name ?: count
+    val sizes = resources.more(now, LocalWords.current)
+    val more = if (name != null && now.isOver) count else sizes
 
     // Nothing to do and nothing to read any more: it goes away by itself.
     if (now.isOver && now.failed == 0) {
@@ -71,14 +77,15 @@ fun UploadLine() {
     }
     val failed = pluralStringResource(R.plurals.upload_failed, now.failed, now.failed)
     val part = if (now.isOver) {
-        (now.finished - now.failed + now.folders).toFloat() / (now.all + now.folders)
+        (now.done + now.same + now.folders).toFloat() / (now.all + now.folders)
     } else {
         now.part
     }
-    GoingLine(title, more, part, now.isOver, (failed to { showsFailed = true }).takeIf { now.failed > 0 }) {
+    val show = { showsAll = true }
+    GoingLine(title, more, part, now.isOver, (failed to show).takeIf { now.failed > 0 }, show) {
         if (!now.isOver && now.reading == null) {
-            val name = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
-            IconButton(if (now.isPaused) Icons.play else Icons.pause, name) {
+            val does = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
+            IconButton(if (now.isPaused) Icons.play else Icons.pause, does) {
                 raff.life.launch { if (now.isPaused) uploads.goOn() else uploads.pause() }
             }
         }
@@ -114,9 +121,7 @@ fun UploadLine() {
         ) { Text(stringResource(R.string.upload_stop_text), color = Look.colours.mute, style = Look.body) }
     }
     if (now.taken > 0 && now.reading == null) Taken(now) { how -> raff.life.launch { uploads.answer(how) } }
-    if (showsFailed) {
-        FailedUploads(uploads, now) { showsFailed = false }
-    }
+    if (showsAll) UploadDrawer(uploads, now) { showsAll = false }
 }
 
 /** These are there already. What should happen with them? */
@@ -150,11 +155,9 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
 }
 
 @Composable
-fun FailedUploads(uploads: Uploads, now: Going, onClose: () -> Unit) {
+fun UploadDrawer(uploads: Uploads, now: Going, onClose: () -> Unit) {
     val life = LocalContext.current.raff.life
-    val some by produceState(emptyList<Pair<String, String?>>(), now.failed) {
-        value = uploads.failed().map { it.path to it.why }
+    GoingDrawer(LocalResources.current.title(now), now, onClose, uploads::list) {
+        life.launch { uploads.tryAgain() }
     }
-    val title = pluralStringResource(R.plurals.upload_failed, now.failed, now.failed)
-    FailedDrawer(title, some, onClose) { life.launch { uploads.tryAgain() } }
 }

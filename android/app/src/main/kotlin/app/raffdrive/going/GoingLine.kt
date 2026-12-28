@@ -1,6 +1,7 @@
 package app.raffdrive.going
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -11,10 +12,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -32,8 +37,11 @@ fun GoingLine(
     isOver: Boolean,
     /** What did not work, and what a press on it does. */
     trouble: Pair<String, () -> Unit>?,
+    /** Shows all files that are on their way. */
+    show: (() -> Unit)? = null,
     buttons: @Composable RowScope.() -> Unit
 ) {
+    val press = if (show == null) Modifier else Modifier.clip(Look.control).clickable(onClick = show)
     HorizontalDivider(color = Look.colours.line)
     Column(
         Modifier.fillMaxWidth().background(Look.colours.paper)
@@ -41,13 +49,26 @@ fun GoingLine(
     ) {
         Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                Modifier.weight(1f).padding(vertical = 6.dp).clearAndSetSemantics {
+                Modifier.weight(1f).then(press).padding(vertical = 6.dp).clearAndSetSemantics {
+                    if (show != null) {
+                        role = Role.Button
+                        onClick {
+                            show()
+                            true
+                        }
+                    }
                     contentDescription = title
                     stateDescription = more
                     if (!isOver) progressBarRangeInfo = ProgressBarRangeInfo(part, 0f..1f)
                 }
             ) {
-                Text(title, color = Look.colours.ink, style = Look.strong)
+                Text(
+                    title,
+                    color = Look.colours.ink,
+                    style = Look.strong,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
                 if (more.isNotEmpty()) {
                     Text(
                         more,

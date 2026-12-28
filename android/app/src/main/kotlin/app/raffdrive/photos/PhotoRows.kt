@@ -53,7 +53,7 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Mosaic
-import app.raffdrive.uploads.FailedUploads
+import app.raffdrive.uploads.UploadDrawer
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -166,7 +166,7 @@ fun PhotoRows() {
             if (ids != null) change { it.copy(albums = ids) }
         }
     }
-    if (showsFailed && now != null) FailedUploads(photos.uploads, now.now) { showsFailed = false }
+    if (showsFailed && now != null) UploadDrawer(photos.uploads, now.now) { showsFailed = false }
 }
 
 private fun Album.isChosen(choice: PhotoChoice) = choice.albums?.contains(id) ?: isCamera

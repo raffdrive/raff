@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mark
 import app.raffdrive.ui.ROW
+import app.raffdrive.ui.Words
 import app.raffdrive.ui.asWritten
 
 /** The heights that skeletons take too. */
@@ -82,15 +84,39 @@ private fun Name(item: Entry) = Text(
 @Composable
 private fun about(line: Line, list: Lists?, isShort: Boolean = false): String {
     val words = LocalWords.current
-    val myFiles = stringResource(R.string.my_files)
-    val from = line.listed?.sharedBy?.takeIf { list == Lists.Shared }?.let { stringResource(R.string.from_name, it) }
-    return remember(line, words) {
-        val item = line.item
-        val date = words.short(line.listed?.openedAt?.takeIf { list == Lists.Recent } ?: item.changedAt)
+    val where = whereOf(line, list)
+    return remember(line, words, where) {
+        val date = dateOf(line, list, words)
         if (isShort) return@remember date
-        val home = line.listed?.folderName?.takeIf { list != Lists.Shared }?.ifEmpty { myFiles }
-        listOfNotNull(words.size(item.bytes).takeIf { !item.isFolder }, from, home, date).joinToString(", ")
+        listOfNotNull(words.size(line.item.bytes).takeIf { !line.item.isFolder }, where, date).joinToString(", ")
     }
+}
+
+private fun dateOf(line: Line, list: Lists?, words: Words) =
+    words.short(line.listed?.openedAt?.takeIf { list == Lists.Recent } ?: line.item.changedAt)
+
+/** The folder that it is in, or who it is from. Nobody needs that inside of a folder. */
+@Composable
+private fun whereOf(line: Line, list: Lists?): String? {
+    if (list == Lists.Shared) return line.listed?.sharedBy?.let { stringResource(R.string.from_name, it) }
+    return line.listed?.folderName?.ifEmpty { stringResource(R.string.my_files) }
+}
+
+@Composable
+private fun Where(line: Line, list: Lists?) {
+    val where = whereOf(line, list) ?: return
+    Text(where, color = Look.colours.mute, style = Look.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/** On a tablet, what a phone says below the name stands in columns, easy to compare. */
+@Composable
+private fun Columns(line: Line, list: Lists?) {
+    val words = LocalWords.current
+    Row(Modifier.width(210.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Marks(line) }
+    Text(dateOf(line, list, words), Modifier.width(120.dp), Look.colours.mute, style = Look.body, maxLines = 1)
+    val size = if (line.item.isFolder) "" else words.size(line.item.bytes)
+    val style = Look.body.copy(textAlign = TextAlign.End)
+    Text(size, Modifier.width(90.dp), Look.colours.mute, style = style, maxLines = 1)
 }
 
 /** What is special about a file, if anything. */
@@ -162,7 +188,7 @@ private fun Modifier.pressable(line: Line, doing: Doing): Modifier {
 
 /** Over the icon of what is picked. */
 @Composable
-private fun BoxScope.Check() = Box(
+fun BoxScope.Check() = Box(
     Modifier.matchParentSize().background(Look.colours.accent, Look.icon),
     Alignment.Center
 ) { Icon(painterResource(Icons.check), null, Modifier.size(24.dp), Look.colours.paper) }
@@ -197,11 +223,13 @@ fun FileRow(
                 Picture(line.item, Modifier.size(42.dp))
                 if (doing.has(line)) Check()
             }
+            val isWide = Look.room.width >= 1000.dp && !Look.isLarge
             Column(Modifier.weight(1f)) {
                 Name(line.item)
-                Second(line, list)
+                if (!isWide) Second(line, list) else Where(line, list)
                 if (around != null) Around(around)
             }
+            if (isWide) Columns(line, list)
             More(line, doing)
         }
         HorizontalDivider(Modifier.align(Alignment.BottomEnd).padding(start = 72.dp), color = Look.colours.line)

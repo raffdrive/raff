@@ -188,6 +188,7 @@ One switch, top right above the files, with both icons visible and the current o
 - **List:** folders first, then files, with columns for name, state, changed and size.
 - **Tiles:** folders as small equal cards, then files with a large picture. A file without a picture shows its icon.
 - The choice counts for every folder and is remembered on that device. The scroll position and the selection stay.
+- A long list has a handle at its edge on the phone. Pulling it says where one is: a letter, a date or a size.
 
 ### Pictures of files
 A photo, a film or a PDF shows itself wherever there is room for it. In a line that is small, so only photos and films do, and everything else keeps its icon. The small picture is there first and becomes sharp in place, without a jump.
@@ -236,13 +237,14 @@ A 3px ring in `accent`, 2px away from the control. On the blue sidebar the ring 
 150 to 200 ms, easing out, and only when something changes: the sidebar width, the view switch, a new row. A finished upload tile fades in. Only waiting moves by itself: skeletons and working buttons breathe, 900 ms to and fro. With "reduce motion" on, everything switches at once.
 
 ### Android
-Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim sidebar.
+Built from Google's own Compose Material 3 parts with these colours and shapes, so back gesture, dialogs, text fields and selection behave like the phone. Raff's colours always win over the wallpaper colours. Tablets and unfolded phones use the slim sidebar. A wide screen gets more tiles and more columns, not a second pane: a tap always opens the file.
 
 ## Do's and Don'ts
 
 ### Do:
 - **Do** say truthfully where a file is: on this phone, on its way, on the server, or being checked.
 - **Do** keep both switches one press away, not inside a settings page.
+- **Do** ask before what nobody can take back, and say what will be gone. Everything else happens at once, with a way back.
 - **Do** use the named colours in code, so other themes stay possible later.
 - **Do** check every screen in light, dark, list, tiles, slim, wide and right-to-left.
 

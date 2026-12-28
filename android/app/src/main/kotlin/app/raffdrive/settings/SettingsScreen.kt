@@ -51,6 +51,7 @@ import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.TopBar
+import app.raffdrive.ui.readable
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -65,7 +66,7 @@ fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
     var isLeaving by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.settings), back)
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().readable()) {
             IconRow({ Badge(account.name, Modifier.size(42.dp)) }, account.name, hint = account.email)
             drives.find { it.isMine }?.let { drive ->
                 val words = LocalWords.current
@@ -185,7 +186,17 @@ private fun Devices() {
     } else {
         Skeleton { Column { repeat(2) { RowBones(it) } } }
     }
-    for (one in devices.sortedByDescending { it.current }) DeviceRow(one) { ending = one }
+    // Every login of a test is one, for example. So many lines would keep the screen busy for seconds.
+    var showsAll by rememberSaveable { mutableStateOf(false) }
+    val sorted = devices.sortedByDescending { it.current }
+    for (one in if (showsAll) sorted else sorted.take(FEW)) DeviceRow(one) { ending = one }
+    if (!showsAll && sorted.size > FEW) {
+        Button(
+            stringResource(R.string.show_all, sorted.size),
+            Modifier.padding(horizontal = 8.dp),
+            ButtonLook.Plain
+        ) { showsAll = true }
+    }
     if (devices.size > 2) {
         Button(
             stringResource(R.string.log_out_others),
@@ -208,6 +219,8 @@ private fun Devices() {
         }
     }
 }
+
+private const val FEW = 10
 
 @Composable
 private fun DeviceRow(one: Device, end: () -> Unit) {

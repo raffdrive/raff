@@ -50,6 +50,7 @@ import app.raffdrive.ui.SearchButton
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.above
 import app.raffdrive.ui.explain
+import app.raffdrive.ui.readable
 import app.raffdrive.view.view
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -245,7 +246,7 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
         ) {
             if (others.isNotEmpty()) {
                 whole("drives") {
-                    val inset = if (choices.isTiles) 4.dp else 16.dp
+                    val inset = if (choices.isTiles) 12.dp else 16.dp
                     Column {
                         Section(stringResource(R.string.shared_drives), Modifier.padding(start = inset))
                         for (drive in others) {
@@ -274,7 +275,7 @@ fun Section(name: String, modifier: Modifier = Modifier) = Text(
 fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(stringResource(R.string.more_places), actions = { Me(who, open) })
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).readable()) {
             PhotoRows()
             val stays by LocalContext.current.raff.kept.now.collectAsStateWithLifecycle()
             MoreRow(Icons.kept, stringResource(R.string.kept), aboutStays(stays)) { open(Place.Kept) }

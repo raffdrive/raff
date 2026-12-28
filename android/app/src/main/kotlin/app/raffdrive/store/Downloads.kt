@@ -56,8 +56,12 @@ interface Downloads {
     @Query("select place from downloads where id = :id")
     suspend fun placeOf(id: Long): String?
 
-    @Query("select * from downloads where step = 'Failed' order by id limit :most")
-    suspend fun failed(most: Int): List<Download>
+    /** To show them, in the same order as uploads. */
+    @Query(
+        "select * from downloads where goal != 'Renew' order by case step when 'Failed' then 0 when 'Sending' then 1 " +
+            "when 'Done' then 3 else 2 end, id limit :most"
+    )
+    suspend fun list(most: Int): List<Download>
 
     /** Nobody asked for the ones that only changed. */
     @Query(

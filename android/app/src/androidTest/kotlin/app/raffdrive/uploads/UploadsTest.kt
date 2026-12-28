@@ -10,6 +10,7 @@ import app.raffdrive.api.models.IfExists
 import app.raffdrive.going.Going
 import app.raffdrive.net.Api
 import app.raffdrive.store.Batch
+import app.raffdrive.store.Step
 import app.raffdrive.store.Store
 import app.raffdrive.store.Upload
 import java.io.File
@@ -154,7 +155,7 @@ class UploadsTest {
         uploads.goOn()
         val now = until(Going::isOver)
         assertEquals(4 to 1, now.done to now.failed)
-        assertEquals("2.txt", uploads.failed().single().path)
+        assertEquals("2.txt", uploads.list().single { it.step == Step.Failed }.name)
     }
 
     @Test fun aRefusedOneSaysWhy() = runBlocking {

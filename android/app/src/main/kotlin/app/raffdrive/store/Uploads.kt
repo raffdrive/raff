@@ -88,6 +88,14 @@ interface Waiting {
     @Query("select * from uploads where batch = :batch and step = :step order by id limit :count")
     suspend fun some(batch: Batch, step: Step, count: Int): List<Upload>
 
+    /** To show them: what did not work first, then what goes right now, what waits, and what is over. */
+    @Query(
+        "select * from uploads where batch = :batch and not (isFolder and step in ('Done', 'Reading')) order by " +
+            "case step when 'Failed' then 0 when 'Sending' then 1 when 'Done' then 3 when 'Same' then 3 " +
+            "when 'Skipped' then 3 else 2 end, id limit :most"
+    )
+    suspend fun list(batch: Batch, most: Int): List<Upload>
+
     @Query("select * from uploads where batch = :batch and address is not null and step != 'Done'")
     suspend fun begun(batch: Batch): List<Upload>
 

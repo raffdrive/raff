@@ -13,8 +13,9 @@ class Picked {
         private set
     val isOn get() = ids.isNotEmpty()
 
-    fun turn(line: Line) {
-        val id = line.item.id
+    fun turn(line: Line) = turn(line.item.id)
+
+    fun turn(id: String) {
         ids = if (id in ids) ids - id else ids + id
     }
 

@@ -12,6 +12,7 @@ import app.raffdrive.files.Files
 import app.raffdrive.going.Going
 import app.raffdrive.net.Api
 import app.raffdrive.store.Entry
+import app.raffdrive.store.Step
 import app.raffdrive.store.Store
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
@@ -82,7 +83,7 @@ class DownloadsTest {
     }
 
     private suspend fun until(isGood: (Going) -> Boolean) = withTimeoutOrNull(20_000) { downloads.now.first(isGood) }
-        ?: error("${downloads.now.value}, ${downloads.failed()}")
+        ?: error("${downloads.now.value}, ${downloads.list()}")
 
     private suspend fun stays(isGood: (Stays) -> Boolean) = withTimeout(20_000) { kept.now.first(isGood) }
 
@@ -158,7 +159,7 @@ class DownloadsTest {
         downloads.save((1..9).map { entry("$it") })
         val now = until(Going::isOver)
         assertEquals(8 to 1, now.done to now.failed)
-        assertEquals("Not yours.", downloads.failed().single().why)
+        assertEquals("Not yours.", downloads.list().single { it.step == Step.Failed }.why)
         raff.refused.clear()
         downloads.tryAgain()
         assertEquals(9, until { it.isOver && it.failed == 0 }.done)

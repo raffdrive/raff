@@ -6,6 +6,7 @@ import app.raffdrive.api.models.IfExists
 import app.raffdrive.api.models.Outcome
 import app.raffdrive.going.Going
 import app.raffdrive.going.Meter
+import app.raffdrive.going.OneGoing
 import app.raffdrive.going.Runner
 import app.raffdrive.login.NotLoggedIn
 import app.raffdrive.net.Api
@@ -256,8 +257,8 @@ class Uploads(
         count()
     }
 
-    /** Why these did not work. */
-    suspend fun failed() = waiting.some(batch, Step.Failed, 200)
+    suspend fun list(most: Int = 200) =
+        waiting.list(batch, most).map { OneGoing(it.path, it.step, it.why) }
 
     /** The network is back: do not wait for the next try. */
     fun lookAgain() {

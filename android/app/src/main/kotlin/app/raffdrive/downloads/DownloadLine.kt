@@ -11,7 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -20,7 +19,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
-import app.raffdrive.going.FailedDrawer
+import app.raffdrive.going.GoingDrawer
 import app.raffdrive.going.GoingLine
 import app.raffdrive.going.more
 import app.raffdrive.raff
@@ -45,7 +44,7 @@ fun DownloadLine() {
     val resources = LocalResources.current
     val noApp = stringResource(R.string.no_app)
     var isStopping by rememberSaveable { mutableStateOf(false) }
-    var showsFailed by rememberSaveable { mutableStateOf(false) }
+    var showsAll by rememberSaveable { mutableStateOf(false) }
 
     // Nothing to do and nothing to read any more: it goes away by itself.
     if (now.isOver && now.failed == 0) {
@@ -56,12 +55,14 @@ fun DownloadLine() {
     }
     val failed = pluralStringResource(R.plurals.download_failed, now.failed, now.failed)
     val part = if (now.isOver) now.done.toFloat() / now.all.coerceAtLeast(1) else now.part
+    val show = { showsAll = true }
     GoingLine(
         resources.brought(now),
         resources.more(now, LocalWords.current),
         part,
         now.isOver,
-        (failed to { showsFailed = true }).takeIf { now.failed > 0 }
+        (failed to show).takeIf { now.failed > 0 },
+        show
     ) {
         if (now.isOver && now.saved > 0) {
             Button(stringResource(R.string.download_show), look = ButtonLook.Plain) {
@@ -92,11 +93,10 @@ fun DownloadLine() {
             no = stringResource(R.string.download_go_on)
         ) { Text(stringResource(R.string.download_stop_text), color = Look.colours.mute, style = Look.body) }
     }
-    if (showsFailed) {
-        val some by produceState(emptyList<Pair<String, String?>>(), now.failed) {
-            value = downloads.failed().map { it.name to it.why }
+    if (showsAll) {
+        GoingDrawer(resources.brought(now), now, { showsAll = false }, downloads::list) {
+            raff.life.launch { downloads.tryAgain() }
         }
-        FailedDrawer(failed, some, { showsFailed = false }) { raff.life.launch { downloads.tryAgain() } }
     }
 }
 

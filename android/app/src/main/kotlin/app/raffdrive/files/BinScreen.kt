@@ -1,7 +1,10 @@
 package app.raffdrive.files
 
-import androidx.compose.foundation.clickable
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,10 +25,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
@@ -66,10 +72,54 @@ fun BinScreen(back: () -> Unit) {
     val drives = remember(all) { all.filter { may(it.level, Level.edit) } }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val drive = drives.find { if (chosen == null) it.isMine else it.id == chosen }
+    val picked = remember(drive?.id) { Picked() }
     Column(Modifier.fillMaxSize()) {
-        TopBar(stringResource(R.string.trash), back)
+        if (drive != null && picked.isOn) PickedBar(drive, picked) else TopBar(stringResource(R.string.trash), back)
         if (drives.size > 1 && drive != null) DriveButton(drives, drive) { chosen = it }
-        if (drive == null) Bones() else Bin(drive)
+        if (drive == null) Bones() else Bin(drive, picked)
+    }
+}
+
+/** What can be done with everything that somebody picked in the bin. */
+@Composable
+private fun PickedBar(drive: Drive, picked: Picked) {
+    val raff = LocalContext.current.raff
+    val answer = remember(drive.id) { raff.answers.bin(drive.id) }
+    val chosen = answer.now?.items.orEmpty().filter { it.id in picked.ids }
+    var isEnding by remember { mutableStateOf(false) }
+    if (chosen.isEmpty()) LaunchedEffect(Unit) { picked.clear() }
+    BackHandler { picked.clear() }
+    val ink = Look.colours.barInk
+    TopBar(pluralStringResource(R.plurals.selected, chosen.size, chosen.size), picked::clear, {
+        IconButton(Icons.again, stringResource(R.string.restore), tint = ink) {
+            raff.life.launch { raff.bringBack(answer, chosen) }
+            picked.clear()
+        }
+        if (may(drive.level, Level.manage)) {
+            IconButton(Icons.bin, stringResource(R.string.delete), tint = ink) { isEnding = true }
+        }
+    }, back = Icons.close to stringResource(R.string.unselect))
+    if (isEnding) End(answer, chosen) { isEnding = false }
+}
+
+/** Asks once more, because nobody can take this back. */
+@Composable
+private fun End(answer: Answer<Trash>, items: List<TrashItem>, onClose: () -> Unit) {
+    val raff = LocalContext.current.raff
+    // While it works they go out of the list one after the other, and the question stays the same.
+    val all = remember { items }
+    Confirm(
+        pluralStringResource(R.plurals.delete_title, all.size, all.size, all.firstOrNull()?.name.orEmpty()),
+        stringResource(R.string.delete_text),
+        stringResource(R.string.delete),
+        onClose
+    ) {
+        // Some can be gone already, if it did not work the first time.
+        val left = answer.now?.items.orEmpty().map { it.id }.toSet()
+        for (item in all.filter { it.id in left }) {
+            raff.login.api.delete<Unit>("trash/${item.id}")
+            answer.without(item)
+        }
     }
 }
 
@@ -95,7 +145,7 @@ private fun DriveButton(drives: List<Drive>, drive: Drive, choose: (String) -> U
 private fun Bones() = Skeleton { Column { repeat(8) { RowBones(it) } } }
 
 @Composable
-private fun Bin(drive: Drive) {
+private fun Bin(drive: Drive, picked: Picked) {
     val raff = LocalContext.current.raff
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -151,31 +201,21 @@ private fun Bin(drive: Drive) {
                 }
             }
         }
-        items(bin.items, { it.id }) { item -> BinRow(item, drive, Modifier.animateItem()) { asked = item } }
+        items(bin.items, { it.id }) { item -> BinRow(item, drive, picked, Modifier.animateItem()) { asked = item } }
         if (bin.next != null) item("bones") { Skeleton { Column { repeat(3) { RowBones(it) } } } }
     }
 
     asked?.let { item ->
         Drawer(item.name, { asked = null }, { TrashIcon(item) }) { close ->
             DrawerItem(Icons.again, stringResource(R.string.restore)) {
-                close { raff.life.launch { raff.bringBack(answer, item) } }
+                close { raff.life.launch { raff.bringBack(answer, listOf(item)) } }
             }
             if (mayEnd) {
                 DrawerItem(Icons.bin, stringResource(R.string.delete), isDanger = true) { close { ending = item } }
             }
         }
     }
-    ending?.let { item ->
-        Confirm(
-            stringResource(R.string.delete_title, item.name),
-            stringResource(R.string.delete_text),
-            stringResource(R.string.delete),
-            { ending = null }
-        ) {
-            raff.login.api.delete<Unit>("trash/${item.id}")
-            answer.without(item)
-        }
-    }
+    ending?.let { End(answer, listOf(it)) { ending = null } }
     if (isEmptying) {
         Confirm(
             stringResource(R.string.trash_empty_title),
@@ -193,7 +233,7 @@ private fun Bin(drive: Drive) {
 private fun TrashIcon(item: TrashItem) = FileIcon(item.isFolder, kindOf(item.name, item.fileKind), Modifier.size(42.dp))
 
 @Composable
-private fun BinRow(item: TrashItem, drive: Drive, modifier: Modifier, ask: () -> Unit) {
+private fun BinRow(item: TrashItem, drive: Drive, picked: Picked, modifier: Modifier, ask: () -> Unit) {
     val words = LocalWords.current
     val top = nameOf(drive)
     val hint = remember(item, words, top) {
@@ -201,8 +241,18 @@ private fun BinRow(item: TrashItem, drive: Drive, modifier: Modifier, ask: () ->
         listOfNotNull(words.size(item.bytes).takeIf { !item.isFolder }, item.folder?.ifEmpty { top }, date)
             .joinToString(", ")
     }
-    IconRow({ TrashIcon(item) }, item.name, modifier.clickable(onClick = ask), hint) {
-        IconButton(Icons.more, stringResource(R.string.more, item.name), onClick = ask)
+    val isPicked = item.id in picked.ids
+    val press = Modifier.background(if (isPicked) Look.colours.selected else Color.Transparent)
+        .combinedClickable(onLongClick = { picked.turn(item.id) }) { if (picked.isOn) picked.turn(item.id) else ask() }
+        .semantics { if (picked.isOn) selected = isPicked }
+    val icon = @Composable {
+        Box {
+            TrashIcon(item)
+            if (isPicked) Check()
+        }
+    }
+    IconRow(icon, item.name, modifier.then(press), hint) {
+        if (!picked.isOn) IconButton(Icons.more, stringResource(R.string.more, item.name), onClick = ask)
     }
 }
 
@@ -210,12 +260,12 @@ private fun Answer<Trash>.without(item: TrashItem) {
     now = now?.let { bin -> bin.copy(items = bin.items.filter { it.id != item.id }) }
 }
 
-/** It goes out of the list at once. */
-private suspend fun Raff.bringBack(answer: Answer<Trash>, item: TrashItem) {
-    answer.without(item)
+/** They go out of the list at once. */
+private suspend fun Raff.bringBack(answer: Answer<Trash>, items: List<TrashItem>) {
+    items.forEach(answer::without)
     try {
-        val back = actions.bringBack(item.id)
-        notices.tell(resources.getString(R.string.restored, back.name))
+        val name = items.map { actions.bringBack(it.id).name }.first()
+        notices.tell(resources.getQuantityString(R.plurals.restored, items.size, items.size, name))
         quietly { files.askNow() }
     } catch (error: IOException) {
         notices.tell(resources.explain(error))

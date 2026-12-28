@@ -55,6 +55,7 @@ import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.WordButton
 import app.raffdrive.ui.cover
 import app.raffdrive.ui.explain
+import app.raffdrive.ui.readable
 import app.raffdrive.ui.rememberDoing
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -103,7 +104,7 @@ fun Share(item: Entry, onClose: () -> Unit) {
             back = Icons.close to stringResource(R.string.close)
         )
         Column(
-            Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()
+            Modifier.weight(1f).imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding().readable()
                 .padding(top = 16.dp, bottom = 24.dp)
         ) {
             Find(access.now.orEmpty()) { who, level ->

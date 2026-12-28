@@ -4,6 +4,7 @@ import app.raffdrive.files.Copies
 import app.raffdrive.files.Files
 import app.raffdrive.going.Going
 import app.raffdrive.going.Meter
+import app.raffdrive.going.OneGoing
 import app.raffdrive.going.Runner
 import app.raffdrive.login.NotLoggedIn
 import app.raffdrive.net.Api
@@ -121,7 +122,7 @@ class Downloads(
         if (now.value.isOver) clear()
     }
 
-    suspend fun failed() = waiting.failed(200)
+    suspend fun list(most: Int = 200) = waiting.list(most).map { OneGoing(it.name, it.step, it.why) }
 
     suspend fun tryAgain() {
         waiting.again(Step.Failed)

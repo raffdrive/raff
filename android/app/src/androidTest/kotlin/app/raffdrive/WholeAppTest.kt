@@ -66,7 +66,7 @@ class WholeAppTest {
         server.file(folder, "5 words.txt", "These are only words.".toByteArray())
         press(name)
         press("1 red.jpg")
-        says("Keep on this device")
+        says("Keep")
 
         val middle = phone.displayWidth / 2 to phone.displayHeight / 2
         // The first time, the picture itself may still be on its way.
@@ -160,6 +160,8 @@ class WholeAppTest {
         more("plan.txt")
         press("Share")
         press("Remove link")
+        see(By.text("Remove the public link?"))
+        press("Remove link")
         see(By.text("Create a link"))
         press(By.desc("Close"))
         check(phone.wait(Until.gone(By.desc("Public")), 12_000))
@@ -232,7 +234,7 @@ class WholeAppTest {
 
         server.lose(true)
         try {
-            see(By.text("Offline. You see what this phone knows."))
+            see(By.text("Offline. You see what is saved on this device."))
             press("Letters")
             press("one.txt")
             see(By.text("Dear phone"))
@@ -249,7 +251,7 @@ class WholeAppTest {
         press("On this device")
         more(name)
         press("Remove from this device")
-        see(By.text("Nothing is on this phone yet"))
+        see(By.text("Nothing is on this device yet"))
     }
 
     @Test fun locksAndLogsOut() {
@@ -279,7 +281,7 @@ class WholeAppTest {
         phone.pressBack()
         press(By.desc("Settings"))
         press("Log out")
-        see(By.text("Log out on this phone?"))
+        see(By.text("Log out on this device?"))
         phone.findObjects(By.text("Log out")).maxBy { it.visibleCenter.x }.click()
         see(By.text("Your Raff server"))
         server.forget()

@@ -56,7 +56,7 @@ fun KeptScreen(open: (Place) -> Unit, back: () -> Unit) {
         ) {
             if (stays.chosen.isNotEmpty()) {
                 whole("about") {
-                    val inset = if (choices.isTiles) 4.dp else 16.dp
+                    val inset = if (choices.isTiles) 12.dp else 16.dp
                     Section(aboutStays(stays).orEmpty(), Modifier.padding(horizontal = inset))
                 }
             }
