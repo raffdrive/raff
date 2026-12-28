@@ -57,6 +57,8 @@ import app.raffdrive.files.MoreScreen
 import app.raffdrive.files.Question
 import app.raffdrive.files.SearchScreen
 import app.raffdrive.files.StorageScreen
+import app.raffdrive.files.TagScreen
+import app.raffdrive.files.TagsScreen
 import app.raffdrive.login.Who
 import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
@@ -101,6 +103,13 @@ sealed interface Place : NavKey {
 
     @Serializable
     data object Storage : Place
+
+    @Serializable
+    data object Tags : Place
+
+    /** The name is there before anything is known about the tag. */
+    @Serializable
+    data class Tag(val id: String, val name: String) : Place
 
     @Serializable
     data object Kept : Place
@@ -187,7 +196,7 @@ fun Places(who: Who.Somebody) {
     // A page of its own covers everything, for fingers and for screen readers.
     val placing by raff.placing.collectAsStateWithLifecycle()
     val hasPage = shared.isNotEmpty() || placing?.isElsewhere == true ||
-        asked?.question in setOf(Question.Share, Question.Move, Question.Copy)
+        asked?.question in setOf(Question.Share, Question.Move, Question.Copy, Question.Tags)
     // The end of the line, where a new screen comes from.
     val end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1 else 1
     val leave = EnterTransition.None togetherWith slideOutHorizontally(quick()) { it * end }
@@ -263,6 +272,8 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Search> { SearchScreen(open, back) }
         entry<Place.Bin> { BinScreen(it.drive, back) }
         entry<Place.Storage> { StorageScreen(open, back) }
+        entry<Place.Tags> { TagsScreen(open, back) }
+        entry<Place.Tag> { TagScreen(it.id, it.name, open, back) }
         entry<Place.Kept> { KeptScreen(open, back) }
         entry<Place.Photos> { PhotoScreen(back) }
         entry<Place.Settings> { SettingsScreen(who, open, back) }

@@ -445,6 +445,33 @@ class WholeAppTest {
         see(By.text("Nothing is on this device yet"))
     }
 
+    @Test fun givesTags() {
+        val name = own("Tags")
+        val word = "Word $name"
+        val folder = server.folder(name)
+        for (file in listOf("one.txt", "two.txt")) server.file(folder, file, file.toByteArray())
+        press(name)
+        more("one.txt")
+        press("Tags")
+        type(word)
+        press("Add “$word”")
+        see(By.checked(true))
+        press(By.desc("Close"))
+        see(By.desc(word))
+        phone.pressBack()
+
+        press("More")
+        press("Tags")
+        press(word)
+        see(By.text("one.txt"))
+        gone("two.txt")
+        press(By.desc("More options for $word"))
+        press("Delete tag")
+        see(By.text("Delete the tag $word?"))
+        phone.findObjects(By.text("Delete tag")).maxBy { it.visibleCenter.y }.click()
+        gone(word)
+    }
+
     @Test fun showsWhatTakesTheSpace() {
         press(By.desc("Settings"))
         press("Storage")

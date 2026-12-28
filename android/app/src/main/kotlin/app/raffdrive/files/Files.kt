@@ -10,6 +10,9 @@ import app.raffdrive.api.models.Found
 import app.raffdrive.api.models.Item
 import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.NewFolder
+import app.raffdrive.api.models.NewTag
+import app.raffdrive.api.models.Tag
+import app.raffdrive.api.models.TagName
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
 import app.raffdrive.net.json
@@ -74,6 +77,13 @@ enum class Lists(val id: String) {
     Links("links")
 }
 
+/** Everything with this tag is a list too. Its ID says where the server has it. */
+fun withTag(tag: String) = "tags/$tag/items"
+
+private fun isTag(id: String) = id.startsWith("tags/")
+
+private fun isList(id: String) = isTag(id) || Lists.entries.any { it.id == id }
+
 /**
  * Files and folders, as this phone knows them. Screens only look at what is here, so everything is
  * there at once and without a network. Behind them it asks the server what is new.
@@ -122,13 +132,42 @@ class Files(
         return readDrives(settings.get(DRIVES))
     }
 
+    /** My own words for files, by name. Nothing as long as this phone never asked. */
+    val tags = settings.follow(TAGS).distinctUntilChanged().map { it?.let { json.decodeFromString<List<Tag>>(it) } }
+        .stateIn(life, SharingStarted.Eagerly, null)
+
+    suspend fun loadTags() = settings.set(Setting(TAGS, json.encodeToString(api().get<List<Tag>>("tags"))))
+
+    /** The ID of the new one, or of the one that has this name already. */
+    suspend fun addTag(name: String): String {
+        val id = api().post<NewTag, _>("tags", TagName(name)).id
+        loadTags()
+        return id
+    }
+
+    suspend fun renameTag(id: String, name: String) {
+        api().run { ask<Unit>("PATCH", "tags/$id", say(TagName(name))) }
+        loadTags()
+    }
+
+    suspend fun removeTag(id: String) {
+        api().delete<Unit>("tags/$id")
+        store.withWriteTransaction {
+            entries.clearList(withTag(id))
+            entries.forgetKnown(withTag(id))
+        }
+        loadTags()
+    }
+
     private fun readDrives(known: String?): List<Drive> = known?.let(json::decodeFromString) ?: emptyList()
 
     /** What is known without looking anywhere. */
     fun shown(id: String): Listing? = shown[id]
 
-    /** A folder, now and whenever something in it changes. Nothing as long as this phone never saw it. */
-    fun folder(id: String): Flow<Listing?> = follow(id) { read(id, it) }
+    /** A folder or a list, now and whenever something in it changes. Nothing as long as this phone never saw it. */
+    fun folder(id: String): Flow<Listing?> = follow(id) { if (isList(id)) readList(id, it) else read(id, it) }
+
+    fun list(which: Lists) = folder(which.id)
 
     /** One file. Nothing means that it is gone. */
     fun item(id: String): Flow<Entry?> = combine(stamps, soon) { _, soon ->
@@ -136,12 +175,7 @@ class Files(
     }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** What this phone knows of a folder or a list right now. */
-    suspend fun asItIs(id: String): Listing? {
-        val list = Lists.entries.find { it.id == id }
-        return if (list == null) read(id, soon.value) else readList(list, soon.value)
-    }
-
-    fun list(which: Lists): Flow<Listing?> = follow(which.id) { readList(which, it) }
+    suspend fun asItIs(id: String) = if (isList(id)) readList(id, soon.value) else read(id, soon.value)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun follow(id: String, read: suspend (Map<String, Entry?>) -> Listing?): Flow<Listing?> =
@@ -181,11 +215,21 @@ class Files(
         return Listing(items.map(::Line), known.level, known.isWhole, itself)
     }
 
-    private suspend fun readList(which: Lists, soon: Map<String, Entry?>): Listing? {
-        entries.known(which.id) ?: return null
-        val lines = entries.inList(which.id).mapNotNull { line ->
+    private suspend fun readList(id: String, soon: Map<String, Entry?>): Listing? {
+        entries.known(id) ?: return null
+        val all = entries.inList(id).mapNotNull { line ->
             if (line.item.id in soon) soon[line.item.id]?.let { line.copy(item = it) } else line
-        }.filter { which != Lists.Starred || it.item.isStarred }
+        }
+        // What somebody takes out of it goes at once.
+        val lines = when {
+            id == Lists.Starred.id -> all.filter { it.item.isStarred }
+
+            isTag(id) -> all.filter { line ->
+                line.item.tagIds.any { withTag(it) == id }
+            }.sortedWith(compareBy(byName) { it.item })
+
+            else -> all
+        }
         return Listing(lines, Level.view, true)
     }
 
@@ -206,29 +250,32 @@ class Files(
         for (id in ids) if (entries.known(id) == null) once(id) { fetch(id, isOnlyBeginning = true) }
     }
 
-    suspend fun load(id: String) = once(id) { fetch(id) }
+    suspend fun load(id: String) = once(id) { if (isList(id)) fetchList(id) else fetch(id) }
 
-    suspend fun load(which: Lists) = once(which.id) {
-        val found = api().list(which.id)
+    suspend fun load(which: Lists) = load(which.id)
+
+    private suspend fun fetchList(id: String) {
+        val found = api().list(id)
         val lines = found.mapIndexed { position, it ->
             Listed(
-                which.id,
+                id,
                 position,
                 it.id,
                 it.folder?.name,
                 it.sharedBy,
                 it.openedAt?.let(::millis),
                 it.link?.hasPassword == true,
-                it.link?.expiresAt?.let(::millis)
+                it.link?.expiresAt?.let(::millis),
+                it.link?.opened ?: 0
             )
         }
         store.withWriteTransaction {
             entries.save(found.map(::entry))
-            entries.clearList(which.id)
+            entries.clearList(id)
             entries.saveLines(lines)
-            entries.save(Known(which.id, Level.view, true, System.currentTimeMillis()))
+            entries.save(Known(id, Level.view, true, System.currentTimeMillis()))
         }
-        touch(setOf(which.id))
+        touch(setOf(id))
     }
 
     /**
@@ -260,7 +307,7 @@ class Files(
                     gone.forEach { forgetBelow(it) }
                 }
             }
-            touch((items + next.values).mapNotNull { it?.folder }.toSet() + Lists.entries.map { it.id })
+            touch((items + next.values).mapNotNull { it?.folder }.toSet() + lists())
         } finally {
             // Somebody may have done something else with it meanwhile. That stays.
             soon.update { all -> all.filterNot { (id, entry) -> id in next && entry === next[id] } }
@@ -407,6 +454,7 @@ class Files(
     suspend fun follow() {
         var misses = 0
         inBackground { loadDrives() }
+        inBackground { loadTags() }
         while (true) {
             try {
                 askNow()
@@ -462,19 +510,14 @@ class Files(
             }
             if (place != null) settings.set(Setting(PLACE, place))
         }
-        if (ids.isNotEmpty()) touch((before + now).mapNotNull { it.folder }.toSet() + Lists.entries.map { it.id })
+        if (ids.isNotEmpty()) touch((before + now).mapNotNull { it.folder }.toSet() + lists())
         if (ids.isNotEmpty() || news.startAgain) askAgain(news.startAgain)
     }
 
     /** What only the server can say: which files belong to a list, and how full a drive is. */
     private fun askAgain(alsoFolders: Boolean) {
         for (id in onScreen.keys) {
-            val which = Lists.entries.find { it.id == id }
-            if (which != null) {
-                inBackground { load(which) }
-            } else if (alsoFolders) {
-                inBackground { load(id) }
-            }
+            if (isList(id) || alsoFolders) inBackground { load(id) }
         }
         inBackground { loadDrives() }
     }
@@ -490,7 +533,7 @@ class Files(
     private suspend fun forget(ids: Set<String>) {
         val folders = entries.these(ids.toList()).mapNotNull { it.folder }
         store.withWriteTransaction { ids.forEach { forgetBelow(it) } }
-        touch(ids + folders + Lists.entries.map { it.id })
+        touch(ids + folders + lists())
     }
 
     private suspend fun forgetBelow(id: String) {
@@ -507,16 +550,21 @@ class Files(
             entries.forgetAllLists()
             settings.forget(PLACE)
             settings.forget(DRIVES)
+            settings.forget(TAGS)
         }
         shown.evictAll()
         stamps.value = emptyMap()
     }
+
+    /** Every list that somebody could look at. */
+    private fun lists() = Lists.entries.map { it.id } + onScreen.keys.filter(::isTag)
 
     private fun touch(ids: Set<String>) = stamps.update { it + ids.associateWith { id -> (it[id] ?: 0) + 1 } }
 
     companion object {
         private const val PLACE = "place"
         private const val DRIVES = "drives"
+        private const val TAGS = "tags"
 
         /** More than fits on any screen. */
         private const val SCREEN = 100
@@ -540,11 +588,12 @@ private fun millis(date: String) = Instant.parse(date).toEpochMilli()
 
 private fun entry(it: Item, folder: String, drive: String, level: Level) = Entry(
     it.id, it.name, placeOf(it.name), it.isFolder, folder, drive, level, it.bytes, millis(it.changedAt), it.changedBy,
-    it.version, it.fileKind, it.scan, it.hasSmall, it.hasLarge, it.hasLink, it.isStarred, it.sharedWith
+    it.version, it.fileKind, it.scan, it.hasSmall, it.hasLarge, it.hasLink, it.isStarred, it.sharedWith,
+    it.tags.joinToString(" ")
 )
 
 fun entry(it: Found) = Entry(
     it.id, it.name, placeOf(it.name), it.isFolder, it.folder?.let(Above::id), it.drive, it.level, it.bytes,
     millis(it.changedAt), it.changedBy, it.version, it.fileKind, it.scan, it.hasSmall, it.hasLarge, it.hasLink,
-    it.isStarred, it.sharedWith
+    it.isStarred, it.sharedWith, it.tags.joinToString(" ")
 )

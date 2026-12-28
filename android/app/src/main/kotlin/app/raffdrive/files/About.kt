@@ -98,7 +98,7 @@ private enum class Side { Details, Activity }
 
 /** Everything that Raff knows about a file, and what happened to it. */
 @Composable
-fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
+fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
     val raff = LocalContext.current.raff
     val words = LocalWords.current
     val mayShare = may(item.level, Level.manage)
@@ -136,8 +136,10 @@ fun Details(item: Entry, onClose: () -> Unit, onVersions: () -> Unit) {
             Fact(
                 stringResource(R.string.versions),
                 count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
-            ) { close(onVersions) }
+            ) { close { ask(Question.Versions) } }
         }
+        val tags = tagsOf(item).joinToString(", ").ifEmpty { stringResource(R.string.add) }
+        Fact(stringResource(R.string.tags), tags) { close { ask(Question.Tags) } }
         if (mayShare) {
             Fact(stringResource(R.string.seen_by), seenBy(access.now))
             if (access.now.orEmpty().any { it.isLink }) {

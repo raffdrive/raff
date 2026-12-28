@@ -306,6 +306,25 @@
     </plurals>
     <string name="star">Add to starred</string>
     <string name="unstar">Remove from starred</string>
+    <string name="add">Add</string>
+    <string name="tags">Tags</string>
+    <plurals name="tags_title">
+        <item quantity="one">Tags of %2$s</item>
+        <item quantity="other">Tags of %1$,d</item>
+    </plurals>
+    <plurals name="tag_count">
+        <item quantity="one">%1$,d item</item>
+        <item quantity="other">%1$,d items</item>
+    </plurals>
+    <string name="tags_text">Tags are your own words for files and folders. Only you see them.</string>
+    <string name="tag_find">Find or add a tag</string>
+    <string name="tag_add">Add “%1$s”</string>
+    <string name="tag_remove">Delete tag</string>
+    <string name="tag_remove_title">Delete the tag %1$s?</string>
+    <string name="tag_remove_text">The files and folders stay. They only lose this tag.</string>
+    <string name="empty_tags">No tags yet</string>
+    <string name="empty_tags_text">Give files and folders your own words, and find them here together.</string>
+    <string name="empty_tag">Nothing has this tag</string>
     <string name="remove_file">Move to bin</string>
     <plurals name="removed">
         <item quantity="one">%2$s moved to the bin</item>

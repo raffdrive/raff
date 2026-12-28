@@ -62,6 +62,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -225,10 +227,19 @@ fun <T> OneOf(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = Mo
 
 /** An icon with a word or a number next to it. */
 @Composable
-fun Mark(@DrawableRes icon: Int, says: String, ink: Color = Look.colours.mute, text: String? = null) {
+fun Mark(
+    @DrawableRes icon: Int,
+    says: String,
+    ink: Color = Look.colours.mute,
+    text: String? = null,
+    most: Dp = Dp.Unspecified
+) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(painterResource(icon), says, Modifier.size(15.dp), ink)
-        if (text != null) Text(text, Modifier.clearAndSetSemantics {}, ink, style = Look.small, maxLines = 1)
+        if (text != null) {
+            val room = Modifier.widthIn(max = most).clearAndSetSemantics {}
+            Text(text, room, ink, style = Look.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
 

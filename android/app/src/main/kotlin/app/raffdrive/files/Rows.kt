@@ -136,6 +136,11 @@ private fun Marks(line: Line, isShort: Boolean = false) {
         val text = stringResource(R.string.state_not_checked)
         Mark(Icons.notChecked, text, text = text.takeIf { !isShort })
     }
+    val tags = tagsOf(item)
+    if (tags.isNotEmpty()) {
+        val text = tags.first() + if (tags.size > 1) " +${tags.size - 1}" else ""
+        Mark(Icons.tag, tags.joinToString(", "), text = text.takeIf { !isShort }, most = 120.dp)
+    }
     if (line.listed?.list == Lists.Links.id) LinkMarks(line.listed)
     if (item.id in LocalHere.current) Mark(Icons.kept, stringResource(R.string.kept))
     if (item.isStarred) Mark(Icons.star, stringResource(R.string.state_starred))
@@ -149,6 +154,10 @@ private fun Marks(line: Line, isShort: Boolean = false) {
 /** What somebody needs for a public link, and how long it works. */
 @Composable
 private fun LinkMarks(link: Listed) {
+    if (link.opened > 0) {
+        val times = pluralStringResource(R.plurals.times, link.opened.toInt(), link.opened)
+        Mark(Icons.look, stringResource(R.string.link_opened) + ": " + times, text = times)
+    }
     if (link.hasPassword) Mark(Icons.password, stringResource(R.string.password))
     val end = link.expiresAt ?: return
     if (end < System.currentTimeMillis()) {

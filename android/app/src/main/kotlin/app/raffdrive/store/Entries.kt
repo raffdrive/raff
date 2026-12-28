@@ -1,5 +1,6 @@
 package app.raffdrive.store
 
+import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Embedded
 import androidx.room3.Entity
@@ -44,8 +45,12 @@ data class Entry(
     val hasLarge: Boolean,
     val hasLink: Boolean,
     val isStarred: Boolean,
-    val sharedWith: Long
-)
+    val sharedWith: Long,
+    /** The IDs of the tags that this person gave to it, with a space between them. */
+    @ColumnInfo(defaultValue = "") val tags: String = ""
+) {
+    val tagIds get() = tags.split(' ').filter { it.isNotEmpty() }
+}
 
 /** A folder whose content this phone knows, or one of the lists of [Listed]. */
 @Entity(tableName = "known")
@@ -68,7 +73,9 @@ data class Listed(
     val sharedBy: String?,
     val openedAt: Long?,
     val hasPassword: Boolean,
-    val expiresAt: Long?
+    val expiresAt: Long?,
+    /** How often somebody opened a public link. */
+    @ColumnInfo(defaultValue = "0") val opened: Long = 0
 )
 
 /** What a list shows. In a folder there is nothing more to say than the file itself. */

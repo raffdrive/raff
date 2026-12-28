@@ -1,10 +1,14 @@
 package app.raffdrive.store
 
 import android.content.Context
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import androidx.sqlite.execSQL
 
 /**
  * What this phone remembers. Everything the screens show comes from here, so it is there at once. Uploads
@@ -15,7 +19,8 @@ import androidx.sqlite.driver.AndroidSQLiteDriver
         Setting::class, Entry::class, Known::class, Listed::class, Upload::class, Photo::class, Download::class,
         KeptItem::class
     ],
-    version = 1
+    version = 2,
+    autoMigrations = [AutoMigration(1, 2, Tagged::class)]
 )
 abstract class Store : RoomDatabase() {
     abstract fun settings(): Settings
@@ -24,6 +29,12 @@ abstract class Store : RoomDatabase() {
     abstract fun photos(): Photos
     abstract fun downloads(): Downloads
     abstract fun kept(): KeptItems
+}
+
+/** Which tags a file has, this phone asks again. */
+class Tagged : AutoMigrationSpec {
+    override suspend fun onPostMigrate(connection: SQLiteConnection) =
+        connection.execSQL("update known set askedAt = 0")
 }
 
 fun openStore(context: Context): Store =

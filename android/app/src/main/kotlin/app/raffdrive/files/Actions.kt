@@ -126,6 +126,16 @@ class Actions(
         files.inBackground { files.load(Lists.Starred) }
     }
 
+    fun tag(items: List<Entry>, tag: String, isOn: Boolean) = life.launch {
+        val now = { it: Entry ->
+            it.copy(tags = (it.tagIds - tag + listOfNotNull(tag.takeIf { isOn })).joinToString(" "))
+        }
+        change(items.filter { (tag in it.tagIds) != isOn }, now) {
+            api().ask<Unit>(if (isOn) "PUT" else "DELETE", "tags/$tag/items/${it.id}")
+        }
+        files.inBackground { files.loadTags() }
+    }
+
     /** What waits until somebody allowed it. */
     val toSave = MutableStateFlow<(suspend () -> Unit)?>(null)
 

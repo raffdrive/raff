@@ -61,7 +61,7 @@ import kotlinx.coroutines.flow.flowOn
 
 /** What this phone knows, sorted as somebody chose, and there in the first frame if it was seen before. */
 @Composable
-private fun follow(id: String, isSorted: Boolean, flow: () -> Flow<Listing?>): Pair<Listing?, Choices> {
+fun follow(id: String, isSorted: Boolean, flow: () -> Flow<Listing?>): Pair<Listing?, Choices> {
     val raff = LocalContext.current.raff
     val now by raff.choices.now.collectAsStateWithLifecycle()
     val choices = now ?: Choices()
@@ -75,7 +75,7 @@ private fun follow(id: String, isSorted: Boolean, flow: () -> Flow<Listing?>): P
 
 /** Asks the server behind what is shown. Nothing, or why it did not work. */
 @Composable
-private fun ask(id: String, open: suspend () -> Unit): String? {
+fun ask(id: String, open: suspend () -> Unit): String? {
     val resources = LocalResources.current
     val isOffline by LocalContext.current.raff.files.isOffline.collectAsStateWithLifecycle()
     var trouble by remember(id) { mutableStateOf<String?>(null) }
@@ -280,6 +280,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             val stays by LocalContext.current.raff.kept.now.collectAsStateWithLifecycle()
             MoreRow(Icons.kept, stringResource(R.string.kept), aboutStays(stays)) { open(Place.Kept) }
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
+            MoreRow(Icons.tag, stringResource(R.string.tags)) { open(Place.Tags) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
             MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin()) }
             MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings) }

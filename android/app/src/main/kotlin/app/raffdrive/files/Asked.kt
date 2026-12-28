@@ -23,7 +23,7 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.NameDialog
 import kotlinx.coroutines.launch
 
-enum class Question { Menu, Share, Rename, Move, Copy, Versions, Details }
+enum class Question { Menu, Share, Rename, Move, Copy, Tags, Versions, Details }
 
 /** Something about one file or several that is open over everything else. */
 class Asked(
@@ -55,7 +55,12 @@ fun Asked(asked: Asked, ask: (Asked?) -> Unit, onGone: (List<Entry>) -> Unit) {
 
         Question.Versions -> Versions(item, close)
 
-        Question.Details -> Details(item, close) { ask(asked.then(Question.Versions)) }
+        Question.Tags -> Tags(items) {
+            close()
+            asked.onDone()
+        }
+
+        Question.Details -> Details(item, close) { ask(asked.then(it)) }
 
         Question.Rename -> NameDialog(
             stringResource(R.string.rename_title, item.name),
@@ -152,6 +157,7 @@ private fun Menu(
                 onDone(emptyList())
             }
         }
+        DrawerItem(Icons.tag, stringResource(R.string.tags)) { close { ask(Question.Tags) } }
         if (one != null && !one.isFolder) {
             DrawerItem(Icons.versions, stringResource(R.string.versions)) { close { ask(Question.Versions) } }
         }
