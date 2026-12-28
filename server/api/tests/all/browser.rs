@@ -14,7 +14,7 @@ use raff_api::looking::Looking;
 use raff_api::oidc::Oidc;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
-use raff_api::{Env, Storage};
+use raff_api::{Env, Storage, push};
 use raff_core::{cache::Cache, disk::Disk, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
@@ -46,7 +46,7 @@ pub async fn start_looking(db: &Db, sso: &Sso, scanning: Scanning, looking: Look
     let code = SetupCode(CODE.into());
     let limit = FixedLimit(None);
     let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning, looking };
-    let env = Env { sso: sso.clone(), ..Env::default() };
+    let env = Env { sso: sso.clone(), push: push::Rules { local: true }, ..Env::default() };
     let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, env);
     raff.unwrap().check_responses().into_router()
 }

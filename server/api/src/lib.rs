@@ -17,6 +17,7 @@ use crate::login::SetupCode;
 use crate::looking::Looking;
 use crate::mail::{MailServer, Post};
 use crate::oidc::Oidc;
+use crate::push::Push;
 use crate::scanning::Scanning;
 use crate::telling::Telling;
 use crate::trash::KeepDays;
@@ -59,6 +60,7 @@ mod passkeys;
 pub mod people;
 mod pictures;
 mod previews;
+pub mod push;
 mod saving;
 pub mod scanning;
 mod search;
@@ -92,6 +94,7 @@ pub struct Storage {
 pub struct Env {
     pub sso: env::Sso,
     pub mail: MailServer,
+    pub push: push::Rules,
 }
 
 /// Everything Raff answers to.
@@ -101,11 +104,13 @@ pub fn server(
     Storage { disk, keep, limit, scanning, looking }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
-    Env { sso, mail }: Env,
+    Env { sso, mail, push }: Env,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
     let (wake, turns) = (Wake::default(), Turns::default());
     let post = Post::new(vault.clone(), mail);
+    let push =
+        Push::new(vault.clone(), push).map_err(|e| format!("cannot prepare for push: {e}"))?;
     let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
     let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
@@ -170,6 +175,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("push", {
+            let (push, db) = (push.clone(), db.clone());
+            |stop| async move {
+                stop.run_until_cancelled(push.run(db)).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
         .task("looking", {
             let (looking, db, disk) = (looking.clone(), db.clone(), disk.clone());
             |stop| async move {
@@ -191,6 +204,7 @@ pub fn server(
         .state(db)
         .state(sso)
         .state(post)
+        .state(push)
         .state(proxies)
         .state(setup_code)
         .state(limits)

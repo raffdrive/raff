@@ -28,6 +28,7 @@ pub mod moving;
 pub mod news;
 pub mod passkeys;
 pub mod people;
+pub mod pushes;
 pub mod saving;
 pub mod scanning;
 pub mod sessions;

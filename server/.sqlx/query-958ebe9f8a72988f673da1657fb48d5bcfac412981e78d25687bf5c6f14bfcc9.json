@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into pushes (session_id, endpoint, key, auth) values ($1, $2, $3, $4)\n         on conflict (session_id) do update\n           set endpoint = excluded.endpoint, key = excluded.key, auth = excluded.auth, paused_until = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "958ebe9f8a72988f673da1657fb48d5bcfac412981e78d25687bf5c6f14bfcc9"
+}

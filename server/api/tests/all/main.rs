@@ -30,6 +30,7 @@ mod news;
 mod only_sso;
 mod passkeys;
 mod people;
+mod push;
 mod scanning;
 mod sharing;
 mod sso;

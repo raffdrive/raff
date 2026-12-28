@@ -13,7 +13,7 @@ use raff_api::mail::MailServer;
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
-use raff_api::{Env, Storage, env};
+use raff_api::{Env, Storage, env, push};
 use raff_core::cache::Cache;
 use raff_core::disk::{Disk, cannot_use};
 use raff_core::{helper::Helper, key, password, scanner::Scanner, vault::Vault};
@@ -36,6 +36,7 @@ struct Config {
     database: Database,
     sso: env::Sso,
     mail: MailServer,
+    push: push::Rules,
     telemetry: telemetry::Config,
 }
 
@@ -50,6 +51,7 @@ impl Default for Config {
             database: Database::default(),
             sso: env::Sso::default(),
             mail: MailServer::default(),
+            push: push::Rules::default(),
             telemetry: telemetry::Config::default(),
         }
     }
@@ -207,7 +209,7 @@ async fn main() -> Result<(), String> {
         looking,
     };
     let proxies = Proxies(config.http.proxies);
-    let env = Env { sso: config.sso, mail: config.mail };
+    let env = Env { sso: config.sso, mail: config.mail, push: config.push };
     let server = raff_api::server(db, vault, storage, proxies, code, env)?;
     server.serve(config.http.address).await
 }

@@ -1,0 +1,145 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as \"kind: Kind\", w.at,\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from news w\n           join sessions s on s.person_id = w.person_id and s.ends_at > now()\n             and s.id is distinct from w.session_id\n           join pushes p on p.session_id = s.id and p.last_news < w.id and p.paused_until <= now()\n           join people q on q.id = w.person_id and q.disabled_at is null\n           left join lateral (\n             select id, kind, name, access_of(q.id, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where w.seen_at is null and w.at between now() - interval '1 hour' and now() - interval '5 seconds'\n           order by p.session_id, w.kind, w.by_id, w.id limit 500",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "session",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "pushes",
+            "name": "session_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "endpoint",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pushes",
+            "name": "endpoint"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "key",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "pushes",
+            "name": "key"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "auth",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "pushes",
+            "name": "auth"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "kind: Kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "news",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "by",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "item?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "is_folder!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "name",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 11,
+        "name": "ip",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
+        "name": "count",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      false,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a0ff764a3c32b6c4931b3f2e56e86e0ba2ef4a01c9c18ddd6c0a2ab528c55af8"
+}

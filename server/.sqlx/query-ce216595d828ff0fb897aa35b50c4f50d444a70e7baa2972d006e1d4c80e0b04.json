@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select endpoint from pushes where session_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "endpoint",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "pushes",
+            "name": "endpoint"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "ce216595d828ff0fb897aa35b50c4f50d444a70e7baa2972d006e1d4c80e0b04"
+}

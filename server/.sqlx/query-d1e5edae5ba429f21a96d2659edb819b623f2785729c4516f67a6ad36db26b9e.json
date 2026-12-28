@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update pushes set paused_until = now() + interval '1 minute' where session_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d1e5edae5ba429f21a96d2659edb819b623f2785729c4516f67a6ad36db26b9e"
+}
