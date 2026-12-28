@@ -88,7 +88,9 @@ private fun about(line: Line, list: Lists?, isShort: Boolean = false): String {
     return remember(line, words, where) {
         val date = dateOf(line, list, words)
         if (isShort) return@remember date
-        listOfNotNull(words.size(line.item.bytes).takeIf { !line.item.isFolder }, where, date).joinToString(", ")
+        // Of a folder it is only known on the page about storage.
+        val size = words.size(line.item.bytes).takeIf { !line.item.isFolder || line.item.bytes > 0 }
+        listOfNotNull(size, where, date).joinToString(", ")
     }
 }
 
@@ -114,7 +116,7 @@ private fun Columns(line: Line, list: Lists?) {
     val words = LocalWords.current
     Row(Modifier.width(210.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Marks(line) }
     Text(dateOf(line, list, words), Modifier.width(120.dp), Look.colours.mute, style = Look.body, maxLines = 1)
-    val size = if (line.item.isFolder) "" else words.size(line.item.bytes)
+    val size = if (line.item.isFolder && line.item.bytes == 0L) "" else words.size(line.item.bytes)
     val style = Look.body.copy(textAlign = TextAlign.End)
     Text(size, Modifier.width(90.dp), Look.colours.mute, style = style, maxLines = 1)
 }

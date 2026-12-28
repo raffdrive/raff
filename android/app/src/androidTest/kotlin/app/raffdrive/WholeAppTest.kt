@@ -445,6 +445,17 @@ class WholeAppTest {
         see(By.text("Nothing is on this device yet"))
     }
 
+    @Test fun showsWhatTakesTheSpace() {
+        press(By.desc("Settings"))
+        press("Storage")
+        see(By.text("Older versions"))
+        press("Folders")
+        press("Recycle bin")
+        see(By.textStartsWith("Things here are deleted forever"))
+        phone.pressBack()
+        see(By.text("Folders"))
+    }
+
     @Test fun locksAndLogsOut() {
         press(By.desc("Settings"))
         see(By.text(server.email))

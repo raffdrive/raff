@@ -281,7 +281,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             MoreRow(Icons.kept, stringResource(R.string.kept), aboutStays(stays)) { open(Place.Kept) }
             MoreRow(Icons.star, stringResource(R.string.starred)) { open(Place.Files(Lists.Starred)) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
-            MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin) }
+            MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin()) }
             MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings) }
         }
     }

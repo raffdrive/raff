@@ -56,6 +56,7 @@ import app.raffdrive.files.Lists
 import app.raffdrive.files.MoreScreen
 import app.raffdrive.files.Question
 import app.raffdrive.files.SearchScreen
+import app.raffdrive.files.StorageScreen
 import app.raffdrive.login.Who
 import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
@@ -94,8 +95,12 @@ sealed interface Place : NavKey {
     @Serializable
     data object Search : Place
 
+    /** Of my own drive, if nothing else is said. */
     @Serializable
-    data object Bin : Place
+    data class Bin(val drive: String? = null) : Place
+
+    @Serializable
+    data object Storage : Place
 
     @Serializable
     data object Kept : Place
@@ -256,9 +261,10 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
         entry<Place.Search> { SearchScreen(open, back) }
-        entry<Place.Bin> { BinScreen(back) }
+        entry<Place.Bin> { BinScreen(it.drive, back) }
+        entry<Place.Storage> { StorageScreen(open, back) }
         entry<Place.Kept> { KeptScreen(open, back) }
         entry<Place.Photos> { PhotoScreen(back) }
-        entry<Place.Settings> { SettingsScreen(who, back) }
+        entry<Place.Settings> { SettingsScreen(who, open, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

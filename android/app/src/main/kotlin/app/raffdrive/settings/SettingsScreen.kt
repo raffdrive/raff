@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.BuildConfig
+import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.api.models.Device
 import app.raffdrive.files.Again
@@ -61,7 +62,7 @@ import kotlinx.coroutines.launch
 
 /** Who is logged in and where, and how this app looks. Everything else about an account is on the website. */
 @Composable
-fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
+fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val raff = context.raff
     val drives by raff.files.drives.collectAsStateWithLifecycle()
@@ -77,7 +78,9 @@ fun SettingsScreen(who: Who.Somebody, back: () -> Unit) {
                 val used = words.size(drive.usedBytes)
                 val text = drive.limitBytes?.let { stringResource(R.string.used_of, used, words.size(it)) }
                     ?: stringResource(R.string.used_only, used)
-                IconRow({ LineIcon(Icons.drive) }, stringResource(R.string.storage), hint = text)
+                MoreRow(Icons.drive, stringResource(R.string.storage), text, does = stringResource(R.string.show)) {
+                    open(Place.Storage)
+                }
             }
             val server = account.address.removePrefix("https://").trimEnd('/')
             MoreRow(

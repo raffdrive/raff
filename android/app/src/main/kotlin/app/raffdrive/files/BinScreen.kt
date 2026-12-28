@@ -66,16 +66,20 @@ import kotlinx.coroutines.launch
 
 /** What was deleted. Every drive has its own bin, for everybody who may delete something there. */
 @Composable
-fun BinScreen(back: () -> Unit) {
+fun BinScreen(of: String?, back: () -> Unit) {
     val raff = LocalContext.current.raff
     val all by raff.files.drives.collectAsStateWithLifecycle()
     val drives = remember(all) { all.filter { may(it.level, Level.edit) } }
-    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var chosen by rememberSaveable { mutableStateOf(of) }
     val drive = drives.find { if (chosen == null) it.isMine else it.id == chosen }
     val picked = remember(drive?.id) { Picked() }
     Column(Modifier.fillMaxSize()) {
         if (drive != null && picked.isOn) PickedBar(drive, picked) else TopBar(stringResource(R.string.trash), back)
-        if (drives.size > 1 && drive != null) DriveButton(drives, drive) { chosen = it }
+        if (drives.size > 1 &&
+            drive != null
+        ) {
+            DriveButton(stringResource(R.string.trash_of), drives, drive) { chosen = it }
+        }
         if (drive == null) Bones() else Bin(drive, picked)
     }
 }
@@ -126,10 +130,10 @@ private fun End(answer: Answer<Trash>, items: List<TrashItem>, onClose: () -> Un
 @Composable
 private fun nameOf(drive: Drive) = if (drive.isMine) stringResource(R.string.my_files) else drive.name
 
+/** Which drive a screen is about. */
 @Composable
-private fun DriveButton(drives: List<Drive>, drive: Drive, choose: (String) -> Unit) {
+fun DriveButton(title: String, drives: List<Drive>, drive: Drive, choose: (String) -> Unit) {
     var isOpen by remember { mutableStateOf(false) }
-    val title = stringResource(R.string.trash_of)
     WordButton(nameOf(drive), title, Modifier.padding(horizontal = 4.dp)) { isOpen = true }
     if (isOpen) {
         Drawer(title, { isOpen = false }) { close ->

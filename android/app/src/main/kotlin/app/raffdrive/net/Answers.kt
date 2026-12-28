@@ -9,6 +9,7 @@ import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Activity
 import app.raffdrive.api.models.Device
 import app.raffdrive.api.models.PublicLink
+import app.raffdrive.api.models.StorageParts
 import app.raffdrive.api.models.Trash
 import app.raffdrive.api.models.Version
 import app.raffdrive.files.LinkNow
@@ -49,6 +50,8 @@ class Answers(private val api: () -> Api) {
 
     suspend fun binAfter(drive: String, after: String?): Trash =
         api().ask("GET", "drives/$drive/trash", null, "after" to after, "most" to "200")
+
+    fun storage(drive: String) = of<StorageParts>("storage of $drive") { api().get("drives/$drive/storage") }
 
     /** Who may open it. */
     fun access(item: String) = of<List<Access>>("access to $item") { api().get("items/$item/access") }
