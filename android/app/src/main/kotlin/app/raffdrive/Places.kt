@@ -44,6 +44,8 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
+import app.raffdrive.admin.AdminScreen
+import app.raffdrive.admin.GroupScreen
 import app.raffdrive.downloads.DownloadLine
 import app.raffdrive.downloads.MaySave
 import app.raffdrive.files.Asked
@@ -57,10 +59,12 @@ import app.raffdrive.files.Lists
 import app.raffdrive.files.MoreScreen
 import app.raffdrive.files.Question
 import app.raffdrive.files.SearchScreen
+import app.raffdrive.files.Share
 import app.raffdrive.files.StorageScreen
 import app.raffdrive.files.TagScreen
 import app.raffdrive.files.TagsScreen
 import app.raffdrive.files.ZipScreen
+import app.raffdrive.login.ProveDialog
 import app.raffdrive.login.Who
 import app.raffdrive.news.NewsScreen
 import app.raffdrive.photos.ChoosePlace
@@ -129,6 +133,17 @@ sealed interface Place : NavKey {
 
     @Serializable
     data class Settings(val showsDevices: Boolean = false) : Place
+
+    /** Of the whole server, and only for admins. */
+    @Serializable
+    data class Admin(val showsServer: Boolean = false) : Place
+
+    @Serializable
+    data class Group(val id: String, val name: String) : Place
+
+    /** Who may open a shared drive. */
+    @Serializable
+    data class DrivePeople(val folder: String, val name: String) : Place
 
     @Serializable
     data object More : Place
@@ -267,6 +282,7 @@ fun Places(who: Who.Somebody) {
         if (it != null) Viewer(it) { raff.viewing.value = null }
     }
     asked?.let { it -> Asked(it, { raff.asked.value = it }) { gone -> ways.leave(gone.map { it.id }) } }
+    ProveDialog()
     MaySave()
     SayHeldBack()
     PhotoDrawer()
@@ -303,5 +319,8 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Photos> { PhotoScreen(back) }
         entry<Place.News> { NewsScreen(back) }
         entry<Place.Settings> { SettingsScreen(who, it.showsDevices, open, back) }
+        entry<Place.Admin> { AdminScreen(it.showsServer, open, back) }
+        entry<Place.Group> { GroupScreen(it.id, it.name, back) }
+        entry<Place.DrivePeople> { Share(it.folder, it.name, isDrive = true, back) }
         entry<Place.More> { MoreScreen(who, open) }
     }

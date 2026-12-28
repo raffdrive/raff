@@ -9,7 +9,7 @@ It is being built. What works in the browser, on a computer and on a phone:
 - Small pictures of photos (iPhones too), films and PDFs, and a viewer for them
 - Accounts with a password, an authenticator app, a passkey or your SSO, and shared drives for teams
 
-The [app for Android](android/README.md) does all of this too, except what admins do. It also uploads new photos by itself, keeps files for times without a network, and shows Raff wherever another app opens or saves a file. One for iPhones comes later.
+The [app for Android](android/README.md) does all of this too. It also uploads new photos by itself, keeps files for times without a network, and shows Raff wherever another app opens or saves a file. One for iPhones comes later.
 
 - [PRODUCT.md](PRODUCT.md): who it is for
 - [DESIGN.md](DESIGN.md): how it looks
@@ -86,7 +86,7 @@ If the SSO is down, everybody who is logged in stays logged in.
 
 ## Mails
 
-Admin, Server, "Mail". Any mail server works, such as the one of your provider. Then invitations go out by themselves, and people hear about what they have not seen yet. Everybody chooses in Settings about what. Without a mail server you pass invitations on yourself.
+Admin, Server, "Email". Any mail server works, such as the one of your provider. Then invitations go out by themselves, and people hear about what they have not seen yet. Everybody chooses in Settings about what. Without a mail server you pass invitations on yourself.
 
 The same as environment variables:
 

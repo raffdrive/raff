@@ -567,6 +567,55 @@ class WholeAppTest {
         see(By.text("Folders"))
     }
 
+    @Test fun managesTheServer() {
+        // Only a login of just now proves something.
+        server.forget()
+        server.logIn()
+        val name = own("Nadia")
+        val email = "${name.filter(Char::isDigit)}@example.com"
+        val drive = own("Drive")
+        server.sharedDrive(drive)
+        press("More")
+        press("Admin")
+        press(By.desc("Invite"))
+        see(By.text("Invite someone"))
+        fill(name, email)
+        press("Invite")
+        see(By.text("Confirm it's you"))
+        server.prove()
+        // It goes on by itself, and is not asked again.
+        see(By.text("Copy link"))
+        press("Close")
+        see(By.text(name))
+
+        press("Groups")
+        press(By.desc("New group"))
+        fill("Friends of $name")
+        press("Add")
+        press("Friends of $name")
+        type(email)
+        press(By.text(name))
+        see(By.desc("Remove $name"))
+        press(By.desc("More options for Friends of $name"))
+        press("Delete group")
+        press("Delete group")
+        gone("Friends of $name")
+
+        press("Drives")
+        see(By.text(drive))
+        press("Server")
+        see(By.text("Server address"))
+        see(By.text("SSO"))
+    }
+
+    /** The fields of the question that is open, from above. The ones behind it belong to another window. */
+    private fun fill(vararg words: String) {
+        words.forEachIndexed { index, word ->
+            see(By.clazz("android.widget.EditText"))
+            phone.findObjects(By.clazz("android.widget.EditText")).takeLast(words.size)[index].text = word
+        }
+    }
+
     @Test fun locksAndLogsOut() {
         press(By.desc("Settings"))
         see(By.text(server.email))

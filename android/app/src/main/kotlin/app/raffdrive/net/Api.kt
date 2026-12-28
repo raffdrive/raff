@@ -58,12 +58,19 @@ fun httpClient(name: String) = OkHttpClient.Builder()
     .build()
 
 /** All questions to one server. With the key of this phone they are asked by the person who logged in. */
-class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String? = null) {
+class Api(
+    val address: HttpUrl,
+    val http: OkHttpClient,
+    private val key: String? = null,
+    /** Before something important: is it still them? */
+    val prove: suspend () -> Boolean = { false }
+) {
     /** The same, for what takes the server a while. */
     fun patient(minutes: Long = 2) = Api(
         address,
         http.newBuilder().readTimeout(minutes, TimeUnit.MINUTES).writeTimeout(1, TimeUnit.MINUTES).build(),
-        key
+        key,
+        prove
     )
 
     suspend fun start(): Start = ask("GET", "start")
@@ -105,6 +112,8 @@ class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String?
 
     suspend inline fun <reified T, reified B> post(path: String, body: B): T = ask("POST", path, say(body))
 
+    suspend inline fun <reified B> put(path: String, body: B): Unit = ask("PUT", path, say(body))
+
     suspend inline fun <reified T> delete(path: String): T = ask("DELETE", path)
 
     inline fun <reified T> say(it: T) = json.encodeToString(it).toRequestBody(JSON)
@@ -118,7 +127,13 @@ class Api(val address: HttpUrl, val http: OkHttpClient, private val key: String?
         val sent = body ?: if (method == "GET") null else ByteArray(0).toRequestBody()
         val url = at(path).newBuilder()
         for ((name, value) in question) if (value != null) url.addQueryParameter(name, value)
-        val text = send(request(url.build()).method(method, sent).build()) { it.body.string() }
+        val request = request(url.build()).method(method, sent).build()
+        val text = try {
+            send(request) { it.body.string() }
+        } catch (error: Refused) {
+            if (error.status != 428 || !prove()) throw error
+            send(request) { it.body.string() }
+        }
         return if (T::class == Unit::class) Unit as T else read(text)
     }
 

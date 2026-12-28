@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import app.raffdrive.R
 import app.raffdrive.api.models.PublicLink as Link
 import app.raffdrive.raff
-import app.raffdrive.store.Entry
 import app.raffdrive.ui.Bone
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.ButtonLook
@@ -71,22 +70,22 @@ private enum class Rule { Password, End }
 
 /** For everybody who has it, without an account. */
 @Composable
-fun PublicLink(item: Entry, isSaid: Boolean) {
+fun PublicLink(item: String, isSaid: Boolean) {
     val context = LocalContext.current
     val raff = context.raff
     val words = LocalWords.current
-    val answer = remember(item.id) { raff.answers.link(item.id) }
+    val answer = remember(item) { raff.answers.link(item) }
     LaunchedEffect(answer) { answer.load() }
     val doing = rememberDoing()
     var asked by remember { mutableStateOf<Rule?>(null) }
     var isEnding by remember { mutableStateOf(false) }
     var isTyping by remember { mutableStateOf<Rule?>(null) }
-    val path = "items/${item.id}/link"
+    val path = "items/$item/link"
 
     fun showNew(link: Link?) {
         answer.now = LinkNow(link)
         raff.life.launch {
-            raff.answers.access(item.id).load()
+            raff.answers.access(item).load()
             quietly { raff.files.askNow() }
         }
     }

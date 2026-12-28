@@ -1,0 +1,251 @@
+package app.raffdrive.admin
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.raffdrive.R
+import app.raffdrive.api.models.Keep
+import app.raffdrive.api.models.NewLimit
+import app.raffdrive.api.models.Task
+import app.raffdrive.files.Confirm
+import app.raffdrive.files.Section
+import app.raffdrive.raff
+import app.raffdrive.ui.ButtonLook
+import app.raffdrive.ui.Dialog
+import app.raffdrive.ui.Drawer
+import app.raffdrive.ui.IconRow
+import app.raffdrive.ui.Icons
+import app.raffdrive.ui.LineIcon
+import app.raffdrive.ui.LocalWords
+import app.raffdrive.ui.Look
+import app.raffdrive.ui.MoreRow
+import app.raffdrive.ui.Mosaic
+import app.raffdrive.ui.Trouble
+import app.raffdrive.ui.readable
+import app.raffdrive.ui.rememberDoing
+import java.text.NumberFormat
+import java.time.Instant
+import kotlin.math.roundToLong
+import kotlinx.coroutines.delay
+
+/** How the server is, and what holds for everybody. */
+@Composable
+fun ServerPart() {
+    val address = LocalContext.current.raff.answers.address()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().readable()) {
+        Part(R.string.address, R.string.address_text)
+        Loaded(address, 1) { IconRow({ LineIcon(Icons.website) }, it.address) }
+        SsoPart(address.now?.address.orEmpty())
+        MailPart()
+        Storage()
+        Holds()
+        // At the end, because it changes all the time.
+        Tasks()
+    }
+}
+
+/** A title, and a sentence about what stands below it. */
+@Composable
+fun Part(title: Int, text: Int) = Column(Modifier.padding(horizontal = 16.dp)) {
+    Section(stringResource(title))
+    Text(stringResource(text), Modifier.padding(bottom = 6.dp), Look.colours.mute, style = Look.small)
+}
+
+@Composable
+private fun Storage() {
+    val raff = LocalContext.current.raff
+    val words = LocalWords.current
+    var isAsking by rememberSaveable { mutableStateOf(false) }
+    Part(R.string.storage, R.string.storage_limit_text)
+    Loaded(raff.answers.serverStorage(), 2) { now ->
+        val free = stringResource(R.string.storage_disk_free, words.size(now.diskFree), words.size(now.diskBytes))
+        IconRow({ LineIcon(Icons.drive) }, stringResource(R.string.storage_disk), hint = free)
+        val name = stringResource(R.string.storage_limit)
+        val limit = now.limitBytes?.let { words.size(it) } ?: stringResource(R.string.storage_limit_none)
+        if (now.isFixed) {
+            IconRow({ LineIcon(Icons.limit) }, name, hint = "$limit · ${stringResource(R.string.is_fixed)}")
+        } else {
+            MoreRow(Icons.limit, name, limit, does = stringResource(R.string.change)) { isAsking = true }
+        }
+        if (isAsking) LimitDialog(now.limitBytes) { isAsking = false }
+    }
+}
+
+@Composable
+private fun LimitDialog(now: Long?, onClose: () -> Unit) {
+    val raff = LocalContext.current.raff
+    val limit = rememberTextFieldState(inGb(now))
+    val doing = rememberDoing()
+    Dialog(stringResource(R.string.storage_limit), onClose, stringResource(R.string.save), {
+        doing.start(onClose) {
+            raff.login.api.put("admin/storage", NewLimit(limit.bytes()))
+            raff.answers.serverStorage().load()
+        }
+    }, isBusy = doing.isBusy, isEnabled = limit.isLimit()) {
+        LimitField(limit, stringResource(R.string.storage_limit_gb), stringResource(R.string.storage_limit_hint))
+        Trouble(doing.trouble)
+    }
+}
+
+@Composable
+private fun Holds() {
+    val raff = LocalContext.current.raff
+    val words = LocalWords.current
+    var ending by remember { mutableStateOf<Keep?>(null) }
+
+    @Composable
+    fun nameOf(it: Keep) = if (it.name.isEmpty()) it.drive else stringResource(R.string.hold_of, it.name, it.drive)
+    Part(R.string.holds, R.string.holds_text)
+    Loaded(raff.answers.holds(), 1) { all ->
+        for (one in all) {
+            val day = words.day(Instant.parse(one.createdAt).toEpochMilli())
+            val since = one.createdBy?.let { stringResource(R.string.when_by, day, it) } ?: day
+            val does = stringResource(R.string.hold_remove)
+            MoreRow(Icons.hold, nameOf(one), "${one.reason} · $since", does = does) { ending = one }
+        }
+        if (all.isEmpty()) {
+            Text(stringResource(R.string.hold_none), Modifier.padding(16.dp), Look.colours.mute, style = Look.body)
+        }
+    }
+    ending?.let { one ->
+        Confirm(
+            stringResource(R.string.hold_remove_title, nameOf(one)),
+            stringResource(R.string.hold_remove_text),
+            stringResource(R.string.hold_remove),
+            { ending = null }
+        ) {
+            raff.login.api.delete<Unit>("admin/keeps/${one.id}")
+            raff.answers.holds().load()
+        }
+    }
+}
+
+@Composable
+private fun Tasks() {
+    val raff = LocalContext.current.raff
+    val tasks = raff.answers.tasks()
+    var showsFailed by rememberSaveable { mutableStateOf(false) }
+    // They go on while somebody looks.
+    LaunchedEffect(tasks) {
+        while (true) {
+            delay(2000)
+            tasks.load()
+        }
+    }
+    Part(R.string.tasks, R.string.tasks_text)
+    Loaded(tasks, 2) { now ->
+        val scanning = now.scanning
+        val looking = now.looking
+        TaskRow(
+            Icons.checking,
+            stringResource(R.string.task_scanning),
+            scanning,
+            stringResource(if (scanning == null) R.string.task_scanning_off else R.string.task_scanning_done)
+        )
+        TaskRow(
+            Icons.reading,
+            stringResource(R.string.task_looking),
+            looking,
+            stringResource(if (looking == null) R.string.task_looking_off else R.string.task_looking_done)
+        )
+        val failed = looking?.failed ?: 0
+        if (failed > 0) {
+            MoreRow(
+                Icons.unreadable,
+                pluralStringResource(R.plurals.task_failed, failed.toInt(), failed),
+                stringResource(R.string.task_failed_text),
+                does = stringResource(R.string.show)
+            ) { showsFailed = true }
+        }
+        if (showsFailed) Failed(failed) { showsFailed = false }
+    }
+}
+
+/** How many are left, how fast it is, and when it will be done. */
+@Composable
+private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
+    val left = task?.left ?: 0
+    val speed = task?.perMinute
+    val parts = mutableListOf<String>()
+    if (task == null || left == 0L) {
+        parts += over
+    } else {
+        parts += pluralStringResource(R.plurals.task_left, left.toInt(), left)
+        when {
+            speed == null -> if (task.trouble == null) parts += stringResource(R.string.task_started)
+
+            else -> {
+                parts += if (speed < 1) {
+                    stringResource(R.string.task_slow)
+                } else {
+                    stringResource(R.string.task_speed, NumberFormat.getInstance().format(speed.roundToLong()))
+                }
+                val rest = LocalWords.current.roughly((left / speed * 60).roundToLong())
+                parts += stringResource(R.string.upload_left, rest)
+            }
+        }
+    }
+    val hint = listOfNotNull(parts.joinToString(" · "), task?.trouble).joinToString("\n")
+    IconRow({ LineIcon(icon) }, name, hint = hint, isTrouble = task?.trouble != null)
+    if (task != null && left > 0 && task.done > 0) {
+        val part = task.done.toFloat() / (task.done + left)
+        Mosaic(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) { part }
+    }
+}
+
+/** What no program could read, for example because it is damaged or locked. */
+@Composable
+private fun Failed(count: Long, onClose: () -> Unit) {
+    val raff = LocalContext.current.raff
+    val words = LocalWords.current
+    val doing = rememberDoing()
+    val files = raff.answers.failed()
+    Drawer(stringResource(R.string.task_failed_title), onClose, foot = { close ->
+        Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
+        if (!files.now.isNullOrEmpty()) {
+            app.raffdrive.ui.Button(
+                stringResource(R.string.try_again),
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                ButtonLook.Main,
+                doing.isBusy
+            ) {
+                doing.start({ close {} }) {
+                    raff.login.api.post<Unit, Unit>("admin/tasks/failed", Unit)
+                    raff.answers.tasks().load()
+                }
+            }
+        }
+    }) {
+        Loaded(files, 4) { all ->
+            for (one in all) {
+                IconRow({
+                    LineIcon(Icons.unreadable)
+                }, one.name, hint = "${one.drive} · ${words.size(one.bytes)} · ${one.why}")
+            }
+            val says = when {
+                all.isEmpty() -> stringResource(R.string.task_failed_none)
+                count > all.size -> stringResource(R.string.task_failed_more, all.size.toLong(), count)
+                else -> null
+            }
+            if (says != null) Text(says, Modifier.padding(16.dp), Look.colours.mute, style = Look.body)
+        }
+    }
+}

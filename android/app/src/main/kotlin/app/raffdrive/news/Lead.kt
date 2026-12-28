@@ -1,6 +1,5 @@
 package app.raffdrive.news
 
-import android.content.Context
 import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.Raff
@@ -8,12 +7,10 @@ import app.raffdrive.api.models.News
 import app.raffdrive.api.models.NewsKind
 import app.raffdrive.files.Lists
 import app.raffdrive.files.isZip
-import app.raffdrive.settings.browse
 import app.raffdrive.store.Line
 import app.raffdrive.ui.explain
 import app.raffdrive.view.view
 import java.io.IOException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /** Whether there is something to open. */
@@ -25,7 +22,7 @@ val News.leads
     }
 
 /** Opens what it is about. */
-fun Raff.lead(news: News, from: Context) {
+fun Raff.lead(news: News) {
     val id = news.item
     when (news.kind) {
         // Its page says what happened, and can delete it.
@@ -40,11 +37,8 @@ fun Raff.lead(news: News, from: Context) {
             else -> life.launch { openIn(Lists.Shared.id, id) }
         }
 
-        // The server itself is looked after on the website.
-        NewsKind.diskLow, NewsKind.diskFull, NewsKind.damaged, NewsKind.scannerGone -> life.launch(Dispatchers.Main) {
-            val account = login.accountOnceKnown() ?: return@launch
-            from.browse("${account.address}admin/server", notices::tell)
-        }
+        NewsKind.diskLow, NewsKind.diskFull, NewsKind.damaged, NewsKind.scannerGone ->
+            actions.toOpen.value = Place.Admin(showsServer = true)
     }
 }
 

@@ -7,12 +7,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Activity
+import app.raffdrive.api.models.Address
 import app.raffdrive.api.models.Device
+import app.raffdrive.api.models.DriveDetails
+import app.raffdrive.api.models.Failed
+import app.raffdrive.api.models.Group
+import app.raffdrive.api.models.Keep
+import app.raffdrive.api.models.MailSettings
+import app.raffdrive.api.models.Member
 import app.raffdrive.api.models.NewsList
+import app.raffdrive.api.models.Person
 import app.raffdrive.api.models.PhotoAbout
 import app.raffdrive.api.models.PublicLink
+import app.raffdrive.api.models.SsoSettings
 import app.raffdrive.api.models.StorageParts
+import app.raffdrive.api.models.StorageSettings
 import app.raffdrive.api.models.Table
+import app.raffdrive.api.models.Tasks
 import app.raffdrive.api.models.Trash
 import app.raffdrive.api.models.Version
 import app.raffdrive.api.models.ZipFolder
@@ -96,6 +107,39 @@ class Answers(private val api: () -> Api) {
 
     /** Where this person is logged in. */
     fun devices() = of<List<Device>>("devices") { api().get("devices") }
+
+    /** For admins: the newest people, or whoever has this in their name or address. */
+    fun people(text: String) = of<List<Person>>("people $text") {
+        api().ask("GET", "admin/people", null, "text" to text)
+    }
+
+    fun groups() = of<List<Group>>("groups") { api().get("admin/groups") }
+
+    fun members(group: String) = of<List<Member>>("members of $group") { api().get("admin/groups/$group/people") }
+
+    fun allDrives(text: String) = of<List<DriveDetails>>("drives $text") {
+        api().ask("GET", "admin/drives", null, "text" to text)
+    }
+
+    fun address() = of<Address>("address") { api().get("admin/address") }
+
+    fun sso() = of<SsoSettings>("sso") { api().get("admin/sso") }
+
+    fun mail() = of<MailSettings>("mail") { api().get("admin/mail") }
+
+    fun serverStorage() = of<StorageSettings>("server storage") { api().get("admin/storage") }
+
+    fun holds() = of<List<Keep>>("holds") { api().get("admin/keeps") }
+
+    fun tasks() = of<Tasks>("tasks") { api().get("admin/tasks") }
+
+    /** What no program could read. */
+    fun failed() = of<List<Failed>>("failed") { api().get("admin/tasks/failed") }
+
+    /** Everything that begins with this may be another one now, whatever somebody searched for. */
+    suspend fun reload(name: String) {
+        for ((key, answer) in known.snapshot()) if (key.startsWith("$name ")) answer.load()
+    }
 
     fun forgetAll() = known.evictAll()
 }

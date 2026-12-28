@@ -7,6 +7,7 @@ import android.provider.Settings.Global
 import android.util.Base64
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.net.toUri
+import app.raffdrive.api.models.ComeIn
 import app.raffdrive.api.models.Me
 import app.raffdrive.net.Api
 import app.raffdrive.net.json
@@ -37,7 +38,8 @@ data class Account(
     val email: String,
     /** The top folder of their own drive. */
     val folder: String,
-    val scansFiles: Boolean = false
+    val scansFiles: Boolean = false,
+    val isAdmin: Boolean = false
 )
 
 /** For all screens that somebody only sees after a login. */
@@ -57,7 +59,7 @@ class NotLoggedIn : IOException()
 
 /** What we remember while somebody is in the browser. The phone may close the app in the meantime. */
 @Serializable
-private data class Trip(val address: String, val secret: String)
+private data class Trip(val address: String, val secret: String, val isProof: Boolean = false)
 
 /** The name that somebody gave their phone, or the one it is sold with: "Galaxy S24 FE". */
 fun phoneName(context: Context): String {
@@ -80,6 +82,8 @@ class Login(
     /** Everything that this phone knows from the server goes. */
     private val forgetAll: suspend () -> Unit
 ) {
+    val proof = Proof()
+
     /** To ask as the person who is logged in. Nobody else can. */
     val api get() = (who.value as? Who.Somebody)?.api ?: throw NotLoggedIn()
 
@@ -97,7 +101,7 @@ class Login(
                 account.key == null -> Who.LoggedOut(account)
 
                 else -> safe.open(account.key)?.let {
-                    Who.Somebody(account, Api(account.address.toHttpUrl(), http, it))
+                    Who.Somebody(account, Api(account.address.toHttpUrl(), http, it, proof::ask))
                 }
                     ?: Who.LoggedOut(account)
             }
@@ -107,20 +111,33 @@ class Login(
     suspend fun find(typed: String) = findDoor(http, typed)
 
     /** The page to open in the browser. */
-    suspend fun leave(door: Door): Uri {
-        val secret = Base64.encodeToString(ByteArray(32).also(SecureRandom()::nextBytes), TEXT)
-        settings.set(Setting(TRIP, json.encodeToString(Trip(door.address.toString(), secret))))
-        val asked = Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()), TEXT)
-        return door.address.toString().toUri().buildUpon().appendPath("app")
-            .appendQueryParameter("secret", asked)
+    suspend fun leave(door: Door): Uri = leave(Trip(door.address.toString(), newSecret()))
+
+    /** The page that asks who somebody is who is logged in here. */
+    suspend fun leaveToProve(): Uri = leave(Trip(api.address.toString(), newSecret(), isProof = true))
+
+    private suspend fun leave(trip: Trip): Uri {
+        settings.set(Setting(TRIP, json.encodeToString(trip)))
+        val asked = MessageDigest.getInstance("SHA-256").digest(trip.secret.toByteArray())
+        val page = trip.address.toUri().buildUpon().appendPath("app")
+            .appendQueryParameter("secret", Base64.encodeToString(asked, TEXT))
             .appendQueryParameter("phone", phone)
-            .build()
+        if (trip.isProof) page.appendQueryParameter("prove", "")
+        return page.build()
     }
+
+    private fun newSecret() = Base64.encodeToString(ByteArray(32).also(SecureRandom()::nextBytes), TEXT)
 
     /** Back from the browser with a code. False if nobody here asked for it. */
     suspend fun comeBack(from: Uri): Boolean {
         val code = from.getQueryParameter("code") ?: return false
         val trip = settings.get(TRIP)?.let { json.decodeFromString<Trip>(it) } ?: return false
+        if (trip.isProof) {
+            api.post<Unit, ComeIn>("app/proved", ComeIn(code, trip.secret))
+            settings.forget(TRIP)
+            proof.answer(true)
+            return true
+        }
         val address = trip.address.toHttpUrl()
         val key = Api(address, http).comeIn(code, trip.secret).key
         settings.forget(TRIP)
@@ -130,10 +147,24 @@ class Login(
     }
 
     private suspend fun remember(address: String, key: String, me: Me, scansFiles: Boolean) {
-        val account = Account(address, safe.lock(key), me.id, me.name, me.email, me.folder, scansFiles)
+        val account = Account(address, safe.lock(key), me.id, me.name, me.email, me.folder, scansFiles, me.isAdmin)
         val before = settings.get(ACCOUNT)?.let { json.decodeFromString<Account>(it) }
         if (before?.address != address || before.id != me.id) forgetAll()
         settings.set(Setting(ACCOUNT, json.encodeToString(account)))
+    }
+
+    /** Their name and what they may do can change while they are logged in. */
+    suspend fun lookAgain() {
+        val somebody = who.value as? Who.Somebody ?: return
+        val start = somebody.api.start()
+        val me = start.me ?: return
+        val now = somebody.account.copy(
+            name = me.name,
+            email = me.email,
+            scansFiles = start.scansFiles,
+            isAdmin = me.isAdmin
+        )
+        if (now != somebody.account) settings.set(Setting(ACCOUNT, json.encodeToString(now)))
     }
 
     /** The server does not know this phone any more. */

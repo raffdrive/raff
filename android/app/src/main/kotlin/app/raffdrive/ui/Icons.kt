@@ -79,5 +79,12 @@ object Icons {
     val bell = R.drawable.lucide_ic_bell
     val logIn = R.drawable.lucide_ic_log_in
     val damaged = R.drawable.lucide_ic_triangle_alert
+    val admin = R.drawable.lucide_ic_shield_user
+    val limit = R.drawable.lucide_ic_gauge
+    val hold = R.drawable.lucide_ic_archive
+    val reading = R.drawable.lucide_ic_file_search
+    val unreadable = R.drawable.lucide_ic_file_question_mark
+    val sso = R.drawable.lucide_ic_building
+    val mail = R.drawable.lucide_ic_mail
     val unsafe = R.drawable.lucide_ic_shield_alert
 }

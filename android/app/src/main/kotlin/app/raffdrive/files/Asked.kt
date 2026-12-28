@@ -51,7 +51,7 @@ fun Asked(asked: Asked, ask: (Asked?) -> Unit, onGone: (List<Entry>) -> Unit) {
             onGone(gone)
         }
 
-        Question.Share -> Share(item, close)
+        Question.Share -> Share(item.id, item.name, isDrive = false, close)
 
         Question.Versions -> Versions(item, close)
 

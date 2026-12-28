@@ -123,7 +123,7 @@ private fun All(first: NewsList, answer: Answer<NewsList>) {
     LazyColumn(Modifier.fillMaxSize().readable().navigationBarsPadding()) {
         item("offer") { PushOffer() }
         items((listOf(first) + older).flatMap { it.news }.distinctBy { it.id }, { it.id }) {
-            One(it, !it.isSeen || it.id in fresh) { raff.lead(it, context) }
+            One(it, !it.isSeen || it.id in fresh) { raff.lead(it) }
         }
         (older.lastOrNull() ?: first).next?.let { next ->
             item("more") {

@@ -298,6 +298,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
             MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin()) }
             MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings()) }
+            if (who.account.isAdmin) MoreRow(Icons.admin, stringResource(R.string.admin)) { open(Place.Admin()) }
         }
     }
 }

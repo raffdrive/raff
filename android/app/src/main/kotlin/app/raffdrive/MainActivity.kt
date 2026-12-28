@@ -26,7 +26,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import app.raffdrive.api.models.News
 import app.raffdrive.files.LocalHere
+import app.raffdrive.files.quietly
 import app.raffdrive.login.LocalAccount
+import app.raffdrive.login.LocalBrowser
 import app.raffdrive.login.LoginScreen
 import app.raffdrive.login.Who
 import app.raffdrive.net.Refused
@@ -72,7 +74,11 @@ class MainActivity : ComponentActivity() {
 
                     is Who.Somebody -> {
                         val stays by raff.kept.now.collectAsStateWithLifecycle()
-                        CompositionLocalProvider(LocalAccount provides now.account, LocalHere provides stays.here) {
+                        CompositionLocalProvider(
+                            LocalAccount provides now.account,
+                            LocalHere provides stays.here,
+                            LocalBrowser provides ::logInAt
+                        ) {
                             Behind(choices?.isLocked == true) { Places(now) }
                         }
                     }
@@ -95,6 +101,7 @@ class MainActivity : ComponentActivity() {
         raff.isSeen = true
         try {
             raff.login.who.collectLatest {
+                if (it is Who.Somebody) raff.life.launch { quietly { raff.login.lookAgain() } }
                 while (it is Who.Somebody) {
                     try {
                         raff.files.follow()
@@ -124,7 +131,7 @@ class MainActivity : ComponentActivity() {
             val about = intent.getStringExtra(Push.NEWS)
             // Another app could send this too, with anything in it.
             val news = about?.let { runCatching { json.decodeFromString<News>(it) }.getOrNull() }
-            if (news?.leads == true) raff.lead(news, this) else raff.actions.toOpen.value = Place.News
+            if (news?.leads == true) raff.lead(news) else raff.actions.toOpen.value = Place.News
         }
         val stream = Intent.EXTRA_STREAM
         val shared = when (intent.action) {
@@ -159,7 +166,8 @@ class MainActivity : ComponentActivity() {
                 raff.login.comeBack(from)
             } catch (error: IOException) {
                 val isLate = error is Refused && error.status == 409
-                problem = if (isLate) getString(R.string.login_late) else resources.explain(error)
+                val says = if (isLate) getString(R.string.login_late) else resources.explain(error)
+                if (raff.login.who.value is Who.Somebody) raff.notices.tell(says) else problem = says
             }
         }
     }

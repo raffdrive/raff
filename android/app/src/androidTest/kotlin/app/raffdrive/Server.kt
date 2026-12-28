@@ -72,8 +72,16 @@ class Server(private val raff: Raff) {
         web
     }
 
+    /** It is still them. Also this happens in the browser. */
+    fun prove() = runBlocking<Unit> {
+        val page = raff.login.leaveToProve()
+        val code = web.post<JsonObject, _>("app/prove", LetIn("Test", page.getQueryParameter("secret")!!))
+        raff.login.comeBack("app.raffdrive:/login?code=${code.getValue("code").jsonPrimitive.content}".toUri())
+    }
+
     fun forget() {
         known = null
+        cookies.all.clear()
     }
 
     /** As if the phone had no network. */

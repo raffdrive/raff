@@ -39,7 +39,6 @@ import app.raffdrive.api.models.Somebody
 import app.raffdrive.login.LocalAccount
 import app.raffdrive.net.Answer
 import app.raffdrive.raff
-import app.raffdrive.store.Entry
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Drawer
@@ -70,11 +69,11 @@ val levels = mapOf(
     Level.manage to R.string.level_manage
 )
 
-/** Who may open it. Over everything else, because somebody types here. */
+/** Who may open it. Over everything else, because somebody types here. A whole drive has no public link. */
 @Composable
-fun Share(item: Entry, onClose: () -> Unit) {
+fun Share(id: String, name: String, isDrive: Boolean, onClose: () -> Unit) {
     val raff = LocalContext.current.raff
-    val access = remember(item.id) { raff.answers.access(item.id) }
+    val access = remember(id) { raff.answers.access(id) }
     LaunchedEffect(access) { access.load() }
     val doing = rememberDoing()
 
@@ -93,13 +92,13 @@ fun Share(item: Entry, onClose: () -> Unit) {
         }
     }
     val api = raff.login.api
-    val path = "items/${item.id}/access"
+    val path = "items/$id/access"
     suspend fun give(it: Give) = api.ask<Unit>("PUT", path, api.say(it))
 
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(Look.colours.paper).cover()) {
         TopBar(
-            stringResource(R.string.share_title, item.name),
+            stringResource(R.string.share_title, name),
             onClose,
             back = Icons.close to stringResource(R.string.close)
         )
@@ -125,17 +124,39 @@ fun Share(item: Entry, onClose: () -> Unit) {
                     give(Give(level, line.group, line.person))
                 }
             }) { line -> change({ it - line }) { api.delete<Unit>("$path/${line.id}") } }
-            PublicLink(item, access.trouble != null)
+            if (!isDrive) PublicLink(id, access.trouble != null)
+        }
+    }
+}
+
+/** Who gets access, and what they can do then. */
+@Composable
+private fun Find(known: List<Access>, onPick: (Somebody, Level) -> Unit) {
+    var level by rememberSaveable { mutableStateOf(Level.view) }
+    FindSomebody(
+        stringResource(R.string.share_with),
+        rememberTextFieldState(),
+        { one -> known.none { it.person == one.id || it.group == one.id } },
+        { onPick(it, level) }
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val title = stringResource(R.string.share_level)
+            Text(title, Modifier.weight(1f, fill = false), Look.colours.mute, style = Look.body)
+            LevelButton(level, title, onChange = { level = it })
         }
     }
 }
 
 /** Finds people and groups by a part of their name or address. */
 @Composable
-private fun Find(known: List<Access>, onPick: (Somebody, Level) -> Unit) {
+fun FindSomebody(
+    name: String,
+    typed: TextFieldState,
+    isNew: (Somebody) -> Boolean,
+    onPick: (Somebody) -> Unit,
+    below: @Composable () -> Unit = {}
+) {
     val raff = LocalContext.current.raff
-    val typed = rememberTextFieldState()
-    var level by rememberSaveable { mutableStateOf(Level.view) }
     var found by remember { mutableStateOf<List<Somebody>?>(null) }
     LaunchedEffect(Unit) {
         snapshotFlow { typed.text.trim().toString() }.collectLatest { text ->
@@ -148,16 +169,12 @@ private fun Find(known: List<Access>, onPick: (Somebody, Level) -> Unit) {
         }
     }
     Column(Modifier.padding(horizontal = 16.dp)) {
-        Field(stringResource(R.string.share_with), typed, example = stringResource(R.string.share_search))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val title = stringResource(R.string.share_level)
-            Text(title, Modifier.weight(1f, fill = false), Look.colours.mute, style = Look.body)
-            LevelButton(level, title, onChange = { level = it })
-        }
+        Field(name, typed, example = stringResource(R.string.share_search))
+        below()
     }
-    val new = found?.filter { one -> known.none { it.person == one.id || it.group == one.id } } ?: return
+    val new = found?.filter(isNew) ?: return
     Column(Modifier.padding(vertical = 4.dp).background(Look.colours.panel)) {
-        for (one in new.take(6)) FoundRow(one) { pick(typed, one) { onPick(it, level) } }
+        for (one in new.take(6)) FoundRow(one) { pick(typed, one, onPick) }
         if (new.isEmpty()) {
             Text(
                 stringResource(R.string.share_nobody),
