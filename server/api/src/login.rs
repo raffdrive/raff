@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::device::{Admin, Client, LoggedIn, Proof, log_in, only_sso, renew};
+use crate::device::{API, Admin, Client, LoggedIn, Proof, log_in, only_sso, renew};
 use crate::limits::Limits;
 use crate::scanning::Scanning;
 use crate::step::{self, Step};
@@ -79,6 +79,8 @@ pub fn origin(client: &Client) -> ApiResult<&str> {
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
 struct Start {
+    /// What this server can do, for apps. A newer one may need more.
+    api: u32,
     /// If not, this Raff is new and wants its first person.
     is_set_up: bool,
     me: Option<Me>,
@@ -126,7 +128,7 @@ async fn start(
     let jar = if me.is_some() { renew(jar, &client) } else { jar };
     let (sso, only_sso) = (sso::buttons(&db).await?, sso::is_only(&db).await?);
     let scans_files = scanning.scanner.is_some();
-    Ok((jar, Json(Start { is_set_up, me, sso, only_sso, scans_files })))
+    Ok((jar, Json(Start { api: API, is_set_up, me, sso, only_sso, scans_files })))
 }
 
 #[derive(Deserialize, ToSchema)]

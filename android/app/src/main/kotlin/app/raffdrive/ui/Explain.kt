@@ -5,6 +5,7 @@ import app.raffdrive.R
 import app.raffdrive.login.NoRaff
 import app.raffdrive.net.NoRoom
 import app.raffdrive.net.Refused
+import app.raffdrive.net.ServerTooOld
 import app.raffdrive.net.Strange
 import app.raffdrive.news.NoPush
 import app.raffdrive.uploads.Unreadable
@@ -16,7 +17,11 @@ fun Resources.explain(error: Throwable, offline: Int = R.string.offline_problem)
 
     is Strange -> getString(R.string.too_old)
 
+    is ServerTooOld -> getString(R.string.server_too_old)
+
     is Refused -> when {
+        error.status == 426 -> getString(R.string.app_too_old)
+
         error.status == 429 -> getString(R.string.too_many_tries)
 
         error.status == 507 -> getString(R.string.no_room)

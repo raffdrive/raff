@@ -19,8 +19,9 @@ async fn me(browser: &mut Browser) -> Value {
 async fn the_first_person_needs_the_code_and_is_the_only_one() {
     let (raff, _db) = raff().await;
     let mut owner = Browser::new(&raff);
-    let new =
-        json!({ "isSetUp": false, "me": null, "sso": [], "onlySso": false, "scansFiles": false });
+    let new = json!({
+        "api": 1, "isSetUp": false, "me": null, "sso": [], "onlySso": false, "scansFiles": false
+    });
     assert_eq!(owner.get("/api/start").await.1, new);
     let (status, _) = owner.send("POST", "/api/setup", sam("12345-abcdf")).await;
     assert_eq!(status, StatusCode::FORBIDDEN);

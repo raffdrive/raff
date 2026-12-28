@@ -15,6 +15,7 @@ import app.raffdrive.api.models.Group
 import app.raffdrive.api.models.Keep
 import app.raffdrive.api.models.MailSettings
 import app.raffdrive.api.models.Member
+import app.raffdrive.api.models.News
 import app.raffdrive.api.models.NewsList
 import app.raffdrive.api.models.Person
 import app.raffdrive.api.models.PhotoAbout
@@ -29,6 +30,9 @@ import app.raffdrive.api.models.Version
 import app.raffdrive.api.models.ZipFolder
 import app.raffdrive.files.LinkNow
 import java.io.IOException
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
 
 /** What the server said about something. The last answer stays until there is a new one. */
 @Stable
@@ -50,6 +54,10 @@ class Answer<T : Any>(private val ask: suspend () -> T) {
         trouble = error
     }
 }
+
+/** A [NewsList] before anybody knows what is in it. */
+@Serializable
+private class SomeNews(val news: List<JsonElement>, val next: String? = null)
 
 /** What only the server knows, and nobody needs without a network. */
 class Answers(private val api: () -> Api) {
@@ -103,7 +111,12 @@ class Answers(private val api: () -> Api) {
     /** What somebody should hear about, the newest first. */
     fun news() = of("news") { newsAfter(null) }
 
-    suspend fun newsAfter(after: String?): NewsList = api().ask("GET", "news", null, "after" to after, "most" to "50")
+    suspend fun newsAfter(after: String?): NewsList {
+        val some: SomeNews = api().ask("GET", "news", null, "after" to after, "most" to "50")
+        // A newer server may tell more than this app has words for.
+        val known = some.news.mapNotNull { runCatching { json.decodeFromJsonElement<News>(it) }.getOrNull() }
+        return NewsList(next = some.next, news = known)
+    }
 
     /** Where this person is logged in. */
     fun devices() = of<List<Device>>("devices") { api().get("devices") }

@@ -606,6 +606,8 @@
     <string name="offline_problem">Can\'t reach Raff. Check your connection and try again.</string>
     <string name="slow_problem">Raff does not answer. Try again in a moment.</string>
     <string name="too_old">This app and the server don\'t understand each other. Update the app.</string>
+    <string name="app_too_old">This app is too old for your server. Update the app.</string>
+    <string name="server_too_old">Your server is too old for this app. Whoever runs it has to update Raff there.</string>
     <string name="too_many_tries">Too many attempts. Wait a few minutes and try again.</string>
     <string name="no_room">There is no room left.</string>
     <string name="server_problem">Something went wrong on the server. Try again in a moment.</string>

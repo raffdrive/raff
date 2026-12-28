@@ -2670,6 +2670,12 @@
       "Start": {
         "description": "What the website needs to know first.",
         "properties": {
+          "api": {
+            "description": "What this server can do, for apps. A newer one may need more.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
           "isSetUp": {
             "description": "If not, this Raff is new and wants its first person.",
             "type": "boolean"
@@ -2701,6 +2707,7 @@
           }
         },
         "required": [
+          "api",
           "isSetUp",
           "me",
           "onlySso",

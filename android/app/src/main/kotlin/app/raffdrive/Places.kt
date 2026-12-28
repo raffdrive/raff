@@ -66,6 +66,7 @@ import app.raffdrive.files.TagsScreen
 import app.raffdrive.files.ZipScreen
 import app.raffdrive.login.ProveDialog
 import app.raffdrive.login.Who
+import app.raffdrive.net.Fit
 import app.raffdrive.news.NewsScreen
 import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
@@ -73,6 +74,7 @@ import app.raffdrive.photos.PhotoScreen
 import app.raffdrive.photos.SayHeldBack
 import app.raffdrive.settings.SettingsScreen
 import app.raffdrive.ui.BottomBar
+import app.raffdrive.ui.FitLine
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.NoticeLine
@@ -229,6 +231,7 @@ fun Places(who: Who.Somebody) {
 
     val isWide = Look.room.width >= 600.dp
     val isOffline by raff.files.isOffline.collectAsStateWithLifecycle()
+    val fit by raff.fit.collectAsStateWithLifecycle()
     val viewing by raff.viewing.collectAsStateWithLifecycle()
     val asked by raff.asked.collectAsStateWithLifecycle()
     val shared by raff.shared.collectAsStateWithLifecycle()
@@ -265,7 +268,12 @@ fun Places(who: Who.Somebody) {
                 )
                 NoticeLine(raff.notices, Modifier.align(Alignment.BottomCenter))
             }
-            if (isOffline) OfflineLine()
+            // Without a server that understands us we are offline as well, but this is the reason.
+            if (fit != Fit.Fine) {
+                FitLine(fit)
+            } else if (isOffline) {
+                OfflineLine()
+            }
             HandLine()
             DownloadLine()
             UploadLine()

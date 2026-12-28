@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.raffdrive.R
+import app.raffdrive.net.Fit
 
 /** The blue bar above every screen, with its title. It reaches behind the clock of the phone. */
 @Composable
@@ -224,7 +225,15 @@ private fun TabName(tab: Tab, ink: Color) = Text(
 
 /** What this phone knows stays usable. One line says that there is nothing new right now. */
 @Composable
-fun OfflineLine() {
+fun OfflineLine() = StateLine(Icons.offline, R.string.offline)
+
+/** One of both needs an update. What this phone knows stays usable here too. */
+@Composable
+fun FitLine(fit: Fit) =
+    StateLine(Icons.damaged, if (fit == Fit.AppTooOld) R.string.app_too_old else R.string.server_too_old)
+
+@Composable
+private fun StateLine(icon: Int, text: Int) {
     Row(
         Modifier.fillMaxWidth().background(
             Look.colours.panel
@@ -233,7 +242,7 @@ fun OfflineLine() {
         Arrangement.spacedBy(10.dp),
         Alignment.CenterVertically
     ) {
-        Icon(painterResource(Icons.offline), null, Modifier.size(18.dp), Look.colours.mute)
-        Text(stringResource(R.string.offline), color = Look.colours.mute, style = Look.body)
+        Icon(painterResource(icon), null, Modifier.size(18.dp), Look.colours.mute)
+        Text(stringResource(text), color = Look.colours.mute, style = Look.body)
     }
 }

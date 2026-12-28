@@ -1,8 +1,10 @@
 package app.raffdrive.login
 
 import app.raffdrive.api.models.Start
+import app.raffdrive.net.API
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
+import app.raffdrive.net.ServerTooOld
 import app.raffdrive.net.Strange
 import java.io.IOException
 import okhttp3.HttpUrl
@@ -42,12 +44,13 @@ private suspend fun knock(http: OkHttpClient, url: HttpUrl): Door {
         // It may send us on, for example from http to https. That is where Raff really is.
         return api.send(api.request(api.at("start")).build()) { answer ->
             val address = answer.request.url.newBuilder().encodedPath("/").query(null).build()
-            Door(address, Api.read(answer.body.string()))
+            val start: Start = Api.read(answer.body.string())
+            if (start.api < API) throw ServerTooOld()
+            Door(address, start)
         }
     } catch (error: IOException) {
-        throw if (error is Strange ||
-            (error is Refused && (error.isOther || error.status in 400..499))
-        ) {
+        val isRefused = error is Refused && (error.isOther || (error.status in 400..499 && error.status != 426))
+        throw if (error is Strange || isRefused) {
             NoRaff()
         } else {
             error

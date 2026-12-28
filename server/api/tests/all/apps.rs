@@ -156,3 +156,20 @@ async fn an_unknown_key_opens_nothing() {
         assert_eq!(status, StatusCode::UNAUTHORIZED, "{header}");
     }
 }
+
+#[tokio::test]
+async fn an_app_that_is_too_old_hears_it() {
+    let (raff, _db) = raff().await;
+    let status = async |app: &str| {
+        let headers = [("raff-app", app)];
+        let answer = Browser::new(&raff).ask("GET", "/api/start", &headers, Body::empty()).await;
+        (answer.0, String::from_utf8(answer.2.to_vec()).unwrap())
+    };
+    let (old, says) = status("0").await;
+    assert_eq!(old, StatusCode::UPGRADE_REQUIRED);
+    assert!(says.contains("update the app"), "{says}");
+    // A newer one decides for itself whether this server is enough.
+    let (new, start) = status("9999").await;
+    assert_eq!(new, StatusCode::OK);
+    assert!(serde_json::from_str::<Value>(&start).unwrap()["api"].as_u64() > Some(0));
+}

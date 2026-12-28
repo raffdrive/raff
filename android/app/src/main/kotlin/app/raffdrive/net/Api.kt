@@ -11,6 +11,7 @@ import app.raffdrive.api.models.Start
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -34,8 +35,8 @@ class Refused(status: Int, why: String?) : IOException(why ?: "") {
     /** Nothing at this address looks like Raff. */
     val isOther = why == null && status in 400..499
 
-    /** Asking again would not change this answer. */
-    val isFinal get() = (this.status < 500 || this.status == 507) && this.status !in setOf(408, 423, 425, 429)
+    /** Asking again would not change this answer. A newer app would, so with 426 everything waits for it. */
+    val isFinal get() = (this.status < 500 || this.status == 507) && this.status !in setOf(408, 423, 425, 426, 429)
 }
 
 /** This phone may not ask any more. Whatever goes on in the background stops. */
@@ -50,11 +51,12 @@ val json = Json {
     explicitNulls = false
 }
 
-fun httpClient(name: String) = OkHttpClient.Builder()
+fun httpClient(name: String, fit: MutableStateFlow<Fit>) = OkHttpClient.Builder()
     .connectTimeout(10, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .writeTimeout(30, TimeUnit.SECONDS)
     .addInterceptor { chain -> chain.proceed(chain.request().newBuilder().header("User-Agent", name).build()) }
+    .addInterceptor(watch(fit))
     .build()
 
 /** All questions to one server. With the key of this phone they are asked by the person who logged in. */
@@ -104,9 +106,9 @@ class Api(
 
     fun request(url: HttpUrl): Request.Builder = sign(Request.Builder().url(url))
 
-    /** With the key of this phone. Only for questions to [address]. */
+    /** With the key of this phone, and what this app understands. Only for questions to [address]. */
     fun sign(request: Request.Builder): Request.Builder =
-        request.apply { key?.let { header("Authorization", "Bearer $it") } }
+        request.header(APP, "$API").apply { key?.let { header("Authorization", "Bearer $it") } }
 
     suspend inline fun <reified T> get(path: String): T = ask("GET", path)
 

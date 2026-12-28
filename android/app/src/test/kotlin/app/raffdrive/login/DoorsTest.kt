@@ -1,6 +1,8 @@
 package app.raffdrive.login
 
+import app.raffdrive.net.API
 import app.raffdrive.net.Refused
+import app.raffdrive.net.ServerTooOld
 import java.io.IOException
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
@@ -15,7 +17,7 @@ import org.junit.Before
 import org.junit.Test
 
 private const val START =
-    """{"isSetUp":true,"me":null,"sso":[],"onlySso":false,"scansFiles":true,"somethingNew":{"a":1}}"""
+    """{"api":$API,"isSetUp":true,"me":null,"sso":[],"onlySso":false,"scansFiles":true,"somethingNew":{"a":1}}"""
 
 class DoorsTest {
     private val server = MockWebServer()
@@ -65,6 +67,21 @@ class DoorsTest {
         assertThrows(NoRaff::class.java) { find("http://") }
         // Not at home, so http is not even tried.
         assertThrows(IOException::class.java) { find("raff.invalid") }
+    }
+
+    @Test fun `it says who of both is too old`() {
+        val address = "http://localhost:${server.port}"
+        server.enqueue(MockResponse(body = START.replace("\"api\":$API", "\"api\":0")))
+        assertThrows(ServerTooOld::class.java) { find(address) }
+        server.enqueue(MockResponse(code = 426, body = """{"message":"This app is too old."}"""))
+        assertEquals(426, assertThrows(Refused::class.java) { find(address) }.status)
+        assertEquals(
+            "$API",
+            server.run {
+                takeRequest()
+                takeRequest()
+            }.headers["raff-app"]
+        )
     }
 
     @Test fun `what is at home`() {

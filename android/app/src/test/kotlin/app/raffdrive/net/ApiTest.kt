@@ -1,5 +1,6 @@
 package app.raffdrive.net
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -35,5 +36,17 @@ class ApiTest {
         // This one is meant, also when a proxy says it: the file is too big for it.
         assertTrue(refused(MockResponse(code = 413)).isFinal)
         assertFalse(Refused(408, null).isFinal)
+    }
+
+    /** What waits to be sent has to wait for the newer app too, and not be thrown away. */
+    @Test fun anAppThatIsTooOldKnowsIt() {
+        val fit = MutableStateFlow(Fit.Fine)
+        val api = Api(server.url("/"), httpClient("test", fit))
+        server.enqueue(MockResponse(code = 426, body = """{"message":"Too old."}"""))
+        assertFalse(assertThrows(Refused::class.java) { runBlocking { api.logOut() } }.isFinal)
+        assertEquals(Fit.AppTooOld, fit.value)
+        server.enqueue(MockResponse(body = "{}"))
+        runBlocking { api.logOut() }
+        assertEquals(Fit.Fine, fit.value)
     }
 }

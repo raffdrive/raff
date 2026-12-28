@@ -20,6 +20,15 @@ const SAFE_COOKIE: &str = "__Host-raff";
 const COOKIE: &str = "raff";
 const DAY: time::Duration = time::Duration::DAY;
 
+/// What this server can do. It goes up by one whenever an app may need something new from it, so an
+/// app can tell that a server is too old.
+pub const API: u32 = 1;
+/// The oldest app that this server still understands. It becomes `API` when something goes away that
+/// apps used until then.
+const OLDEST_APP: u32 = 1;
+/// The header with the `API` that an app was made for. The website has none, it comes from here.
+const APP: &str = "raff-app";
+
 /// Somebody who is logged in. Every address that needs a login asks for this.
 pub struct LoggedIn {
     pub session: sessions::Session,
@@ -166,6 +175,13 @@ impl<S: Send + Sync> FromRequestParts<S> for Client {
         let ConnectInfo(peer) = ConnectInfo::<SocketAddr>::from_request_parts(parts, state).await?;
         let State(proxies) = State::<Proxies>::from_request_parts(parts, state).await?;
         let text = |name| parts.headers.get(name).and_then(|value| value.to_str().ok());
+        let app = parts.headers.get(APP).and_then(|value| value.to_str().ok()?.parse().ok());
+        if app.is_some_and(|app: u32| app < OLDEST_APP) {
+            return Err(ApiError::new(
+                StatusCode::UPGRADE_REQUIRED,
+                "This app is too old for this server. Please update the app.",
+            ));
+        }
         let host = text(header::HOST).unwrap_or_default();
         let same_computer = ["localhost", "127.", "[::1]"].iter().any(|h| host.starts_with(h));
         Ok(Self {

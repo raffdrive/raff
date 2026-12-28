@@ -9,7 +9,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.net.toUri
 import app.raffdrive.api.models.ComeIn
 import app.raffdrive.api.models.Me
+import app.raffdrive.net.API
 import app.raffdrive.net.Api
+import app.raffdrive.net.Fit
 import app.raffdrive.net.json
 import app.raffdrive.store.Setting
 import app.raffdrive.store.Settings
@@ -17,6 +19,7 @@ import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -79,6 +82,7 @@ class Login(
     life: CoroutineScope,
     /** What the list of devices calls it. */
     private val phone: String,
+    private val fit: MutableStateFlow<Fit>,
     /** Everything that this phone knows from the server goes. */
     private val forgetAll: suspend () -> Unit
 ) {
@@ -157,6 +161,7 @@ class Login(
     suspend fun lookAgain() {
         val somebody = who.value as? Who.Somebody ?: return
         val start = somebody.api.start()
+        fit.value = if (start.api < API) Fit.ServerTooOld else Fit.Fine
         val me = start.me ?: return
         val now = somebody.account.copy(
             name = me.name,
