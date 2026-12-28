@@ -4,6 +4,8 @@
   import CropIcon from "@lucide/svelte/icons/crop";
   import Download from "@lucide/svelte/icons/download";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
+  import LetterText from "@lucide/svelte/icons/letter-text";
+  import Pencil from "@lucide/svelte/icons/pencil";
   import Search from "@lucide/svelte/icons/search";
   import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
   import X from "@lucide/svelte/icons/x";
@@ -29,11 +31,12 @@
   import FileIcon from "./FileIcon.svelte";
   import FirstPage from "./FirstPage.svelte";
   import type { Moment } from "./film.ts";
-  import { isEditable, isShown, kindOf } from "./kinds.ts";
+  import { isCode, isEditable, isMarkdown, isShown, kindOf } from "./kinds.ts";
   import Photo from "./Photo.svelte";
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
   import SidePanel from "./SidePanel.svelte";
+  import { MOST } from "./text.ts";
   import TextFile from "./TextFile.svelte";
   import { Reading } from "./reading.svelte.ts";
   import { Zoom } from "./zoom.svelte.ts";
@@ -115,18 +118,22 @@
     void id;
     return new Reading();
   });
-  /** The picture that somebody changes right now. */
+  /** Markdown is shown as it is meant, until somebody wants to see how it is written. */
+  let isFormatted = $state(true);
+  /** What somebody changes right now. */
   let editing = $state<string>();
   const isEditing = $derived(editing === id);
   const mayEdit = $derived(
     !!item &&
       !isBlocked &&
       !place.isVisitor &&
-      isEditable(item) &&
+      (isEditable(item) || (kind === "text" && item.bytes <= MOST)) &&
       may(item.level ?? place.level, "edit"),
   );
+  const editor = () =>
+    kind === "text" ? import("./EditText.svelte") : import("./EditPhoto.svelte");
   $effect(() => {
-    if (mayEdit) import("./EditPhoto.svelte").catch(() => undefined);
+    if (mayEdit) editor().catch(() => undefined);
   });
   function endEdit(became?: string) {
     editing = problem = undefined; // maybe it arrived meanwhile
@@ -288,8 +295,8 @@
   class="m-0 flex h-dvh max-h-none w-screen max-w-none flex-col bg-panel text-ink transition-opacity starting:opacity-0"
 >
   {#if isEditing && item}
-    {#await bring(() => import("./EditPhoto.svelte")) then { default: EditPhoto }}
-      <EditPhoto {item} source={place.source} onclose={endEdit} />
+    {#await bring(editor) then { default: Edit }}
+      <Edit {item} source={place.source} onclose={endEdit} />
     {/await}
   {/if}
   <div
@@ -320,13 +327,22 @@
           {@render tool(ZoomIn, m.zoom_in(), zoom.in)}
         </div>
       {/if}
-      {#if kind === "pdf" && zoom.isOn}
+      {#if (kind === "pdf" && zoom.isOn) || (kind === "text" && !isBlocked && isCode(item))}
         {@render tool(Search, m.pdf_search(), () => {
           reading.isSearching = !reading.isSearching;
         })}
       {/if}
+      {#if isMarkdown(item) && !isBlocked}
+        {@render tool(LetterText, isFormatted ? m.text_plain() : m.text_formatted(), () => {
+          isFormatted = !isFormatted;
+        })}
+      {/if}
       {#if mayEdit}
-        {@render tool(CropIcon, m.edit_picture(), () => (editing = id))}
+        {#if kind === "text"}
+          {@render tool(Pencil, m.edit_text(), () => (editing = id))}
+        {:else}
+          {@render tool(CropIcon, m.edit_picture(), () => (editing = id))}
+        {/if}
       {/if}
       {@render tool(Download, m.download(), () => download([item], place.source))}
       <IconButton
@@ -397,7 +413,14 @@
           {/await}
           {#if !reading.isReady}<FirstPage src={smallOf(item, place.source)} />{/if}
         {:else if kind === "text"}
-          <TextFile {src} bytes={item.bytes} onfail={fail} />
+          <TextFile
+            {src}
+            name={item.name}
+            bytes={item.bytes}
+            {reading}
+            isFormatted={isFormatted && isMarkdown(item)}
+            onfail={fail}
+          />
         {:else}
           <Photo {item} source={place.source} {zoom} onfail={fail} />
         {/if}

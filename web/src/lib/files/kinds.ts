@@ -67,6 +67,12 @@ export const isEditable = (file: Named) =>
   kindOf(file) === "picture" &&
   /^(|jpe?g|png|webp|avif|bmp|hei[cf]|tiff?)$/.test(endingOf(file.name));
 
+export const isMarkdown = ({ name }: Named) => /^(md|markdown)$/.test(endingOf(name));
+
+/** Lines that somebody counts. Everything else is a text for reading. */
+export const isCode = ({ name }: Named) =>
+  kinds.get(endingOf(name)) === "text" && !/^(txt|md|markdown|log|srt|vtt)$/.test(endingOf(name));
+
 /** What can be opened like a folder, whatever its name is. The other kinds of archives cannot. */
 export const isZip = (item: Named & { isFolder: boolean }) =>
   !item.isFolder &&

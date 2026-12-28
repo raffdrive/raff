@@ -1,8 +1,9 @@
-//! Small changes to a picture become its newest version.
+//! Small changes to a picture or a text become its newest version.
 
 use std::thread::available_parallelism;
 use std::time::Duration;
 
+use axkit::axum::body::Body;
 use axkit::axum::http::StatusCode;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
@@ -32,10 +33,16 @@ impl Lit {
             .await
     }
 
+    async fn write(&mut self, item: &Value, bytes: impl Into<Body>) -> (StatusCode, Value) {
+        let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap());
+        let path = format!("/api/files/{id}/content?version={version}");
+        let (status, _, answer) = self.ida.ask("PUT", &path, &[], bytes.into()).await;
+        (status, serde_json::from_slice(&answer).unwrap_or(Value::Null))
+    }
+
     async fn bytes(&mut self, item: &Value, more: &str) -> Vec<u8> {
         let path = format!("/api/files/{}/content{more}", item["id"].as_str().unwrap());
-        let (status, _, bytes) =
-            self.ida.ask("GET", &path, &[], axkit::axum::body::Body::empty()).await;
+        let (status, _, bytes) = self.ida.ask("GET", &path, &[], Body::empty()).await;
         assert_eq!(status, StatusCode::OK);
         bytes.to_vec()
     }
@@ -156,4 +163,62 @@ async fn only_who_may_change_the_file() {
         assert_eq!(lit.edit(item, turn.clone()).await.0, expected, "{level}");
     }
     assert_eq!(lit.unused().await, 0);
+}
+
+#[tokio::test]
+async fn a_written_text_is_a_new_version() {
+    let mut lit = lit().await;
+    lit.ida.upload(&lit.top.clone(), &[("list.txt", "bread")]).await;
+    let old = lit.item("list.txt").await;
+    let (status, new) = lit.write(&old, "bread, milk").await;
+    assert_eq!(status, StatusCode::OK, "{new}");
+    let now = lit.item("list.txt").await;
+    assert_eq!((&now["version"], &now["bytes"]), (&new["version"], &json!(11)));
+    assert_eq!(lit.bytes(&now, "").await, b"bread, milk");
+    let before = format!("?version={}", old["version"].as_str().unwrap());
+    assert_eq!(lit.bytes(&now, &before).await, b"bread");
+    // The same as before, or nothing at all, is a text too.
+    for text in ["bread", ""] {
+        let now = lit.item("list.txt").await;
+        assert_eq!(lit.write(&now, text).await.0, StatusCode::OK);
+        assert_eq!(lit.bytes(&now, "").await, text.as_bytes());
+    }
+    assert_eq!(lit.unused().await, 0);
+    all_good(&lit.db).await;
+}
+
+/// Two people have the same text open. The second one learns it, and loses nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn nobody_writes_over_what_they_never_saw() {
+    let mut lit = lit().await;
+    lit.ida.upload(&lit.top.clone(), &[("list.txt", "bread")]).await;
+    let item = lit.item("list.txt").await;
+    let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap());
+    let path = format!("/api/files/{id}/content?version={version}");
+    let all = (0..12).map(|n| {
+        let (mut ida, path) = (lit.ida.again(), path.clone());
+        tokio::spawn(async move { ida.ask("PUT", &path, &[], format!("{n}").into()).await.0 })
+    });
+    let mut saved = 0;
+    for one in all.collect::<Vec<_>>() {
+        match one.await.unwrap() {
+            StatusCode::OK => saved += 1,
+            other => assert_eq!(other, StatusCode::CONFLICT),
+        }
+    }
+    assert_eq!(saved, 1);
+    let (_, versions) = lit.ida.get(&format!("/api/files/{id}/versions")).await;
+    assert_eq!(versions.as_array().unwrap().len(), 2);
+    assert_eq!(lit.unused().await, 0, "nothing stays on the disk");
+
+    let now = lit.item("list.txt").await;
+    let many = vec![b'a'; 5_000_001];
+    assert_eq!(lit.write(&now, many).await.0, StatusCode::PAYLOAD_TOO_LARGE);
+    let max = crate::browser::person(&lit.db, "max").await;
+    lit.ida = crate::browser::Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
+    assert_eq!(lit.write(&now, "mine").await.0, StatusCode::NOT_FOUND);
+    allow(&lit.db, "max", id, 10).await;
+    assert_eq!(lit.write(&now, "mine").await.0, StatusCode::FORBIDDEN);
+    allow(&lit.db, "max", id, 20).await;
+    assert_eq!(lit.write(&now, "mine").await.0, StatusCode::OK);
 }

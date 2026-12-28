@@ -4,6 +4,9 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
+const editor =
+  /node_modules\/(@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)\/|\/files\/(code\.ts|Code\.svelte)/;
+
 export default defineConfig({
   plugins: [
     tailwindcss(),
@@ -34,8 +37,11 @@ export default defineConfig({
     rolldownOptions: {
       // What two screens share comes in one file. Otherwise every button and every word is a file of
       // its own. SvelteKit notices a new version by starting in steps, so the order has to stay.
+      // The editor is big, and all its languages share it: it only comes with the first one.
       output: {
-        codeSplitting: { groups: [{ name: "shared", minShareCount: 2 }] },
+        codeSplitting: {
+          groups: [{ name: "shared", minShareCount: 2, test: (id) => !editor.test(id) }],
+        },
         strictExecutionOrder: true,
       },
     },

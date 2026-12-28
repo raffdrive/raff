@@ -1,8 +1,10 @@
-//! Small changes to a picture: turned, mirrored, cut, smaller. They become its newest version, so
-//! the one from before can always come back.
+//! Small changes to a file: a picture that is turned, mirrored, cut or smaller, and a text that
+//! somebody goes on writing. They become its newest version, so the one from before can always come
+//! back.
 
 use std::fs::File;
 
+use axkit::axum::body::Bytes;
 use axkit::prelude::*;
 use raff_core::disk::{Content, Disk, Fingerprint};
 use raff_core::helper::{Helper, PATIENCE};
@@ -26,6 +28,8 @@ use crate::turns::Turns;
 const PIECE: usize = 128 * 1024;
 /// No picture that fits into the memory of the helper has more bytes.
 const MOST: u64 = MORE_MEMORY as u64 * 1024 * 1024;
+/// Nobody writes more than that by hand.
+const MOST_WRITTEN: usize = 5_000_000;
 /// What every browser shows stays what it is. Everything else becomes a JPEG next to the old file.
 const STAYS: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 
@@ -99,7 +103,7 @@ async fn edit_picture(
             let arrived = Arrived { on_disk, bytes: content.bytes, upload: None };
             let (first, ending) = name::split(&file.name);
             if ending.is_none_or(|ending| STAYS.contains(&ending.to_lowercase().as_str())) {
-                save_version(&db, &disk, &me, id, arrived, &content).await?;
+                save_version(&db, &disk, &me, id, None, (arrived, &content)).await?;
                 return Ok(id);
             }
             let folder = file.parent.ok_or_else(gone)?;
@@ -116,6 +120,59 @@ async fn edit_picture(
     });
     let id = edited.await.map_err(ApiError::internal)??;
     Ok(Json(Edited { id }))
+}
+
+#[derive(Deserialize, IntoParams)]
+#[into_params(parameter_in = Query)]
+struct Before {
+    /// The version that somebody changed.
+    version: Uuid,
+}
+
+#[derive(Serialize, ToSchema)]
+struct Written {
+    version: Uuid,
+}
+
+/// Saves what somebody wrote as the newest version of a file, up to 5 MB. If somebody else saved the
+/// file after the version it began with, the answer is 409 and nothing changes.
+#[put(
+    "/api/files/{id}/content",
+    body_limit = MOST_WRITTEN,
+    request_body(content = Vec<u8>, content_type = "application/octet-stream")
+)]
+async fn write_file(
+    State(db): State<Db>,
+    State(disk): State<Disk>,
+    me: LoggedIn,
+    Path(id): Path<Uuid>,
+    Query(before): Query<Before>,
+    bytes: Bytes,
+) -> ApiResult<Json<Written>> {
+    let file = need(&db, &me, id, Level::Edit).await?;
+    let length = bytes.len() as u64;
+    must_fit(&db, &disk, file.drive, length).await?;
+    // On its own: if the connection breaks, what came until then still has to leave the disk.
+    let written = tokio::spawn(async move {
+        let on_disk = &saving::begin(&db, "").await?;
+        let written = async {
+            let mut writer = disk.create(&on_disk.path).await.map_err(disk_error)?;
+            let mut fingerprint = Fingerprint::default();
+            fingerprint.add(&bytes);
+            writer.write(&bytes).await.map_err(disk_error)?;
+            writer.confirm().await.map_err(disk_error)?;
+            let content = Content { hash: fingerprint.finish(), bytes: length, position: 0 };
+            let arrived = Arrived { on_disk, bytes: length, upload: None };
+            save_version(&db, &disk, &me, id, Some(before.version), (arrived, &content)).await
+        };
+        let written = written.await;
+        if written.is_err() {
+            forget(&db, &disk, on_disk).await;
+        }
+        written
+    });
+    let version = written.await.map_err(ApiError::internal)??;
+    Ok(Json(Written { version }))
 }
 
 /// Writes the new picture to the disk. It only counts if the helper ends well.

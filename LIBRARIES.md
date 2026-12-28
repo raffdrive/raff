@@ -80,6 +80,14 @@ One more program is in the image, built by us with only what we need (39 MB, wit
 | `orval` | Makes the code that talks to our API from its description | No types written twice |
 | `tus-js-client` | Sends big files in pieces and goes on after a break | The other half of the server's open tus standard, made by its authors |
 | `pdfjs-dist` | Shows PDFs. Loaded only when somebody opens one | Firefox shows its PDFs with it |
+| `markdown-it` | Shows Markdown as it is meant. Loaded only when somebody opens one | Never lets a page or a dangerous link inside the text through, so it needs no second library that cleans up behind it, as `marked` does |
+| `@codemirror/view` | Shows and changes texts and code, also with 100,000 lines. Loaded only when somebody opens one | Writing in a browser is years of work. A quarter of `monaco-editor`, and it works on phones |
+| `@codemirror/state` | The text in it | Same project |
+| `@codemirror/language` | Its colours | Same project |
+| `@codemirror/language-data` | Which language belongs to which ending; each one is loaded when it is needed | Same project |
+| `@codemirror/commands` | Its keys, and taking back what was written | Same project |
+| `@codemirror/search` | Its search | Same project |
+| `@lezer/highlight` | The names of what gets a colour | Same project |
 | `@videojs/html` | The buttons of a film: time, sound, speed, full screen, keys, fingers. Loaded only when somebody opens one | Video.js, made since 2010. `media-chrome` is as small, but has no double tap and tells screen readers less |
 | `uqr` | Draws the QR code for an authenticator app | The rules of QR codes; without any library of its own |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |

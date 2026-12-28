@@ -12,7 +12,7 @@ use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, DEEPEST, Node};
 use raff_db::saving::{self, Arriving, Contents, Existing, Files, IfExists};
-use raff_db::{Db, Error, PgConnection, PgExecutor, drives, uploads};
+use raff_db::{Db, Error, PgConnection, PgExecutor, drives, uploads, versions};
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -87,20 +87,27 @@ pub async fn save(
     Err(ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "Too many changes at once. Try again."))
 }
 
-/// Saves the next version of one file. Whoever may change only this file may do that too.
+/// Saves the next version of one file, and says its id. Whoever may change only this file may do that
+/// too. With `after`, only if that one is still the newest: then nobody writes over what they never saw.
 pub async fn save_version(
     db: &Db,
     disk: &Disk,
     me: &LoggedIn,
     id: Uuid,
-    arrived: Arrived<'_>,
-    content: &Content,
-) -> ApiResult<()> {
+    after: Option<Uuid>,
+    (arrived, content): (Arrived<'_>, &Content),
+) -> ApiResult<Uuid> {
     let (mut tx, file, _) = hold_item(db, me, id, None, false).await?;
-    let (person, drive) = (me.session.person, file.drive);
+    if let Some(after) = after
+        && !versions::is_newest(&mut *tx, id, after).await?
+    {
+        let text = "Somebody else saved this file in the meantime.";
+        return Err(ApiError::new(StatusCode::CONFLICT, text));
+    }
+    let (person, drive, new) = (me.session.person, file.drive, Uuid::now_v7());
     let mut files = Files {
         ids: vec![id],
-        versions: vec![Uuid::now_v7()],
+        versions: vec![new],
         hashes: vec![content.hash],
         bytes: vec![content.bytes.cast_signed()],
         changed_at: vec![None],
@@ -120,7 +127,7 @@ pub async fn save_version(
     if !is_needed {
         forget(db, disk, arrived.on_disk).await;
     }
-    Ok(())
+    Ok(new)
 }
 
 /// Makes these folders below this one, with all above them, if they are missing. Says how many are

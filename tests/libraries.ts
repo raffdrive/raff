@@ -4,7 +4,7 @@
 import { $, Glob } from "bun";
 
 const licences = `0BSD, Apache-2.0, Apache-2.0 WITH LLVM-exception, BlueOak-1.0.0, BSD-2-Clause, BSD-3-Clause,
-  ISC, MIT, MPL-2.0, OFL-1.1, Python-2.0`.split(/,\s+/);
+  ISC, MIT, MPL-2.0, OFL-1.1, PSF-2.0, Python-2.0`.split(/,\s+/);
 /** They say it only in a text file, which somebody has read. */
 const readByHand: Record<string, string> = { "combine-errors": "MIT" };
 const root = `${import.meta.dir}/..`;
