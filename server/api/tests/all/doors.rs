@@ -1,7 +1,7 @@
 use axkit::axum::http::StatusCode;
 use serde_json::json;
 
-use crate::browser::{Browser, raff, person};
+use crate::browser::{Browser, person, raff};
 
 /// These work without a login. A new line here needs a very good reason.
 const OPEN: [&str; 25] = [

@@ -68,6 +68,8 @@ const MANY: &str = "
       join sessions s on s.person_id = d.person_id;
     insert into pushes (session_id, endpoint, key, auth) select id, id, '', '' from sessions;
     insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;
+    insert into meanings (hash, model, about) select distinct on (hash) hash, 'one', hash from contents;
+    insert into writings (hash, text) select distinct on (hash) hash, '' from contents;
     analyze;
 ";
 

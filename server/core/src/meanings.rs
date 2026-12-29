@@ -6,6 +6,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -48,18 +50,33 @@ pub struct Near {
     pub near: f32,
 }
 
-/// Which index it is, and which process has it. If another process answers, whatever was not saved
-/// before is gone.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+/// Which index it is, and which model says what the files are about.
+#[derive(Debug, Clone, Deserialize)]
 pub struct Kept {
     pub name: String,
-    pub process: u32,
+    pub model: String,
+}
+
+/// What one file is about, as [`Meanings::about`] said it.
+#[derive(Debug, Serialize)]
+pub struct Known {
+    pub key: String,
+    drive: String,
+    about: String,
+}
+
+impl Known {
+    pub fn new(drive: &str, hash: &[u8], about: &[u8]) -> Self {
+        let key = key(drive, hash);
+        Self { key, drive: drive.into(), about: BASE64_STANDARD.encode(about) }
+    }
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Answer {
     Kept(Kept),
+    About(String),
     Found(Vec<Near>),
 }
 
@@ -73,22 +90,18 @@ impl Meanings {
         self.keep(json!("name")).await
     }
 
-    /// Some pieces of a file. The first ones replace what was known about it.
-    pub async fn add(
-        &self,
-        drive: &str,
-        hash: &[u8],
-        pieces: &[Piece],
-        is_first: bool,
-    ) -> io::Result<Kept> {
-        let key = key(drive, hash);
-        let add = json!({ "key": key, "drive": drive, "pieces": pieces, "is_first": is_first });
-        self.keep(json!({ "add": add })).await
+    /// What some pieces of a file are about. For a longer file, one answer comes after the other. Only
+    /// the model that said it understands it.
+    pub async fn about(&self, pieces: &[Piece]) -> io::Result<Vec<u8>> {
+        match self.ask(json!({ "about": pieces })).await? {
+            Answer::About(about) => BASE64_STANDARD.decode(about).map_err(io::Error::other),
+            _ => Err(other()),
+        }
     }
 
-    /// Now it can be found, and survives everything.
-    pub async fn save(&self) -> io::Result<Kept> {
-        self.keep(json!("save")).await
+    /// Now these can be found. It replaces what was known about them.
+    pub async fn put(&self, files: &[Known]) -> io::Result<()> {
+        self.keep(json!({ "put": files })).await.map(drop)
     }
 
     /// They are gone for ever.
@@ -100,7 +113,7 @@ impl Meanings {
         *self.asked.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
         match self.ask(json!({ "find": wanted })).await? {
             Answer::Found(near) => Ok(near),
-            Answer::Kept(_) => Err(other()),
+            _ => Err(other()),
         }
     }
 
@@ -115,7 +128,7 @@ impl Meanings {
     async fn keep(&self, task: Value) -> io::Result<Kept> {
         match self.ask(task).await? {
             Answer::Kept(kept) => Ok(kept),
-            Answer::Found(_) => Err(other()),
+            _ => Err(other()),
         }
     }
 

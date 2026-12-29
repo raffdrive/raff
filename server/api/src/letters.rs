@@ -58,9 +58,7 @@ pub fn test(language: Language, address: &str) -> Letter {
     let say = |text| language.say(text, &[]);
     Letter {
         title: say("Emails from Raff work"),
-        lines: vec![say(
-            "From now on Raff sends invitations and notifications from this address.",
-        )],
+        lines: vec![say("From now on Raff sends invitations and notifications from this address.")],
         button: (say("Open Raff"), address.into()),
         end: say("An admin of Raff asked for this email."),
         language,

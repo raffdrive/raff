@@ -102,7 +102,7 @@ impl Looking {
                 both.search.add(&drive.to_string(), &content.hash, text).await?;
                 both.search.save().await?;
             }
-            reading::done(db, content.id, !text.is_empty()).await?;
+            reading::done(db, content.id, Some(text)).await?;
         }
         Ok(())
     }
@@ -268,7 +268,7 @@ impl Work {
             let _alone = self.both.is_alone.write().await;
             inside = self.look(&content, MORE_MEMORY).await?;
         }
-        let Some(Inside { kind, text, mut small, large, problem, exactly, .. }) = inside else {
+        let Some(Inside { kind, mut text, mut small, large, problem, exactly, .. }) = inside else {
             return Ok((content.id, None));
         };
         if let Some(why) = &problem {
@@ -281,6 +281,11 @@ impl Work {
             let place = (content.position.cast_unsigned(), content.bytes.cast_unsigned());
             let file = self.disk.alone(&content.path, place.0, place.1).await?;
             small = self.both.helper.cover(file, COVER).await?;
+        }
+        if matches!(kind.as_deref(), Some("picture" | "pdf"))
+            && text.as_ref().is_none_or(String::is_empty)
+        {
+            text = reading::written(&self.db, &content.hash).await?;
         }
         if let Some(text) = &text {
             self.keep(drive, &content, text).await?;

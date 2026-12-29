@@ -4,8 +4,6 @@ use std::error::Error;
 use std::iter::successors;
 use std::time::Duration;
 
-use raff_core::vault::Vault;
-use raff_db::sso::Provider;
 use openidconnect::core::{
     CoreAuthPrompt, CoreAuthenticationFlow, CoreClient, CoreClientAuthMethod, CoreProviderMetadata,
     CoreUserInfoClaims,
@@ -15,6 +13,8 @@ use openidconnect::{
     EndpointNotSet, EndpointSet, IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge,
     PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
 };
+use raff_core::vault::Vault;
+use raff_db::sso::Provider;
 use reqwest::redirect;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;

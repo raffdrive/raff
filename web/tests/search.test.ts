@@ -97,6 +97,10 @@ test("search finds what is written in a file", async ({ browser, isMobile }) => 
   await expect(line(page, "Letter.pdf")).toContainText("A lease for the lighthouse");
   await field.fill("no such words");
   await expect(page.getByText("Nothing found for “no such words”")).toBeVisible();
+  await field.fill("nothing of this");
+  await expect(page.getByText("Nothing found for “nothing of this”")).toBeVisible();
+  await field.fill('"no such words"');
+  await expect(page.getByText("Nothing found for “no such words”")).toBeVisible();
 
   // The answer takes a while: nobody says that there is nothing, and what is old looks like it.
   let answer = Promise.withResolvers<void>();
@@ -136,7 +140,11 @@ test("search finds what is written in a file", async ({ browser, isMobile }) => 
 
 test("what the search finds later does not move the rest away", async ({ browser }) => {
   const { page } = await newPerson(browser);
-  const files = { "1.txt": "a barn owl", "2.txt": "an owl", "3.txt": "owl, owl, owl" };
+  const files = {
+    "1.txt": "a barn owl",
+    "2.txt": "an owl",
+    "3.txt": "owl, owl, owl",
+  };
   await putFiles(page, files);
   await areRead(page);
   const names = page.getByRole("rowgroup", { name: "Inside files" }).getByRole("link");
@@ -220,7 +228,12 @@ test("the search begins in the open folder, and one press looks everywhere", asy
 
 test("filters say how much they find, and there is always a way on", async ({ browser }) => {
   const { page } = await newPerson(browser);
-  await putFiles(page, { "Boat.pdf": PDF, "Boat.txt": "a", "Boat list.txt": "b", "Sea.png": "c" });
+  await putFiles(page, {
+    "Boat.pdf": PDF,
+    "Boat.txt": "a",
+    "Boat list.txt": "b",
+    "Sea.png": "c",
+  });
   await page.goto("/search?text=boat");
   await expect(page.getByText("3 found")).toBeVisible();
   await chip(page, "Type").click();
@@ -251,7 +264,11 @@ test("typed words are offered as filters, and stay words until somebody says so"
   isMobile,
 }) => {
   const { page } = await newPerson(browser);
-  await putFiles(page, { "Boat.pdf": PDF, "Boat.txt": "a", "Boat pdf.txt": "b" });
+  await putFiles(page, {
+    "Boat.pdf": PDF,
+    "Boat.txt": "a",
+    "Boat pdf.txt": "b",
+  });
   const field = await openSearch(page, isMobile);
   await field.fill("boat pdf");
   const offer = page.getByRole("group", { name: "Only show" }).getByRole("button");

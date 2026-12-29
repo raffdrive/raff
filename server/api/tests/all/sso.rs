@@ -9,7 +9,7 @@ use serde_json::{Value, from_value, json};
 use tokio::time::sleep;
 use uuid::Uuid;
 
-use crate::browser::{Browser, PASSWORD, raff, owner, person};
+use crate::browser::{Browser, PASSWORD, owner, person, raff};
 use crate::fake_sso::{FakeSso, SECRET};
 
 const AWAY: &str = "/login?problem=";

@@ -6,7 +6,7 @@ use raff_core::key;
 use raff_db::testing::run;
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, raff, person};
+use crate::browser::{Browser, person, raff};
 
 const SECRET: &str = "only the app knows this";
 

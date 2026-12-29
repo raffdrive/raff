@@ -22,23 +22,32 @@ pub struct Unlearned {
     pub id: i64,
     pub drive: Uuid,
     pub hash: Vec<u8>,
+    /// This model said it before: about the same bytes in another drive, or before a restore.
+    pub about: Option<Vec<u8>>,
 }
 
-/// One of the newest ones without these. A small one goes first: a long table can take a minute, and a
-/// letter that came right after it would wait for all of it.
-pub async fn next(db: impl PgExecutor<'_>, known: &[i64]) -> Result<Option<Unlearned>> {
+/// Some of the newest ones. What is known goes first, and then the small ones: a long table can take a
+/// minute, and a letter that came right after it would wait for all of it.
+pub async fn next(db: impl PgExecutor<'_>, model: &str) -> Result<Vec<Unlearned>> {
     query_as!(
         Unlearned,
-        "select id, drive_id as drive, hash from contents
-         where id = any(array(
-           select id from contents where looked = 'done' and not is_learned
-           order by id desc limit 50 + cardinality($1::bigint[])
-         )) and id <> all($1)
-         order by bytes, id desc limit 1",
-        known
+        r#"select c.id, c.drive_id as drive, c.hash, m.about as "about?"
+           from (
+             select id, drive_id, hash, bytes from contents where looked = 'done' and not is_learned
+             order by id desc limit 200
+           ) c left join meanings m on m.hash = c.hash and m.model = $1
+           order by m.about is null, c.bytes, c.id desc"#,
+        model
     )
-    .fetch_optional(db)
+    .fetch_all(db)
     .await
+}
+
+pub async fn is_waiting(db: impl PgExecutor<'_>) -> Result<bool> {
+    let one = query_scalar!(
+        "select id from contents where looked = 'done' and not is_learned order by id limit 1"
+    );
+    one.fetch_optional(db).await.map(|one| one.is_some())
 }
 
 /// So many are left. After a million, nobody counts any more.
@@ -65,21 +74,37 @@ pub async fn left_in(db: impl PgExecutor<'_>, drives: &[Uuid]) -> Result<i64> {
     .await
 }
 
-/// Says which of them are still there.
-pub async fn done(db: impl PgExecutor<'_>, ids: &[i64]) -> Result<Vec<i64>> {
+/// Keeps what they are about, and says which of them are still there.
+pub async fn done(
+    db: impl PgExecutor<'_>,
+    model: &str,
+    learned: &[(i64, Vec<u8>)],
+) -> Result<Vec<i64>> {
+    let (ids, about): (Vec<_>, Vec<_>) = learned.iter().cloned().unzip();
     query_scalar!(
-        "with held as (
-           select id from contents where id = any($1) order by drive_id, hash for update
-         )
-         update contents set is_learned = true
-         where id = any(array(select id from held)) and looked = 'done' returning id",
-        ids
+        r#"with held as (
+             select id from contents where id = any($1) order by drive_id, hash for update
+           ), done as (
+             update contents set is_learned = true
+             where id = any(array(select id from held)) and looked = 'done' returning id, hash
+           ), kept as (
+             insert into meanings (hash, model, about)
+             select distinct on (done.hash) done.hash, $3, l.about
+             from done join unnest($1::bigint[], $2::bytea[]) l (id, about) on l.id = done.id
+             where l.about <> '' order by done.hash
+             on conflict (hash) do update set model = excluded.model, about = excluded.about
+               where meanings.model <> excluded.model
+           )
+           select id as "id!" from done"#,
+        &ids,
+        &about,
+        model
     )
     .fetch_all(db)
     .await
 }
 
-/// All of it is gone. Some at a time, so nobody has to wait for this. Whoever reads a scan says by
+/// The search lost its copy. Some at a time, so nobody has to wait for this. Whoever reads a scan says by
 /// themselves that there is something to learn.
 pub async fn all_again(db: &Db) -> Result<()> {
     let mut last = Some(0);

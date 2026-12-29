@@ -5,7 +5,7 @@ use raff_db::{Db, testing};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::browser::{Browser, raff, person};
+use crate::browser::{Browser, person, raff};
 
 /// Ida and her browser, with an own drive.
 pub async fn ida() -> (Browser, Db) {

@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axkit::prelude::*;
+use futures_util::{StreamExt, stream};
 use raff_core::disk::Disk;
 use raff_core::scanner::{Scanner, Verdict};
 use raff_db::actions::{self, What, Who};
@@ -13,7 +14,6 @@ use raff_db::cleaning::{self, OnDisk};
 use raff_db::files::Stored;
 use raff_db::scanning::{self, Scan};
 use raff_db::{Db, news};
-use futures_util::{StreamExt, stream};
 use tokio::time::sleep;
 
 use crate::cleaning::{Result, is_intact};

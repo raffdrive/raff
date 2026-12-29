@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with gone as (\n           delete from forgotten_contents where id = any($1) returning hash\n         ), nowhere as (\n           select hash from gone where not exists (select from contents c where c.hash = gone.hash)\n         ), meaning as (\n           delete from meanings where hash = any(array(select hash from nowhere))\n         )\n         delete from writings where hash = any(array(select hash from nowhere))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9db77cbf4f8734cd862030a98b70ba25beb491b6544e10c8809c34eb32d35bb0"
+}

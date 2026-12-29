@@ -105,7 +105,7 @@
     <string name="push">Bu cihazda, Raff kapalıyken de</string>
     <string name="push_text">Anlık bildirim hizmeti yalnızca bir bildirim geldiğini görür, içeriğini göremez.</string>
     <string name="push_offer">Bu cihazda, Raff kapalıyken de bildirim almak ister misiniz?</string>
-    <string name="push_forbidden">Bu telefon, Raff\'un bildirim göstermesine izin vermiyor.</string>
+    <string name="push_forbidden">Bu telefon, Raff\'ın bildirim göstermesine izin vermiyor.</string>
     <string name="push_no_service">Bu telefonda anlık bildirim hizmeti yok. Google Play veya UnifiedPush destekleyen bir uygulama gerekir.</string>
     <string name="push_no_answer">Bu telefonun anlık bildirim hizmeti yanıt vermiyor. Birazdan tekrar deneyin.</string>
     <string name="switch_on">Aç</string>
@@ -292,10 +292,10 @@
     <string name="photos_loose_text">Fotoğraflarınız oradaki diğer her şeyin arasına karışır. Ayrı bir klasörde onları bulmak ve paylaşmak daha kolaydır.</string>
     <string name="photos_loose">Evet, “%1$s” klasörüne</string>
     <string name="photos_background_title">Raff kapalıyken de yüklemeye devam edin</string>
-    <string name="photos_background_text">Telefonunuz birazdan Raff\'un her zaman arka planda çalışıp çalışamayacağını soracak. İzin vermezseniz yükleme birkaç gün sonra durur.</string>
+    <string name="photos_background_text">Telefonunuz birazdan Raff\'ın her zaman arka planda çalışıp çalışamayacağını soracak. İzin vermezseniz yükleme birkaç gün sonra durur.</string>
     <string name="not_now">Şimdi değil</string>
     <string name="photos_no_name">Adsız</string>
-    <string name="photos_not_allowed">Raff\'un fotoğraflarınıza erişim izni yok</string>
+    <string name="photos_not_allowed">Raff\'ın fotoğraflarınıza erişim izni yok</string>
     <string name="photos_failed_hint">Raff her saat yeniden dener.</string>
     <string name="photos_wifi">Yalnızca Wi-Fi ile</string>
     <string name="photos_wifi_hint">Fotoğraflar için mobil veri kullanılmaz</string>
@@ -316,9 +316,9 @@
         <item quantity="one">%1$,d fotoğraf henüz yüklenmedi.</item>
         <item quantity="other">%1$,d fotoğraf henüz yüklenmedi.</item>
     </plurals>
-    <string name="photos_held_title">Telefonunuz Raff\'u durdurdu</string>
+    <string name="photos_held_title">Telefonunuz Raff\'ı durdurdu</string>
     <string name="photos_held_long">İlk fotoğrafın bekleme süresi: %1$s. Hiçbiri kaybolmadı.</string>
-    <string name="photos_held_text">Bazı telefonlar bir uygulamayı kaydırıp kapattığınızda ya da birkaç gün sonra durdurur. Raff\'u açık uygulamalarınız arasında bırakın ve arka planda çalışmasına izin verin.</string>
+    <string name="photos_held_text">Bazı telefonlar bir uygulamayı kaydırıp kapattığınızda ya da birkaç gün sonra durdurur. Raff\'ı açık uygulamalarınız arasında bırakın ve arka planda çalışmasına izin verin.</string>
     <string name="photos_allow_background">Arka planda çalışmaya izin ver</string>
     <string name="phone_settings">Telefon ayarları</string>
     <string name="why">Neden?</string>
@@ -570,7 +570,7 @@
     <string name="download_stop_text">Şimdiye kadar indirilenler kalır.</string>
     <string name="download_go_on">İndirmeye devam et</string>
     <string name="save_nothing">İçinde indirilecek dosya yok.</string>
-    <string name="save_not_allowed">Raff\'un bu cihaza dosya kaydetme izni yok. Telefonun ayarlarından izin verebilirsiniz.</string>
+    <string name="save_not_allowed">Raff\'ın bu cihaza dosya kaydetme izni yok. Telefonun ayarlarından izin verebilirsiniz.</string>
     <string name="send_copy">Kopyasını gönder</string>
     <string name="handing">“%1$s” hazırlanıyor</string>
     <string name="keep">Bu cihazda sakla</string>
@@ -612,9 +612,9 @@
     <string name="hue_brown">Kahverengi</string>
     <string name="hue_grey">Gri</string>
     <string name="lock">Parmak iziyle kilitle</string>
-    <string name="lock_hint">Raff\'u açarken parmak izinizi, yüzünüzü veya ekran kilidinizi ister. Dosyalarınız diğer uygulamalarda artık listelenmez.</string>
+    <string name="lock_hint">Raff\'ı açarken parmak izinizi, yüzünüzü veya ekran kilidinizi ister. Dosyalarınız diğer uygulamalarda artık listelenmez.</string>
     <string name="lock_none">Bu telefonda ekran kilidi yok. Önce telefonun ayarlarından bir ekran kilidi ayarlayın.</string>
-    <string name="lock_title">Raff\'un kilidini aç</string>
+    <string name="lock_title">Raff\'ın kilidini aç</string>
     <string name="locked">Raff kilitli</string>
     <string name="unlock">Kilidi aç</string>
     <string name="devices">Cihazlar</string>
@@ -628,7 +628,7 @@
     <string name="log_out_device_title">“%1$s” cihazından çıkış yapılsın mı?</string>
     <string name="log_out_device_text">Cihazı kullanan kişinin yeniden giriş yapması gerekir.</string>
     <string name="log_out_title">Bu cihazdan çıkış yapılsın mı?</string>
-    <string name="log_out_text">Dosyalarınız Raff\'da kalır. Bu cihazda saklananlar cihazdan kaldırılır.</string>
+    <string name="log_out_text">Dosyalarınız Raff\'ta kalır. Bu cihazda saklananlar cihazdan kaldırılır.</string>
     <plurals name="log_out_uploads">
         <item quantity="one">%1$,d dosya henüz yüklenmedi. Çıkış yaparsanız yüklenmeyecek.</item>
         <item quantity="other">%1$,d dosya henüz yüklenmedi. Çıkış yaparsanız yüklenmeyecek.</item>
@@ -639,7 +639,7 @@
     <string name="slow_problem">Raff yanıt vermiyor. Birazdan tekrar deneyin.</string>
     <string name="too_old">Bu uygulama ile sunucu birbiriyle uyumlu değil. Uygulamayı güncelleyin.</string>
     <string name="app_too_old">Bu uygulama sunucunuz için çok eski. Uygulamayı güncelleyin.</string>
-    <string name="server_too_old">Sunucunuz bu uygulama için çok eski. Sunucuyu yöneten kişinin Raff\'u güncellemesi gerekir.</string>
+    <string name="server_too_old">Sunucunuz bu uygulama için çok eski. Sunucuyu yöneten kişinin Raff\'ı güncellemesi gerekir.</string>
     <string name="too_many_tries">Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar deneyin.</string>
     <string name="no_room">Yer kalmadı.</string>
     <string name="server_problem">Sunucuda bir sorun oluştu. Birazdan tekrar deneyin.</string>
@@ -727,7 +727,7 @@
     <string name="mail_security">Şifreleme</string>
     <string name="mail_unsafe">Yok</string>
     <string name="mail_user">Kullanıcı adı</string>
-    <string name="mail_remove_text">Artık kimse Raff\'dan e-posta almaz. Davetler, kendiniz ileteceğiniz bağlantılar olur.</string>
+    <string name="mail_remove_text">Artık kimse Raff\'tan e-posta almaz. Davetler, kendiniz ileteceğiniz bağlantılar olur.</string>
     <string name="storage_disk">Sunucu diski</string>
     <string name="storage_limit">Sürücü başına sınır</string>
     <string name="storage_limit_none">Sınır yok</string>
@@ -738,7 +738,7 @@
     <string name="tasks_text">Yeni dosyaların hepsini arka planda işler; kimsenin beklemesi gerekmez.</string>
     <string name="task_scanning">Virüs tarayıcı</string>
     <string name="task_scanning_done">Tüm dosyalar tarandı</string>
-    <string name="task_scanning_off">Kapalı. Raff’u kuran kişi açabilir: nasıl yapılacağı yönergelerde yazıyor.</string>
+    <string name="task_scanning_off">Kapalı. Raff’ı kuran kişi açabilir: nasıl yapılacağı yönergelerde yazıyor.</string>
     <string name="task_looking">Arama ve önizlemeler</string>
     <string name="task_looking_done">Tüm dosyalar okundu</string>
     <string name="task_looking_off">raff-helper programı eksik olduğu için dosyalar yalnızca adlarıyla bulunabilir.</string>
@@ -767,7 +767,7 @@
     <string name="task_speed">dakikada %1$s</string>
     <string name="hold_of">%1$s (%2$s)</string>
     <string name="storage_disk_free">%1$s / %2$s boş</string>
-    <string name="storage_own">Raff’un kendisi</string>
+    <string name="storage_own">Raff’ın kendisi</string>
     <string name="storage_own_text">%1$s: veritabanı %2$s, tüm dosyaların sözcükleri %3$s, anlama göre arama %4$s, önizlemeler %5$s</string>
     <string name="sso_people">%1$,d kişi kullanıyor</string>
     <string name="sso_remove_text">Kullanan kişi sayısı: %1$,d. Şifresi olmayanlara yeni bir bağlantı göndermeniz gerekir.</string>

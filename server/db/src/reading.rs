@@ -57,13 +57,24 @@ pub async fn is_waiting(db: impl PgExecutor<'_>, content: i64) -> Result<bool> {
     .await
 }
 
-/// It is read. With words on it, Raff can also learn what it is about.
-pub async fn done(db: impl PgExecutor<'_>, content: i64, has_words: bool) -> Result<()> {
+/// What somebody read in these bytes before. An empty text means that nothing is written there.
+pub async fn written(db: impl PgExecutor<'_>, hash: &[u8]) -> Result<Option<String>> {
+    query_scalar!("select text from writings where hash = $1", hash).fetch_optional(db).await
+}
+
+/// It is read. With words on it, Raff can also learn what it is about. Without a text, nobody was able
+/// to read it.
+pub async fn done(db: impl PgExecutor<'_>, content: i64, text: Option<&str>) -> Result<()> {
     query!(
-        "update contents set may_have_writing = false, is_learned = is_learned and not $2
-         where id = $1 and looked = 'done'",
+        "with done as (
+           update contents set may_have_writing = false,
+             is_learned = is_learned and coalesce($2, '') = ''
+           where id = $1 and looked = 'done' returning hash
+         )
+         insert into writings (hash, text) select hash, $2 from done where $2 is not null
+         on conflict (hash) do update set text = excluded.text",
         content,
-        has_words
+        text
     )
     .execute(db)
     .await

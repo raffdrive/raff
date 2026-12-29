@@ -2,7 +2,7 @@ use axkit::axum::http::StatusCode;
 use raff_db::testing::run;
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, PASSWORD, raff, owner, person};
+use crate::browser::{Browser, PASSWORD, owner, person, raff};
 
 /// Sam invites somebody. Gives the key in the link.
 async fn invite(owner: &mut Browser, name: &str) -> String {

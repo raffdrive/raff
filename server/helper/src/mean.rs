@@ -7,6 +7,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::thread;
 
+use base64::Engine;
+use base64::prelude::BASE64_STANDARD;
 use rten::ThreadPool;
 use serde::{Deserialize, Serialize};
 use tantivy::collector::{Collector, DocSetCollector, SegmentCollector};
@@ -16,7 +18,7 @@ use tantivy::schema::{FAST, Field, STRING, Schema};
 use tantivy::{DocId, IndexReader, IndexWriter, Score, SegmentReader, TantivyError, Term, doc};
 
 use crate::index::{self, KEY};
-use crate::meaning::{Meaning, Question, WORDS};
+use crate::meaning::{BYTES, Meaning, Question, WORDS};
 use crate::model::{Meanings, NAME, NUMBERS};
 use crate::{Result, limits};
 
@@ -25,27 +27,31 @@ use crate::{Result, limits};
 enum Task {
     /// Which index is this? A new one has another name, so the server knows that it is empty.
     Name,
-    /// Some pieces of the text of one file. The first ones replace all that was there under this key.
-    Add {
-        key: String,
-        drive: String,
-        pieces: Vec<Piece>,
-        is_first: bool,
-    },
+    /// What are these pieces of a text about?
+    About(Vec<Piece>),
+    /// What these files are about. It replaces what was there under their keys, survives everything
+    /// from now on, and can be found.
+    Put(Vec<File>),
     /// These are gone at once, and for ever.
     Remove {
         keys: Vec<String>,
     },
-    /// From now on it survives everything, and can be found.
-    Save,
     Find(Wanted),
 }
 
 #[derive(Deserialize)]
 struct Piece {
     /// Where it begins in the text, in bytes.
-    at: u64,
+    at: u32,
     text: String,
+}
+
+#[derive(Deserialize)]
+struct File {
+    key: String,
+    drive: String,
+    /// All answers to [`Task::About`], one after the other.
+    about: String,
 }
 
 /// Files in these drives that are about this, the nearest ones first.
@@ -72,11 +78,12 @@ enum About {
 #[derive(Serialize)]
 #[serde(rename_all = "snake_case")]
 enum Answer<'a> {
-    /// Whatever was not saved is only known to this very process.
     Kept {
         name: &'a str,
-        process: u32,
+        model: &'a str,
     },
+    /// For each piece where it begins, in 4 bytes, and the bytes of its [`Meaning`], as base64.
+    About(String),
     Found(Vec<Near>),
 }
 
@@ -128,9 +135,10 @@ pub fn run(model: &Path, folder: &Path, tasks: impl BufRead, mut out: impl Write
     for task in tasks.lines() {
         let answer = match serde_json::from_str(&task?)? {
             Task::Find(wanted) => Answer::Found(all.find(&wanted)?),
+            Task::About(pieces) => Answer::About(BASE64_STANDARD.encode(all.about(pieces)?)),
             task => {
                 all.keep(task, &name)?;
-                Answer::Kept { name: &name, process: std::process::id() }
+                Answer::Kept { name: &name, model: NAME }
             }
         };
         serde_json::to_writer(&mut out, &answer)?;
@@ -162,30 +170,45 @@ impl All<'_> {
         Ok(meanings.of(text, threads)?.map(|numbers| Meaning::of(&numbers)))
     }
 
+    fn about(&mut self, pieces: Vec<Piece>) -> Result<Vec<u8>> {
+        let mut all = Vec::new();
+        for Piece { at, text } in pieces {
+            let Some(about) = self.meaning(&text, false)? else { continue };
+            all.extend(at.to_le_bytes());
+            all.extend(about.bytes());
+        }
+        Ok(all)
+    }
+
     fn keep(&mut self, task: Task, name: &str) -> Result<()> {
         match task {
-            Task::Add { key, drive, pieces, is_first } => {
-                if is_first {
+            Task::Put(files) => {
+                for File { key, drive, about } in files {
                     self.remove(&key);
-                }
-                for Piece { at, text } in pieces {
-                    let Some(about) = self.meaning(&text, false)? else { continue };
-                    let fields = self.fields;
-                    let mut piece =
-                        doc!(fields.key => &*key, fields.drive => &*drive, fields.at => at);
-                    for word in about.0 {
-                        piece.add_u64(fields.about, word);
+                    let about = BASE64_STANDARD.decode(about)?;
+                    for piece in about.as_chunks::<{ 4 + BYTES }>().0 {
+                        self.add(&key, &drive, piece)?;
                     }
-                    self.writer.add_document(piece)?;
                 }
             }
-            Task::Remove { keys } => {
-                keys.iter().for_each(|key| self.remove(key));
-                index::save(&mut self.writer, name)?;
-            }
-            Task::Save => index::save(&mut self.writer, name)?,
-            Task::Name | Task::Find(_) => {}
+            Task::Remove { keys } => keys.iter().for_each(|key| self.remove(key)),
+            Task::Name | Task::About(_) | Task::Find(_) => return Ok(()),
         }
+        index::save(&mut self.writer, name)
+    }
+
+    fn add(&self, key: &str, drive: &str, piece: &[u8; 4 + BYTES]) -> Result<()> {
+        let (Some((at, _)), Some((_, about))) =
+            (piece.split_first_chunk(), piece.split_last_chunk())
+        else {
+            return Ok(());
+        };
+        let (fields, at) = (self.fields, u64::from(u32::from_le_bytes(*at)));
+        let mut piece = doc!(fields.key => key, fields.drive => drive, fields.at => at);
+        for word in Meaning::from_bytes(about).0 {
+            piece.add_u64(fields.about, word);
+        }
+        self.writer.add_document(piece)?;
         Ok(())
     }
 

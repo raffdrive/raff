@@ -8,7 +8,7 @@ use raff_db::{Db, testing};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::browser::{Browser, raff, owner, person};
+use crate::browser::{Browser, owner, person, raff};
 use crate::cleaning::clean;
 use crate::folders::ida;
 use crate::sharing::three;

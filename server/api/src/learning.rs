@@ -1,11 +1,11 @@
 //! Learns what every file is about, when there is nothing else to do. The words come from the search,
-//! so no file is opened again.
+//! so no file is opened again. The database keeps it for good, and the search has a copy.
 
 use std::collections::HashMap;
 use std::time::Duration;
 
 use axkit::ApiResult;
-use raff_core::meanings::{Kept, Meanings};
+use raff_core::meanings::{Known, Meanings};
 use raff_core::search::key;
 use raff_db::learning::{self, Unlearned};
 use raff_db::{Db, looking, settings};
@@ -48,28 +48,36 @@ pub async fn run(looking: Looking, db: Db) {
     let mut pause = 1;
     loop {
         match work.some().await {
-            Ok(None) => {
-                // What it learned stays: to learn it again would take long.
+            Ok(Now::Off) => {
                 (pause, work.is_ready) = (1, false);
                 looking.learning.rest();
                 meanings.rest(Duration::ZERO).await;
             }
-            Ok(Some(is_everything)) => {
+            Ok(Now::Finished) => {
                 pause = 1;
-                if is_everything {
-                    looking.learning.rest();
-                    meanings.rest(QUIET).await;
-                }
+                looking.learning.rest();
+                meanings.rest(QUIET).await;
             }
+            Ok(Now::Waiting) => pause = 1,
+            Ok(Now::Busy) => pause = 0,
             Err(error) => {
                 tracing::error!(%error, "learning what files are about stopped, trying again");
                 let went_on = looking.learning.trouble(error.to_string());
                 work.is_ready = false;
-                pause = if went_on { 2 } else { (pause * 2).min(300) };
+                pause = if went_on { 2 } else { (pause * 2).clamp(1, 300) };
             }
         }
         sleep(Duration::from_secs(pause)).await;
     }
+}
+
+enum Now {
+    /// An admin does not want it.
+    Off,
+    Finished,
+    /// New files are read first.
+    Waiting,
+    Busy,
 }
 
 struct Work<'a> {
@@ -78,87 +86,88 @@ struct Work<'a> {
     db: Db,
     /// How often it could not learn one of them.
     failed: HashMap<i64, u32>,
+    /// The search has everything that the database knows.
     is_ready: bool,
-    /// The last time that it learned something.
+    /// The last time that it learned something new.
     learned: Instant,
 }
 
 impl Work<'_> {
-    /// Was that everything? Nothing if an admin does not want it.
-    async fn some(&mut self) -> Result<Option<bool>> {
+    async fn some(&mut self) -> Result<Now> {
         if !learning::is_on(&self.db).await? {
-            return Ok(None);
+            return Ok(Now::Off);
         }
-        if !self.is_ready {
-            self.is_the_index_new().await?;
-            self.is_ready = true;
+        if self.is_ready && !learning::is_waiting(&self.db).await? {
+            return Ok(Now::Finished);
         }
-        if learning::next(&self.db, &[]).await?.is_none() {
-            return Ok(Some(true));
-        }
-        if self.learned.elapsed() < PATIENCE && looking::next(&self.db, &[]).await?.is_some() {
-            return Ok(Some(false));
+        let model = self.prepare().await?;
+        self.is_ready = true;
+        let some = learning::next(&self.db, &model).await?;
+        if some.is_empty() {
+            return Ok(Now::Finished);
         }
         if !self.looking.cache.has_room()? {
             return Err("There is no room left on the disk for the search.".into());
         }
-        let process = self.meanings.name().await?;
-        let (began, mut learned) = (Instant::now(), Vec::new());
-        self.looking.learning.begin();
-        while began.elapsed() < A_WHILE {
-            let known: Vec<_> = learned.iter().map(|it: &Unlearned| it.id).collect();
-            let Some(content) = learning::next(&self.db, &known).await? else { break };
-            if let Err(error) = self.learn(&content, &process).await {
-                *self.failed.entry(content.id).or_default() += 1;
-                return Err(error);
-            }
-            learned.push(content);
+        let is_patient =
+            self.learned.elapsed() < PATIENCE && looking::next(&self.db, &[]).await?.is_some();
+        let (began, mut files, mut learned) = (Instant::now(), Vec::new(), Vec::new());
+        for mut content in some {
+            let about = match content.about.take() {
+                Some(about) => about,
+                None if is_patient || began.elapsed() > A_WHILE => break,
+                None => {
+                    self.looking.learning.begin();
+                    let about = self.learn(&content).await.inspect_err(|_| {
+                        *self.failed.entry(content.id).or_default() += 1;
+                    })?;
+                    self.learned = Instant::now();
+                    about
+                }
+            };
+            files.push(Known::new(&content.drive.to_string(), &content.hash, &about));
+            learned.push((content.id, about));
         }
-        // First it is safe, and then the database may say so.
-        same(&self.meanings.save().await?, &process)?;
-        let ids: Vec<_> = learned.iter().map(|content| content.id).collect();
-        let done = learning::done(&self.db, &ids).await?;
+        if learned.is_empty() {
+            return Ok(Now::Waiting);
+        }
+        // First it can be found, and then the database may say so.
+        self.meanings.put(&files).await?;
+        let done = learning::done(&self.db, &model, &learned).await?;
         // Somebody deleted these in the meantime.
-        let gone = learned.iter().filter(|content| !done.contains(&content.id));
-        let gone: Vec<_> = gone.map(|it| key(&it.drive.to_string(), &it.hash)).collect();
+        let gone = learned.iter().zip(&files).filter(|((id, _), _)| !done.contains(id));
+        let gone: Vec<_> = gone.map(|(_, file)| file.key.clone()).collect();
         if !gone.is_empty() {
             self.meanings.remove(&gone).await?;
         }
-        self.failed.retain(|id, _| !ids.contains(id));
-        self.learned = Instant::now();
+        self.failed.retain(|id, _| !done.contains(id));
         self.looking.learning.done(learned.len());
-        Ok(Some(false))
+        Ok(Now::Busy)
     }
 
-    /// Then all files have to be learned again.
-    async fn is_the_index_new(&self) -> Result<()> {
+    /// The model that learns. If the search has a new index, it gets everything once more.
+    async fn prepare(&self) -> Result<String> {
         let kept = self.meanings.name().await?;
         let name = format!("{}-{}", kept.name, settings::database(&self.db).await?);
         if settings::get::<String>(&self.db, "meanings").await?.as_ref() != Some(&name) {
             learning::all_again(&self.db).await?;
             settings::set(&self.db, "meanings", name).await?;
         }
-        Ok(())
+        Ok(kept.model)
     }
 
-    async fn learn(&self, content: &Unlearned, process: &Kept) -> Result<()> {
+    async fn learn(&self, content: &Unlearned) -> Result<Vec<u8>> {
+        let mut about = Vec::new();
         if self.failed.get(&content.id).is_some_and(|times| *times > 2) {
             // It can still be found by its words. Otherwise it would stop all others for ever.
             tracing::warn!(content = content.id, "nobody can learn what this file is about");
-            return Ok(());
+            return Ok(about);
         }
-        let Some(search) = self.looking.search() else { return Ok(()) };
-        let drive = content.drive.to_string();
-        let pieces = search.cut(&key(&drive, &content.hash)).await?;
-        for (number, some) in pieces.chunks(TOGETHER).enumerate() {
-            let kept = self.meanings.add(&drive, &content.hash, some, number == 0).await?;
-            same(&kept, process)?;
+        let Some(search) = self.looking.search() else { return Ok(about) };
+        let pieces = search.cut(&key(&content.drive.to_string(), &content.hash)).await?;
+        for some in pieces.chunks(TOGETHER) {
+            about.extend(self.meanings.about(some).await?);
         }
-        Ok(())
+        Ok(about)
     }
-}
-
-/// If it is another process, what was learned before and not saved is gone.
-fn same(kept: &Kept, process: &Kept) -> Result<()> {
-    if kept == process { Ok(()) } else { Err("The search had to start again.".into()) }
 }

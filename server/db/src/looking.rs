@@ -181,6 +181,7 @@ pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
                file_kind = seen.kind, is_learned = not (seen.words and is_worth_learning(seen.id)),
                may_have_writing = seen.note is null and not seen.words
                  and coalesce(seen.kind in ('picture', 'pdf'), false)
+                 and not exists (select from writings w where w.hash = c.hash)
              from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[], $6::bool[])
                seen (id, small, large, note, kind, words)
              where c.id = seen.id
@@ -262,6 +263,20 @@ pub async fn forgotten(db: impl PgExecutor<'_>) -> Result<Vec<Forgotten>> {
     .await
 }
 
+/// What was found out about them goes with the last of them.
 pub async fn cleaned(db: impl PgExecutor<'_>, ids: &[i64]) -> Result<()> {
-    query!("delete from forgotten_contents where id = any($1)", ids).execute(db).await.map(drop)
+    query!(
+        "with gone as (
+           delete from forgotten_contents where id = any($1) returning hash
+         ), nowhere as (
+           select hash from gone where not exists (select from contents c where c.hash = gone.hash)
+         ), meaning as (
+           delete from meanings where hash = any(array(select hash from nowhere))
+         )
+         delete from writings where hash = any(array(select hash from nowhere))",
+        ids
+    )
+    .execute(db)
+    .await
+    .map(drop)
 }

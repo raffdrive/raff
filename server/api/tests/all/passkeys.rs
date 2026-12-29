@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 use webauthn_authenticator_rs::{WebauthnAuthenticator, prelude::Url, softpasskey::SoftPasskey};
 use webauthn_rs_proto::{CreationChallengeResponse, RequestChallengeResponse};
 
-use crate::browser::{Browser, raff, owner, person};
+use crate::browser::{Browser, owner, person, raff};
 
 /// The finger, the face or the security key of somebody.
 struct Finger {

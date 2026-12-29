@@ -5,7 +5,7 @@ use axkit::axum::http::StatusCode;
 use serde_json::{Value, json};
 use tokio::{task::JoinSet, time::sleep};
 
-use crate::browser::{Browser, CODE, PASSWORD, raff, owner, sam};
+use crate::browser::{Browser, CODE, PASSWORD, owner, raff, sam};
 
 async fn log_in(browser: &mut Browser, email: &str, password: &str) -> (StatusCode, Value) {
     browser.send("POST", "/api/login", json!({ "email": email, "password": password })).await

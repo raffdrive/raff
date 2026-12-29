@@ -64,11 +64,15 @@ impl Work<'_> {
         if self.busy.1 == 3 {
             // Otherwise it would stop all others for ever.
             tracing::warn!(content = content.id, "nobody can read what is written here");
-            reading::done(&self.db, content.id, false).await?;
+            reading::done(&self.db, content.id, None).await?;
             return Ok(true);
         }
         self.busy.1 += 1;
-        let Some(text) = self.read(&content).await? else { return Ok(true) };
+        let text = match reading::written(&self.db, &content.hash).await? {
+            None => self.read(&content).await?,
+            known => known, // the same picture is in another drive
+        };
+        let Some(text) = text else { return Ok(true) };
         self.looking.keep_writing(&self.db, drive, &content, &text).await?;
         self.looking.reading.done(1);
         Ok(true)

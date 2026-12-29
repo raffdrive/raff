@@ -7,11 +7,11 @@ use std::time::Duration;
 use axkit::prelude::*;
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
-use raff_core::vault::Vault;
-use raff_db::{Db, actions, settings};
 use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+use raff_core::vault::Vault;
+use raff_db::{Db, actions, settings};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 

@@ -101,12 +101,14 @@ fun NothingFound(wanted: Wanted, hits: Hits, about: About?, again: () -> Unit, c
     // Never a dead end: what is there without one of the filters.
     val ways = narrow?.active.orEmpty().filter { it.without > 0 && (text.isNotEmpty() || wanted.filters.size > 1) }
     val isShort = Search.isShort(text)
+    // Our own quotes stand around it already.
+    val shown = text.replace(Regex("^[\"“”„«]([^\"“”„«»]+)[\"“”»]$"), "$1")
     val title = when {
         Wanted.LIKE in wanted.filters && ways.isEmpty() -> stringResource(R.string.similar_none)
         text.isEmpty() || ways.isNotEmpty() -> stringResource(R.string.search_none_filters)
-        isShort -> stringResource(R.string.search_none_short, text)
-        hits.insideTrouble -> stringResource(R.string.search_none_name, text)
-        else -> stringResource(R.string.search_none, text)
+        isShort -> stringResource(R.string.search_none_short, shown)
+        hits.insideTrouble -> stringResource(R.string.search_none_name, shown)
+        else -> stringResource(R.string.search_none, shown)
     }
     val hint = stringResource(R.string.search_short_text).takeIf { isShort && text.isNotEmpty() && ways.isEmpty() }
     val take = taking(wanted, change)

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::browser::{Browser, disk, owner, person};
 use crate::looking::{PHOTO, learned};
 
-const NOTE: &[u8] = include_bytes!("../../../helper/tests/files/note.png");
+pub const NOTE: &[u8] = include_bytes!("../../../helper/tests/files/note.png");
 const SCAN: &[u8] = include_bytes!("../../../helper/tests/files/scan.pdf");
 
 const LEFT: &str = "select count(*) from contents where looked is null or may_have_writing";
@@ -67,8 +67,10 @@ async fn what_is_written_in_a_scan() {
     assert_eq!(sam.turn_reading(false).await, StatusCode::NO_CONTENT);
     let home = leo.top().await;
     leo.upload_bytes(&home, "copy.png", NOTE).await;
+    leo.upload_bytes(&home, "new.png", &[NOTE, b"another one"].concat()).await;
     lit.looked().await;
     assert_eq!(testing::count(&lit.db, LEFT).await, 1);
+    assert_eq!(leo.written("lighthouse").await.len(), 1, "somebody read the same bytes before");
     assert_eq!(lit.ida.written("lighthouse").await.len(), 3);
     reading.abort();
     learning.abort();

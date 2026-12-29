@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with done as (\n           update contents set may_have_writing = false,\n             is_learned = is_learned and coalesce($2, '') = ''\n           where id = $1 and looked = 'done' returning hash\n         )\n         insert into writings (hash, text) select hash, $2 from done where $2 is not null\n         on conflict (hash) do update set text = excluded.text",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0617da875492a88ca125d013d8c0bcd050e43e6f1cb2d975ed4c1ac69c9469c0"
+}

@@ -4,7 +4,7 @@ use axkit::axum::http::StatusCode;
 use raff_db::testing;
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, PASSWORD, raff, owner};
+use crate::browser::{Browser, PASSWORD, owner, raff};
 use crate::sharing::three;
 
 impl Browser {

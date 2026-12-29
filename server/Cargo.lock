@@ -1937,117 +1937,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "raff-api"
-version = "0.1.0"
-dependencies = [
- "axkit",
- "axum-extra",
- "base64 0.22.1",
- "raff-core",
- "raff-db",
- "futures-util",
- "governor",
- "http-range-header",
- "indicatif",
- "lettre",
- "mime_guess",
- "openidconnect",
- "percent-encoding",
- "reqwest",
- "rust-embed",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tempfile",
- "time",
- "tokio",
- "tokio-util",
- "totp-rs",
- "tower",
- "tracing",
- "uuid",
- "walkdir",
- "web-push-native",
- "webauthn-authenticator-rs",
- "webauthn-rs",
- "webauthn-rs-proto",
- "zip",
-]
-
-[[package]]
-name = "raff-core"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chacha20poly1305",
- "crc32fast",
- "getrandom 0.4.4",
- "icu_normalizer",
- "password-auth",
- "rustix",
- "serde",
- "serde_json",
- "sha2 0.11.3",
- "tar",
- "tempfile",
- "time",
- "tokio",
- "totp-rs",
- "zip",
-]
-
-[[package]]
-name = "raff-db"
-version = "0.1.0"
-dependencies = [
- "raff-db",
- "serde",
- "serde_json",
- "sqlx",
- "time",
- "tokio",
- "tracing",
- "utoipa",
- "uuid",
-]
-
-[[package]]
-name = "raff-helper"
-version = "0.1.0"
-dependencies = [
- "calamine",
- "chardetng",
- "csv",
- "encoding_rs",
- "fast_image_resize",
- "flate2",
- "getrandom 0.4.4",
- "hayro",
- "icu_normalizer",
- "image",
- "img-parts",
- "jpeg-decoder",
- "kamadak-exif",
- "landlock",
- "moxcms",
- "office_oxide",
- "ooxmlsdk-pdf",
- "pdf_oxide",
- "quick-xml 0.43.0",
- "rten",
- "rten-tensor",
- "rustix",
- "serde",
- "serde_json",
- "ssfmt",
- "tantivy",
- "tempfile",
- "time",
- "webp",
- "zip",
-]
-
-[[package]]
 name = "flagset"
 version = "0.4.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5373,6 +5262,118 @@ name = "r-efi"
 version = "7.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "985ede7b27e96936c369ba18787c9178af0ef38d130792fc88e936242a7071c4"
+
+[[package]]
+name = "raff-api"
+version = "0.1.0"
+dependencies = [
+ "axkit",
+ "axum-extra",
+ "base64 0.22.1",
+ "futures-util",
+ "governor",
+ "http-range-header",
+ "indicatif",
+ "lettre",
+ "mime_guess",
+ "openidconnect",
+ "percent-encoding",
+ "raff-core",
+ "raff-db",
+ "reqwest",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-util",
+ "totp-rs",
+ "tower",
+ "tracing",
+ "uuid",
+ "walkdir",
+ "web-push-native",
+ "webauthn-authenticator-rs",
+ "webauthn-rs",
+ "webauthn-rs-proto",
+ "zip",
+]
+
+[[package]]
+name = "raff-core"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chacha20poly1305",
+ "crc32fast",
+ "getrandom 0.4.4",
+ "icu_normalizer",
+ "password-auth",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "tar",
+ "tempfile",
+ "time",
+ "tokio",
+ "totp-rs",
+ "zip",
+]
+
+[[package]]
+name = "raff-db"
+version = "0.1.0"
+dependencies = [
+ "raff-db",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "time",
+ "tokio",
+ "tracing",
+ "utoipa",
+ "uuid",
+]
+
+[[package]]
+name = "raff-helper"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "calamine",
+ "chardetng",
+ "csv",
+ "encoding_rs",
+ "fast_image_resize",
+ "flate2",
+ "getrandom 0.4.4",
+ "hayro",
+ "icu_normalizer",
+ "image",
+ "img-parts",
+ "jpeg-decoder",
+ "kamadak-exif",
+ "landlock",
+ "moxcms",
+ "office_oxide",
+ "ooxmlsdk-pdf",
+ "pdf_oxide",
+ "quick-xml 0.43.0",
+ "rten",
+ "rten-tensor",
+ "rustix",
+ "serde",
+ "serde_json",
+ "ssfmt",
+ "tantivy",
+ "tempfile",
+ "time",
+ "webp",
+ "zip",
+]
 
 [[package]]
 name = "rand"

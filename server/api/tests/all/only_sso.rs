@@ -5,7 +5,7 @@ use raff_api::env::Sso;
 use raff_db::testing::{ready, run};
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, CODE, PASSWORD, raff, owner, start};
+use crate::browser::{Browser, CODE, PASSWORD, owner, raff, start};
 use crate::codes::{app, turn_on};
 use crate::fake_sso::{FakeSso, SECRET};
 use crate::sso::{come_back, leave, me, round_trip, save, with_sso};

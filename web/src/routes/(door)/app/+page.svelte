@@ -21,7 +21,8 @@
   const phone = page.url.searchParams.get("phone") ?? m.app_a_phone();
 
   /** Only our app listens to this address, and only the one that asked can use the code. */
-  const goBack = ({ code }: { code: string }) => location.assign(`app.raffdrive:/login?code=${code}`);
+  const goBack = ({ code }: { code: string }) =>
+    location.assign(`app.raffdrive:/login?code=${code}`);
   const enter = createMutation(() => ({
     mutationFn: () => (isProof ? prove({ secret }) : letIn({ secret, name: phone })),
     onSuccess: goBack,

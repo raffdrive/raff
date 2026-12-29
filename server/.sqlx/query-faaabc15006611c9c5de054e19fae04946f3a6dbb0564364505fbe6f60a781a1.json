@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select text from writings where hash = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "text",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "writings",
+            "name": "text"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "faaabc15006611c9c5de054e19fae04946f3a6dbb0564364505fbe6f60a781a1"
+}

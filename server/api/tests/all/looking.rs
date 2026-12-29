@@ -117,7 +117,17 @@ impl Lit {
         folder["items"].as_array().unwrap().iter().find(|it| it["name"] == name).unwrap().clone()
     }
 
-    fn pictures(&self) -> usize {
+    /// Raff starts again with the same database and files, and nothing else.
+    pub async fn lose_the_cache(&mut self) {
+        self.running.abort();
+        self.looking.search().unwrap().rest().await;
+        self.looking.meanings().unwrap().rest(Duration::ZERO).await;
+        fs::remove_dir_all(&self.cache).unwrap();
+        fs::create_dir_all(self.cache.join("pictures")).unwrap();
+        self.running = tokio::spawn(self.looking.clone().run(self.db.clone(), disk()));
+    }
+
+    pub fn pictures(&self) -> usize {
         let folders = fs::read_dir(self.cache.join("pictures")).unwrap();
         folders.map(|folder| fs::read_dir(folder.unwrap().path()).unwrap().count()).sum()
     }
@@ -132,7 +142,7 @@ impl Browser {
         assert_eq!(self.bundle(folder, form).await.0, StatusCode::OK);
     }
 
-    async fn throw_away(&mut self, item: &Value) {
+    pub async fn throw_away(&mut self, item: &Value) {
         let path = format!("/api/items/{}", item["id"].as_str().unwrap());
         assert!(self.send("DELETE", &path, Value::Null).await.0.is_success());
     }

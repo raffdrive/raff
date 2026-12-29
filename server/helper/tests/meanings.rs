@@ -42,8 +42,12 @@ impl Helper {
     fn add(&mut self, key: &str, drive: &str, pieces: &[&str]) {
         let pieces: Vec<_> =
             pieces.iter().enumerate().map(|(at, it)| json!({ "at": at, "text": it })).collect();
-        let add = json!({ "key": key, "drive": drive, "pieces": pieces, "is_first": true });
-        self.ask(&json!({ "add": add }));
+        self.add_at(key, drive, &json!(pieces));
+    }
+
+    fn add_at(&mut self, key: &str, drive: &str, pieces: &Value) {
+        let about = self.ask(&json!({ "about": pieces }))["about"].take();
+        self.ask(&json!({ "put": [{ "key": key, "drive": drive, "about": about }] }));
     }
 
     fn find(&mut self, wanted: Value) -> Vec<(String, u64)> {
@@ -78,7 +82,6 @@ fn some_files() -> (TempDir, Helper) {
     helper.add("soup", "mine", &[SOUP]);
     helper.add("lease", "mine", &["Seite 1 von 2.", LEASE]);
     helper.add("theirs", "theirs", &[LEASE_EN]);
-    helper.ask(&json!("save"));
     (folder, helper)
 }
 
@@ -108,11 +111,11 @@ fn other_words_and_other_languages_find_it() {
 fn it_survives_and_forgets() {
     let (folder, mut helper) = some_files();
     let name = helper.ask(&json!("name"))["kept"]["name"].take();
-    // In parts, as the server does it with a long file.
-    helper.add("soup", "mine", &["The weather in April"]);
-    let more = json!([{ "at": 900, "text": "How to change the wheel of a bicycle" }]);
-    let add = json!({ "key": "soup", "drive": "mine", "pieces": more, "is_first": false });
-    helper.ask(&json!({ "add": add }));
+    let pieces = json!([
+        { "at": 0, "text": "The weather in April" },
+        { "at": 900, "text": "How to change the wheel of a bicycle" }
+    ]);
+    helper.add_at("soup", "mine", &pieces);
     helper.ask(&json!({ "remove": { "keys": ["lease"] } }));
     helper.end();
 

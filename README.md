@@ -117,7 +117,7 @@ Did you start without it? `docker compose cp raff:/data/. /srv/raff` copies the 
 
 ## Backup
 
-Use any tool you like. Everything is in [your own folder](#your-own-folder). What is in `cache` Raff can make again, so it can stay out. Only the database needs a copy that a program can make while it runs. With [restic](https://restic.net), every night:
+Use any tool you like. Everything is in [your own folder](#your-own-folder). What is in `cache` Raff can make again in a short time, so it can stay out. Only the database needs a copy that a program can make while it runs. With [restic](https://restic.net), every night:
 
 ```sh
 #!/bin/sh -e
@@ -140,7 +140,7 @@ docker compose up --wait
 docker compose exec raff raff check   # reads every file again
 ```
 
-The search and the small pictures come back by themselves, about a thousand files in a minute. `raff check` also names files that came after the backup. You can delete them, nobody can open them any more.
+The search and the small pictures come back by themselves, about a thousand files in a minute. What took longer, like reading scans and learning what files are about, is in the database. `raff check` also names files that came after the backup. You can delete them, nobody can open them any more.
 
 `raff check` can also run at any other time. By itself, Raff reads every file again once a month, and writes into its log if one is damaged. Such a file comes back from a backup: copy it to where it was. Uploading the same file again works too.
 

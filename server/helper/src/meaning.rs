@@ -6,6 +6,7 @@ use crate::model::NUMBERS;
 
 /// So many words of 64 bits: 4 bits for each number. In our test, that found as much as all 32.
 pub const WORDS: usize = NUMBERS / 16;
+pub const BYTES: usize = WORDS * 8;
 
 /// What a text is about. Only the direction counts, not how long it is.
 #[derive(Clone, Copy)]
@@ -21,6 +22,19 @@ impl Meaning {
         Self(array::from_fn(|_| {
             u64::from_le_bytes(array::from_fn(|_| both.next().unwrap_or_default()))
         }))
+    }
+
+    pub fn bytes(&self) -> [u8; BYTES] {
+        let mut bytes = [0; BYTES];
+        for (bytes, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(self.0) {
+            *bytes = word.to_le_bytes();
+        }
+        bytes
+    }
+
+    pub fn from_bytes(bytes: &[u8; BYTES]) -> Self {
+        let mut words = bytes.as_chunks::<8>().0.iter();
+        Self(array::from_fn(|_| words.next().map_or(0, |word| u64::from_le_bytes(*word))))
     }
 
     /// From -7 to 7.
@@ -53,12 +67,8 @@ impl Question {
 
     /// From 0, nothing in common, to 1, the same. Below 0 they are about other things.
     pub fn near(&self, other: &Meaning) -> f32 {
-        let mut bytes = [0; NUMBERS / 2];
-        for (bytes, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(other.0) {
-            *bytes = word.to_le_bytes();
-        }
         let (mut both, mut long) = (0, 0);
-        for ((byte, a), b) in bytes.iter().zip(&self.low).zip(&self.high) {
+        for ((byte, a), b) in other.bytes().iter().zip(&self.low).zip(&self.high) {
             let (low, high) = (i16::from(byte & 15) - 8, i16::from(byte >> 4) - 8);
             both += i32::from(low * a + high * b);
             long += i32::from(low * low + high * high);
@@ -84,5 +94,6 @@ mod tests {
         assert!(near(wave(0.7).map(|it| -it)) < -0.99);
         assert!(near(wave(1.9)).abs() < 0.05, "{}", near(wave(1.9)));
         assert!(near([0.0; NUMBERS]).abs() < 0.05);
+        assert_eq!(Meaning::from_bytes(&one.bytes()).0, one.0);
     }
 }

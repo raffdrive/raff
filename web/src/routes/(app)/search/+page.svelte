@@ -46,6 +46,8 @@
 
   const asked = $derived(askedIn(page.url.searchParams));
   const text = $derived(asked.text ?? "");
+  // Our own quotes stand around it already.
+  const shown = $derived(text.replace(/^["“”„«]([^"“”„«»]+)["“”»]$/, "$1"));
   const folder = $derived(asked.in);
   /** With only a folder there is nothing to look for yet. */
   const isAsked = $derived(!!text || isNarrow({ ...asked, in: undefined }));
@@ -300,10 +302,10 @@
             : !text || ways.length
               ? m.search_none_filters()
               : isShort
-                ? m.search_none_short({ text })
+                ? m.search_none_short({ text: shown })
                 : hasInside && inside.error
-                  ? m.search_none_name({ text })
-                  : m.search_none({ text })
+                  ? m.search_none_name({ text: shown })
+                  : m.search_none({ text: shown })
       }
       error={isAsked ? trouble.error : undefined}
       again={trouble.refetch}

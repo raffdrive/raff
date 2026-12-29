@@ -8,7 +8,7 @@ use tokio::time::sleep;
 use totp_rs::{Builder, Secret};
 use uuid::Uuid;
 
-use crate::browser::{Browser, PASSWORD, raff, owner, person};
+use crate::browser::{Browser, PASSWORD, owner, person, raff};
 
 /// What the app on the phone shows. `later` counts half minutes from now.
 pub fn app(secret: &str, later: u64) -> String {

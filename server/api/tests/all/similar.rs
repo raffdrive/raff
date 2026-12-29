@@ -1,11 +1,17 @@
 //! Finding files by what they are about. Needs the model: `tests/models.sh`.
 
 use axkit::axum::http::StatusCode;
+use raff_api::{learning, reading};
+use raff_db::testing;
 use serde_json::{Value, json};
+use std::time::Duration;
+use tokio::time::{sleep, timeout};
 
-use crate::browser::{Browser, owner, person};
+use crate::browser::{Browser, disk, owner, person};
+use crate::cleaning::{clean, later};
 use crate::folders::allow;
-use crate::looking::learned;
+use crate::looking::{PHOTO, learned};
+use crate::reading::NOTE;
 
 const RENT: &str = "Lease agreement. The landlord lets to the tenant the flat at 14 Park Road for \
     twelve months. The rent of 950 pounds is due on the first day of each month.";
@@ -15,6 +21,8 @@ const BREAD: &str = "Banana bread. Mash three ripe bananas. Mix with melted butt
     egg. Add flour and baking soda. Bake for one hour at 175 degrees.";
 const DOG: &str = "Pet passport. Name Balu, Labrador, male, born in February. The rabies shot is \
     valid for three years. Microchip on the left side of the neck.";
+
+const FORGOTTEN: &str = "select count(*) from forgotten_contents";
 
 impl Browser {
     async fn similar(&mut self, filters: &str) -> Vec<String> {
@@ -158,4 +166,69 @@ async fn an_admin_turns_it_off() {
     }
     assert_eq!(own["previews"], 0);
     learning.abort();
+}
+
+/// The cache is no part of a backup. What the files are about and what is written in scans is.
+#[tokio::test]
+async fn after_a_restore_nothing_is_learned_again() {
+    let (mut lit, learning) = learned().await;
+    let reading = tokio::spawn(reading::run(lit.looking.clone(), lit.db.clone(), disk()));
+    raff_db::reading::turn(&lit.db, true).await.unwrap();
+    let top = lit.top.clone();
+    lit.ida.upload(&top, &[("a.txt", RENT), ("b.txt", BREAD)]).await;
+    lit.ida.upload_bytes(&top, "note.png", NOTE).await;
+    lit.ida.upload_bytes(&top, "photo.heic", PHOTO).await;
+    let left = "select count(*) from contents
+                where looked is null or may_have_writing or not is_learned";
+    lit.until(left).await;
+    learning.abort();
+    reading.abort();
+    let known = "select (select count(*) from meanings) * 10 + (select count(*) from writings)";
+    assert_eq!(testing::count(&lit.db, known).await, 32, "the photo has nothing written on it");
+
+    // A mark in what is kept: whoever learned or read it again would not have it.
+    testing::run(&lit.db, "update meanings set about = about || about").await;
+    testing::run(&lit.db, "update writings set text = text || ' giraffe' where text <> ''").await;
+    let bytes = "select sum(octet_length(about)) from meanings";
+    let marked = testing::count(&lit.db, bytes).await;
+    lit.lose_the_cache().await;
+    assert_eq!(lit.pictures(), 0);
+    let learning = tokio::spawn(learning::run(lit.looking.clone(), lit.db.clone()));
+    let reading = tokio::spawn(reading::run(lit.looking.clone(), lit.db.clone(), disk()));
+    let wait = async {
+        loop {
+            let (_, similar) = lit.ida.get("/api/search/similar?text=apartment+contract").await;
+            let (_, inside) = lit.ida.get("/api/search/inside?text=giraffe").await;
+            if names(&similar["files"]) == ["a.txt"] && names(&inside["files"]) == ["note.png"] {
+                break;
+            }
+            sleep(Duration::from_millis(50)).await;
+        }
+    };
+    assert!(timeout(Duration::from_secs(30), wait).await.is_ok());
+    lit.until(left).await;
+    assert_eq!(testing::count(&lit.db, bytes).await, marked);
+    assert_eq!(testing::count(&lit.db, known).await, 32);
+
+    // The same bytes are in another drive, and then nobody has them any more.
+    let leo = person(&lit.db, "leo").await;
+    let mut leo = Browser::logged_in(&lit.ida.raff(), &lit.db, leo).await;
+    let home = leo.top().await;
+    let copy = leo.upload(&home, &[("c.txt", RENT)]).await;
+    lit.learned().await;
+    assert_eq!(leo.similar("text=apartment+contract").await, ["c.txt"]);
+    assert_eq!(testing::count(&lit.db, bytes).await, marked, "it was known");
+    let mine = lit.item("a.txt").await;
+    lit.ida.throw_away(&mine).await;
+    later(&lit.db).await;
+    clean(&lit.db).await;
+    lit.until(FORGOTTEN).await;
+    assert_eq!(testing::count(&lit.db, known).await, 32, "leo still has it");
+    leo.throw_away(&copy[0]).await;
+    later(&lit.db).await;
+    clean(&lit.db).await;
+    lit.until(FORGOTTEN).await;
+    assert_eq!(testing::count(&lit.db, known).await, 22);
+    learning.abort();
+    reading.abort();
 }

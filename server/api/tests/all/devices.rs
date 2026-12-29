@@ -4,7 +4,7 @@ use axkit::axum::http::StatusCode;
 use raff_db::testing::run;
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, raff, person};
+use crate::browser::{Browser, person, raff};
 
 async fn is_in(browser: &mut Browser) -> bool {
     browser.get("/api/devices").await.0 == StatusCode::OK
