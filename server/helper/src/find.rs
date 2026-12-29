@@ -2,7 +2,7 @@
 //! answers each with one line.
 
 use std::cmp::Reverse;
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, Write};
 use std::ops::Range;
 use std::path::Path;
@@ -29,6 +29,8 @@ const SHOWN: usize = 160;
 const TOGETHER: usize = SHOWN * 3 / 4;
 /// So many words of a question count. With more of them, everybody else would have to wait.
 const MOST_WORDS: usize = 20;
+/// So much more it counts when all words stand side by side.
+const TOGETHER_COUNTS: f32 = 10.0;
 /// Of so many of the best files it reads the text, and those with exactly what somebody typed go first.
 const READ: usize = 200;
 /// But not more text than this, or everybody else would have to wait.
@@ -136,7 +138,13 @@ impl Find {
             Question::Find(wanted) => Answer::Found(self.find(&searcher, &wanted)?),
             Question::Show { words, keys } => {
                 let parts = parts(&words);
-                let show = |key: &String| Ok(place(&self.text(&searcher, key)?, &parts));
+                let whole = whole(&words, &parts);
+                let show = |key: &String| {
+                    let text = self.text(&searcher, key)?;
+                    let whole = whole.as_slice();
+                    let has_whole = hits(&text, whole).any(|hit| hit.is_exact);
+                    Ok(place(&text, if has_whole { whole } else { &parts }))
+                };
                 Answer::Shown(keys.iter().map(show).collect::<Result<_>>()?)
             }
             Question::Begin(places) => {
@@ -166,7 +174,8 @@ impl Find {
         if parts.len() > 1 {
             let words = parts.iter().flat_map(|part| &part.words);
             let words = words.map(|word| Term::from_field_text(self.fields.text, word)).collect();
-            all.push((Occur::Should, Box::new(PhraseQuery::new(words))));
+            let together = BoostQuery::new(Box::new(PhraseQuery::new(words)), TOGETHER_COUNTS);
+            all.push((Occur::Should, Box::new(together)));
         }
         let all = BooleanQuery::new(all);
         let best = |skip: usize, most: usize| -> Result<Vec<DocAddress>> {
@@ -174,39 +183,44 @@ impl Find {
             Ok(searcher.search(&all, &best)?.into_iter().map(|(_, at)| at).collect())
         };
         // The index knows the words, but not what stands between them, such as the "_" in "my_file".
+        let whole = whole(&wanted.words, &parts);
         let signs: Vec<_> = parts.into_iter().filter(Part::has_signs).collect();
-        let found = if signs.is_empty() || wanted.skip >= READ {
+        let found = if signs.is_empty() && whole.is_none() || wanted.skip >= READ {
             best(wanted.skip, wanted.most)?
         } else {
             let mut found = best(0, READ.max(wanted.skip + wanted.most))?;
             let rest = found.split_off(READ.min(found.len()));
-            self.exact_first(searcher, &signs, &mut found)?;
+            self.exact_first(searcher, whole.as_slice(), &signs, &mut found)?;
             found.extend(rest);
             found.into_iter().skip(wanted.skip).take(wanted.most).collect()
         };
         found.into_iter().map(|at| key(searcher, at)).collect()
     }
 
-    /// Those with exactly these signs go first. Apart from that, all keep their order.
+    /// Those with all of it as it was typed go first, then those with all parts of it. Apart from that,
+    /// all keep their order.
     fn exact_first(
         &self,
         searcher: &Searcher,
+        whole: &[Part],
         parts: &[Part],
         files: &mut [DocAddress],
     ) -> Result<()> {
-        let (mut exact, mut read) = (HashSet::new(), 0);
+        let (mut exact, mut read) = (HashMap::new(), 0);
         for at in &*files {
             let text = self.text_at(searcher, *at)?;
             let has = |part| hits(&text, slice::from_ref(part)).any(|hit| hit.is_exact);
-            if parts.iter().all(has) {
-                exact.insert(*at);
+            if whole.iter().any(has) {
+                exact.insert(*at, 0);
+            } else if !parts.is_empty() && parts.iter().all(has) {
+                exact.insert(*at, 1);
             }
             read += text.len();
             if read > MOST_READ {
                 break;
             }
         }
-        files.sort_by_key(|at| !exact.contains(at));
+        files.sort_by_key(|at| *exact.get(at).unwrap_or(&2));
         Ok(())
     }
 
@@ -335,6 +349,16 @@ fn parts(question: &str) -> Vec<Part> {
         }
     }
     parts
+}
+
+/// All words as one part, if somebody typed several without quotes.
+fn whole(question: &str, parts: &[Part]) -> Option<Part> {
+    if parts.len() < 2 || parts.iter().any(|part| part.is_exact) {
+        return None;
+    }
+    let whole = self::parts(&format!("\"{}\"", question.trim())).pop()?;
+    // The last word may be half typed.
+    Some(Part { is_exact: false, ..whole })
 }
 
 /// Every place with one of these parts.

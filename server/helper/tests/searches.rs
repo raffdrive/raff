@@ -139,6 +139,20 @@ fn exactly_what_was_typed_goes_first() {
     assert_eq!(find.find("\"noon (or later)\""), json!(["lines", "noon"]));
     assert_eq!(find.find("\"noon, or later\""), json!(["noon", "lines"]));
     assert_eq!(find.find("garden house")[0], "lease", "side by side");
+
+    // Also without quotes: what was typed comes before many of the same words.
+    index.add("often", "mine", &"red {boat} from a red harbour, boat. ".repeat(30));
+    index.add(
+        "once",
+        "mine",
+        &format!("{} The red boat. {}", "word ".repeat(400), "word ".repeat(400)),
+    );
+    index.ask(&json!("save"));
+    for half in ["red boat", "red bo", "Red  Boat"] {
+        assert_eq!(find.find(half), json!(["once", "often"]), "{half}");
+    }
+    let shown = find.show("red boat", "once");
+    assert_eq!(shown[1], "red boat", "{shown}");
     let mut from = |skip: u32| {
         let find_it = json!({ "words": name, "drives": ["mine"], "skip": skip, "most": 1 });
         find.ask(&json!({ "find": find_it }))["found"].take()
