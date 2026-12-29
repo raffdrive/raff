@@ -71,8 +71,11 @@ libraries() (
 
 # Passwords or keys in any commit. Once this project is public, nobody can take them back.
 secrets() (
-  docker run --rm --security-opt label=disable --volume "$PWD:/repo:ro" \
-    ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --no-banner --redact --verbose
+  # A second checkout (git worktree) keeps its history in the first one.
+  history=$(git rev-parse --path-format=absolute --git-common-dir)
+  docker run --rm --security-opt label=disable --volume "$PWD:$PWD:ro" --volume "$history:$history:ro" \
+    ghcr.io/gitleaks/gitleaks:v8.30.1 git "$PWD" --no-banner --redact --verbose 2>&1 | tee /dev/stderr |
+    grep -qE '[1-9][0-9]* commits scanned'
 )
 
 # Starts the real thing in containers.

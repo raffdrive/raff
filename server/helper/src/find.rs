@@ -23,6 +23,9 @@ use crate::words::{Word, words};
 const SHOWN: usize = 160;
 /// So many words of a question count. With more of them, everybody else would have to wait.
 const MOST_WORDS: usize = 20;
+/// After so many questions it opens the index anew. Tantivy remembers every file that it ever opened,
+/// also when it is long gone: 2 to 3 kB for every time that something was saved.
+const FRESH: usize = 1000;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -57,8 +60,11 @@ enum Answer {
 
 pub fn run(folder: &Path, questions: impl BufRead, mut out: impl Write) -> Result<()> {
     let mut find = None;
-    for question in questions.lines() {
+    for (number, question) in questions.lines().enumerate() {
         let question = serde_json::from_str(&question?)?;
+        if number % FRESH == 0 {
+            find = None;
+        }
         if find.is_none() {
             // The other helper is about to make the first one. Until then there is nothing to find.
             find = Index::open_in_dir(folder).ok().map(Find::new).transpose()?;
