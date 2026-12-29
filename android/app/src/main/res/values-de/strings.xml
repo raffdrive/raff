@@ -767,6 +767,8 @@
     <string name="task_speed">%1$s pro Minute</string>
     <string name="hold_of">%1$s in %2$s</string>
     <string name="storage_disk_free">%1$s von %2$s frei</string>
+    <string name="storage_own">Raff selbst</string>
+    <string name="storage_own_text">%1$s: Datenbank %2$s, Wörter aller Dateien %3$s, Suche nach Bedeutung %4$s, Vorschau %5$s</string>
     <string name="sso_people">von %1$,d genutzt</string>
     <string name="sso_remove_text">Personen, die es nutzen: %1$,d. Wer kein Passwort hat, braucht einen neuen Link von dir.</string>
     <string name="task_failed_more">Das sind die neuesten %1$,d von %2$,d.</string>
@@ -776,6 +778,11 @@
     </plurals>
     <string name="task_learning">Suche nach Bedeutung</string>
     <string name="task_learning_done">Findet auch andere Wörter und andere Sprachen</string>
+    <string name="task_learning_off">Aus: Dateien werden nur über ihre Wörter gefunden</string>
+    <string name="task_learning_start">Suche nach Bedeutung einschalten?</string>
+    <string name="task_learning_start_text">Ausstehende Dateien: %1$s. Raff lernt nur dann, worum es darin geht, wenn es sonst nichts zu tun hat.</string>
+    <string name="task_learning_stop">Suche nach Bedeutung ausschalten?</string>
+    <string name="task_learning_stop_text">Ähnliche Dateien werden niemandem mehr angezeigt. Was gelernt wurde, bleibt erhalten. Du kannst die Suche also wieder einschalten. Noch nicht gelernte Dateien: %1$s.</string>
     <string name="task_reading">Text in Scans und Fotos</string>
     <string name="task_reading_off">Aus: Sie werden nur über ihren Namen gefunden</string>
     <string name="task_reading_done">Werden auch über ihren Text gefunden</string>

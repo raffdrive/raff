@@ -27,9 +27,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.raffdrive.R
 import app.raffdrive.api.models.Keep
 import app.raffdrive.api.models.NewLimit
-import app.raffdrive.api.models.Reading
 import app.raffdrive.api.models.Task
-import app.raffdrive.api.models.TurnReading
+import app.raffdrive.api.models.TaskWithSwitch
+import app.raffdrive.api.models.TurnTask
 import app.raffdrive.files.Confirm
 import app.raffdrive.files.Section
 import app.raffdrive.raff
@@ -95,6 +95,13 @@ private fun Storage() {
             }
         }
         if (isAsking) LimitDialog(now.limitBytes) { isAsking = false }
+    }
+    // By itself, because it takes longer.
+    Loaded(raff.answers.ownStorage(), 1) { own ->
+        val all = own.database + own.words + own.meanings + own.previews
+        val parts = listOf(all, own.database, own.words, own.meanings, own.previews).map(words::size)
+        val hint = stringResource(R.string.storage_own_text, *parts.toTypedArray())
+        IconRow({ LineIcon(Icons.database) }, stringResource(R.string.storage_own), hint = hint)
     }
 }
 
@@ -177,15 +184,8 @@ private fun Tasks() {
             looking,
             stringResource(if (looking == null) R.string.task_looking_off else R.string.task_looking_done)
         )
-        now.learning?.let {
-            TaskRow(
-                Icons.similar,
-                stringResource(R.string.task_learning),
-                it,
-                stringResource(R.string.task_learning_done)
-            )
-        }
-        now.reading?.let { ReadingRow(it) }
+        now.learning?.let { Choice(learningWords, it) }
+        now.reading?.let { Choice(readingWords, it) }
         val failed = looking?.failed ?: 0
         if (failed > 0) {
             MoreRow(
@@ -205,34 +205,69 @@ private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
     task?.let { Bar(it) }
 }
 
-/** The only one that an admin switches on, because it takes long. */
+private class ChoiceWords(
+    val path: String,
+    val icon: Int,
+    val name: Int,
+    val done: Int,
+    val off: Int,
+    val start: Int,
+    val startText: Int,
+    val stop: Int,
+    val stopText: Int
+)
+
+private val learningWords = ChoiceWords(
+    "learning",
+    Icons.similar,
+    R.string.task_learning,
+    R.string.task_learning_done,
+    R.string.task_learning_off,
+    R.string.task_learning_start,
+    R.string.task_learning_start_text,
+    R.string.task_learning_stop,
+    R.string.task_learning_stop_text
+)
+
+private val readingWords = ChoiceWords(
+    "reading",
+    Icons.scan,
+    R.string.task_reading,
+    R.string.task_reading_done,
+    R.string.task_reading_off,
+    R.string.task_reading_start,
+    R.string.task_reading_start_text,
+    R.string.task_reading_stop,
+    R.string.task_reading_stop_text
+)
+
+/** One that an admin can turn on and off. It asks first while files are waiting, because these take long. */
 @Composable
-private fun ReadingRow(reading: Reading) {
+private fun Choice(says: ChoiceWords, now: TaskWithSwitch) {
     val raff = LocalContext.current.raff
     val doing = rememberDoing()
     var isAsking by remember { mutableStateOf(false) }
-    val (isFixed, isOn, task) = reading
-    val state =
-        if (isOn) about(task, stringResource(R.string.task_reading_done)) else stringResource(R.string.task_reading_off)
+    val (isFixed, isOn, task) = now
+    val state = if (isOn) about(task, stringResource(says.done)) else stringResource(says.off)
     val hint = if (isFixed) LocalWords.current.line(state, stringResource(R.string.is_fixed)) else state
-    val name = stringResource(R.string.task_reading)
+    val name = stringResource(says.name)
     suspend fun turn() {
-        raff.login.api.put("admin/tasks/reading", TurnReading(!isOn))
+        raff.login.api.put("admin/tasks/${says.path}", TurnTask(!isOn))
         raff.answers.tasks().load()
     }
     val isTrouble = isOn && task.trouble != null
     if (isFixed) {
-        IconRow({ LineIcon(Icons.scan) }, name, hint = hint, isTrouble = isTrouble)
+        IconRow({ LineIcon(says.icon) }, name, hint = hint, isTrouble = isTrouble)
     } else {
-        MoreRow(Icons.scan, name, hint, isOn, isTrouble) {
+        MoreRow(says.icon, name, hint, isOn, isTrouble) {
             if (task.left > 0) isAsking = true else doing.start { turn() }
         }
     }
     if (isAsking) {
         val left = LocalWords.current.count(task.left.toInt())
         Confirm(
-            stringResource(if (isOn) R.string.task_reading_stop else R.string.task_reading_start),
-            stringResource(if (isOn) R.string.task_reading_stop_text else R.string.task_reading_start_text, left),
+            stringResource(if (isOn) says.stop else says.start),
+            stringResource(if (isOn) says.stopText else says.startText, left),
             stringResource(if (isOn) R.string.turn_off else R.string.turn_on),
             { isAsking = false },
             ButtonLook.Main

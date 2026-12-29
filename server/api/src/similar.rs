@@ -11,6 +11,7 @@ use raff_db::{Db, learning, looking};
 use crate::device::LoggedIn;
 use crate::files::need;
 use crate::filters::Filters;
+use crate::learning::meanings;
 use crate::looking::Looking;
 use crate::scanning::Scanning;
 use crate::search::{Here, Inside, may_open, mine};
@@ -39,13 +40,14 @@ async fn search_similar(
     Query(filters): Query<Filters>,
 ) -> ApiResult<Json<Inside>> {
     let mut similar = Inside::default();
-    let Some(search) = looking.search().filter(|_| looking.meanings().is_some()) else {
+    let near = nearest(&db, &looking, &me, &filters).await?;
+    let Some(search) = looking.search() else { return Ok(Json(similar)) };
+    if meanings(&looking, &db).await?.is_none() {
         return Ok(Json(similar));
-    };
+    }
     let person = me.session.person;
     let drives = search::drives_with(&db, person).await?;
     similar.unread = looking::unread(&db, &drives).await? + learning::left_in(&db, &drives).await?;
-    let near = nearest(&db, &looking, &me, &filters).await?;
     let (ids, near) = may_open(&db, &scanning, person, near).await?;
     let places: Vec<_> = near.into_iter().map(|near| (near.key, near.at)).collect();
     let places = search.begin(&places).await?;
@@ -72,7 +74,10 @@ async fn nearest(
 ) -> ApiResult<Vec<(Match, Near)>> {
     let person = me.session.person;
     let mut wanted = filters.wanted(db, me).await?;
-    let Some(meanings) = looking.meanings() else { return Ok(vec![]) };
+    let Some(meanings) = meanings(looking, db).await? else {
+        let off = || ApiError::conflict("Search by meaning is turned off.");
+        return if filters.like.is_some() { Err(off()) } else { Ok(vec![]) };
+    };
     let (about, least) = if let Some(file) = filters.like {
         need(db, me, file, Level::View).await?;
         let Some(key) = search::keys(db, &[file]).await?.pop() else { return Ok(vec![]) };

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -42,6 +42,14 @@ pub struct Cache {
     /// So many bytes stay free on its disk.
     keep_free: u64,
     hopeless: Arc<Mutex<Hopeless>>,
+}
+
+/// How many bytes each part of it needs.
+#[derive(Debug, Clone, Copy)]
+pub struct Needs {
+    pub pictures: u64,
+    pub words: u64,
+    pub meanings: u64,
 }
 
 /// The folder for pictures that are not whole yet.
@@ -86,6 +94,20 @@ impl Cache {
         fs::read_dir(self.words()).is_ok_and(|mut files| files.next().is_some())
     }
 
+    /// This looks at every file, so it can take some seconds.
+    pub async fn needs(&self) -> io::Result<Needs> {
+        let (pictures, words, meanings) = (self.pictures(), self.words(), self.meanings());
+        let needs = move || {
+            let (words, meanings) = (bytes_in(&words)?, bytes_in(&meanings)?);
+            Ok(Needs { pictures: bytes_in(&pictures)?, words, meanings })
+        };
+        blocking(needs).await
+    }
+
+    fn pictures(&self) -> PathBuf {
+        self.root.join("pictures")
+    }
+
     /// The same bytes have the same picture, in whichever drive they are.
     fn path(&self, hash: &[u8], size: Size) -> PathBuf {
         let name = hex(hash);
@@ -97,7 +119,7 @@ impl Cache {
             Size::Table => "table.gz",
             Size::ShortTable => "short.gz",
         };
-        let folder = self.root.join("pictures").join(name.get(..2).unwrap_or_default());
+        let folder = self.pictures().join(name.get(..2).unwrap_or_default());
         folder.join(format!("{name}.{ending}"))
     }
 
@@ -180,6 +202,27 @@ impl Cache {
     }
 }
 
+/// What is gone in the meantime needs nothing.
+fn bytes_in(folder: &Path) -> io::Result<u64> {
+    let gone = |error: io::Error| match error.kind() {
+        ErrorKind::NotFound => Ok(0),
+        _ => Err(error),
+    };
+    let files = match fs::read_dir(folder) {
+        Ok(files) => files,
+        Err(error) => return gone(error),
+    };
+    files
+        .map(|file| {
+            let file = file?;
+            if file.file_type()?.is_dir() {
+                return bytes_in(&file.path());
+            }
+            file.metadata().map(|about| about.len()).or_else(gone)
+        })
+        .sum()
+}
+
 /// A WebP says how long it is: "RIFF", then the number of bytes after that.
 fn is_whole(webp: &[u8]) -> bool {
     let length = webp.get(4..8).and_then(|bytes| bytes.try_into().ok()).map(u32::from_le_bytes);
@@ -210,6 +253,9 @@ mod tests {
         fs::write(folder.join("new/half"), "RIFF").unwrap();
         cache.prepare().await.unwrap();
         assert!(!folder.join("new/half").exists());
+        fs::write(cache.words().join("some"), "words").unwrap();
+        let needs = cache.needs().await.unwrap();
+        assert_eq!((needs.pictures, needs.words, needs.meanings), (12, 5, 0));
         assert_eq!(cache.picture(&hash, Size::Small).await.unwrap(), Some(webp.clone()));
 
         cache.save(&hash, Size::Small, webp[..9].to_vec()).await.unwrap();

@@ -6,13 +6,14 @@ use std::time::Instant;
 
 use axkit::prelude::*;
 use raff_db::looking::{self, Failed};
-use raff_db::{Db, learning, reading, scanning};
-use serde::Serialize;
+use raff_db::{Db, actions, learning, reading, scanning};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
 use utoipa::ToSchema;
 
+use crate::admin::fixed;
 use crate::device::Admin;
 use crate::looking::Looking;
-use crate::reading::Reading;
 use crate::scanning::Scanning;
 use crate::{env, languages};
 
@@ -78,16 +79,27 @@ pub struct Task {
     trouble: Option<String>,
 }
 
+/// One that an admin can turn on and off.
+#[derive(Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct TaskWithSwitch {
+    is_on: bool,
+    /// An environment variable says so. Only there can it be changed.
+    is_fixed: bool,
+    /// So much is left, also while it is off.
+    task: Task,
+}
+
 #[derive(Serialize, ToSchema)]
 struct Tasks {
     /// The virus scanner. Nothing if there is none.
     scanning: Option<Task>,
     /// Reads all files for the search, and makes small pictures.
     looking: Option<Task>,
-    /// Learns what they are about, for finding them with other words.
-    learning: Option<Task>,
+    /// Learns what they are about, for finding them with other words. Nothing if it cannot do that.
+    learning: Option<TaskWithSwitch>,
     /// Reads what is written in scans and photos. Nothing if it cannot do that.
-    reading: Option<Reading>,
+    reading: Option<TaskWithSwitch>,
 }
 
 #[get("/api/admin/tasks")]
@@ -107,16 +119,64 @@ async fn tasks(
         tasks.looking = Some(looking.progress.show(left, failed));
     }
     if looking.meanings().is_some() {
-        tasks.learning = Some(looking.learning.show(learning::left(&db).await?, 0));
+        tasks.learning = Some(TaskWithSwitch {
+            is_on: learning::is_on(&db).await?,
+            is_fixed: env.meaning.is_some(),
+            task: looking.learning.show(learning::left(&db).await?, 0),
+        });
     }
     if looking.letters().is_some() {
-        tasks.reading = Some(Reading {
+        tasks.reading = Some(TaskWithSwitch {
             is_on: reading::is_on(&db).await?,
             is_fixed: env.read_pictures.is_some(),
             task: looking.reading.show(reading::left(&db).await?, 0),
         });
     }
     Ok(Json(tasks))
+}
+
+#[derive(Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+struct TurnTask {
+    is_on: bool,
+}
+
+/// From now on, what is written in scans and photos is read, or not any more. What was read before can
+/// still be found.
+#[put("/api/admin/tasks/reading")]
+async fn turn_reading(
+    State(db): State<Db>,
+    State(env): State<env::Search>,
+    Admin(me): Admin,
+    Json(TurnTask { is_on }): Json<TurnTask>,
+) -> ApiResult<StatusCode> {
+    env.read_pictures.is_none().then_some(()).ok_or_else(fixed)?;
+    let mut tx = db.begin().await?;
+    me.lock_as_admin(&mut tx).await?;
+    reading::turn(&mut *tx, is_on).await?;
+    let what = if is_on { actions::What::ReadingOn } else { actions::What::ReadingOff };
+    actions::add(&mut *tx, me.who(), what, json!({})).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// From now on, files can be found by what they are about, or not any more. What it learned is kept, so
+/// turning it on again is quick.
+#[put("/api/admin/tasks/learning")]
+async fn turn_learning(
+    State(db): State<Db>,
+    State(env): State<env::Search>,
+    Admin(me): Admin,
+    Json(TurnTask { is_on }): Json<TurnTask>,
+) -> ApiResult<StatusCode> {
+    env.meaning.is_none().then_some(()).ok_or_else(fixed)?;
+    let mut tx = db.begin().await?;
+    me.lock_as_admin(&mut tx).await?;
+    learning::turn(&mut *tx, is_on).await?;
+    let what = if is_on { actions::What::LearningOn } else { actions::What::LearningOff };
+    actions::add(&mut *tx, me.who(), what, json!({})).await?;
+    tx.commit().await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// The files that could not be read, the newest first, at most 100. They can only be found by their

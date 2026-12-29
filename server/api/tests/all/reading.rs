@@ -77,9 +77,12 @@ async fn what_is_written_in_a_scan() {
 #[tokio::test]
 async fn an_environment_variable_decides() {
     let db = testing::ready().await;
-    Search { read_pictures: Some(true) }.start(&db).await.unwrap();
+    let fixed = |read_pictures, meaning| Search { read_pictures, meaning };
+    fixed(Some(true), Some(false)).start(&db).await.unwrap();
     Search::default().start(&db).await.unwrap();
     assert!(raff_db::reading::is_on(&db).await.unwrap(), "nothing says that it has to stop");
-    Search { read_pictures: Some(false) }.start(&db).await.unwrap();
+    assert!(!raff_db::learning::is_on(&db).await.unwrap());
+    fixed(Some(false), Some(true)).start(&db).await.unwrap();
     assert!(!raff_db::reading::is_on(&db).await.unwrap());
+    assert!(raff_db::learning::is_on(&db).await.unwrap());
 }

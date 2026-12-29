@@ -931,6 +931,8 @@
     <string name="task_speed">\u2068%1$s\u2069 في الدقيقة</string>
     <string name="hold_of">\u2068%1$s\u2069 من \u2068%2$s\u2069</string>
     <string name="storage_disk_free">المتاح: \u2068%1$s\u2069 من \u2068%2$s\u2069</string>
+    <string name="storage_own">Raff نفسه</string>
+    <string name="storage_own_text">⁨%1$s⁩: قاعدة البيانات ⁨%2$s⁩، كلمات كل الملفات ⁨%3$s⁩، البحث بالمعنى ⁨%4$s⁩، المعاينات ⁨%5$s⁩</string>
     <string name="sso_people">عدد المستخدمين: %1$,d</string>
     <string name="sso_remove_text">عدد مستخدميها: %1$,d. من ليست لديه كلمة مرور سيحتاج إلى رابط جديد منك.</string>
     <string name="task_failed_more">يظهر هنا الأحدث فقط: %1$,d من %2$,d.</string>
@@ -944,6 +946,11 @@
     </plurals>
     <string name="task_learning">البحث بالمعنى</string>
     <string name="task_learning_done">يجد أيضًا كلمات أخرى ولغات أخرى</string>
+    <string name="task_learning_off">متوقف: لا يمكن العثور على الملفات إلا بكلماتها</string>
+    <string name="task_learning_start">هل تريد تشغيل البحث بالمعنى؟</string>
+    <string name="task_learning_start_text">الملفات قيد الانتظار: ⁨%1$s⁩. لا يتعلّم Raff موضوعها إلا عندما لا يكون لديه عمل آخر.</string>
+    <string name="task_learning_stop">هل تريد إيقاف البحث بالمعنى؟</string>
+    <string name="task_learning_stop_text">لن يرى أحد ملفات مشابهة بعد الآن. ما تم تعلّمه يبقى محفوظًا، لذا يمكنك تشغيله من جديد. الملفات التي لم يتم تعلّمها بعد: ⁨%1$s⁩.</string>
     <string name="task_reading">النص في المستندات الممسوحة ضوئيًا والصور</string>
     <string name="task_reading_off">متوقف: لا يمكن العثور عليها إلا بأسمائها</string>
     <string name="task_reading_done">يمكن العثور عليها أيضًا بما هو مكتوب فيها</string>

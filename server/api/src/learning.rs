@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use axkit::ApiResult;
 use raff_core::meanings::{Kept, Meanings};
 use raff_core::search::key;
 use raff_db::learning::{self, Unlearned};
@@ -21,6 +22,12 @@ const A_WHILE: Duration = Duration::from_secs(5);
 const PATIENCE: Duration = Duration::from_secs(10);
 /// If nobody searches for so long, the helper ends.
 const QUIET: Duration = Duration::from_mins(10);
+
+/// What finds files by what they are about. Nothing if it is not installed, or an admin does not want it.
+pub async fn meanings<'a>(looking: &'a Looking, db: &Db) -> ApiResult<Option<&'a Meanings>> {
+    let Some(meanings) = looking.meanings() else { return Ok(None) };
+    Ok(learning::is_on(db).await?.then_some(meanings))
+}
 
 /// Goes on for ever.
 pub async fn run(looking: Looking, db: Db) {
@@ -41,7 +48,13 @@ pub async fn run(looking: Looking, db: Db) {
     let mut pause = 1;
     loop {
         match work.some().await {
-            Ok(is_everything) => {
+            Ok(None) => {
+                // What it learned stays: to learn it again would take long.
+                (pause, work.is_ready) = (1, false);
+                looking.learning.rest();
+                meanings.rest(Duration::ZERO).await;
+            }
+            Ok(Some(is_everything)) => {
                 pause = 1;
                 if is_everything {
                     looking.learning.rest();
@@ -71,17 +84,20 @@ struct Work<'a> {
 }
 
 impl Work<'_> {
-    /// Was that everything?
-    async fn some(&mut self) -> Result<bool> {
+    /// Was that everything? Nothing if an admin does not want it.
+    async fn some(&mut self) -> Result<Option<bool>> {
+        if !learning::is_on(&self.db).await? {
+            return Ok(None);
+        }
         if !self.is_ready {
             self.is_the_index_new().await?;
             self.is_ready = true;
         }
         if learning::next(&self.db, &[]).await?.is_none() {
-            return Ok(true);
+            return Ok(Some(true));
         }
         if self.learned.elapsed() < PATIENCE && looking::next(&self.db, &[]).await?.is_some() {
-            return Ok(false);
+            return Ok(Some(false));
         }
         if !self.looking.cache.has_room()? {
             return Err("There is no room left on the disk for the search.".into());
@@ -111,7 +127,7 @@ impl Work<'_> {
         self.failed.retain(|id, _| !ids.contains(id));
         self.learned = Instant::now();
         self.looking.learning.done(learned.len());
-        Ok(false)
+        Ok(Some(false))
     }
 
     /// Then all files have to be learned again.

@@ -3,58 +3,16 @@
 
 use std::time::Duration;
 
-use axkit::prelude::*;
 use raff_core::disk::Disk;
 use raff_db::cleaning::OnDisk;
-use raff_db::{Db, actions, cleaning, looking, reading};
-use serde::{Deserialize, Serialize};
-use serde_json::json;
+use raff_db::{Db, cleaning, looking, reading};
 use tokio::time::sleep;
 
-use crate::admin::fixed;
 use crate::cleaning::{Result, is_intact};
-use crate::device::Admin;
-use crate::env;
 use crate::looking::Looking;
-use crate::tasks::Task;
 
 /// A page of a scan, as large as it is drawn, and the models.
 const MEMORY: u32 = 600;
-
-#[derive(Serialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct Reading {
-    pub is_on: bool,
-    /// An environment variable says so. Only there can it be changed.
-    pub is_fixed: bool,
-    /// So much is left, also while it is off.
-    pub task: Task,
-}
-
-#[derive(Deserialize, ToSchema)]
-#[serde(rename_all = "camelCase")]
-struct TurnReading {
-    is_on: bool,
-}
-
-/// From now on, what is written in scans and photos is read, or not any more. What was read before can
-/// still be found.
-#[put("/api/admin/tasks/reading")]
-async fn turn_reading(
-    State(db): State<Db>,
-    State(env): State<env::Search>,
-    Admin(me): Admin,
-    Json(TurnReading { is_on }): Json<TurnReading>,
-) -> ApiResult<StatusCode> {
-    env.read_pictures.is_none().then_some(()).ok_or_else(fixed)?;
-    let mut tx = db.begin().await?;
-    me.lock_as_admin(&mut tx).await?;
-    reading::turn(&mut *tx, is_on).await?;
-    let what = if is_on { actions::What::ReadingOn } else { actions::What::ReadingOff };
-    actions::add(&mut *tx, me.who(), what, json!({})).await?;
-    tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
-}
 
 /// Goes on for ever.
 pub async fn run(looking: Looking, db: Db, disk: Disk) {

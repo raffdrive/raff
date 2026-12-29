@@ -767,6 +767,8 @@
     <string name="task_speed">dakikada %1$s</string>
     <string name="hold_of">%1$s (%2$s)</string>
     <string name="storage_disk_free">%1$s / %2$s boş</string>
+    <string name="storage_own">Raff’un kendisi</string>
+    <string name="storage_own_text">%1$s: veritabanı %2$s, tüm dosyaların sözcükleri %3$s, anlama göre arama %4$s, önizlemeler %5$s</string>
     <string name="sso_people">%1$,d kişi kullanıyor</string>
     <string name="sso_remove_text">Kullanan kişi sayısı: %1$,d. Şifresi olmayanlara yeni bir bağlantı göndermeniz gerekir.</string>
     <string name="task_failed_more">En yeni %1$,d dosya gösteriliyor, toplam: %2$,d.</string>
@@ -776,6 +778,11 @@
     </plurals>
     <string name="task_learning">Anlama göre arama</string>
     <string name="task_learning_done">Başka sözcükleri ve başka dilleri de bulur</string>
+    <string name="task_learning_off">Kapalı: dosyalar yalnızca içindeki sözcüklerle bulunur</string>
+    <string name="task_learning_start">Anlama göre arama açılsın mı?</string>
+    <string name="task_learning_start_text">Bekleyen dosyalar: %1$s. Raff, dosyaların ne hakkında olduğunu yalnızca başka işi olmadığında öğrenir.</string>
+    <string name="task_learning_stop">Anlama göre arama kapatılsın mı?</string>
+    <string name="task_learning_stop_text">Artık kimse benzer dosyaları görmeyecek. Öğrenilenler saklanır, böylece yeniden açabilirsiniz. Henüz öğrenilmemiş dosyalar: %1$s.</string>
     <string name="task_reading">Taramalar ve fotoğraflardaki yazılar</string>
     <string name="task_reading_off">Kapalı: yalnızca adlarıyla bulunur</string>
     <string name="task_reading_done">İçlerindeki yazılarla da bulunur</string>

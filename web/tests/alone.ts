@@ -71,7 +71,7 @@ test("what is written in a scan can be found", async ({ page, browser }) => {
     "IMG_0412.png": readFileSync("../server/helper/tests/files/note.png"),
   });
   await page.goto("/admin/server");
-  const row = page.getByRole("listitem").filter({ hasText: "Text in scans and photos" });
+  let row = page.getByRole("listitem").filter({ hasText: "Text in scans and photos" });
   await expect(row).toContainText("only found by their name");
   await checkScreen(page);
   /** It only asks first while files are waiting for it. */
@@ -95,4 +95,13 @@ test("what is written in a scan can be found", async ({ page, browser }) => {
   }).toPass({ timeout: 30_000 });
   await checkScreen(ida);
   await turn("Turn off", row.getByText("only found by their name"));
+
+  // The same kind of switch, and what all of this needs on the disk.
+  row = page.getByRole("listitem").filter({ hasText: "Search by meaning" }).last();
+  await turn("Turn off", row.getByText("only found by their words"));
+  await checkScreen(page);
+  await turn("Turn on", row.getByRole("button", { name: "Turn off" }));
+  await expect(page.getByRole("listitem").filter({ hasText: "Raff itself" })).toContainText(
+    /database \d/,
+  );
 });

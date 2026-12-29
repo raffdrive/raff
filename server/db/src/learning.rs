@@ -3,7 +3,18 @@
 use sqlx::{PgExecutor, Result, query_as, query_scalar};
 use uuid::Uuid;
 
-use crate::Db;
+use crate::{Db, settings};
+
+const NAME: &str = "learning";
+
+/// Does it learn at all, and find anything by that? Until an admin says no.
+pub async fn is_on(db: impl PgExecutor<'_>) -> Result<bool> {
+    settings::get(db, NAME).await.map(|is_on| is_on.unwrap_or(true))
+}
+
+pub async fn turn(db: impl PgExecutor<'_>, is_on: bool) -> Result<()> {
+    settings::set(db, NAME, is_on).await
+}
 
 /// A content whose words are read, and nothing more.
 #[derive(Debug, Clone)]

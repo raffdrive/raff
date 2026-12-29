@@ -68,6 +68,8 @@ pub enum What {
     MailRemoved,
     ReadingOn,
     ReadingOff,
+    LearningOn,
+    LearningOff,
 }
 
 /// Who did it, and from where.

@@ -80,6 +80,12 @@ pub async fn ping(db: &Db) -> Result<(), Error> {
     sqlx::query("select 1").execute(db).await.map(drop)
 }
 
+/// So much it needs on the disk.
+pub async fn bytes(db: &Db) -> Result<i64, Error> {
+    let bytes = "select pg_database_size(current_database())";
+    sqlx::query_scalar(bytes).fetch_one(db).await
+}
+
 /// Brings the tables up to date. Each step happens completely or not at all, and when several
 /// servers start together, one does it and the others wait.
 pub async fn update(db: &Db) -> Result<(), Error> {

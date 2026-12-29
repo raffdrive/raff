@@ -1,9 +1,11 @@
 <script lang="ts">
   import Archive from "@lucide/svelte/icons/archive";
+  import Database from "@lucide/svelte/icons/database";
   import Gauge from "@lucide/svelte/icons/gauge";
   import HardDrive from "@lucide/svelte/icons/hard-drive";
   import {
     createListKeeps,
+    createOwnStorage,
     createRemoveKeep,
     createSetLimit,
     createStorageSettings,
@@ -22,6 +24,7 @@
   import { day } from "#lib/when.ts";
 
   const storage = createStorageSettings();
+  const own = createOwnStorage();
   const setLimit = createSetLimit();
   let isAsking = $state(false);
   let limit = $state("");
@@ -69,6 +72,24 @@
             </Button>
           {/if}
         </Row>
+      </ul>
+    {/snippet}
+  </Loaded>
+  <!-- By itself, because it takes longer. -->
+  <Loaded name="own-storage" query={own} rows={1}>
+    {#snippet children({ database, words, meanings, previews })}
+      <ul>
+        <Row
+          icon={Database}
+          name={m.storage_own()}
+          text={m.storage_own_text({
+            all: size(database + words + meanings + previews),
+            database: size(database),
+            words: size(words),
+            meanings: size(meanings),
+            previews: size(previews),
+          })}
+        />
       </ul>
     {/snippet}
   </Loaded>

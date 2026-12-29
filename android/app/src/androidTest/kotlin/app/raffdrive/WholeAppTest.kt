@@ -667,18 +667,22 @@ class WholeAppTest {
         press("Server")
         see(By.text("Server address"))
         see(By.text("SSO"))
-        // At the very end, one switch for all of Raff.
+        // At the very end, the switches for all of Raff.
         repeat(3) { see(By.scrollable(true)).fling(Direction.DOWN) }
         says("only found by their name")
-        turnReading("Turn on")
+        turn("Text in scans and photos", "Turn on")
         gone(By.textContains("only found by their name"))
-        turnReading("Turn off")
+        turn("Text in scans and photos", "Turn off")
         says("only found by their name")
+        turn("Search by meaning", "Turn off")
+        says("only found by their words")
+        turn("Search by meaning", "Turn on")
+        gone(By.textContains("only found by their words"))
     }
 
     /** It only asks first while files are waiting for it. */
-    private fun turnReading(yes: String) {
-        press("Text in scans and photos")
+    private fun turn(name: String, yes: String) {
+        press(name)
         phone.wait(Until.findObject(By.text(yes)), 3_000)?.click()
     }
 

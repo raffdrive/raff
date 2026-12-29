@@ -13,6 +13,7 @@ use uuid::Uuid;
 use crate::device::{Admin, LoggedIn};
 use crate::files::hold;
 use crate::login::checked_name;
+use crate::looking::Looking;
 
 const LIMIT: &str = "drive_limit";
 
@@ -173,6 +174,33 @@ async fn storage_settings(
         is_fixed: fixed.0.is_some(),
         disk_free: room.free,
         disk_bytes: room.all,
+    }))
+}
+
+/// What Raff itself needs beside the files, in bytes. It counts for nobody's limit.
+#[derive(Serialize, ToSchema)]
+struct OwnStorage {
+    database: i64,
+    /// All words of all files.
+    words: u64,
+    /// What the files are about.
+    meanings: u64,
+    /// Small pictures and other previews.
+    previews: u64,
+}
+
+#[get("/api/admin/storage/own")]
+async fn own_storage(
+    State(db): State<Db>,
+    State(looking): State<Looking>,
+    _: Admin,
+) -> ApiResult<Json<OwnStorage>> {
+    let needs = looking.cache.needs().await?;
+    Ok(Json(OwnStorage {
+        database: raff_db::bytes(&db).await?,
+        words: needs.words,
+        meanings: needs.meanings,
+        previews: needs.pictures,
     }))
 }
 

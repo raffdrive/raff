@@ -808,6 +808,8 @@
     <string name="task_speed">%1$s par minute</string>
     <string name="hold_of">%1$s dans %2$s</string>
     <string name="storage_disk_free">%1$s libres sur %2$s</string>
+    <string name="storage_own">Raff lui-même</string>
+    <string name="storage_own_text">%1$s : base de données %2$s, mots de tous les fichiers %3$s, recherche par le sens %4$s, aperçus %5$s</string>
     <string name="sso_people">utilisé par %1$,d</string>
     <string name="sso_remove_text">Personnes qui l’utilisent : %1$,d. Celles qui n’ont pas de mot de passe auront besoin d’un nouveau lien de votre part.</string>
     <string name="task_failed_more">Voici les %1$,d plus récents sur %2$,d.</string>
@@ -818,6 +820,11 @@
     </plurals>
     <string name="task_learning">Recherche par le sens</string>
     <string name="task_learning_done">Trouve aussi d’autres mots et d’autres langues</string>
+    <string name="task_learning_off">Désactivée : les fichiers ne sont trouvés que par les mots qu’ils contiennent</string>
+    <string name="task_learning_start">Activer la recherche par le sens ?</string>
+    <string name="task_learning_start_text">Fichiers en attente : %1$s. Raff n’apprend de quoi ils parlent que lorsqu’il n’a rien d’autre à faire.</string>
+    <string name="task_learning_stop">Désactiver la recherche par le sens ?</string>
+    <string name="task_learning_stop_text">Plus personne ne verra de fichiers similaires. Ce qui a été appris est conservé : vous pouvez la réactiver. Fichiers pas encore analysés : %1$s.</string>
     <string name="task_reading">Texte dans les scans et les photos</string>
     <string name="task_reading_off">Désactivé : ils ne sont trouvés que par leur nom</string>
     <string name="task_reading_done">Trouvés aussi par le texte qu’ils contiennent</string>

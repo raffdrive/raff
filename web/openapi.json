@@ -2286,6 +2286,40 @@
         ],
         "type": "object"
       },
+      "OwnStorage": {
+        "description": "What Raff itself needs beside the files, in bytes. It counts for nobody's limit.",
+        "properties": {
+          "database": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "meanings": {
+            "description": "What the files are about.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "previews": {
+            "description": "Small pictures and other previews.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "words": {
+            "description": "All words of all files.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "database",
+          "meanings",
+          "previews",
+          "words"
+        ],
+        "type": "object"
+      },
       "Passkey": {
         "description": "A line in the list of passkeys, as the website gets it.",
         "properties": {
@@ -2619,27 +2653,6 @@
         },
         "required": [
           "quiet"
-        ],
-        "type": "object"
-      },
-      "Reading": {
-        "properties": {
-          "isFixed": {
-            "description": "An environment variable says so. Only there can it be changed.",
-            "type": "boolean"
-          },
-          "isOn": {
-            "type": "boolean"
-          },
-          "task": {
-            "$ref": "#/components/schemas/Task",
-            "description": "So much is left, also while it is off."
-          }
-        },
-        "required": [
-          "isFixed",
-          "isOn",
-          "task"
         ],
         "type": "object"
       },
@@ -3216,13 +3229,35 @@
         ],
         "type": "object"
       },
+      "TaskWithSwitch": {
+        "description": "One that an admin can turn on and off.",
+        "properties": {
+          "isFixed": {
+            "description": "An environment variable says so. Only there can it be changed.",
+            "type": "boolean"
+          },
+          "isOn": {
+            "type": "boolean"
+          },
+          "task": {
+            "$ref": "#/components/schemas/Task",
+            "description": "So much is left, also while it is off."
+          }
+        },
+        "required": [
+          "isFixed",
+          "isOn",
+          "task"
+        ],
+        "type": "object"
+      },
       "Tasks": {
         "properties": {
           "learning": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Task",
-                "description": "Learns what they are about, for finding them with other words."
+                "$ref": "#/components/schemas/TaskWithSwitch",
+                "description": "Learns what they are about, for finding them with other words. Nothing if it cannot do that."
               },
               {
                 "type": "null"
@@ -3243,7 +3278,7 @@
           "reading": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/Reading",
+                "$ref": "#/components/schemas/TaskWithSwitch",
                 "description": "Reads what is written in scans and photos. Nothing if it cannot do that."
               },
               {
@@ -3428,7 +3463,7 @@
         ],
         "type": "object"
       },
-      "TurnReading": {
+      "TurnTask": {
         "properties": {
           "isOn": {
             "type": "boolean"
@@ -5230,6 +5265,51 @@
         ]
       }
     },
+    "/api/admin/storage/own": {
+      "get": {
+        "operationId": "own_storage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnStorage"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "tags": [
+          "storage"
+        ]
+      }
+    },
     "/api/admin/tasks": {
       "get": {
         "operationId": "tasks",
@@ -5361,6 +5441,55 @@
         ]
       }
     },
+    "/api/admin/tasks/learning": {
+      "put": {
+        "operationId": "turn_learning",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TurnTask"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Done"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "From now on, files can be found by what they are about, or not any more. What it learned is kept, so\nturning it on again is quick.",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
     "/api/admin/tasks/reading": {
       "put": {
         "operationId": "turn_reading",
@@ -5368,7 +5497,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/TurnReading"
+                "$ref": "#/components/schemas/TurnTask"
               }
             }
           },

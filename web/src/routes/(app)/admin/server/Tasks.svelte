@@ -8,8 +8,10 @@
     createFailed,
     createTasks,
     createTryAgain,
+    createTurnLearning,
     createTurnReading,
     type Task,
+    type TaskWithSwitch,
   } from "#lib/api/index.ts";
   import { line, m } from "#lib/texts.ts";
   import { count, size } from "#lib/size.ts";
@@ -26,11 +28,32 @@
   let showsFailed = $state(false);
   const failed = createFailed(() => ({ query: { enabled: showsFailed } }));
   const again = createTryAgain();
-  const turn = createTurnReading();
   /** What is waiting takes long, so nobody begins or ends it by mistake. */
-  let isTurning = $state(false);
-  const turnTo = (isOn: boolean) =>
-    turn.mutate({ data: { isOn } }, { onSettled: () => (isTurning = false) });
+  let turning = $state<"learning" | "reading">();
+  const choices = {
+    learning: {
+      icon: TextSearch,
+      name: m.task_learning(),
+      done: m.task_learning_done(),
+      off: m.task_learning_off(),
+      turn: createTurnLearning(),
+      start: m.task_learning_start(),
+      startText: m.task_learning_start_text,
+      stop: m.task_learning_stop(),
+      stopText: m.task_learning_stop_text,
+    },
+    reading: {
+      icon: ScanText,
+      name: m.task_reading(),
+      done: m.task_reading_done(),
+      off: m.task_reading_off(),
+      turn: createTurnReading(),
+      start: m.task_reading_start(),
+      startText: m.task_reading_start_text,
+      stop: m.task_reading_stop(),
+      stopText: m.task_reading_stop_text,
+    },
+  };
 
   /** How many are left, how fast it is, and when it will be done. */
   function about({ left, perMinute, trouble }: Task, over: string) {
@@ -66,6 +89,44 @@
   {/if}
 {/snippet}
 
+<!-- One that an admin can turn on and off. -->
+{#snippet choice({ isOn, isFixed, task }: TaskWithSwitch, id: "learning" | "reading")}
+  {const { icon, name, done, off, turn, start, startText, stop, stopText } = $derived(choices[id])}
+  {const turnTo = $derived(() =>
+    turn.mutate({ data: { isOn: !isOn } }, { onSettled: () => (turning = undefined) }),
+  )}
+  <Row
+    {icon}
+    {name}
+    text={line([isOn ? about(task, done) : off, isFixed && m.sso_fixed()])}
+    trouble={isOn ? task.trouble : null}
+    error={turn.error}
+  >
+    {#if !isFixed}
+      <Button
+        look="plain"
+        aria-label="{isOn ? m.turn_off() : m.turn_on()}: {name}"
+        busy={turn.isPending}
+        onclick={() => (task.left ? (turning = id) : turnTo())}
+      >
+        {isOn ? m.turn_off() : m.turn_on()}
+      </Button>
+    {/if}
+  </Row>
+  {#if isOn}{@render bar(task, name)}{/if}
+  {#if turning === id}
+    <Confirm
+      title={isOn ? stop : start}
+      text={(isOn ? stopText : startText)({ count: count(task.left) })}
+      yes={isOn ? m.turn_off() : m.turn_on()}
+      look="main"
+      busy={turn.isPending}
+      onyes={turnTo}
+      onclose={() => (turning = undefined)}
+    />
+  {/if}
+{/snippet}
+
 <Section title={m.tasks()} text={m.tasks_text()}>
   <Loaded name="tasks" query={tasks} rows={2}>
     {#snippet children({ scanning, looking, learning, reading })}
@@ -84,55 +145,8 @@
           trouble={looking?.trouble}
         />
         {#if looking}{@render bar(looking, m.task_looking())}{/if}
-        {#if learning}
-          <Row
-            icon={TextSearch}
-            name={m.task_learning()}
-            text={about(learning, m.task_learning_done())}
-            trouble={learning.trouble}
-          />
-          {@render bar(learning, m.task_learning())}
-        {/if}
-        {#if reading}
-          {const { isOn, isFixed, task } = $derived(reading)}
-          <Row
-            icon={ScanText}
-            name={m.task_reading()}
-            text={line([
-              isOn ? about(task, m.task_reading_done()) : m.task_reading_off(),
-              isFixed && m.sso_fixed(),
-            ])}
-            trouble={isOn ? task.trouble : null}
-            error={turn.error}
-          >
-            {#if !isFixed}
-              <Button
-                look="plain"
-                aria-label="{isOn ? m.turn_off() : m.turn_on()}: {m.task_reading()}"
-                busy={turn.isPending}
-                onclick={() => (task.left ? (isTurning = true) : turnTo(!isOn))}
-              >
-                {isOn ? m.turn_off() : m.turn_on()}
-              </Button>
-            {/if}
-          </Row>
-          {#if isOn}{@render bar(task, m.task_reading())}{/if}
-          {#if isTurning}
-            <Confirm
-              title={isOn ? m.task_reading_stop() : m.task_reading_start()}
-              text={
-                isOn
-                  ? m.task_reading_stop_text({ count: count(task.left) })
-                  : m.task_reading_start_text({ count: count(task.left) })
-              }
-              yes={isOn ? m.turn_off() : m.turn_on()}
-              look="main"
-              busy={turn.isPending}
-              onyes={() => turnTo(!isOn)}
-              onclose={() => (isTurning = false)}
-            />
-          {/if}
-        {/if}
+        {#if learning}{@render choice(learning, "learning")}{/if}
+        {#if reading}{@render choice(reading, "reading")}{/if}
         {#if looking?.failed}
           <Row
             icon={FileQuestion}

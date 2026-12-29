@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use raff_db::{Db, reading, sso};
+use raff_db::{Db, learning, reading, sso};
 use serde::{Deserialize, Serialize};
 use tokio::time::sleep;
 
@@ -82,12 +82,19 @@ impl Sso {
 pub struct Search {
     /// Whether it reads what is written in scans and photos.
     pub read_pictures: Option<bool>,
+    /// Whether it finds files by what they are about.
+    pub meaning: Option<bool>,
 }
 
 impl Search {
     pub async fn start(&self, db: &Db) -> Result<(), String> {
-        let Some(is_on) = self.read_pictures else { return Ok(()) };
-        reading::turn(db, is_on).await.map_err(|e| e.to_string())
+        if let Some(is_on) = self.read_pictures {
+            reading::turn(db, is_on).await.map_err(|e| e.to_string())?;
+        }
+        if let Some(is_on) = self.meaning {
+            learning::turn(db, is_on).await.map_err(|e| e.to_string())?;
+        }
+        Ok(())
     }
 }
 

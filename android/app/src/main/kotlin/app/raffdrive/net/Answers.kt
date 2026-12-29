@@ -17,6 +17,7 @@ import app.raffdrive.api.models.MailSettings
 import app.raffdrive.api.models.Member
 import app.raffdrive.api.models.News
 import app.raffdrive.api.models.NewsList
+import app.raffdrive.api.models.OwnStorage
 import app.raffdrive.api.models.Person
 import app.raffdrive.api.models.PhotoAbout
 import app.raffdrive.api.models.PublicLink
@@ -142,6 +143,7 @@ class Answers(private val api: () -> Api) {
 
     fun mail() = of<MailSettings>("mail") { api().get("admin/mail") }
 
+    fun ownStorage() = of<OwnStorage>("own storage") { api().get("admin/storage/own") }
     fun serverStorage() = of<StorageSettings>("server storage") { api().get("admin/storage") }
 
     fun holds() = of<List<Keep>>("holds") { api().get("admin/keeps") }

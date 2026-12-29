@@ -1,8 +1,9 @@
 //! Finding files by what they are about. Needs the model: `tests/models.sh`.
 
-use serde_json::Value;
+use axkit::axum::http::StatusCode;
+use serde_json::{Value, json};
 
-use crate::browser::{Browser, person};
+use crate::browser::{Browser, owner, person};
 use crate::folders::allow;
 use crate::looking::learned;
 
@@ -114,5 +115,47 @@ async fn program_code_is_only_found_by_its_words() {
     lit.ida.upload(&top, &[("d.json", MIETE), ("d.txt", MIETE)]).await;
     lit.learned().await;
     assert_eq!(lit.ida.similar("text=apartment+contract").await.len(), 2);
+    learning.abort();
+}
+
+#[tokio::test]
+async fn an_admin_turns_it_off() {
+    let (mut lit, learning) = learned().await;
+    let mut sam = owner(&lit.ida.raff()).await;
+    let top = lit.top.clone();
+    lit.ida.upload(&top, &[("a.txt", RENT), ("b.txt", MIETE)]).await;
+    lit.learned().await;
+    let rent = lit.item("a.txt").await["id"].as_str().unwrap().to_owned();
+    let turn = "/api/admin/tasks/learning";
+    let off = json!({ "isOn": false });
+    assert_eq!(lit.ida.send("PUT", turn, off.clone()).await.0, StatusCode::FORBIDDEN);
+    assert_eq!(sam.send("PUT", turn, off).await.0, StatusCode::NO_CONTENT);
+    assert_eq!(lit.ida.similar("text=apartment+contract").await, [""; 0]);
+    let like = format!("/api/search/similar?like={rent}");
+    assert_eq!(lit.ida.get(&like).await.0, StatusCode::CONFLICT);
+
+    // Nothing new is learned, and nobody waits for that.
+    lit.ida.upload(&top, &[("c.txt", BREAD)]).await;
+    lit.looked().await;
+    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    let now = sam.get("/api/admin/tasks").await.1["learning"].clone();
+    assert_eq!((&now["isOn"], &now["isFixed"]), (&json!(false), &json!(false)));
+    assert_eq!(now["task"]["left"], 1);
+    assert_eq!(lit.ida.similar("text=Kuchen+backen").await, [""; 0]);
+
+    // What it learned before is still there.
+    sam.must("PUT", turn, json!({ "isOn": true })).await;
+    assert_eq!(
+        names(&lit.ida.get("/api/search/similar?text=apartment+contract").await.1["files"]).len(),
+        2
+    );
+    lit.learned().await;
+    assert_eq!(lit.ida.similar("text=Kuchen+backen").await, ["c.txt"]);
+
+    let own = sam.get("/api/admin/storage/own").await.1;
+    for part in ["database", "words", "meanings"] {
+        assert!(own[part].as_u64().unwrap() > 0, "{part}: {own}");
+    }
+    assert_eq!(own["previews"], 0);
     learning.abort();
 }
