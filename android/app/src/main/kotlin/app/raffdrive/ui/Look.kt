@@ -59,6 +59,7 @@ class Colours(
     val selected: Color,
     val accent: Color,
     val second: Color,
+    val number: Color,
     val track: Color,
     val danger: Color,
     val pdf: Color,

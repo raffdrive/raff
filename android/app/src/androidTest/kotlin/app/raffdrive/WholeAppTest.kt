@@ -2,8 +2,10 @@ package app.raffdrive
 
 import android.app.NotificationManager
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Rect
+import androidx.core.graphics.ColorUtils
 import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -23,6 +25,7 @@ import app.raffdrive.photos.PhotoChoice
 import app.raffdrive.photos.removePhotos
 import app.raffdrive.photos.takePhoto
 import app.raffdrive.store.Setting
+import app.raffdrive.ui.Theme
 import app.raffdrive.uploads.SendWork
 import java.io.File
 import java.util.regex.Pattern
@@ -59,7 +62,10 @@ class WholeAppTest {
         )
     }
 
-    @After fun stop() = server.clean()
+    @After fun stop() {
+        runBlocking { context.raff.choices.change { it.copy(theme = Theme.System) } }
+        server.clean()
+    }
 
     private fun see(what: BySelector): UiObject2 = phone.wait(Until.findObject(what), 12_000) ?: run {
         phone.takeScreenshot(File(context.externalCacheDir, "failed.png"))
@@ -132,6 +138,101 @@ class WholeAppTest {
         phone.pressBack()
         see(By.text("5 words.txt"))
         see(By.text(name))
+    }
+
+    /** Every text stands out from what is behind it, light and dark. */
+    @Test fun everythingCanBeReadInBothThemes() {
+        val name = own("Read")
+        val folder = server.folder(name)
+        val code = "// A remark\nconst rent = 950;\nsay(\"rent\", rent);\n"
+        server.file(folder, "1 words.txt", "These are only words.".toByteArray())
+        server.file(folder, "2 code.ts", code.toByteArray())
+        server.file(folder, "3 list.md", "# Packing\n\nFor *all* of us.\n\n```ts\n$code```\n\n> Later\n".toByteArray())
+        server.file(folder, "4 guide.mdx", "# Guide\n\nFirst this.\n".toByteArray())
+        server.file(folder, "5 data.json", "{\n  \"rent\": 950\n}\n".toByteArray())
+        server.file(folder, "6 budget.csv", "What,Price\nTent,120\n".toByteArray())
+        server.file(folder, "7 trip.zip", zip("first.txt" to "Only words".toByteArray()))
+        for (theme in listOf(Theme.Dark, Theme.Light)) {
+            runBlocking { context.raff.choices.change { it.copy(theme = theme) } }
+            canBeRead("My files, $theme")
+            press(name)
+            press("1 words.txt")
+            see(By.text("These are only words."))
+            canBeRead("words, $theme")
+            next("2 code.ts")
+            says("const rent")
+            canBeRead("code, $theme")
+            next("3 list.md")
+            see(By.text("Packing"))
+            canBeRead("Markdown, $theme")
+            next("4 guide.mdx")
+            see(By.text("Guide"))
+            canBeRead("MDX, $theme")
+            next("5 data.json")
+            says("950")
+            canBeRead("JSON, $theme")
+            next("6 budget.csv")
+            see(By.text("Tent"))
+            canBeRead("a table, $theme")
+            phone.pressBack()
+            see(By.text("6 budget.csv"))
+            canBeRead("a folder, $theme")
+            press("7 trip.zip")
+            see(By.text("first.txt"))
+            canBeRead("a zip, $theme")
+            phone.pressBack()
+            see(By.text("6 budget.csv"))
+            phone.pressBack()
+            see(By.text(name))
+            press("More")
+            see(By.text("Admin"))
+            canBeRead("More, $theme")
+            press("Admin")
+            see(By.desc("Invite"))
+            canBeRead("Admin, $theme")
+            press("Server")
+            see(By.text("Server address"))
+            canBeRead("Server, $theme")
+            phone.pressBack()
+            press("Files")
+            see(By.text(name))
+        }
+    }
+
+    /** Beside its letters, the box of a text mostly shows what is behind them. The edge of a letter is never quite its colour. */
+    private fun canBeRead(where: String) {
+        // Something new comes in softly, and after the start the first picture is still over it.
+        val end = System.currentTimeMillis() + 5_000
+        var bad = unreadable()
+        while (bad.isNotEmpty() && System.currentTimeMillis() < end) {
+            Thread.sleep(300)
+            bad = unreadable()
+        }
+        assertEquals(where, emptyList<String>(), bad)
+    }
+
+    private fun unreadable(): List<String> {
+        phone.waitForIdle()
+        val screen = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+            .copy(Bitmap.Config.ARGB_8888, false)
+        return phone.findObjects(
+            By.text(Pattern.compile("(?s).*\\w.*")).pkg(context.packageName)
+        ).mapNotNull { one ->
+            val (text, box) = try {
+                if (!one.isEnabled) return@mapNotNull null
+                one.text to one.visibleBounds
+            } catch (_: StaleObjectException) {
+                return@mapNotNull null
+            }
+            if (!box.intersect(0, 0, screen.width, screen.height) || box.width() < 8 || box.height() < 8) {
+                return@mapNotNull null
+            }
+            val dots = IntArray(box.width() * box.height())
+            screen.getPixels(dots, 0, box.width(), box.left, box.top, box.width(), box.height())
+            val behind = dots.toList().groupingBy { it }.eachCount().maxBy { it.value }.key
+            val contrast = dots.distinct().maxOf { ColorUtils.calculateContrast(it, behind) }
+            "$text: %.1f".format(contrast).takeIf { contrast < 4 }
+        }
     }
 
     @Test fun looksIntoZipsTablesAndLetters() {

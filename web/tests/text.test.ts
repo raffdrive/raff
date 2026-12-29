@@ -47,9 +47,16 @@ test("Markdown as it is meant, and as it is written", async ({ browser }) => {
 test("code has numbers and colours", async ({ browser }) => {
   const { page } = await newPerson(browser);
   const long = Array.from({ length: 20_000 }, (_, at) => `const line${at} = ${at};`).join("\n");
-  await putFiles(page, { "hello.ts": code, "long.ts": long });
+  await putFiles(page, {
+    "hello.ts": code,
+    "long.ts": long,
+    "data.json": `{ "rent": 950, "paid": true }`,
+  });
   await page.reload();
-  await open(page, "hello.ts");
+  await open(page, "data.json");
+  await expect(viewerOf(page).locator(".cm-line span").first()).toBeVisible();
+  await checkScreen(page);
+  await page.keyboard.press("ArrowRight");
   const viewer = viewerOf(page);
   await expect(viewer.locator(".cm-lineNumbers")).toContainText("4");
   await expect(viewer.locator(".cm-line span").first()).toBeVisible(); // a colour

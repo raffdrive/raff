@@ -434,7 +434,8 @@ private fun Page(
 
         item.isTable -> TablePage(item, frame, isHere, room, marks)
 
-        kind == Kind.Text -> TextPage(item, frame, isHere, room, marks)
+        // It lies on the night of the viewer in every theme.
+        kind == Kind.Text -> OnDark { TextPage(item, frame, isHere, room, marks) }
 
         wholePictureOf(item, login) != null -> PhotoPage(item, frame, isHere)
 

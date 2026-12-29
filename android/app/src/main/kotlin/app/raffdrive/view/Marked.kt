@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import app.raffdrive.R
 import app.raffdrive.raff
+import app.raffdrive.ui.Colours
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import com.mikepenz.markdown.compose.Markdown
@@ -53,7 +55,7 @@ import com.mikepenz.markdown.model.rememberMarkdownState
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.ColorHighlight
 import dev.snipme.highlights.model.SyntaxLanguage
-import dev.snipme.highlights.model.SyntaxThemes
+import dev.snipme.highlights.model.SyntaxTheme
 import org.intellij.markdown.ast.getTextInNode
 
 /** Markdown as it is meant. Pictures from other servers do not come: they would learn who reads this, and when. */
@@ -65,7 +67,7 @@ fun Marked(text: String, room: PaddingValues, marks: Marks? = null) {
     val body = Look.name.copy(ink, lineHeight = 26.sp, textDirection = TextDirection.Content)
     val code = TextStyle(ink, 13.sp, fontFamily = FontFamily.Monospace, lineHeight = 20.sp)
     val title = Look.title.copy(ink, textDirection = TextDirection.Content)
-    val builder = remember { Highlights.Builder().theme(SyntaxThemes.atom(darkMode = true)) }
+    val builder = remember(colours) { Highlights.Builder().theme(colours.ofCode()) }
     CompositionLocalProvider(LocalUriHandler provides remember { Leaving(context) }) {
         Markdown(
             rememberMarkdownState(text),
@@ -149,17 +151,33 @@ private val languages = mapOf(
     "rb" to SyntaxLanguage.RUBY, "rs" to SyntaxLanguage.RUST, "go" to SyntaxLanguage.GO,
     "java" to SyntaxLanguage.JAVA, "kt" to SyntaxLanguage.KOTLIN, "swift" to SyntaxLanguage.SWIFT,
     "c" to SyntaxLanguage.C, "h" to SyntaxLanguage.C, "cpp" to SyntaxLanguage.CPP, "hpp" to SyntaxLanguage.CPP,
-    "cs" to SyntaxLanguage.CSHARP, "php" to SyntaxLanguage.PHP, "sh" to SyntaxLanguage.SHELL
+    "cs" to SyntaxLanguage.CSHARP, "php" to SyntaxLanguage.PHP, "sh" to SyntaxLanguage.SHELL,
+    "cjs" to SyntaxLanguage.JAVASCRIPT, "mts" to SyntaxLanguage.TYPESCRIPT, "cts" to SyntaxLanguage.TYPESCRIPT,
+    "svelte" to SyntaxLanguage.TYPESCRIPT, "vue" to SyntaxLanguage.TYPESCRIPT, "kts" to SyntaxLanguage.KOTLIN,
+    "bash" to SyntaxLanguage.SHELL, "dart" to SyntaxLanguage.DART, "pl" to SyntaxLanguage.PERL,
+    "json" to SyntaxLanguage.JAVASCRIPT
 )
+
+/** The same few colours as on the website: what was written by hand stands out, and remarks step back. */
+fun Colours.ofCode(): SyntaxTheme {
+    fun of(colour: Color) = colour.toArgb() and 0xffffff
+    return SyntaxTheme(
+        key = "raff",
+        code = of(ink), punctuation = of(ink), mark = of(ink),
+        keyword = of(accent), metadata = of(accent),
+        string = of(second), literal = of(number),
+        comment = of(mute), multilineComment = of(mute)
+    )
+}
 
 /** Longer code would take a phone too long. It is still there, only without colours. */
 private const val LONGEST = 100_000
 
 /** The lines of a program, with the colours that make it easier to read. Nothing if it has none. */
-fun coloured(lines: List<String>, ending: String): List<AnnotatedString>? {
+fun coloured(lines: List<String>, ending: String, ink: Colours): List<AnnotatedString>? {
     val language = languages[ending] ?: return null
     if (lines.sumOf { it.length + 1 } > LONGEST) return null
-    val all = Highlights.Builder().code(lines.joinToString("\n")).theme(SyntaxThemes.atom(darkMode = true))
+    val all = Highlights.Builder().code(lines.joinToString("\n")).theme(ink.ofCode())
         .language(language).build().getHighlights().filterIsInstance<ColorHighlight>()
     val starts = lines.runningFold(0) { at, line -> at + line.length + 1 }
     val colours = List(lines.size) { ArrayList<AnnotatedString.Range<SpanStyle>>() }

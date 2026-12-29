@@ -78,7 +78,7 @@ val Entry.isZip get() = !isFolder && what == Kind.Zip && endingOf(name) !in clos
 /** The same, if only the name is known. */
 fun isZip(name: String) = kindOf(name, null) == Kind.Zip && endingOf(name) !in closed
 
-val Entry.isMarkdown get() = endingOf(name) in setOf("md", "markdown")
+val Entry.isMarkdown get() = endingOf(name) in setOf("md", "markdown", "mdx")
 
 /** What other apps call this kind of file. */
 fun typeOf(name: String): String =

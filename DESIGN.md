@@ -36,6 +36,8 @@ colors:
   accent-dark: "#8fb0ff"
   second: "#0f7478"
   second-dark: "#45b8b4"
+  number: "#8a5200"
+  number-dark: "#f0b429"
   track: "#d5ddef"
   track-dark: "#2c3650"
   gold: "#f0b429"
@@ -129,7 +131,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 
 ### Secondary
 - **Brass** (`gold`): the add button on the phone, the account badge, the storage bar and the count on the bell. Nowhere else.
-- **Glaze Green** (`second`): every third tile in the upload line, and the older versions where it shows what takes the space. Nowhere else.
+- **Glaze Green** (`second`): every third tile in the upload line, and the older versions where it shows what takes the space. Also what stands in quotes in program code.
 
 ### Neutral
 - **Skeletons** use `line`, the same grey as the lines between rows.
@@ -137,6 +139,9 @@ Every colour has a dark partner with the same name plus `-dark`.
 - **Ink** (`ink`) for names, **mute** for dates and sizes.
 - **Night** (`night`) is what stands around a video and a picture that is being changed, in both modes.
 - **White** (`white`) is behind every picture and every page of a PDF, in both modes: many are black on nothing.
+
+### Program code
+The same few colours on the web and in the app: `accent` for the words of the language, `second` for what stands in quotes, `number` for numbers, `mute` for remarks, `ink` for the rest. In the app, a text lies on `night` in both modes and takes the dark colours.
 
 ### Other themes
 Green, purple, brown and grey are the blue theme turned to another hue: as light, as dark and as readable. `web/themes.ts` makes them for the web and for Android, so a colour is only ever chosen here, for blue. Gold, red and the kinds of files are the same in every theme. Where this text says blue, it means the colour of the theme.

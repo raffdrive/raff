@@ -38,7 +38,6 @@ import app.raffdrive.net.contentOf
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Look
-import app.raffdrive.ui.OnDark
 import java.io.IOException
 import java.nio.charset.Charset
 import kotlinx.coroutines.Dispatchers
@@ -57,14 +56,15 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, ma
     var marked by remember(item.version) { mutableStateOf<String?>(null) }
     var trouble by remember(item.version) { mutableStateOf<IOException?>(null) }
     var tries by remember { mutableIntStateOf(0) }
-    LaunchedEffect(item.version, tries) {
+    val colours = Look.colours
+    LaunchedEffect(item.version, tries, colours) {
         try {
             val text = withContext(Dispatchers.IO) { linesOf(read(raff, item)) }
             if (item.isMarkdown && item.bytes <= MOST) {
                 marked = text.joinToString("\n")
             } else {
                 lines = text.map(::AnnotatedString)
-                lines = withContext(Dispatchers.Default) { coloured(text, endingOf(item.name)) } ?: lines
+                lines = withContext(Dispatchers.Default) { coloured(text, endingOf(item.name), colours) } ?: lines
             }
         } catch (error: IOException) {
             trouble = error
@@ -78,12 +78,12 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, ma
     }
     marked?.let { text ->
         Box(Modifier.pointerInput(isHere) { detectTapGestures { frame.hasBars = !frame.hasBars } }) {
-            OnDark { SelectionContainer { Marked(text, wider(room, 20), marks) } }
+            SelectionContainer { Marked(text, wider(room, 20), marks) }
         }
         return
     }
     val all = lines ?: return Waiting(null)
-    val ink = Look.colours.track
+    val ink = Look.colours.ink
     val style = TextStyle(ink, 13.sp, fontFamily = FontFamily.Monospace, lineHeight = 20.sp)
     val directed = remember(style) { style.copy(textDirection = TextDirection.Content) }
     val list =

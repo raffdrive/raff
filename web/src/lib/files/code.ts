@@ -56,10 +56,8 @@ const colours = HighlightStyle.define([
   { tag: [tags.keyword, tags.tagName, tags.heading], color: "var(--color-accent)" },
   { tag: [tags.heading, tags.strong], fontWeight: "600" },
   { tag: tags.emphasis, fontStyle: "italic" },
-  {
-    tag: [tags.string, tags.number, tags.bool, tags.null, tags.regexp, tags.link],
-    color: "var(--color-second)",
-  },
+  { tag: [tags.string, tags.regexp, tags.link], color: "var(--color-second)" },
+  { tag: [tags.number, tags.bool, tags.null, tags.atom], color: "var(--color-number)" },
 ]);
 
 const look = EditorView.theme({

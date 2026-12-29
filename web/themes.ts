@@ -22,13 +22,17 @@ const pairs: [on: string, what: string, least: number][] = [
     [on, "ink", 7] as [string, string, number],
     [on, "accent", 4.5] as [string, string, number],
   ]),
-  ...["paper", "panel"].map((on) => [on, "mute", 4.5] as [string, string, number]),
+  ...["paper", "panel"].flatMap((on) =>
+    ["mute", "second", "number"].map((what) => [on, what, 4.5] as [string, string, number]),
+  ),
   ["paper", "field", 3],
   ["bar", "bar-ink", 4.5],
   ["bar-on", "bar-on-ink", 4.5],
   ["soft", "soft-ink", 4.5],
   ["button", "button-ink", 4.5],
 ];
+/** The same in the app, where every text lies on the night: only the dark ones. */
+const inNight = ["ink", "mute", "accent", "second", "number"];
 
 const css = readFileSync("src/app.css", "utf8");
 /** [light, dark] */
@@ -127,6 +131,13 @@ const made = Object.entries(themes).map(([name, theme]) => {
   return { name, colours, keys: "second" in theme ? [...turned, "second"] : turned };
 });
 
+for (const { name, colours } of [{ name: "blue", colours: blue }, ...made]) {
+  for (const what of inNight) {
+    if (contrast(colours.night![1], colours[what]![1]) < 4.5)
+      throw new Error(`${name}: ${what} cannot be read in the app`);
+  }
+}
+
 const note = "Made by web/themes.ts from the blue theme. Change nothing here.";
 /** Blue is written down too, so a swatch can show it while another one is on. */
 const sheet = [{ name: "blue", colours: blue, keys: ["button"] }, ...made].map((it) => {
@@ -137,7 +148,7 @@ const sheet = [{ name: "blue", colours: blue, keys: ["button"] }, ...made].map((
 
 /** The app has no colours of its own either. */
 const inApp =
-  "paper panel ink mute line field bar bar-ink bar-on bar-on-ink button soft soft-ink selected accent second track danger pdf doc sheet picture video zip".split(
+  "paper panel ink mute line field bar bar-ink bar-on bar-on-ink button soft soft-ink selected accent second number track danger pdf doc sheet picture video zip".split(
     " ",
   );
 const inKotlin = [{ name: "blue", colours: blue }, ...made].map(({ name, colours }) => {
