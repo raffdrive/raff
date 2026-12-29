@@ -361,7 +361,8 @@ async fn an_admin_sees_how_far_it_is() {
     let task =
         |tasks: &Value| (tasks["looking"]["left"].clone(), tasks["looking"]["failed"].clone());
     lit.running.abort();
-    let saved = lit.ida.upload(&lit.top, &[("a.txt", "a"), ("bad.pdf", "%PDF-1.4")]).await;
+    let files = [("a.txt", "a"), ("bad.pdf", "%PDF-1.4"), ("the same.pdf", "%PDF-1.4")];
+    let saved = lit.ida.upload(&lit.top, &files).await;
     let (_, tasks) = sam.get("/api/admin/tasks").await;
     assert_eq!(task(&tasks), (json!(2), json!(0)));
     assert_eq!(tasks["scanning"], Value::Null);
@@ -373,13 +374,17 @@ async fn an_admin_sees_how_far_it_is() {
     let (_, failed) = sam.get("/api/admin/tasks/failed").await;
     assert_eq!(failed.as_array().unwrap().len(), 1);
     assert_eq!((&failed[0]["name"], &failed[0]["drive"]), (&json!("bad.pdf"), &json!("ida")));
-    assert!(!failed[0]["why"].as_str().unwrap().is_empty());
+    assert_eq!(failed[0]["places"], 2);
+    assert_eq!(failed[0]["why"], "It is damaged, or of a kind that we do not know.");
 
     let again = sam.send("POST", "/api/admin/tasks/failed", Value::Null).await;
     assert_eq!(again.0, StatusCode::NO_CONTENT);
     lit.looked().await;
     lit.ida.throw_away(&saved[1]).await;
+    assert_eq!(sam.get("/api/admin/tasks/failed").await.1[0]["name"], "the same.pdf");
+    lit.ida.throw_away(&saved[2]).await;
     assert_eq!(sam.get("/api/admin/tasks/failed").await.1, json!([]));
+    assert_eq!(task(&sam.get("/api/admin/tasks").await.1), (json!(0), json!(0)));
 }
 
 #[tokio::test]

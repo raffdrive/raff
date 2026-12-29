@@ -28,7 +28,7 @@
   "app_done_title": "Sesión iniciada",
   "app_done_text": "La app continúa sola. Si no lo hace, pulsa el botón.",
   "app_proof_text": "La app de este teléfono quiere hacer un cambio importante.",
-  "app_proof_other": "Aquí ha iniciado sesión otra persona. Usa la misma cuenta que en la aplicación.",
+  "app_proof_other": "Aquí ha iniciado sesión otra persona. Usa la misma cuenta que en la app.",
   "app_proof_done": "Gracias",
   "app_back": "Volver a la app",
   "app_only_title": "Esta página es para la app",
@@ -429,7 +429,7 @@
       }
     }
   ],
-  "unpack_here": "Extraer aquí",
+  "unpack": "Extraer",
   "unpacking": "Extrayendo {name}",
   "unpacked": [
     {
@@ -564,7 +564,7 @@
   "level_view": "Puede ver",
   "level_edit": "Puede editar",
   "level_manage": "Puede gestionar",
-  "level_owner": "Titular",
+  "level_owner": "Propietario",
   "level_of": "Qué puede hacer {name}",
   "take_access": "Quitar a {name}",
   "done": "Listo",
@@ -968,6 +968,7 @@
     }
   ],
   "task_failed_text": "La búsqueda solo los encuentra por su nombre.",
+  "task_failed_places": "Copias: {count}",
   "task_failed_title": "Archivos que no se pudieron leer",
   "task_failed_more": "Estos son los {shown} más recientes de {count}.",
   "task_failed_none": "Todos están en la papelera o son versiones anteriores.",
@@ -1007,7 +1008,7 @@
   "hold_by": "{reason} · {day} por {name}",
   "hold_since": "{reason} · {day}",
   "hold_remove": "Quitar retención",
-  "hold_remove_title": "¿Liberar {name}?",
+  "hold_remove_title": "¿Quitar la retención de {name}?",
   "hold_remove_text": "Volverá a ser posible eliminarlo definitivamente. Lo que ya lleva demasiado tiempo en la papelera se eliminará pronto.",
   "upload_unreadable": "Este archivo se movió, se modificó o se eliminó en este dispositivo. Elígelo de nuevo.",
   "news": "Notificaciones",
@@ -1041,7 +1042,7 @@
   "news_scanner_text": "Hasta que vuelva a funcionar, los archivos nuevos solo los puede abrir quien los subió.",
   "news_none": "No hay nada nuevo",
   "news_none_text": "Aquí verás un aviso cuando alguien comparta algo contigo o se inicie sesión en un dispositivo nuevo.",
-  "link_mailed": "La invitación va en camino a {email}. Este enlace es el mismo. Funciona una sola vez, durante 7 días.",
+  "link_mailed": "Se está enviando la invitación a {email}. Este enlace es el mismo. Funciona una sola vez, durante 7 días.",
   "link_not_mailed": "No se pudo enviar el correo. {why}",
   "mail": "Correo electrónico",
   "mail_text": "Para invitaciones y para notificaciones que alguien todavía no ha visto. Usa el servidor de correo de tu proveedor o el tuyo.",
@@ -1049,7 +1050,7 @@
   "mail_none_text": "Tendrás que enviar las invitaciones por tu cuenta.",
   "mail_trouble": "No se pudo enviar el último correo. {why}",
   "mail_test": "Enviar una prueba",
-  "mail_sent": "Va un correo en camino a {email}.",
+  "mail_sent": "Se está enviando un correo a {email}.",
   "mail_save": "Guardar y probar",
   "mail_from": "Remitente",
   "mail_from_hint": "La dirección desde la que se envían los correos.",

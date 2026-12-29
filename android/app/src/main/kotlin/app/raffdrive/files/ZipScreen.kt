@@ -79,7 +79,7 @@ fun ZipScreen(here: Place.Zip, open: (Place) -> Unit, back: () -> Unit) {
             if (mine != null && inside?.mayUnpack == true && here.folder.isEmpty()) {
                 whole("unpack") {
                     Column(inset.padding(top = 12.dp)) {
-                        Button(stringResource(R.string.unpack_here)) { raff.actions.unpack(mine) }
+                        Button(stringResource(R.string.unpack)) { raff.actions.unpack(mine) }
                     }
                 }
             }

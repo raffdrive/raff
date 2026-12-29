@@ -420,7 +420,7 @@
       }
     }
   ],
-  "unpack_here": "Unpack here",
+  "unpack": "Unpack",
   "unpacking": "Unpacking {name}",
   "unpacked": [
     {
@@ -937,6 +937,7 @@
     }
   ],
   "task_failed_text": "The search only finds their names.",
+  "task_failed_places": "Copies: {count}",
   "task_failed_title": "Files that could not be read",
   "task_failed_more": "These are the newest {shown} of {count}.",
   "task_failed_none": "They are all in the bin, or older versions.",

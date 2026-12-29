@@ -40,8 +40,8 @@ pub async fn unread(db: impl PgExecutor<'_>, drives: &[Uuid]) -> Result<i64> {
     .await
 }
 
-/// So many are waiting in all drives, and so many could not be read. After a million, nobody counts
-/// any more.
+/// So many are waiting in all drives, and so many could not be read, without those in the trash. After
+/// a million, nobody counts any more.
 pub async fn left(db: impl PgExecutor<'_>) -> Result<(i64, i64)> {
     let left = query!(
         r#"select
@@ -50,8 +50,11 @@ pub async fn left(db: impl PgExecutor<'_>) -> Result<(i64, i64)> {
                order by id limit 1000000
              ) waiting) as "waiting!",
              (select count(*) from (
-               select from contents where looked = 'failed' order by id limit 1000000
-             ) failed) as "failed!""#
+               select id from contents where looked = 'failed' order by id limit 1000000
+             ) c cross join lateral (
+               select from versions v join nodes n on n.version_id = v.id and n.trashed_at is null
+               where v.content_id = c.id limit 1
+             ) somewhere) as "failed!""#
     );
     left.fetch_one(db).await.map(|it| (it.waiting, it.failed))
 }
@@ -63,6 +66,8 @@ pub struct Failed {
     pub name: String,
     /// The name of its shared drive, or of the person whose drive it is in.
     pub drive: String,
+    /// The same file can be there many times, also with other names. This is one of them.
+    pub places: i64,
     pub bytes: i64,
     pub why: String,
 }
@@ -71,15 +76,20 @@ pub struct Failed {
 pub async fn failed(db: impl PgExecutor<'_>) -> Result<Vec<Failed>> {
     query_as!(
         Failed,
-        r#"select n.id, n.name, coalesce(p.name, d.name) as "drive!", n.bytes,
+        r#"select n.id, n.name, coalesce(p.name, d.name) as "drive!", n.places as "places!", n.bytes,
              c.look_note as "why!"
            from (
-             select id, look_note from contents where looked = 'failed' order by id desc limit 200
+             select id, drive_id, look_note from contents where looked = 'failed'
+             order by id desc limit 1000
            ) c
-           join versions v on v.content_id = c.id
-           join nodes n on n.version_id = v.id and n.trashed_at is null
-           join drives d on d.id = n.drive_id left join people p on p.id = d.person_id
-           order by c.id desc, n.id limit 100"#
+           cross join lateral (
+             select n.id, n.name, n.bytes, count(*) over () as places
+             from versions v join nodes n on n.version_id = v.id and n.trashed_at is null
+             where v.content_id = c.id
+             order by n.id limit 1
+           ) n
+           join drives d on d.id = c.drive_id left join people p on p.id = d.person_id
+           order by c.id desc limit 100"#
     )
     .fetch_all(db)
     .await

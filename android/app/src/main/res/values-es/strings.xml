@@ -371,7 +371,7 @@
         <item quantity="many">Se copiaron %1$,d de elementos a %3$s</item>
         <item quantity="other">Se copiaron %1$,d elementos a %3$s</item>
     </plurals>
-    <string name="unpack_here">Extraer aquí</string>
+    <string name="unpack">Extraer</string>
     <string name="unpacking">Extrayendo %1$s</string>
     <plurals name="unpacked">
         <item quantity="one">Se extrajo %1$,d archivo en %2$s</item>
@@ -425,7 +425,7 @@
     <string name="level_view">Puede ver</string>
     <string name="level_edit">Puede editar</string>
     <string name="level_manage">Puede gestionar</string>
-    <string name="level_owner">Titular</string>
+    <string name="level_owner">Propietario</string>
     <string name="level_of">Qué puede hacer %1$s</string>
     <string name="take_access">Quitar a %1$s</string>
     <string name="public_link">Enlace público</string>
@@ -549,7 +549,7 @@
     <plurals name="delete_title">
         <item quantity="one">¿Eliminar %2$s definitivamente?</item>
         <item quantity="many">¿Eliminar %1$,d de archivos y carpetas definitivamente?</item>
-        <item quantity="other">¿Eliminar %1$,d definitivamente?</item>
+        <item quantity="other">¿Eliminar %1$,d archivos y carpetas definitivamente?</item>
     </plurals>
     <string name="delete_text">Nadie podrá recuperarlo.</string>
 
@@ -755,6 +755,7 @@
     <string name="task_slow">menos de 1 por minuto</string>
     <string name="task_started">recién iniciado</string>
     <string name="task_failed_text">La búsqueda solo los encuentra por su nombre.</string>
+    <string name="task_failed_places">Copias: %1$,d</string>
     <string name="task_failed_title">Archivos que no se pudieron leer</string>
     <string name="task_failed_none">Todos están en la papelera o son versiones anteriores.</string>
     <string name="drives">Unidades</string>
@@ -766,13 +767,13 @@
     <string name="remove_title">¿Eliminar %1$s?</string>
     <string name="person_invited">invitación válida hasta el %1$s</string>
     <string name="person_seen">última conexión: %1$s</string>
-    <string name="link_mailed">La invitación va en camino a %1$s. Este enlace es el mismo. Funciona una sola vez, durante 7 días.</string>
+    <string name="link_mailed">Se está enviando la invitación a %1$s. Este enlace es el mismo. Funciona una sola vez, durante 7 días.</string>
     <string name="link_text">Envía este enlace a %1$s. Funciona una sola vez, durante 7 días. Cualquiera que lo tenga puede iniciar sesión, así que no se lo envíes a nadie más.</string>
     <string name="link_not_mailed">No se pudo enviar el correo. %1$s</string>
-    <string name="hold_remove_title">¿Liberar %1$s?</string>
+    <string name="hold_remove_title">¿Quitar la retención de %1$s?</string>
     <string name="hold_add_text">La papelera se usa como siempre, pero nada de lo que hay en %1$s se elimina definitivamente.</string>
     <string name="mail_trouble">No se pudo enviar el último correo. %1$s</string>
-    <string name="mail_sent">Va un correo en camino a %1$s.</string>
+    <string name="mail_sent">Se está enviando un correo a %1$s.</string>
     <string name="task_speed">%1$s por minuto</string>
     <string name="hold_of">%1$s de %2$s</string>
     <string name="storage_disk_free">%1$s libres de %2$s</string>

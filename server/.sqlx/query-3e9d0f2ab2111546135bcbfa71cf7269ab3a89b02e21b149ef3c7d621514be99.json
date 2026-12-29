@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select\n             (select count(*) from (\n               select from contents where looked is null and not is_damaged\n               order by id limit 1000000\n             ) waiting) as \"waiting!\",\n             (select count(*) from (\n               select id from contents where looked = 'failed' order by id limit 1000000\n             ) c cross join lateral (\n               select from versions v join nodes n on n.version_id = v.id and n.trashed_at is null\n               where v.content_id = c.id limit 1\n             ) somewhere) as \"failed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "waiting!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "3e9d0f2ab2111546135bcbfa71cf7269ab3a89b02e21b149ef3c7d621514be99"
+}

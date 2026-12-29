@@ -210,7 +210,7 @@ fn broken_files_say_so() {
     for bytes in [&half[..], &old, b"PK\x03\x04 is no zip", &photo(600, 400)[..300], film] {
         let trouble = trouble(bytes);
         assert!(
-            trouble.starts_with("It is damaged, or of a kind that we do not know ("),
+            trouble.starts_with("It is damaged, or of a kind that we do not know.\n"),
             "{trouble}"
         );
     }

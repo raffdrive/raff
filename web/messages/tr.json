@@ -28,7 +28,7 @@
   "app_done_title": "Giriş yaptınız",
   "app_done_text": "Uygulama kendiliğinden devam eder. Etmezse düğmeye basın.",
   "app_proof_text": "Bu telefondaki uygulama önemli bir değişiklik yapmak istiyor.",
-  "app_proof_other": "Burada başka biri oturum açmış. Uygulamada kullandığınız hesabı kullanın.",
+  "app_proof_other": "Burada başka biri giriş yapmış. Uygulamada kullandığınız hesabı seçin.",
   "app_proof_done": "Teşekkürler",
   "app_back": "Uygulamaya dön",
   "app_only_title": "Bu sayfa uygulama için",
@@ -139,7 +139,7 @@
   "is_off": "Devre dışı",
   "is_off_hint": "Giriş yapamaz ve tüm cihazlardaki oturumu kapatılır. Dosyaları korunur.",
   "link": "Bağlantı",
-  "link_text": "Bu bağlantıyı şu kişiye gönderin: {name}. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir. Bağlantıyı bilen herkes giriş yapabilir, bu yüzden başka kimseye göndermeyin.",
+  "link_text": "Bu bağlantıyı şu kişiye gönderin: {name}. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir. Bağlantıya sahip herkes giriş yapabilir, bu yüzden başka kimseye göndermeyin.",
   "link_new": "Yeni bağlantı oluştur",
   "link_new_text": "Davetini, şifresini veya telefonunu kaybedenler için. Bağlantı kullanıldığında eski şifre, geçiş anahtarları, SSO bağlantıları ve cihazlar geçersiz olur.",
   "link_new_save": "Önce değişikliklerinizi kaydedin.",
@@ -206,7 +206,7 @@
   "key_open": "Aç",
   "key_arrows": "Listede gezin",
   "key_more": "Birden fazla seç",
-  "key_letters": "Bir ada git: ilk harflerini yazın",
+  "key_letters": "Bir ada git: ilk harflerini yaz",
   "key_pick": "Seç veya seçimi kaldır",
   "key_all": "Tümünü seç",
   "key_star": "Yıldız ekle veya kaldır",
@@ -420,7 +420,7 @@
       }
     }
   ],
-  "unpack_here": "Buraya ayıkla",
+  "unpack": "Ayıkla",
   "unpacking": "“{name}” ayıklanıyor",
   "unpacked": [
     {
@@ -546,7 +546,7 @@
   "share_above": "Üst klasörden",
   "group": "Grup",
   "name_you": "{name} (siz)",
-  "level_view": "Görebilir",
+  "level_view": "Görüntüleyebilir",
   "level_edit": "Düzenleyebilir",
   "level_manage": "Yönetebilir",
   "level_owner": "Sahibi",
@@ -653,7 +653,7 @@
   "film_mute": "Sesi kapat",
   "film_unmute": "Sesi aç",
   "film_speed": "Hız: {rate}×",
-  "film_small": "Pencere içinde pencere",
+  "film_small": "Resim içinde resim",
   "film_full": "Tam ekran",
   "zoom_in": "Yakınlaştır",
   "zoom_out": "Uzaklaştır",
@@ -669,7 +669,7 @@
   "task_done": "Tamamlandı",
   "task_open": "Henüz tamamlanmadı",
   "edit_text": "Düzenle",
-  "edit_text_old": "Bu metnin eski kodlaması burada yalnızca okunabilir. Değiştirmek için dosyayı indirin.",
+  "edit_text_old": "Bu metin eski bir kodlamayla yazıldığı için burada yalnızca okunabilir. Değiştirmek için dosyayı indirin.",
   "edit_leave": "Kaydetmeden çıkılsın mı?",
   "edit_leave_text": "Son kaydetmenizden sonra yaptığınız değişiklikler kaybolur.",
   "edit_discard": "Kaydetme",
@@ -692,7 +692,7 @@
     }
   ],
   "trash_of": "Hangi çöp kutusu?",
-  "trash_empty": "Çöpü boşalt",
+  "trash_empty": "Çöp kutusunu boşalt",
   "trash_empty_title": "Çöp kutusu boşaltılsın mı?",
   "trash_empty_text": "İçindeki her şey kalıcı olarak silinir. Hiç kimse geri getiremez.",
   "delete_forever": "Kalıcı olarak sil",
@@ -937,6 +937,7 @@
     }
   ],
   "task_failed_text": "Arama yalnızca bu dosyaların adlarını bulur.",
+  "task_failed_places": "Kopya sayısı: {count}",
   "task_failed_title": "Okunamayan dosyalar",
   "task_failed_more": "En yeni {shown} dosya gösteriliyor, toplam: {count}.",
   "task_failed_none": "Hepsi ya çöp kutusunda ya da eski sürüm.",
@@ -1049,6 +1050,6 @@
   "field_missing": "Lütfen burayı doldurun",
   "field_short": "En az {count} karakter",
   "field_email": "Bu bir e-posta adresi değil",
-  "field_address": "Bu bir adres değil. https:// ile başlar",
-  "field_number": "Bu sayı burada olmaz"
+  "field_address": "Bu bir adres değil. https:// ile başlamalıdır.",
+  "field_number": "Bu sayı burada geçerli değil"
 }

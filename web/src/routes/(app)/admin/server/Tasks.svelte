@@ -90,8 +90,17 @@
       {#snippet children(files)}
         {const all = $derived(tasks.data?.looking?.failed ?? 0)}
         <ul>
-          {#each files as { id, name, drive, bytes, why } (id)}
-            <Row icon={FileQuestion} {name} text={line([drive, size(bytes), why])} />
+          {#each files as { id, name, drive, places, bytes, why } (id)}
+            <Row
+              icon={FileQuestion}
+              {name}
+              text={line([
+                drive,
+                size(bytes),
+                places > 1 && m.task_failed_places({ count: count(places) }),
+                why,
+              ])}
+            />
           {:else}
             <li class="text-mute">{m.task_failed_none()}</li>
           {/each}

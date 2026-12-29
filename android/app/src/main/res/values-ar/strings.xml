@@ -128,7 +128,7 @@
 
     <string name="search">البحث في الملفات</string>
     <string name="search_hint">اكتب جزءًا من الاسم أو كلمات من داخل ملف</string>
-    <string name="search_none">لا نتائج عن «\u2068%1$s\u2069»</string>
+    <string name="search_none">لا نتائج لـ «\u2068%1$s\u2069»</string>
     <string name="search_none_name">لا يوجد اسم يتضمّن «\u2068%1$s\u2069»</string>
     <string name="search_none_short">لا يوجد اسم يبدأ بـ «\u2068%1$s\u2069»</string>
     <string name="search_short_text">عند كتابة ثلاثة أحرف أو أكثر، يشمل البحث وسط الأسماء أيضًا.</string>
@@ -446,7 +446,7 @@
         <item quantity="many">تم نسخ %1$,d عنصرًا إلى \u2068%3$s\u2069</item>
         <item quantity="other">تم نسخ %1$,d عنصر إلى \u2068%3$s\u2069</item>
     </plurals>
-    <string name="unpack_here">فك الضغط هنا</string>
+    <string name="unpack">فك الضغط</string>
     <string name="unpacking">جارٍ فك ضغط \u2068%1$s\u2069</string>
     <plurals name="unpacked">
         <item quantity="zero">تم استخراج %1$,d ملف إلى \u2068%2$s\u2069</item>
@@ -458,7 +458,7 @@
     </plurals>
     <string name="unpacked_some">تعذّر استخراج بعض الملفات إلى \u2068%1$s\u2069.</string>
     <string name="zip_empty">ملف zip هذا فارغ.</string>
-    <string name="zip_more">تظهر هنا أول 10,000 نتيجة فقط. نزّل ملف zip أو فك ضغطه لرؤية البقية.</string>
+    <string name="zip_more">يظهر هنا أول 10,000 عنصر فقط. نزّل ملف zip أو فك ضغطه لرؤية البقية.</string>
     <string name="zip_locked">هذا الملف محمي بكلمة مرور. افتح \u2068%1$s\u2069 في تطبيق آخر لاستخراجه.</string>
     <string name="zip_no_preview">فك ضغط ملف zip لفتح هذا الملف هنا.</string>
     <string name="open">فتح</string>
@@ -582,7 +582,7 @@
     <string name="did_link_change">تم تغيير الرابط العام</string>
     <string name="did_link_remove">تمت إزالة الرابط العام</string>
     <string name="did_link_open">تم فتح الرابط العام</string>
-    <string name="link_opened">الفتح</string>
+    <string name="link_opened">آخر فتح</string>
     <string name="link_opened_never">ليس بعد</string>
     <string name="link_opened_times">\u2068%1$s\u2069، آخرها \u2068%2$s\u2069</string>
     <string name="changed">آخر تعديل</string>
@@ -698,7 +698,7 @@
     <string name="save_not_allowed">غير مسموح لتطبيق Raff بحفظ الملفات على هذا الجهاز. يمكنك السماح بذلك من إعدادات الهاتف.</string>
     <string name="send_copy">إرسال نسخة</string>
     <string name="handing">جارٍ تحضير \u2068%1$s\u2069</string>
-    <string name="keep">إبقاء على هذا الجهاز</string>
+    <string name="keep">الاحتفاظ على هذا الجهاز</string>
     <string name="keep_not">إزالة من هذا الجهاز</string>
     <string name="kept">على هذا الجهاز</string>
     <string name="keep_short">إبقاء</string>
@@ -712,7 +712,7 @@
         <item quantity="other">%1$,d ملف، \u2068%2$s\u2069</item>
     </plurals>
     <string name="empty_kept">لا شيء على هذا الجهاز بعد</string>
-    <string name="empty_kept_text">أبقِ الملفات والمجلدات على هذا الجهاز لتفتحها من دون اتصال.</string>
+    <string name="empty_kept_text">احتفظ بالملفات والمجلدات على هذا الجهاز لفتحها من دون اتصال.</string>
 
     <string name="settings">الإعدادات</string>
     <string name="storage">التخزين</string>
@@ -730,7 +730,7 @@
     <string name="on_the_website">كلمة المرور وطرق تسجيل الدخول</string>
     <string name="this_app">هذا التطبيق</string>
     <string name="languages">اللغة</string>
-    <string name="theme">المظهر</string>
+    <string name="theme">السمة</string>
     <string name="theme_system">النظام</string>
     <string name="theme_light">فاتح</string>
     <string name="theme_dark">داكن</string>
@@ -757,7 +757,7 @@
     <string name="log_out_device_title">تسجيل خروج \u2068%1$s\u2069؟</string>
     <string name="log_out_device_text">سيتطلّب استخدام Raff عليه تسجيل الدخول من جديد.</string>
     <string name="log_out_title">تسجيل الخروج من هذا الجهاز؟</string>
-    <string name="log_out_text">تبقى ملفاتك في Raff، ويُزال من هذا الجهاز ما تم إبقاؤه عليه.</string>
+    <string name="log_out_text">تبقى ملفاتك في Raff، ويُزال من هذا الجهاز ما احتفظت به عليه.</string>
     <plurals name="log_out_uploads">
         <item quantity="zero">هناك %1$,d ملف لم تُرفع بعد، ولن يتم رفعها.</item>
         <item quantity="one">هناك ملف واحد لم يُرفع بعد، ولن يتم رفعه.</item>
@@ -788,7 +788,7 @@
     <string name="people_none">لم يتم العثور على أشخاص</string>
     <string name="people_more">يظهر هنا أحدث 100 شخص. استخدم البحث للعثور على غيرهم.</string>
     <string name="person_off">معطّل</string>
-    <string name="person_never">لا تسجيل دخول بعد</string>
+    <string name="person_never">لم يسجّل الدخول بعد</string>
     <string name="invite">دعوة</string>
     <string name="invite_title">دعوة شخص</string>
     <string name="email">البريد الإلكتروني</string>
@@ -878,6 +878,7 @@
     <string name="task_slow">أقل من 1 في الدقيقة</string>
     <string name="task_started">بدأ للتو</string>
     <string name="task_failed_text">لا يعثر عليها البحث إلا بأسمائها.</string>
+    <string name="task_failed_places">عدد النسخ: %1$,d</string>
     <string name="task_failed_title">الملفات التي تعذّرت قراءتها</string>
     <string name="task_failed_none">كلها في سلة المحذوفات أو إصدارات أقدم.</string>
     <string name="drives">المساحات</string>

@@ -348,7 +348,7 @@
         <item quantity="one">%2$s copied to %3$s</item>
         <item quantity="other">%1$,d copied to %3$s</item>
     </plurals>
-    <string name="unpack_here">Unpack here</string>
+    <string name="unpack">Unpack</string>
     <string name="unpacking">Unpacking %1$s</string>
     <plurals name="unpacked">
         <item quantity="one">%1$,d file unpacked to %2$s</item>
@@ -716,6 +716,7 @@
     <string name="task_slow">less than 1 per minute</string>
     <string name="task_started">just started</string>
     <string name="task_failed_text">The search only finds their names.</string>
+    <string name="task_failed_places">Copies: %1$,d</string>
     <string name="task_failed_title">Files that could not be read</string>
     <string name="task_failed_none">They are all in the bin, or older versions.</string>
     <string name="drives">Drives</string>

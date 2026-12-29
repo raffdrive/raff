@@ -66,9 +66,9 @@
     <string name="empty_starred_text">Gib allem, was du oft brauchst, einen Stern, und du findest es hier.</string>
     <string name="empty_links">Keine öffentlichen Links</string>
     <string name="empty_links_text">Dateien und Ordner, die du mit einem öffentlichen Link teilst, erscheinen hier.</string>
-    <string name="folder_gone">Dieser Ordner ist nicht hier. Er wurde verschoben oder gelöscht, oder er ist nicht mit dir geteilt.</string>
+    <string name="folder_gone">Dieser Ordner ist nicht vorhanden. Er wurde verschoben oder gelöscht, oder er ist nicht mit dir geteilt.</string>
 
-    <string name="file_gone">Diese Datei ist nicht hier. Sie wurde verschoben oder gelöscht, oder sie ist nicht mehr mit dir geteilt.</string>
+    <string name="file_gone">Diese Datei ist nicht vorhanden. Sie wurde verschoben oder gelöscht, oder sie ist nicht mehr mit dir geteilt.</string>
 
     <string name="news">Benachrichtigungen</string>
     <plurals name="news_unseen">
@@ -115,7 +115,7 @@
     <string name="search_none">Nichts gefunden für „%1$s“</string>
     <string name="search_none_name">Kein Name mit „%1$s“</string>
     <string name="search_none_short">Kein Name beginnt mit „%1$s“</string>
-    <string name="search_short_text">Ab drei Buchstaben findet die Suche auch die Mitte von Namen.</string>
+    <string name="search_short_text">Ab drei Buchstaben wird auch innerhalb von Namen gesucht.</string>
     <string name="search_clear">Leeren</string>
     <string name="inside_files">Im Inhalt</string>
     <plurals name="inside_unread">
@@ -129,7 +129,7 @@
     <string name="no_preview">Für diese Art von Datei gibt es keine Vorschau.</string>
     <string name="preview_broken">Diese Datei lässt sich hier nicht anzeigen. Vielleicht ist sie beschädigt.</string>
     <string name="not_checked_warning">Diese Datei konnte nicht auf Viren geprüft werden. Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat.</string>
-    <string name="virus_text">In dieser Datei wurde ein Virus gefunden, deshalb bleibt sie zu. Du kannst sie löschen.</string>
+    <string name="virus_text">In dieser Datei wurde ein Virus gefunden, deshalb lässt sie sich nicht öffnen. Du kannst sie löschen.</string>
     <string name="pdf_page">Seite %1$,d von %2$,d</string>
     <string name="pdf_locked">Diese Datei ist mit einem Passwort geschützt. In einer anderen App kannst du es eingeben.</string>
     <string name="text_more">Das ist nur der Anfang. Öffne die Datei in einer anderen App, um alles zu sehen.</string>
@@ -151,12 +151,12 @@
     <string name="film_play">Abspielen</string>
     <string name="film_pause">Pause</string>
     <string name="film_again">Noch einmal abspielen</string>
-    <string name="film_speed">Tempo: %1$s×</string>
+    <string name="film_speed">Geschwindigkeit: %1$s×</string>
     <string name="film_whole">Vollbild</string>
     <string name="film_small">Vollbild beenden</string>
     <string name="film_place">Position</string>
     <string name="film_lost">Raff ist gerade nicht erreichbar. Sobald die Verbindung wieder da ist, geht es weiter.</string>
-    <string name="film_converting">Der Server wandelt diese Datei um, während du zusiehst. Er ist gerade nicht schnell genug, deshalb stockt es ab und zu.</string>
+    <string name="film_converting">Der Server wandelt diese Datei während der Wiedergabe um. Er ist gerade nicht schnell genug, deshalb stockt es ab und zu.</string>
 
     <string name="add_menu">Hinzufügen</string>
     <string name="add_photos">Fotos und Videos</string>
@@ -264,7 +264,7 @@
     <string name="photos_background_text">Dein Handy fragt gleich, ob Raff immer im Hintergrund laufen darf. Sonst hört das Hochladen nach ein paar Tagen auf.</string>
     <string name="not_now">Nicht jetzt</string>
     <string name="photos_no_name">Ohne Namen</string>
-    <string name="photos_not_allowed">Raff darf deine Fotos nicht sehen</string>
+    <string name="photos_not_allowed">Raff hat keinen Zugriff auf deine Fotos</string>
     <string name="photos_failed_hint">Raff versucht es jede Stunde wieder.</string>
     <string name="photos_wifi">Nur über WLAN</string>
     <string name="photos_wifi_hint">Verbraucht für Fotos keine mobilen Daten</string>
@@ -286,7 +286,7 @@
         <item quantity="other">%1$,d Fotos sind noch nicht hochgeladen.</item>
     </plurals>
     <string name="photos_held_title">Dein Handy hat Raff gestoppt</string>
-    <string name="photos_held_long">Das erste Foto hat so lange gewartet: %1$s. Verloren ist keins.</string>
+    <string name="photos_held_long">Das erste Foto hat %1$s gewartet. Keins ist verloren.</string>
     <string name="photos_held_text">Manche Handys stoppen eine App, wenn du sie wegwischst, oder nach ein paar Tagen. Lass Raff bei deinen offenen Apps und erlaube, dass es im Hintergrund läuft.</string>
     <string name="photos_allow_background">Im Hintergrund erlauben</string>
     <string name="phone_settings">Handy-Einstellungen</string>
@@ -346,7 +346,7 @@
         <item quantity="one">%2$s in „%3$s“ kopiert</item>
         <item quantity="other">%1$,d in „%3$s“ kopiert</item>
     </plurals>
-    <string name="unpack_here">Hier entpacken</string>
+    <string name="unpack">Entpacken</string>
     <string name="unpacking">%1$s wird entpackt</string>
     <plurals name="unpacked">
         <item quantity="one">%1$,d Datei in „%2$s“ entpackt</item>
@@ -397,7 +397,7 @@
     <string name="level_view">Darf ansehen</string>
     <string name="level_edit">Darf bearbeiten</string>
     <string name="level_manage">Darf verwalten</string>
-    <string name="level_owner">Eigentum</string>
+    <string name="level_owner">Eigentümer</string>
     <string name="level_of">Rechte von %1$s</string>
     <string name="take_access">%1$s entfernen</string>
     <string name="public_link">Öffentlicher Link</string>
@@ -552,7 +552,7 @@
         <item quantity="other">%1$,d Dateien, %2$s</item>
     </plurals>
     <string name="empty_kept">Noch nichts auf diesem Gerät</string>
-    <string name="empty_kept_text">Behalte Dateien und Ordner auf diesem Gerät, dann öffnen sie sich auch ohne Verbindung.</string>
+    <string name="empty_kept_text">Behalte Dateien und Ordner auf diesem Gerät, dann lassen sie sich auch ohne Verbindung öffnen.</string>
 
     <string name="settings">Einstellungen</string>
     <string name="storage">Speicher</string>
@@ -597,7 +597,7 @@
     <string name="log_out_device_title">%1$s abmelden?</string>
     <string name="log_out_device_text">Wer es benutzt, muss sich neu anmelden.</string>
     <string name="log_out_title">Auf diesem Gerät abmelden?</string>
-    <string name="log_out_text">Deine Dateien bleiben in Raff. Was du auf diesem Gerät behalten hast, wird von ihm entfernt.</string>
+    <string name="log_out_text">Deine Dateien bleiben in Raff. Was du auf diesem Gerät behalten hast, wird vom Gerät entfernt.</string>
     <plurals name="log_out_uploads">
         <item quantity="one">%1$,d Datei ist noch nicht hochgeladen und wird es dann auch nicht mehr.</item>
         <item quantity="other">%1$,d Dateien sind noch nicht hochgeladen und werden es dann auch nicht mehr.</item>
@@ -649,7 +649,7 @@
     <string name="drive_none">Noch keine geteilten Ablagen</string>
     <string name="drive_more">Das sind die ersten 100. Alle anderen findest du über die Suche.</string>
     <string name="drive_limit">Speicherlimit in GB</string>
-    <string name="drive_limit_hint">Leer lassen, damit das Limit für alle gilt.</string>
+    <string name="drive_limit_hint">Leer lassen, um das allgemeine Limit zu verwenden.</string>
     <string name="drive_remove">Ablage löschen</string>
     <string name="drive_remove_text">Nur eine leere Ablage mit leerem Papierkorb kann gelöscht werden.</string>
     <string name="drive_search">Ablagen und Personen suchen</string>
@@ -663,7 +663,7 @@
     <string name="address">Serveradresse</string>
     <string name="address_text">Für Links und SSO. Passkeys funktionieren nur unter dieser Adresse.</string>
     <string name="sso">SSO</string>
-    <string name="sso_text">Alle melden sich mit einem Konto an, das sie schon haben, zum Beispiel von Kanidm, Authentik, Keycloak oder Google.</string>
+    <string name="sso_text">Personen melden sich mit einem Konto an, das sie schon haben, zum Beispiel von Kanidm, Authentik, Keycloak oder Google.</string>
     <string name="sso_add">SSO hinzufügen</string>
     <string name="sso_callback">Trage zuerst diese Redirect-URL (Callback-URL) in deinem SSO ein:</string>
     <string name="sso_name_hint">Steht auf dem Button zum Anmelden.</string>
@@ -714,6 +714,7 @@
     <string name="task_slow">weniger als 1 pro Minute</string>
     <string name="task_started">gerade gestartet</string>
     <string name="task_failed_text">Die Suche findet nur ihre Namen.</string>
+    <string name="task_failed_places">Kopien: %1$,d</string>
     <string name="task_failed_title">Dateien, die nicht gelesen werden konnten</string>
     <string name="task_failed_none">Sie sind alle im Papierkorb oder ältere Versionen.</string>
     <string name="drives">Ablagen</string>

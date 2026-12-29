@@ -167,7 +167,7 @@ class WholeAppTest {
         press(By.desc("Close"))
         phone.pressBack()
         phone.pressBack()
-        press("Unpack here")
+        press("Unpack")
         press("Open")
         see(By.text("Trip"))
         press("first.txt")

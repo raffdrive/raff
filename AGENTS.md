@@ -15,7 +15,7 @@ Read this first, then [DESIGN.md](DESIGN.md) before you touch a screen. Keep bot
 - One change does one thing, about 400 lines or less. Tests come first, and a fix has a test that failed before.
 - Easy to read beats clever. Comments say why, in plain words, and never repeat the code.
 - A very good, widely used library, unless ours is about twice as good. Compare and measure, do not guess. Every library has a line in [LIBRARIES.md](LIBRARIES.md).
-- Every text exists in all languages, also errors and emails. `bun tests/languages.ts` says what is missing. No word stands in the code itself.
+- Every text exists in all languages, also errors and emails. `bun tests/languages.ts` says what is missing. No word stands in the code itself. A second AI that is strong in languages reads every new or changed translation before it is merged.
 - All queries of one area together in one Rust file. No query reads a whole big table.
 - The version before must still work with your tables: add, never remove or rename.
 - This project becomes public. No names, addresses, secrets or files of real people or servers, also not in commits.

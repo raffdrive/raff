@@ -287,8 +287,8 @@
     </plurals>
     <string name="photos_held_title">Telefonunuz Raff\'u durdurdu</string>
     <string name="photos_held_long">İlk fotoğrafın bekleme süresi: %1$s. Hiçbiri kaybolmadı.</string>
-    <string name="photos_held_text">Bazı telefonlar, kaydırıp kapattığınız uygulamaları hemen veya birkaç gün sonra durdurur. Raff\'u açık uygulamalarınız arasında bırakın ve arka planda çalışmasına izin verin.</string>
-    <string name="photos_allow_background">Arka planda izin ver</string>
+    <string name="photos_held_text">Bazı telefonlar bir uygulamayı kaydırıp kapattığınızda ya da birkaç gün sonra durdurur. Raff\'u açık uygulamalarınız arasında bırakın ve arka planda çalışmasına izin verin.</string>
+    <string name="photos_allow_background">Arka planda çalışmaya izin ver</string>
     <string name="phone_settings">Telefon ayarları</string>
     <string name="why">Neden?</string>
     <plurals name="photos_held">
@@ -297,12 +297,12 @@
     </plurals>
     <string name="allow">İzin ver</string>
     <plurals name="photos_done">
-        <item quantity="one">%1$,d yüklendi</item>
-        <item quantity="other">%1$,d yüklendi</item>
+        <item quantity="one">%1$,d öğe yüklendi</item>
+        <item quantity="other">%1$,d öğe yüklendi</item>
     </plurals>
     <plurals name="photos_waiting">
-        <item quantity="one">%1$,d bekliyor</item>
-        <item quantity="other">%1$,d bekliyor</item>
+        <item quantity="one">%1$,d öğe bekliyor</item>
+        <item quantity="other">%1$,d öğe bekliyor</item>
     </plurals>
     <plurals name="photos_waiting_wifi">
         <item quantity="one">%1$,d öğe Wi-Fi bekliyor</item>
@@ -346,7 +346,7 @@
         <item quantity="one">“%2$s”, “%3$s” klasörüne kopyalandı</item>
         <item quantity="other">%1$,d öğe “%3$s” klasörüne kopyalandı</item>
     </plurals>
-    <string name="unpack_here">Buraya ayıkla</string>
+    <string name="unpack">Ayıkla</string>
     <string name="unpacking">“%1$s” ayıklanıyor</string>
     <plurals name="unpacked">
         <item quantity="one">%1$,d dosya “%2$s” klasörüne ayıklandı</item>
@@ -394,7 +394,7 @@
     <string name="you">Siz</string>
     <string name="only_you">Yalnızca siz</string>
     <string name="group">Grup</string>
-    <string name="level_view">Görebilir</string>
+    <string name="level_view">Görüntüleyebilir</string>
     <string name="level_edit">Düzenleyebilir</string>
     <string name="level_manage">Yönetebilir</string>
     <string name="level_owner">Sahibi</string>
@@ -497,7 +497,7 @@
         <item quantity="one">Buradakiler %1$,d gün sonra kalıcı olarak silinir.</item>
         <item quantity="other">Buradakiler %1$,d gün sonra kalıcı olarak silinir.</item>
     </plurals>
-    <string name="trash_empty">Çöpü boşalt</string>
+    <string name="trash_empty">Çöp kutusunu boşalt</string>
     <string name="trash_empty_title">Çöp kutusu boşaltılsın mı?</string>
     <string name="trash_empty_text">İçindeki her şey kalıcı olarak silinir. Hiç kimse geri getiremez.</string>
     <string name="empty_trash">Çöp kutusu boş</string>
@@ -714,6 +714,7 @@
     <string name="task_slow">dakikada 1\'den az</string>
     <string name="task_started">yeni başladı</string>
     <string name="task_failed_text">Arama yalnızca bu dosyaların adlarını bulur.</string>
+    <string name="task_failed_places">Kopya sayısı: %1$,d</string>
     <string name="task_failed_title">Okunamayan dosyalar</string>
     <string name="task_failed_none">Hepsi ya çöp kutusunda ya da eski sürüm.</string>
     <string name="drives">Sürücüler</string>
@@ -726,7 +727,7 @@
     <string name="person_invited">davet için son gün: %1$s</string>
     <string name="person_seen">son görülme: %1$s</string>
     <string name="link_mailed">Davet şu adrese gönderiliyor: %1$s. Buradaki bağlantı, davettekiyle aynıdır. 7 gün geçerlidir ve bir kez kullanılabilir.</string>
-    <string name="link_text">Bu bağlantıyı şu kişiye gönderin: %1$s. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir. Bağlantıyı bilen herkes giriş yapabilir, bu yüzden başka kimseye göndermeyin.</string>
+    <string name="link_text">Bu bağlantıyı şu kişiye gönderin: %1$s. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir. Bağlantıya sahip herkes giriş yapabilir, bu yüzden başka kimseye göndermeyin.</string>
     <string name="link_not_mailed">E-posta gönderilemedi. %1$s</string>
     <string name="hold_remove_title">“%1$s” için saklama kaldırılsın mı?</string>
     <string name="hold_add_text">Çöp kutusu her zamanki gibi kullanılır, ancak “%1$s” içindeki hiçbir şey kalıcı olarak silinmez.</string>

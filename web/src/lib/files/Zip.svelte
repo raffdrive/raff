@@ -97,7 +97,7 @@
 {#snippet unpackButton(zip: Line)}
   <Button look="main" busy={unpacking.has(zip.id)} onclick={() => void unpack(zip)}>
     <PackageOpen size={18} strokeWidth={1.75} aria-hidden="true" />
-    {m.unpack_here()}
+    {m.unpack()}
   </Button>
 {/snippet}
 

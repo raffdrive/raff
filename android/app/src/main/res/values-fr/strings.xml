@@ -119,7 +119,7 @@
     <string name="search_none">Aucun résultat pour « %1$s »</string>
     <string name="search_none_name">Aucun nom ne contient « %1$s »</string>
     <string name="search_none_short">Aucun nom ne commence par « %1$s »</string>
-    <string name="search_short_text">À partir de trois lettres, la recherche regarde aussi au milieu des noms.</string>
+    <string name="search_short_text">À partir de trois lettres, la recherche porte aussi sur le milieu des noms.</string>
     <string name="search_clear">Effacer</string>
     <string name="inside_files">Dans les fichiers</string>
     <plurals name="inside_unread">
@@ -134,7 +134,7 @@
     <string name="no_preview">Aucun aperçu pour ce type de fichier.</string>
     <string name="preview_broken">Impossible d’afficher ce fichier ici. Il est peut-être endommagé.</string>
     <string name="not_checked_warning">Ce fichier n’a pas pu être analysé par l’antivirus. Ne l’ouvrez que si vous faites confiance à la personne qui l’a envoyé.</string>
-    <string name="virus_text">Un virus a été détecté dans ce fichier : il reste donc fermé. Vous pouvez le supprimer.</string>
+    <string name="virus_text">Un virus a été détecté dans ce fichier : il ne peut pas être ouvert. Vous pouvez le supprimer.</string>
     <string name="pdf_page">Page %1$,d sur %2$,d</string>
     <string name="pdf_locked">Ce fichier est protégé par un mot de passe. Une autre application peut vous le demander.</string>
     <string name="text_more">Ce n’est que le début. Ouvrez le fichier dans une autre application pour voir la suite.</string>
@@ -177,7 +177,7 @@
     <string name="no_folders_here">Aucun dossier ici</string>
     <string name="uploads">Importations</string>
     <string name="upload_to">Importer dans</string>
-    <string name="share_only_files">Raff n’accepte que des fichiers, ni texte ni liens.</string>
+    <string name="share_only_files">Raff n’accepte que des fichiers, pas de texte ni de liens.</string>
     <string name="upload_here">Importer ici</string>
     <plurals name="upload_reading">
         <item quantity="one">Vérification de %1$,d fichier</item>
@@ -371,7 +371,7 @@
         <item quantity="many">%1$,d d’éléments copiés vers %3$s</item>
         <item quantity="other">%1$,d éléments copiés vers %3$s</item>
     </plurals>
-    <string name="unpack_here">Extraire ici</string>
+    <string name="unpack">Extraire</string>
     <string name="unpacking">Extraction de %1$s</string>
     <plurals name="unpacked">
         <item quantity="one">%1$,d fichier extrait dans %2$s</item>
@@ -647,7 +647,7 @@
     <string name="phone_full">Il n’y a plus de place sur cet appareil.</string>
     <string name="offline_problem">Raff est injoignable. Vérifiez votre connexion et réessayez.</string>
     <string name="slow_problem">Raff ne répond pas. Réessayez dans un instant.</string>
-    <string name="too_old">Cette application et le serveur ne se comprennent pas. Mettez l’application à jour.</string>
+    <string name="too_old">Cette application et le serveur ne sont pas compatibles. Mettez l’application à jour.</string>
     <string name="app_too_old">Cette application est trop ancienne pour votre serveur. Mettez-la à jour.</string>
     <string name="server_too_old">Votre serveur est trop ancien pour cette application. La personne qui le gère doit y mettre Raff à jour.</string>
     <string name="too_many_tries">Trop de tentatives. Patientez quelques minutes et réessayez.</string>
@@ -755,6 +755,7 @@
     <string name="task_slow">moins de 1 par minute</string>
     <string name="task_started">vient de démarrer</string>
     <string name="task_failed_text">La recherche ne les trouve que par leur nom.</string>
+    <string name="task_failed_places">Copies : %1$,d</string>
     <string name="task_failed_title">Fichiers qui n’ont pas pu être lus</string>
     <string name="task_failed_none">Ils sont tous dans la corbeille, ou ce sont d’anciennes versions.</string>
     <string name="drives">Drives</string>

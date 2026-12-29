@@ -215,9 +215,12 @@ impl Work {
             let _alone = self.both.is_alone.write().await;
             inside = self.look(&content, MORE_MEMORY).await?;
         }
-        let Some(Inside { kind, text, mut small, large, problem, .. }) = inside else {
+        let Some(Inside { kind, text, mut small, large, problem, exactly, .. }) = inside else {
             return Ok((content.id, None));
         };
+        if let Some(why) = &problem {
+            tracing::info!(content = content.id, exactly, "a file cannot be read: {why}");
+        }
         let is_office = matches!(kind.as_deref(), Some("doc" | "sheet"));
         if is_office && problem.is_none() {
             let _alone = self.both.is_alone.write().await;

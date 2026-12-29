@@ -68,7 +68,7 @@ pub fn kind_of(file: &File) -> Result<Kind> {
     Ok(kind(&start))
 }
 
-/// In words that everybody understands. What a library says is for the one who looks into it.
+/// In words that everybody understands. What the library says comes below, for the log.
 fn why(error: &str) -> String {
     let says = |word| error.to_lowercase().contains(word);
     if says("password") || says("encrypt") {
@@ -78,7 +78,7 @@ fn why(error: &str) -> String {
     } else if says("too long") {
         "It takes too long.".into()
     } else {
-        format!("It is damaged, or of a kind that we do not know ({error}).")
+        format!("It is damaged, or of a kind that we do not know.\n{error}")
     }
 }
 

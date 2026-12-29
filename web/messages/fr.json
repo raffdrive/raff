@@ -2,7 +2,7 @@
   "skip_to_content": "Aller au contenu",
   "places": "Emplacements",
   "side_bar_slim": "Réduire le menu",
-  "side_bar_wide": "Agrandir le menu",
+  "side_bar_wide": "Développer le menu",
   "my_files": "Mes fichiers",
   "files_short": "Fichiers",
   "settings": "Paramètres",
@@ -21,7 +21,7 @@
   "log_in": "Se connecter",
   "log_out": "Déconnexion",
   "app_title": "Se connecter sur ce téléphone ?",
-  "app_text": "La connexion dure jusqu’à ce que vous vous déconnectiez",
+  "app_text": "Reste connecté jusqu’à ce que vous le déconnectiez",
   "app_server": "Votre serveur Raff",
   "app_a_phone": "ce téléphone",
   "app_other": "Utiliser un autre compte",
@@ -219,7 +219,7 @@
   "search_none": "Aucun résultat pour « {text} »",
   "search_none_name": "Aucun nom ne contient « {text} »",
   "search_none_short": "Aucun nom ne commence par « {text} »",
-  "search_short_text": "À partir de trois lettres, la recherche regarde aussi au milieu des noms.",
+  "search_short_text": "À partir de trois lettres, la recherche porte aussi sur le milieu des noms.",
   "search_hint": "Saisissez une partie d’un nom, ou des mots contenus dans un fichier",
   "inside_files": "Dans les fichiers",
   "inside_unread": [
@@ -429,7 +429,7 @@
       }
     }
   ],
-  "unpack_here": "Extraire ici",
+  "unpack": "Extraire",
   "unpacking": "Extraction de {name}",
   "unpacked": [
     {
@@ -635,7 +635,7 @@
   "no_preview": "Aucun aperçu pour ce type de fichier.",
   "preview_broken": "Impossible d’afficher ce fichier ici. Il est peut-être endommagé, ou ce navigateur ne connaît pas son format.",
   "not_checked_warning": "Ce fichier n’a pas pu être analysé par l’antivirus. Ne l’ouvrez que si vous faites confiance à la personne qui l’a envoyé.",
-  "virus_text": "Un virus a été détecté dans ce fichier : il reste donc fermé. Vous pouvez le supprimer.",
+  "virus_text": "Un virus a été détecté dans ce fichier : il ne peut pas être ouvert. Vous pouvez le supprimer.",
   "pdf_page": "Page {number} sur {count}",
   "slide_of": "Diapositive {number} sur {count}",
   "pages_slow": "Préparation en cours. Cela peut prendre un moment.",
@@ -686,7 +686,7 @@
   "task_done": "Terminé",
   "task_open": "Pas encore terminé",
   "edit_text": "Modifier",
-  "edit_text_old": "Ce texte utilise un encodage ancien, que l’on peut seulement lire ici. Téléchargez-le pour le modifier.",
+  "edit_text_old": "Ce texte utilise un encodage ancien et ne peut qu’être lu ici. Téléchargez-le pour le modifier.",
   "edit_leave": "Quitter sans enregistrer ?",
   "edit_leave_text": "Vos modifications depuis le dernier enregistrement seront perdues.",
   "edit_discard": "Ne pas enregistrer",
@@ -968,6 +968,7 @@
     }
   ],
   "task_failed_text": "La recherche ne les trouve que par leur nom.",
+  "task_failed_places": "Copies : {count}",
   "task_failed_title": "Fichiers qui n’ont pas pu être lus",
   "task_failed_more": "Voici les {shown} plus récents sur {count}.",
   "task_failed_none": "Ils sont tous dans la corbeille, ou ce sont d’anciennes versions.",
@@ -1064,7 +1065,7 @@
   "mails_logins": "Un nouvel appareil se connecte à mon compte",
   "mails_server": "Un virus, ou un problème sur le serveur",
   "mails_virus": "Un de mes fichiers contient un virus",
-  "mails_not_yet": "Pour les notifications par e-mail, un serveur de messagerie doit d’abord être configuré côté admin.",
+  "mails_not_yet": "Pour les notifications par e-mail, un admin doit d’abord configurer un serveur de messagerie.",
   "mails_not_yet_admin": "Pour les notifications par e-mail, configurez un serveur de messagerie sous Admin, Serveur.",
   "news_shared_more": "{who} a partagé {count} fichiers et dossiers avec vous",
   "push": "Sur cet appareil, même quand Raff est fermé",

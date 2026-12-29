@@ -246,9 +246,18 @@ private fun Failed(count: Long, onClose: () -> Unit) {
     }) {
         Loaded(files, 4) { all ->
             for (one in all) {
-                IconRow({
-                    LineIcon(Icons.unreadable)
-                }, one.name, hint = words.line(one.drive, words.size(one.bytes), one.why))
+                IconRow(
+                    {
+                        LineIcon(Icons.unreadable)
+                    },
+                    one.name,
+                    hint = words.line(
+                        one.drive,
+                        words.size(one.bytes),
+                        if (one.places > 1) stringResource(R.string.task_failed_places, one.places) else null,
+                        one.why
+                    )
+                )
             }
             val says = when {
                 all.isEmpty() -> stringResource(R.string.task_failed_none)

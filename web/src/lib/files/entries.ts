@@ -125,7 +125,7 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
           may(place.level ?? item.level, "edit"),
         {
           icon: PackageOpen,
-          text: m.unpack_here(),
+          text: m.unpack(),
           run: () => void unpack(item),
         },
       ),

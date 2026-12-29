@@ -814,6 +814,11 @@
           "name": {
             "type": "string"
           },
+          "places": {
+            "description": "The same file can be there many times, also with other names. This is one of them.",
+            "format": "int64",
+            "type": "integer"
+          },
           "why": {
             "type": "string"
           }
@@ -823,6 +828,7 @@
           "drive",
           "id",
           "name",
+          "places",
           "why"
         ],
         "type": "object"

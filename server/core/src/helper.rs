@@ -37,6 +37,8 @@ pub struct Inside {
     pub large: Option<Vec<u8>>,
     /// Why it could not see everything.
     pub problem: Option<String>,
+    /// What exactly went wrong with it, for the log.
+    pub exactly: String,
     /// With more memory it may see more.
     pub needs_more: bool,
 }
@@ -235,7 +237,12 @@ fn understand(mut answer: &[u8]) -> Inside {
             b'.' => (inside.problem, inside.needs_more) = (None, false),
             b'!' | b'?' => {
                 // Postgres does not take every letter, and files can hide strange ones.
-                let why = text().chars().filter(|letter| !letter.is_control()).take(200).collect();
+                let all = text();
+                let (why, exactly) = all.split_once('\n').unwrap_or((&all, ""));
+                let clean =
+                    |text: &str| text.chars().filter(|one| !one.is_control()).take(200).collect();
+                let why = clean(why);
+                inside.exactly = clean(exactly);
                 (inside.problem, inside.needs_more) = (Some(why), part == b'?');
             }
             _ => {}
@@ -345,8 +352,9 @@ mod tests {
         assert!(half.problem.is_some());
         assert!(half.needs_more, "it died, and more memory may help");
         // Postgres takes no text with a 0 in it, and the name of a part in a zip can have one.
-        let why = understand(b"!\0\0\0\x05w\0h\ny");
+        let why = understand(b"!\0\0\0\x07w\0hy\nPN");
         assert_eq!((why.problem.as_deref(), why.needs_more), (Some("why"), false));
+        assert_eq!(why.exactly, "PN");
         assert!(understand(b"?\0\0\0\x03why").needs_more);
         assert!(understand(b"").needs_more);
         assert!(understand(b"t\xff\xff\xff\xffhello").text.is_none());
