@@ -40,12 +40,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -232,10 +232,10 @@ fun belowAdd() = WindowInsets.navigationBars.add(WindowInsets(bottom = 92.dp)).a
 @Composable
 fun rememberListAtTop(lines: Any): LazyListState {
     val list = rememberLazyListState()
-    remember(lines) {
-        Snapshot.withoutReadObservation {
-            if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
-        }
+    // Before the new lines are measured, so nobody sees the list jump.
+    DisposableEffect(lines) {
+        if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
+        onDispose {}
     }
     return list
 }

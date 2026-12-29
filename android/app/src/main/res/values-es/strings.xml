@@ -122,7 +122,6 @@
     <string name="search_short_text">Con tres letras o más, también se busca en medio de los nombres.</string>
     <string name="search_clear">Borrar</string>
     <string name="search_in">Buscar en %1$s</string>
-    <string name="filters">Filtros</string>
     <string name="filter_type">Tipo</string>
     <string name="changed_by">Modificado por</string>
     <string name="shared_by">Compartido por</string>
@@ -142,6 +141,11 @@
     <string name="search_remove_text">Tus archivos se quedan como están.</string>
     <string name="search_none_filters">Nada cumple todo esto</string>
     <string name="search_without">Sin «%1$s»: %2$s</string>
+    <string name="similar">Similares</string>
+    <string name="similar_files">Archivos similares</string>
+    <string name="similar_to">Similar a %s</string>
+    <string name="similar_none">No hay archivos similares</string>
+    <string name="found_no_words">Nada con exactamente estas palabras</string>
     <string name="inside_files">Dentro de los archivos</string>
     <plurals name="inside_unread">
         <item quantity="one">Hay %1$,d archivo nuevo sin leer que puede faltar aquí.</item>
@@ -806,6 +810,8 @@
         <item quantity="many">%1$,d de personas</item>
         <item quantity="other">%1$,d personas</item>
     </plurals>
+    <string name="task_learning">Búsqueda por significado</string>
+    <string name="task_learning_done">También encuentra otras palabras y otros idiomas</string>
     <plurals name="task_left">
         <item quantity="one">Queda %1$,d archivo</item>
         <item quantity="many">Quedan %1$,d de archivos</item>

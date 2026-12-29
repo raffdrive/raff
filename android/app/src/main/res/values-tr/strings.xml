@@ -118,7 +118,6 @@
     <string name="search_short_text">Üç veya daha fazla harf yazarsanız adların ortasında da aranır.</string>
     <string name="search_clear">Temizle</string>
     <string name="search_in">%1$s içinde ara</string>
-    <string name="filters">Filtreler</string>
     <string name="filter_type">Tür</string>
     <string name="changed_by">Değiştiren</string>
     <string name="shared_by">Paylaşan</string>
@@ -138,6 +137,11 @@
     <string name="search_remove_text">Dosyalarınız olduğu gibi kalır.</string>
     <string name="search_none_filters">Hepsine uyan bir şey yok</string>
     <string name="search_without">“%1$s” olmadan: %2$s</string>
+    <string name="similar">Benzer</string>
+    <string name="similar_files">Benzer dosyalar</string>
+    <string name="similar_to">Benzerleri: %s</string>
+    <string name="similar_none">Benzer dosya yok</string>
+    <string name="found_no_words">Tam olarak bu sözcüklerle bir şey yok</string>
     <string name="inside_files">Dosyaların içinde</string>
     <plurals name="inside_unread">
         <item quantity="one">%1$,d yeni dosya henüz okunmadı, burada eksik olabilir.</item>
@@ -764,6 +768,8 @@
         <item quantity="one">%1$,d kişi</item>
         <item quantity="other">%1$,d kişi</item>
     </plurals>
+    <string name="task_learning">Anlama göre arama</string>
+    <string name="task_learning_done">Başka sözcükleri ve başka dilleri de bulur</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d dosya kaldı</item>
         <item quantity="other">%1$,d dosya kaldı</item>

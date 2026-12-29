@@ -61,6 +61,9 @@ val Entry.what: Kind get() = kindOf(name, kind)
 /** As small as an icon, a page is only white. */
 val Entry.isPage get() = what in setOf(Kind.Pdf, Kind.Doc, Kind.Sheet)
 
+/** Something that can be read, and so be about the same as another one. */
+val Entry.hasWords get() = !isFolder && (isPage || what == Kind.Text)
+
 /** What the server can make a PDF of. */
 val Entry.isOffice get() = what == Kind.Doc && endingOf(name) in setOf("doc", "docx", "docm", "ppt", "pptx", "pptm")
 

@@ -31,26 +31,35 @@ data class Inner(val line: Line, val text: List<String>, val page: Int? = null)
 data class Hits(
     val names: List<Line> = emptyList(),
     val inside: List<Inner> = emptyList(),
+    /** What is about the same. Some of them can stand above already. */
+    val similar: List<Inner> = emptyList(),
     /** So many files are not read yet. */
     val unread: Long = 0,
     /** Nothing more comes, unless there is something unread. */
     val hasNames: Boolean = false,
     val hasInside: Boolean = false,
+    val hasSimilar: Boolean = false,
     /** The server found more names than it sent. */
     val hasMore: Boolean = false,
     val trouble: IOException? = null,
     val insideTrouble: Boolean = false
 ) {
-    val isEmpty get() = names.isEmpty() && inside.isEmpty()
+    val isEmpty get() = names.isEmpty() && inside.isEmpty() && similar.isEmpty()
+    val isWhole get() = hasNames && hasInside && hasSimilar
 }
 
 /** The same as they are now: somebody may do something with what they found. */
-fun Files.live(hits: Hits): Flow<Hits> = live(hits.names + hits.inside.map { it.line }).map { lines ->
-    val now = lines.associateBy { it.item.id }
-    hits.copy(
-        names = hits.names.mapNotNull { now[it.item.id] },
-        inside = hits.inside.mapNotNull { hit -> now[hit.line.item.id]?.let { hit.copy(line = it) } }
-    )
+fun Files.live(hits: Hits): Flow<Hits> {
+    val all = hits.names + (hits.inside + hits.similar).map { it.line }
+    return live(all.distinctBy { it.item.id }).map { lines ->
+        val now = lines.associateBy { it.item.id }
+        fun these(old: List<Inner>) = old.mapNotNull { hit -> now[hit.line.item.id]?.let { hit.copy(line = it) } }
+        hits.copy(
+            names = hits.names.mapNotNull { now[it.item.id] },
+            inside = these(hits.inside),
+            similar = these(hits.similar)
+        )
+    }
 }
 
 /** Finds files by their name on this phone at once, and then everywhere and also by what is in them. */
@@ -68,17 +77,50 @@ class Search(
 
     /** `pages`: so many of them somebody wants to see by now. */
     fun find(wanted: Wanted, pages: Flow<Int> = flowOf(1)): Flow<Hits> = channelFlow {
-        val hasInside = !canBeInside(wanted.text)
-        val first = last?.takeIf { it.first == wanted }?.second ?: Hits(here(wanted), hasInside = hasInside)
+        val isLike = Wanted.LIKE in wanted.filters
+        val looksInside = !isLike && canBeInside(wanted.text)
+        // Whoever puts words in quotes means exactly these.
+        val looksAround = isLike || (looksInside && wanted.text.none { it in QUOTES })
+        val first = last?.takeIf { it.first == wanted }?.second
+            ?: Hits(here(wanted), hasNames = isLike, hasInside = !looksInside, hasSimilar = !looksAround)
         val now = MutableStateFlow(first)
         launch { now.collect { send(it) } }
-        launch {
-            var known = 0
-            pages.collect { wantedPages ->
-                while (known < wantedPages && nextNames(wanted, known, now)) known += 1
+        if (!isLike) {
+            launch {
+                var known = 0
+                pages.collect { wantedPages ->
+                    while (known < wantedPages && nextNames(wanted, known, now)) known += 1
+                }
             }
         }
-        if (!hasInside) launch { lookInside(wanted, now) }
+        if (looksInside) {
+            launch {
+                follow("search/inside", wanted) { found ->
+                    now.update {
+                        val inside = found?.let { more -> inOrder(it.inside, more) } ?: it.inside
+                        val unread = found?.unread ?: it.unread
+                        it.copy(inside = inside, unread = unread, hasInside = true, insideTrouble = found == null)
+                    }
+                }
+            }
+        }
+        if (looksAround) {
+            launch {
+                follow("search/similar", wanted) { found ->
+                    now.update {
+                        val similar = found?.let { more -> inOrder(it.similar, more) } ?: it.similar
+                        val unread = found?.unread?.takeIf { isLike } ?: it.unread
+                        val trouble = isLike && found == null
+                        it.copy(
+                            similar = similar,
+                            unread = unread,
+                            hasSimilar = true,
+                            insideTrouble = it.insideTrouble || trouble
+                        )
+                    }
+                }
+            }
+        }
     }.conflate().flowOn(Dispatchers.Default)
 
     fun remember(wanted: Wanted, hits: Hits) {
@@ -114,26 +156,25 @@ class Search(
         false
     }
 
-    private suspend fun lookInside(wanted: Wanted, now: MutableStateFlow<Hits>) {
+    /** Tells what it finds, or nothing if the server does not answer. */
+    private suspend fun follow(path: String, wanted: Wanted, tell: (Inside?) -> Unit) {
         do {
-            val unread = try {
-                val found = api().ask<Inside>("GET", "search/inside", null, *wanted.question())
-                keep(found.files.map(::plain))
-                val hits = found.files.map { Inner(line(plain(it)), it.text, it.page) }
-                now.update {
-                    // Whatever comes later stands at the end, so no line moves away from under a finger.
-                    val places = it.inside.withIndex().associate { (place, hit) -> hit.line.item.id to place }
-                    val sorted = hits.sortedBy { hit -> places[hit.line.item.id] ?: places.size }
-                    it.copy(inside = sorted, unread = found.unread, hasInside = true, insideTrouble = false)
-                }
-                found.unread
+            val found = try {
+                api().ask<Inside>("GET", path, null, *wanted.question()).also { keep(it.files.map(::plain)) }
             } catch (_: IOException) {
-                now.update { it.copy(hasInside = true, insideTrouble = true) }
-                0
+                null
             }
+            tell(found)
             // What is still being read shows by itself as soon as it can be found.
             delay(5000)
-        } while (unread > 0)
+        } while (found != null && found.unread > 0)
+    }
+
+    /** Whatever comes later stands at the end, so no line moves away from under a finger. */
+    private fun inOrder(before: List<Inner>, found: Inside): List<Inner> {
+        val places = before.withIndex().associate { (place, hit) -> hit.line.item.id to place }
+        val hits = found.files.map { Inner(line(plain(it)), it.text, it.page) }
+        return hits.sortedBy { hit -> places[hit.line.item.id] ?: places.size }
     }
 
     /** The phone knows names, and in which folder something is. All other filters are for the server. */
@@ -162,6 +203,7 @@ class Search(
 
     companion object {
         private const val MOST = 50
+        private const val QUOTES = "\"“”„«»"
 
         /** As many names as the server sends at once. */
         const val PAGE = 100

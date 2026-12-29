@@ -166,6 +166,16 @@ private fun Menu(
         if (one != null && !one.isFolder) {
             DrawerItem(Icons.versions, stringResource(R.string.versions)) { close { ask(Question.Versions) } }
         }
+        if (one != null && one.hasWords) {
+            val search = LocalContext.current.raff.search
+            val name = stringResource(R.string.similar_to, one.name)
+            DrawerItem(Icons.similar, stringResource(R.string.similar_files)) {
+                close {
+                    search.names[Wanted.LIKE to one.id] = name
+                    actions.toOpen.value = Place.Search(Wanted(filters = mapOf(Wanted.LIKE to one.id)))
+                }
+            }
+        }
         if (one != null) {
             DrawerItem(Icons.aroundDays, stringResource(R.string.days_around)) {
                 close { actions.toOpen.value = Place.Search(Wanted.around(one.changedAt)) }

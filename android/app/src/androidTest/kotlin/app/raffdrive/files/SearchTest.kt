@@ -50,6 +50,13 @@ class SearchTest {
     private fun find(text: String, isGood: (Hits) -> Boolean) =
         runBlocking { withTimeout(9000) { search.find(Wanted(text)).first(isGood) } }
 
+    private fun inside(id: String) = raff.items.getValue(id).run {
+        FoundInside(
+            bytes, changedAt, changedBy, fileKind, hasLarge, hasLink, hasSmall, id, isFolder, isStarred, name,
+            scan, sharedWith, tags, version, drive, folder, level, link, openedAt, sharedBy, 3, listOf("", "word", "")
+        )
+    }
+
     private fun names(lines: List<Line>) = lines.map { it.item.name }
 
     @Test fun whatThisPhoneKnowsIsThereFirst() = runBlocking {
@@ -109,17 +116,6 @@ class SearchTest {
     @Test fun whatIsReadLaterStandsAtTheEnd() {
         raff.put("a", "One")
         raff.put("b", "Two")
-        fun inside(id: String) = raff.items.getValue(id).run {
-            FoundInside(
-                bytes, changedAt, changedBy, fileKind, hasLarge, hasLink, hasSmall, id, isFolder, isStarred, name,
-                scan, sharedWith, tags, version, drive, folder, level, link, openedAt, sharedBy, 3,
-                listOf(
-                    "",
-                    "word",
-                    ""
-                )
-            )
-        }
         var isRead = false
         raff.inside = {
             if (isRead) Inside(listOf(inside("b"), inside("a")), 0) else Inside(listOf(inside("a")), 1)
@@ -128,5 +124,19 @@ class SearchTest {
         isRead = false
         val last = find("word") { hits -> (hits.inside.size == 2).also { isRead = hits.hasInside } }
         assertEquals(listOf("One", "Two"), names(last.inside.map { it.line }))
+    }
+
+    @Test fun whatIsAboutTheSameComesFromTheServer() {
+        raff.put("a", "Lease")
+        raff.put("b", "Mietvertrag")
+        raff.similar = { Inside(listOf(inside("b")), 0) }
+        val hits = find("rental contract") { it.isWhole }
+        assertEquals(listOf("Mietvertrag"), names(hits.similar.map { it.line }))
+        assertTrue("these words and no others", find("\"rental contract\"") { it.isWhole }.isEmpty)
+        raff.searched.clear()
+        val like = Wanted(filters = mapOf("like" to "a"))
+        val same = runBlocking { withTimeout(9000) { search.find(like).first { it.isWhole } } }
+        assertEquals(listOf("Mietvertrag"), names(same.similar.map { it.line }))
+        assertTrue("the names say nothing about that", raff.searched.isEmpty())
     }
 }

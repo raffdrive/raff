@@ -24,7 +24,7 @@ const MOST_LOOKED_AT: usize = 10_000;
 const NEAR: f32 = 0.31;
 /// Two files have more to say than a question, and so more in common.
 const NEAR_FILE: f32 = 0.36;
-/// Whatever is so much further away than the nearest one is about something else.
+/// What is so much further away from a question than the nearest one is about something else.
 const BEHIND: f32 = 0.1;
 
 /// Files that are about these words, or the same as the file in `like`, and that pass the filters:
@@ -104,8 +104,11 @@ async fn nearest(
             break;
         }
     }
-    let nearest = all.first().map_or(0.0, |(_, near)| near.near);
-    all.retain(|(_, near)| near.near >= nearest - BEHIND);
+    // Beside a copy of a file, everything else would be far away.
+    if filters.like.is_none() {
+        let nearest = all.first().map_or(0.0, |(_, near)| near.near);
+        all.retain(|(_, near)| near.near >= nearest - BEHIND);
+    }
     all.truncate(MOST);
     Ok(all)
 }

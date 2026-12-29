@@ -70,6 +70,7 @@ private fun nameOf(filter: String) = when (filter) {
     "from" -> R.string.shared_by
     "tag" -> R.string.tags
     "size" -> R.string.size
+    Wanted.LIKE -> R.string.similar_files
     else -> R.string.starred
 }
 
@@ -96,7 +97,7 @@ fun FilterBar(wanted: Wanted, narrow: Narrow?, isWaiting: Boolean, change: (Want
             val starred = stringResource(R.string.starred).takeIf { filter == STARRED }
             Chip(said ?: names[filter to value] ?: starred ?: stringResource(nameOf(filter)), isOn = true, {
                 change(wanted.with(filter, null))
-            }) { if (filter != STARRED && narrow != null) open = filter }
+            }) { if (filter != STARRED && filter != Wanted.LIKE && narrow != null) open = filter }
         }
         for (menu in narrow?.menus.orEmpty()) {
             val filter = menu.filter.value

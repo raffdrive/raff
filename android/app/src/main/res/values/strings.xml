@@ -120,7 +120,6 @@
     <string name="search_short_text">With three letters or more, the search also looks in the middle of names.</string>
     <string name="search_clear">Clear</string>
     <string name="search_in">Search in %1$s</string>
-    <string name="filters">Filters</string>
     <string name="filter_type">Type</string>
     <string name="changed_by">Modified by</string>
     <string name="shared_by">Shared by</string>
@@ -140,6 +139,11 @@
     <string name="search_remove_text">Your files stay as they are.</string>
     <string name="search_none_filters">Nothing fits all of this</string>
     <string name="search_without">Without “%1$s”: %2$s</string>
+    <string name="similar">Similar</string>
+    <string name="similar_files">Similar files</string>
+    <string name="similar_to">Similar to %s</string>
+    <string name="similar_none">No similar files</string>
+    <string name="found_no_words">Nothing with exactly these words</string>
     <string name="inside_files">Inside files</string>
     <plurals name="inside_unread">
         <item quantity="one">%1$,d new file is not read yet, and can be missing here.</item>
@@ -766,6 +770,8 @@
         <item quantity="one">%1$,d person</item>
         <item quantity="other">%1$,d people</item>
     </plurals>
+    <string name="task_learning">Search by meaning</string>
+    <string name="task_learning_done">Also finds other words and other languages</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d file left</item>
         <item quantity="other">%1$,d files left</item>

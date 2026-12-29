@@ -27,6 +27,7 @@ class FakeRaff : Dispatcher() {
     var recent = listOf<String>()
     var drives = listOf<Drive>()
     var inside: () -> Inside = { Inside(emptyList(), 0) }
+    var similar: () -> Inside = { Inside(emptyList(), 0) }
     var isLost = false
     var isOther = false
 
@@ -88,6 +89,7 @@ class FakeRaff : Dispatcher() {
             path == "changes" -> say(whatChanged(request.url.queryParameter("after")))
             path == "search" -> search(request)
             path == "search/inside" -> say(inside())
+            path == "search/similar" -> say(similar())
             path == "recent" -> say(recent.map(items::getValue))
             path == "drives" -> say(drives)
             path.endsWith("/content") -> content(path.split('/')[1], request)

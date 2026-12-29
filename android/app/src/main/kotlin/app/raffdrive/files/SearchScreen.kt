@@ -89,7 +89,7 @@ fun SearchScreen(first: Wanted, open: (Place) -> Unit, back: () -> Unit) {
             emitAll(search.find(now, pages).flatMapLatest { hits -> raff.files.live(hits).map { now to it } })
         }.collect { now ->
             // "Nothing" is only an answer when everything is known. Until then the last one stays.
-            val isAnswer = now == null || !now.second.isEmpty || now.second.run { hasNames && hasInside }
+            val isAnswer = now == null || !now.second.isEmpty || now.second.isWhole
             if (now != null) search.remember(now.first, now.second)
             if (isAnswer || found?.second?.isEmpty != false) found = now
         }
@@ -119,9 +119,19 @@ fun SearchScreen(first: Wanted, open: (Place) -> Unit, back: () -> Unit) {
         val ids = names.map { it.item.id }.toSet()
         hits?.inside.orEmpty().filter { it.line.item.id !in ids }
     }
-    val all = remember(names, inside) { names + inside.map { it.line } }
+    // They come last, so nothing moves them down.
+    val similar = remember(hits) {
+        val ids = (names + inside.map { it.line }).map { it.item.id }.toSet()
+        hits?.takeIf { it.hasNames && it.hasInside }?.similar.orEmpty().filter { it.line.item.id !in ids }
+    }
+    val all = remember(names, inside, similar) { names + (inside + similar).map { it.line } }
     val marks = remember(hits) {
-        hits?.inside.orEmpty().mapNotNull { hit -> Marks.of(hit)?.let { hit.line.item.id to it } }.toMap()
+        (hits?.similar.orEmpty() + hits?.inside.orEmpty()).mapNotNull { hit ->
+            Marks.of(hit)?.let {
+                hit.line.item.id to
+                    it
+            }
+        }.toMap()
     }
     val picked = remember { Picked() }
     val doing = doing(all, picked, {
@@ -136,7 +146,7 @@ fun SearchScreen(first: Wanted, open: (Place) -> Unit, back: () -> Unit) {
                 SaveButton(wanted, about?.takeIf { it.wanted == wanted }?.narrow)
             }
         }
-        LookingFor(wanted, found, names, inside, doing, about, { pages.value += 1 }, ::change)
+        LookingFor(wanted, found, names, inside to similar, doing, about, { pages.value += 1 }, ::change)
     }
 }
 
@@ -171,12 +181,13 @@ private fun LookingFor(
     wanted: Wanted,
     found: Pair<Wanted, Hits>?,
     names: List<Line>,
-    inside: List<Inner>,
+    texts: Pair<List<Inner>, List<Inner>>,
     doing: Doing,
     about: About?,
     onMore: () -> Unit,
     change: (Wanted) -> Unit
 ) {
+    val (inside, similar) = texts
     val list = rememberLazyListState()
     // Something else, another list. It begins at its top again.
     var shown by rememberSaveable { mutableStateOf(wanted.address()) }
@@ -192,7 +203,7 @@ private fun LookingFor(
             return@LazyColumn
         }
         val hits = found.second
-        item("count") { CountLine(wanted, about, change) }
+        item("count") { CountLine(wanted, about, similar.isNotEmpty(), change) }
         val folders = names.filter { it.item.isFolder }
         val hasMany = folders.size > FEW + 1 && wanted.filters["type"] != "folder"
         part("folders", R.string.folders, if (hasMany) folders.take(FEW) else folders, doing)
@@ -205,16 +216,14 @@ private fun LookingFor(
         }
         part("files", R.string.files, names.filter { !it.item.isFolder }, doing)
         if (hits.hasMore) {
-            item("more") { More(names.size, isLast = inside.isEmpty() && hits.hasInside, onMore) }
+            item("more") { More(names.size, isLast = inside.isEmpty() && similar.isEmpty() && hits.isWhole, onMore) }
         }
-        if (inside.isNotEmpty()) {
-            item("inside") { Section(stringResource(R.string.inside_files), Modifier.padding(horizontal = 16.dp)) }
-        }
-        items(inside, { it.line.item.id }) { FileRow(it.line, null, doing, Modifier.animateItem(), it.text) }
-        val isLooking = !hits.hasNames || !hits.hasInside
+        texts("inside", R.string.inside_files, inside, doing)
+        texts("similar", R.string.similar, similar, doing)
+        val isLooking = !hits.isWhole
         if (isLooking) {
             item("bones") { Skeleton { Column { repeat(if (hits.isEmpty) 8 else 2) { RowBones(it) } } } }
-        } else if (names.isEmpty() && inside.isEmpty()) {
+        } else if (hits.isEmpty) {
             item("nothing") { NothingFound(found.first, hits, about?.takeIf { it.wanted == found.first }, change) }
         }
         if (!isLooking && (hits.unread > 0 || hits.insideTrouble)) {
@@ -227,6 +236,12 @@ private fun LazyListScope.part(key: String, @StringRes name: Int, lines: List<Li
     if (lines.isEmpty()) return
     item(key) { Section(stringResource(name), Modifier.padding(horizontal = 16.dp)) }
     items(lines, { it.item.id }) { FileRow(it, null, doing, Modifier.animateItem()) }
+}
+
+private fun LazyListScope.texts(key: String, @StringRes name: Int, hits: List<Inner>, doing: Doing) {
+    if (hits.isEmpty()) return
+    item(key) { Section(stringResource(name), Modifier.padding(horizontal = 16.dp)) }
+    items(hits, { it.line.item.id }) { FileRow(it.line, null, doing, Modifier.animateItem(), it.text) }
 }
 
 /** The end of a long list. If nothing stands below it, more comes by itself. */
@@ -242,7 +257,7 @@ private fun More(known: Int, isLast: Boolean, onMore: () -> Unit) {
 
 /** One line that is always there, so what comes late moves nothing. */
 @Composable
-private fun CountLine(wanted: Wanted, about: About?, change: (Wanted) -> Unit) {
+private fun CountLine(wanted: Wanted, about: About?, hasSimilar: Boolean, change: (Wanted) -> Unit) {
     val words = LocalWords.current
     val narrow = about?.narrow
     val offers = about?.offers.orEmpty()
@@ -257,7 +272,11 @@ private fun CountLine(wanted: Wanted, about: About?, change: (Wanted) -> Unit) {
             Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
                 val count = stringResource(R.string.found_count, words.count(narrow.count, narrow.isMore))
                 val says = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                if (narrow.count > 0) Text(count, says, Look.colours.mute, style = Look.body, maxLines = 1)
+                if (narrow.count > 0) {
+                    Text(count, says, Look.colours.mute, style = Look.body, maxLines = 1)
+                } else if (hasSimilar) {
+                    Text(stringResource(R.string.found_no_words), says, Look.colours.mute, style = Look.body)
+                }
                 // So much more is found without this folder.
                 val all = narrow.active.find { it.filter.value == Wanted.FOLDER }?.without ?: 0
                 if (all > narrow.count) {
@@ -281,6 +300,7 @@ private fun NothingFound(wanted: Wanted, hits: Hits, about: About?, change: (Wan
     val ways = narrow?.active.orEmpty().filter { it.without > 0 && (text.isNotEmpty() || wanted.filters.size > 1) }
     val isShort = Search.isShort(text)
     val title = when {
+        Wanted.LIKE in wanted.filters && ways.isEmpty() -> stringResource(R.string.similar_none)
         text.isEmpty() || ways.isNotEmpty() -> stringResource(R.string.search_none_filters)
         isShort -> stringResource(R.string.search_none_short, text)
         hits.insideTrouble -> stringResource(R.string.search_none_name, text)

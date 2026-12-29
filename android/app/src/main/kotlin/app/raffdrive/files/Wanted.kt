@@ -33,6 +33,9 @@ data class Wanted(val text: String = "", val filters: Map<String, String> = empt
     companion object {
         /** The filter for everything in one folder. */
         const val FOLDER = "in"
+
+        /** The one for what is about the same as a file. */
+        const val LIKE = "like"
         private val known = app.raffdrive.api.models.Filter.entries.map { it.value }
 
         fun of(address: String): Wanted {

@@ -87,9 +87,15 @@ async fn more_like_this() {
     assert_eq!(ida.list(&format!("search?{like}")).await, [""; 0], "that is another list");
     assert_eq!(leo.get(&format!("/api/search/similar?{like}")).await.0, 404);
 
+    let copy = format!("{RENT} A copy.");
+    ida.upload(&top, &[("d.txt", &copy)]).await;
+    lit.learned().await;
+    let ida = &mut lit.ida;
+    assert_eq!(ida.similar(&like).await, ["d.txt", "b.txt"], "a copy does not hide the others");
+
     // A new version is about something else.
     ida.upload(&top, &[("b.txt", DOG)]).await;
     lit.learned().await;
-    assert_eq!(lit.ida.similar(&like).await, [""; 0]);
+    assert_eq!(lit.ida.similar(&like).await, ["d.txt"]);
     learning.abort();
 }

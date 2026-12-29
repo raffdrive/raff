@@ -122,7 +122,6 @@
     <string name="search_short_text">À partir de trois lettres, la recherche porte aussi sur le milieu des noms.</string>
     <string name="search_clear">Effacer</string>
     <string name="search_in">Rechercher dans %1$s</string>
-    <string name="filters">Filtres</string>
     <string name="filter_type">Type</string>
     <string name="changed_by">Modifié par</string>
     <string name="shared_by">Partagé par</string>
@@ -142,6 +141,11 @@
     <string name="search_remove_text">Vos fichiers restent tels quels.</string>
     <string name="search_none_filters">Rien ne correspond à tout cela</string>
     <string name="search_without">Sans « %1$s » : %2$s</string>
+    <string name="similar">Similaires</string>
+    <string name="similar_files">Fichiers similaires</string>
+    <string name="similar_to">Semblable à %s</string>
+    <string name="similar_none">Aucun fichier similaire</string>
+    <string name="found_no_words">Rien avec exactement ces mots</string>
     <string name="inside_files">Dans les fichiers</string>
     <plurals name="inside_unread">
         <item quantity="one">%1$,d nouveau fichier n’a pas encore été lu et peut manquer ici.</item>
@@ -806,6 +810,8 @@
         <item quantity="many">%1$,d de personnes</item>
         <item quantity="other">%1$,d personnes</item>
     </plurals>
+    <string name="task_learning">Recherche par le sens</string>
+    <string name="task_learning_done">Trouve aussi d’autres mots et d’autres langues</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d fichier restant</item>
         <item quantity="many">%1$,d de fichiers restants</item>

@@ -134,7 +134,6 @@
     <string name="search_short_text">عند كتابة ثلاثة أحرف أو أكثر، يشمل البحث وسط الأسماء أيضًا.</string>
     <string name="search_clear">محو</string>
     <string name="search_in">البحث في ⁨%1$s⁩</string>
-    <string name="filters">عوامل التصفية</string>
     <string name="filter_type">النوع</string>
     <string name="changed_by">عدّله</string>
     <string name="shared_by">المشاركة من</string>
@@ -154,6 +153,11 @@
     <string name="search_remove_text">تبقى ملفاتك كما هي.</string>
     <string name="search_none_filters">لا شيء يطابق كل هذا</string>
     <string name="search_without">من دون «⁨%1$s⁩»: ⁨%2$s⁩</string>
+    <string name="similar">مشابهة</string>
+    <string name="similar_files">ملفات مشابهة</string>
+    <string name="similar_to">مشابه لـ %s</string>
+    <string name="similar_none">لا توجد ملفات مشابهة</string>
+    <string name="found_no_words">لا شيء بهذه الكلمات تمامًا</string>
     <string name="inside_files">داخل الملفات</string>
     <plurals name="inside_unread">
         <item quantity="zero">هناك %1$,d ملف جديد لم تتم قراءتها بعد، وقد لا تظهر هنا.</item>
@@ -932,6 +936,8 @@
         <item quantity="many">%1$,d شخصًا</item>
         <item quantity="other">%1$,d شخص</item>
     </plurals>
+    <string name="task_learning">البحث بالمعنى</string>
+    <string name="task_learning_done">يجد أيضًا كلمات أخرى ولغات أخرى</string>
     <plurals name="task_left">
         <item quantity="zero">بقي %1$,d ملف</item>
         <item quantity="one">بقي ملف واحد</item>

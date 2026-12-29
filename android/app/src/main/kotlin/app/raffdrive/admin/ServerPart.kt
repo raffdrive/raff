@@ -175,6 +175,14 @@ private fun Tasks() {
             looking,
             stringResource(if (looking == null) R.string.task_looking_off else R.string.task_looking_done)
         )
+        now.learning?.let {
+            TaskRow(
+                Icons.similar,
+                stringResource(R.string.task_learning),
+                it,
+                stringResource(R.string.task_learning_done)
+            )
+        }
         val failed = looking?.failed ?: 0
         if (failed > 0) {
             MoreRow(

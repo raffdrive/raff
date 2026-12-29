@@ -208,6 +208,26 @@ class WholeAppTest {
         see(By.desc("Save search"))
     }
 
+    @Test fun findsSimilarFiles() {
+        val name = own("Similar")
+        val folder = server.folder(name)
+        val rent = "Lease agreement. The landlord lets the flat to the tenant. The rent is due on the first day."
+        val miete = "Mietvertrag. Der Vermieter vermietet der Mieterin die Wohnung. Die Miete beträgt 780 Euro."
+        server.file(folder, "$name road.txt", rent.toByteArray())
+        server.file(folder, "$name Weber.txt", miete.toByteArray())
+        press(name)
+        press(By.desc("Search files"))
+        phone.executeShellCommand("input text apartment%scontract")
+        see(By.text("Similar"))
+        see(By.text("Nothing with exactly these words"))
+        see(By.text("$name Weber.txt"))
+        press(By.desc("More options for $name road.txt"))
+        press("Similar files")
+        see(By.text("Similar to $name road.txt"))
+        see(By.text("$name Weber.txt"))
+        assertTrue(phone.wait(Until.gone(By.text("$name road.txt")), 5000))
+    }
+
     @Test fun editsAPicture() {
         val name = own("Edit")
         server.file(server.folder(name), "boat.jpg", picture(Color.RED))
