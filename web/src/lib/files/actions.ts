@@ -29,7 +29,7 @@ import { askListsAgain, askNow } from "./live.svelte.ts";
 /** What a list knows about an item. Outside of its folder it also says where it is. */
 export type Line = Item &
   Partial<Found> &
-  Partial<Pick<FoundInside, "text">> &
+  Partial<Pick<FoundInside, "text" | "page">> &
   Partial<Pick<TrashItem, "trashedAt" | "trashedBy">>;
 
 /** The folder that is open, if it is one and not a search. */

@@ -26,3 +26,5 @@ export const count = (number: number) => numbers.format(number);
 /** For a field where somebody types a limit in GB. Empty means none. */
 export const inGb = (bytes?: number | null) => (bytes ? String(bytes / 1e9) : "");
 export const toBytes = (gb: string) => (Number(gb) > 0 ? Math.round(Number(gb) * 1e9) : null);
+/** "1,284", or "10,000+" if nobody counted to the end. */
+export const countOf = (number: number, isMore: boolean) => `${count(number)}${isMore ? "+" : ""}`;

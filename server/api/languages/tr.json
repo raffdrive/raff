@@ -180,7 +180,7 @@
   "Last year": "Geçen yıl",
   "Never opened": "Hiç açılmamış",
   "Opened: {when}": "Açılma: {when}",
-  "Changed by {name}": "Değiştiren: {name}",
+  "Modified by {name}": "Değiştiren: {name}",
   "Shared by {name}": "Paylaşan: {name}",
   "Starred": "Yıldızlı",
   "My files": "Dosyalarım",

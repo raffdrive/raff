@@ -135,12 +135,12 @@
     event.clipboardData?.setData("text/plain", chosen);
   }
 
-  let words = $state("");
+  let words = $state.raw<string[]>([]);
   let matches = $state.raw<{ row: number; column: number }[]>();
   let at = $state(0);
   $effect(() => {
     const [wanted, lines] = [words, table?.rows];
-    if (!wanted || !lines || isOther) return void (matches = undefined);
+    if (!wanted.length || !lines || isOther) return void (matches = undefined);
     // Not while somebody still writes.
     const later = setTimeout(() => {
       matches = find(lines, wanted, first);
@@ -152,6 +152,8 @@
       );
       const next = matches[at];
       if (next) go(next.row, next.column);
+      // What a search found can be on another sheet.
+      else if (wanted === reading.wanted && sheet + 1 < table!.sheets.length) sheet += 1;
     }, 200);
     return () => clearTimeout(later);
   });
@@ -164,7 +166,8 @@
     const next = matches[at]!;
     go(next.row, next.column);
   }
-  const isMatch = (value: string) => !!words && value.toLowerCase().includes(words.toLowerCase());
+  const isMatch = (value: string) =>
+    words.some((word) => value.toLowerCase().includes(word.toLowerCase()));
 
   const edge = "shrink-0 border-e border-b border-line px-2 leading-8";
 </script>

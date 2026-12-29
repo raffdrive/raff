@@ -116,9 +116,8 @@ async fn search_filters(
             }
         };
         let choices: Vec<_> = choices.into_iter().filter(|choice| choice.count > 0).collect();
-        // One that changes nothing is no choice.
-        let is_same = choices.iter().all(|choice| choice.count == found.len());
-        if is_on.is_some() || !(choices.is_empty() || is_same && choices.len() == 1) {
+        // Those that change nothing are no choice.
+        if is_on.is_some() || choices.iter().any(|choice| choice.count < found.len()) {
             menus.push(Menu { filter, choices });
         }
     }

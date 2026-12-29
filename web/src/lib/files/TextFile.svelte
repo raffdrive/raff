@@ -1,10 +1,13 @@
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
+  import { untrack } from "svelte";
   import { m } from "#lib/texts.ts";
   import { part } from "#lib/part.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import { isCode } from "./kinds.ts";
   import type { Reading } from "./reading.svelte.ts";
+  import { goTo, mark, placesIn } from "./marks.ts";
+  import SearchBar from "./SearchBar.svelte";
   import { MOST, textAt } from "./text.ts";
 
   let {
@@ -27,6 +30,36 @@
   const text = createQuery(() => textAt(src, bytes));
   $effect(() => {
     if (text.error) onfail();
+  });
+
+  let box = $state<HTMLElement>();
+  let places = $state.raw<Range[]>();
+  let at = $state(0);
+  let words = $state.raw<string[]>([]);
+  const found = $derived(places && { current: places.length && at + 1, total: places.length });
+  function go(to: number) {
+    at = to;
+    const place = places?.[to];
+    mark(places ?? [], place);
+    if (place) goTo(place, box!);
+  }
+  const onsearch = (now: string[]) => (words = now);
+  const onmove = (isBack: boolean) => {
+    const { length } = places ?? [];
+    if (length) go((at + (isBack ? -1 : 1) + length) % length);
+  };
+  $effect(() => {
+    void isFormatted; // it is written anew
+    const wanted = words;
+    // A formatted text comes a moment later.
+    const later = setTimeout(() => {
+      places = wanted.length ? placesIn(box!, wanted) : undefined;
+      untrack(() => go(0));
+    }, 150);
+    return () => {
+      clearTimeout(later);
+      mark([]);
+    };
   });
   const isNumbered = $derived(isCode({ name }));
   const bring = <T>(load: () => Promise<T>) =>
@@ -71,11 +104,15 @@
     {#if bytes > MOST}<div class="bg-paper px-5 pb-4">{@render end()}</div>{/if}
   {/await}
 {:else}
+  {#if text.data}
+    <SearchBar {reading} {found} {onsearch} {onmove} />
+  {/if}
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (a long text can be scrolled with the keyboard) -->
   <div
+    bind:this={box}
     tabindex="0"
     data-scrolls
-    class="h-full overflow-auto overscroll-contain p-4 outline-offset-[-3px] tablet:p-8"
+    class="min-h-0 flex-1 overflow-auto overscroll-contain p-4 outline-offset-[-3px] tablet:p-8"
   >
     <div class="mx-auto max-w-220 rounded-card bg-paper p-5">
       {#if !text.data}

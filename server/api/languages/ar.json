@@ -180,7 +180,7 @@
   "Last year": "السنة الماضية",
   "Never opened": "لم تُفتح قط",
   "Opened: {when}": "فُتحت: \u2068{when}\u2069",
-  "Changed by {name}": "عدّلها \u2068{name}\u2069",
+  "Modified by {name}": "عدّلها \u2068{name}\u2069",
   "Shared by {name}": "شاركها \u2068{name}\u2069",
   "Starred": "المميّزة بنجمة",
   "My files": "ملفاتي",

@@ -32,6 +32,8 @@ import {
 } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
+import { anyOf } from "./reading.svelte.ts";
+
 export interface Code {
   text: string;
   /** Its ending says in which language it is written. */
@@ -126,14 +128,20 @@ function countOf(state: EditorState): Found {
 }
 
 /** Goes to the next place with these words, from where somebody is. Without words it is over. */
-export function lookFor(view: EditorView, words: string, isExact: boolean) {
-  const query = new SearchQuery({ search: words, caseSensitive: isExact, literal: true });
+export function lookFor(view: EditorView, words: string[], isExact: boolean) {
+  const isOne = words.length < 2;
+  const query = new SearchQuery({
+    search: isOne ? (words[0] ?? "") : anyOf(words),
+    caseSensitive: isExact,
+    literal: isOne,
+    regexp: !isOne,
+  });
   openSearchPanel(view); // it is empty, but only with one are the words marked
   view.dispatch({
     effects: setSearchQuery.of(query),
     selection: { anchor: view.state.selection.main.from },
   });
-  if (words) findNext(view);
+  if (words.length) findNext(view);
 }
 export const lookOn = (view: EditorView, isBack: boolean) =>
   (isBack ? findPrevious : findNext)(view);

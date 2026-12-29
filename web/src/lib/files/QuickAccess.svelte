@@ -1,7 +1,7 @@
 <script lang="ts">
   import ChevronUp from "@lucide/svelte/icons/chevron-up";
   import { goto } from "$app/navigation";
-  import { createRecent, type Found } from "#lib/api/index.ts";
+  import { createMySearches, createRecent, type Found } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { menu, whereOf } from "#lib/menu.svelte.ts";
   import { m } from "#lib/texts.ts";
@@ -10,10 +10,12 @@
   import { isZip } from "./kinds.ts";
   import { entriesFor, type Place } from "./entries.ts";
   import Picture from "./Picture.svelte";
+  import SavedSearches from "./SavedSearches.svelte";
 
   let { place }: { place: Place } = $props();
 
   const recent = createRecent();
+  const saved = createMySearches();
   const some = $derived(recent.data?.slice(0, 4));
 
   // Whoever never opened a file has none of this. Its place is only kept if it was there before.
@@ -46,7 +48,7 @@
   }
 </script>
 
-{#if some ? some.length : wasThere}
+{#if saved.data?.length || (some ? some.length : wasThere)}
   <section aria-label={m.quick_access()} class="mb-3 tablet:mt-3">
     <button
       type="button"
@@ -63,6 +65,7 @@
       />
     </button>
     {#if choices.quick}
+      <SavedSearches class="mb-3" />
       <!-- One row and never more: what has no room is cut off, or on the phone further to the side. -->
       <div
         class="h-17 overflow-hidden max-tablet:-mx-4 max-tablet:overflow-x-auto max-tablet:px-4 max-tablet:[scrollbar-width:none]"

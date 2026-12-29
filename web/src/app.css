@@ -121,6 +121,15 @@
   }
 }
 
+/* The words that somebody looks for in a text, and the place where they are. */
+::highlight(found) {
+  background-color: var(--color-selected);
+}
+::highlight(found-now) {
+  background-color: var(--color-gold);
+  color: var(--color-gold-ink);
+}
+
 @layer base {
   :root {
     color-scheme: light dark;

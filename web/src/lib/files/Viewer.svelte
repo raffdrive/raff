@@ -12,6 +12,7 @@
   import X from "@lucide/svelte/icons/x";
   import ZoomIn from "@lucide/svelte/icons/zoom-in";
   import ZoomOut from "@lucide/svelte/icons/zoom-out";
+  import { untrack } from "svelte";
   import { MediaQuery } from "svelte/reactivity";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -147,9 +148,13 @@
   });
 
   const zoom = new Zoom();
+  const isKnown = $derived(!!item);
   const reading = $derived.by(() => {
-    void id;
-    return new Reading();
+    void [id, isKnown];
+    return new Reading(
+      untrack(() => item),
+      () => isEditing,
+    );
   });
   const where = $derived(
     reading.page && item && (isSlides(item) ? m.slide_of(reading.page) : m.pdf_page(reading.page)),
@@ -380,7 +385,7 @@
           {@render step(1, ChevronRight, m.next())}
         </div>
       {/if}
-      {#if ((kind === "pdf" || kind === "doc") && zoom.isOn) || isFull}
+      {#if ((kind === "pdf" || kind === "doc") && zoom.isOn) || kind === "text" || isFull}
         {@render tool(Search, m.pdf_search(), () => {
           reading.isSearching = !reading.isSearching;
         })}

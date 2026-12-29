@@ -5,6 +5,8 @@ import { defineConfig } from "vite";
 
 const editor =
   /node_modules\/(@codemirror|@lezer|@marijn|crelt|style-mod|w3c-keyname)\/|\/files\/(code\.ts|Code\.svelte)/;
+const calendar =
+  /node_modules\/(@internationalized|bits-ui|svelte-toolbelt|runed|style-to-object|inline-style-parser)\/|\/ui\/days\.ts/;
 
 export default defineConfig({
   plugins: [
@@ -32,9 +34,16 @@ export default defineConfig({
       // What two screens share comes in one file. Otherwise every button and every word is a file of
       // its own. SvelteKit notices a new version by starting in steps, so the order has to stay.
       // The editor is big, and all its languages share it: it only comes with the first one.
+      // A calendar also comes only when somebody opens it.
       output: {
         codeSplitting: {
-          groups: [{ name: "shared", minShareCount: 2, test: (id) => !editor.test(id) }],
+          groups: [
+            {
+              name: "shared",
+              minShareCount: 2,
+              test: (id) => !editor.test(id) && !calendar.test(id),
+            },
+          ],
         },
         strictExecutionOrder: true,
       },

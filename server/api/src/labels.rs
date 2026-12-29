@@ -36,11 +36,11 @@ pub async fn name(db: &Db, me: Uuid, filter: Filter, value: &str) -> Result<Stri
     })
 }
 
-/// The same for standing alone, where nothing else says what it is about: "Changed by Layla".
+/// The same for standing alone, where nothing else says what it is about: "Modified by Layla".
 pub fn alone(filter: Filter, value: &str, name: String) -> String {
     let language = Language::asked();
     match filter {
-        Filter::By => language.say("Changed by {name}", &[("name", &name)]),
+        Filter::By => language.say("Modified by {name}", &[("name", &name)]),
         Filter::From => language.say("Shared by {name}", &[("name", &name)]),
         Filter::Opened if value != "never" => language.say("Opened: {when}", &[("when", &name)]),
         _ => name,

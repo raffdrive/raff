@@ -96,6 +96,12 @@
   });
 
   const path = $derived(page.url.pathname);
+  /** From an open folder, the search begins in it. */
+  const searched = $derived(
+    path.startsWith("/folder/") && target !== data.me.folder && nameOfTarget
+      ? { id: target, name: nameOfTarget }
+      : undefined,
+  );
   const isFolder = $derived(path === "/" || path.startsWith("/folder/"));
   const here = $derived.by(() => {
     const isZip = path.startsWith("/zip/");
@@ -259,7 +265,7 @@
       >
         <PanelLeft size={20} strokeWidth={1.75} aria-hidden="true" class="rtl:-scale-x-100" />
       </button>
-      <div class="flex max-w-125 flex-1"><SearchField /></div>
+      <div class="flex max-w-125 flex-1"><SearchField folder={searched} /></div>
       <span class="ms-auto"></span>
       {#if isFolder}
         <div class="flex shrink-0 gap-2" title={mayAdd ? undefined : m.view_only()}>

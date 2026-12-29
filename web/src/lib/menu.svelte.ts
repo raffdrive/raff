@@ -11,6 +11,8 @@ export interface Entry {
   isDanger?: boolean;
   /** The keyboard can do it too. */
   keys?: Shortcut;
+  /** So much is behind it. */
+  count?: string;
   /** One of several, and this is the one right now. */
   isOn?: boolean;
 }

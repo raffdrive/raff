@@ -89,7 +89,8 @@
     bus.on("pagesinit", () => {
       measure();
       box.scrollTop = 0; // it goes to the first page, and leaves out the margin above it
-      turn({ pageNumber: 1 });
+      if (reading.at) viewer.currentPageNumber = reading.at;
+      turn({ pageNumber: viewer.currentPageNumber });
       isThere = true;
     });
     bus.on("pagechanging", turn);
@@ -134,9 +135,15 @@
   // "autofocus" does nothing where a dialog already has the keyboard.
   const focus = (field: HTMLElement) => field.focus();
 
-  let words = "";
+  let words: string[] = [];
   const search = (more: { type?: string; findPrevious?: boolean } = {}) =>
-    bus.dispatch("find", { source: links, query: words, highlightAll: true, type: "", ...more });
+    bus.dispatch("find", {
+      source: links,
+      query: words.length > 1 ? words : (words[0] ?? ""),
+      highlightAll: true,
+      type: "",
+      ...more,
+    });
   const another = (findPrevious: boolean) => search({ type: "again", findPrevious });
 </script>
 

@@ -84,7 +84,7 @@
         {@render button()}
       {:else}
         {#if !crumbs.length}<Bell isOnBar />{/if}
-        <SearchLink />
+        <SearchLink folder={id !== mine && name ? { id, name } : undefined} />
       {/if}
       {#if known?.itself}
         {const itself = $derived(known.itself)}

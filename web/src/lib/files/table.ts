@@ -19,13 +19,14 @@ export function placesOf(columns: TableColumn[], rem: number, room: number) {
 /** Nobody walks through more than this. */
 const MOST = 100_000;
 
-export function find(rows: string[][], words: string, first: number) {
-  const wanted = words.toLowerCase();
+export function find(rows: string[][], words: string[], first: number) {
+  const wanted = words.map((word) => word.toLowerCase());
   const found: { row: number; column: number }[] = [];
   for (let row = first; row < rows.length && found.length < MOST; row++) {
     const line = rows[row]!;
     for (let column = 0; column < line.length; column++) {
-      if (line[column]!.toLowerCase().includes(wanted)) found.push({ row: row - first, column });
+      const value = line[column]!.toLowerCase();
+      if (wanted.some((word) => value.includes(word))) found.push({ row: row - first, column });
     }
   }
   return found;

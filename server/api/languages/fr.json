@@ -180,7 +180,7 @@
   "Last year": "L’année dernière",
   "Never opened": "Jamais ouverts",
   "Opened: {when}": "Ouverts : {when}",
-  "Changed by {name}": "Modifiés par {name}",
+  "Modified by {name}": "Modifiés par {name}",
   "Shared by {name}": "Partagés par {name}",
   "Starred": "Favoris",
   "My files": "Mes fichiers",

@@ -167,7 +167,7 @@ async fn with_words(
 }
 
 /// What has these words in its name or in its text and passes the filters, each once. At most so
-/// many of both.
+/// many of both. Without any of that, everything.
 pub(crate) async fn fitting(
     db: &Db,
     looking: &Looking,
@@ -177,9 +177,6 @@ pub(crate) async fn fitting(
 ) -> ApiResult<Matches> {
     let person = me.session.person;
     let mut wanted = filters.wanted(db, me).await?;
-    if wanted.text.is_empty() && !filters.is_narrow() {
-        return Ok(Matches { is_all: true, ..Matches::default() });
-    }
     let mut all = search::find(db, person, &wanted, most).await?;
     let text = std::mem::take(&mut wanted.text);
     let Some(search) = looking.search().filter(|_| !text.is_empty()) else { return Ok(all) };

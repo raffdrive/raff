@@ -128,7 +128,7 @@ async fn people_tags_and_drives_are_choices() {
     let found = |label: &str, text: &str, count| (label.to_owned(), text.to_owned(), count);
     assert_eq!(
         leo.offers("boat ida").await,
-        [found("Changed by ida", "boat", 1), found("Shared by ida", "boat", 2)],
+        [found("Modified by ida", "boat", 1), found("Shared by ida", "boat", 2)],
         "one word can mean two things"
     );
     assert_eq!(leo.offers("boat sea").await, [found("Sea", "boat", 1)]);
@@ -136,7 +136,7 @@ async fn people_tags_and_drives_are_choices() {
     assert_eq!(ida.offers("boat sea").await, [], "the tag of somebody else");
     let ida_id = testing::id_of(&db, "ida").await;
     let by_ida = leo.narrow(&format!("text=boat&by={ida_id}")).await;
-    assert_eq!(by_ida["active"][0]["label"], "Changed by ida");
+    assert_eq!(by_ida["active"][0]["label"], "Modified by ida");
 }
 
 #[tokio::test]

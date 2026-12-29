@@ -1,3 +1,4 @@
+import CalendarSearch from "@lucide/svelte/icons/calendar-search";
 import Copy from "@lucide/svelte/icons/copy";
 import Download from "@lucide/svelte/icons/download";
 import Eye from "@lucide/svelte/icons/eye";
@@ -14,6 +15,7 @@ import StarOff from "@lucide/svelte/icons/star-off";
 import TagIcon from "@lucide/svelte/icons/tag";
 import Trash from "@lucide/svelte/icons/trash-2";
 import Users from "@lucide/svelte/icons/users";
+import { goto } from "$app/navigation";
 import { type Access, Level, type Tag } from "#lib/api/index.ts";
 import type { Entry } from "#lib/menu.svelte.ts";
 import { m } from "#lib/texts.ts";
@@ -29,6 +31,7 @@ import {
   unpack,
 } from "./actions.ts";
 import { isZip } from "./kinds.ts";
+import { daysAround, nothing, searchFor } from "./search.ts";
 
 export type Question =
   | "rename"
@@ -69,6 +72,16 @@ export interface Place {
   lineOf?: (id: string) => Line | undefined;
   /** With the place of these items, if it is another one than that of the list. */
   ask: (question: Question, items: Line[], place?: Place) => void;
+}
+
+/** Some lines of a list with the same reason to be there. */
+export interface Part {
+  id: "all" | "folders" | "files" | "inside";
+  lines: Line[];
+  /** The answer to a question from before. The new one is on its way. */
+  isOld?: boolean;
+  /** There are more of these. An endless list goes on by itself. */
+  more?: { text: string; run: () => void; isEndless?: boolean };
 }
 
 /** Neither a person nor a group may open it, but whoever has the public link. */
@@ -156,6 +169,11 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
         icon: History,
         text: m.versions(),
         run: question("versions"),
+      }),
+      ...when(own && isOne, {
+        icon: CalendarSearch,
+        text: m.days_around(),
+        run: () => void goto(searchFor({ ...nothing, date: daysAround(item.changedAt) })),
       }),
       ...when(isOne, { icon: Info, text: m.details(), keys: "details", run: question("details") }),
     ],

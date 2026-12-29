@@ -1,6 +1,7 @@
 import {
   experimental_streamedQuery as streamedQuery,
   type FetchQueryOptions,
+  type InfiniteData,
   type QueryState,
 } from "@tanstack/svelte-query";
 import {
@@ -133,9 +134,12 @@ export function patch(changed: Iterable<string>, items: Found[]) {
     lines
       .filter(({ id }) => !ids.has(id) || now.has(id))
       .map((line) => (ids.has(line.id) ? { ...line, ...now.get(line.id) } : line));
-  client.setQueriesData<Found[]>(
+  client.setQueriesData<Found[] | InfiniteData<Found[]>>(
     { predicate: ({ queryKey }) => isList(queryKey) },
-    (known) => known && fresh(known),
+    (known) =>
+      known && "pages" in known
+        ? { ...known, pages: known.pages.map(fresh) }
+        : known && fresh(known),
   );
   client.setQueriesData<Inside>(
     { queryKey: [INSIDE] },

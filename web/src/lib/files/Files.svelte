@@ -9,11 +9,12 @@
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/texts.ts";
   import { part } from "#lib/part.ts";
+  import Button from "#lib/ui/Button.svelte";
   import { type At, copy, type Line, mine, move, remove, setStar, type Source } from "./actions.ts";
   import { dropped } from "./adding.svelte.ts";
   import { clipboard } from "./clipboard.svelte.ts";
   import Details from "./Details.svelte";
-  import { type About, entriesFor, may, type Place, type Question } from "./entries.ts";
+  import { type About, entriesFor, may, type Part, type Place, type Question } from "./entries.ts";
   import { nameOfTop, sorted } from "./folder.ts";
   import Head from "./Head.svelte";
   import { isZip, kindOf } from "./kinds.ts";
@@ -37,9 +38,7 @@
     about,
     keepsOrder = false,
     isWhole = true,
-    inside = [],
-    isOld = false,
-    isInsideOld = false,
+    parts,
     isLooking = false,
     head,
     empty,
@@ -61,11 +60,8 @@
     keepsOrder?: boolean;
     /** Nothing more of it is on its way. */
     isWhole?: boolean;
-    /** Files that a search found by their text. They stand below the others. */
-    inside?: Line[];
-    /** The answer to a question from before. The new one is on its way. */
-    isOld?: boolean;
-    isInsideOld?: boolean;
+    /** Or a list in parts, for example by why a search found them. */
+    parts?: Part[];
     /** The search is still looking inside files. */
     isLooking?: boolean;
     /** The title, and whatever else stands above the list. */
@@ -79,7 +75,7 @@
   const first = $derived(
     keepsOrder || !items ? (items ?? []) : sorted(items, choices.sort, choices.down),
   );
-  const all = $derived([...first, ...inside]);
+  const all = $derived(parts ? parts.flatMap(({ lines }) => lines) : first);
   /** It leads to another list, and nothing opens on top of this one. */
   const isPlace = (item: Line) => item.isFolder || (!zip && isZip(item));
   const files = $derived(all.filter((item) => !isPlace(item)));
@@ -103,25 +99,37 @@
 
   /** What stands below each other, each with its own kind of lines. */
   const blocks = $derived.by(() => {
-    const folders = first.filter((item) => item.isFolder);
-    const others = first.filter((item) => !item.isFolder);
-    const list = { lines: first, isRows: true, across: 1, height: "var(--row)", title: "", isOld };
-    const tile = { isRows: false, isOld };
-    const tiles = [
-      { ...tile, lines: folders, across: fits(220), height: "3.625rem", title: m.folders() },
-      { ...tile, lines: others, across: fits(170), height: "13rem", title: m.files() },
-    ];
-    const text = {
-      ...list,
-      lines: inside,
-      height: "var(--row-text)",
-      title: m.inside_files(),
-      isOld: isInsideOld,
+    const rows = { isRows: true, across: 1 };
+    const looks = {
+      all: { ...rows, height: "var(--row)", title: "" },
+      folders: {
+        ...(isList
+          ? { ...rows, height: "var(--row)" }
+          : { isRows: false, across: fits(220), height: "3.625rem" }),
+        title: m.folders(),
+      },
+      files: {
+        ...(isList
+          ? { ...rows, height: "var(--row)" }
+          : { isRows: false, across: fits(170), height: "13rem" }),
+        title: m.files(),
+      },
+      inside: { ...rows, height: "var(--row-text)", title: m.inside_files() },
     };
+    const own: Part[] = isList
+      ? [{ id: "all", lines: first }]
+      : [
+          { id: "folders", lines: first.filter((item) => item.isFolder) },
+          { id: "files", lines: first.filter((item) => !item.isFolder) },
+        ];
     let count = 0;
-    return [...(isList ? [list] : tiles), text]
+    return (parts ?? own)
       .filter(({ lines }) => lines.length)
-      .map((block) => ({ ...block, from: (count += block.lines.length) - block.lines.length }));
+      .map((one) => ({
+        ...one,
+        ...looks[one.id],
+        from: (count += one.lines.length) - one.lines.length,
+      }));
   });
 
   // svelte-ignore state_referenced_locally (it asks again each time)
@@ -335,6 +343,14 @@
     const line = document.getElementById(`line-${item.id}`);
     const isMouse = !!lineOf(event);
     showMenu(item, isMouse || !line ? { x: event.clientX, y: event.clientY } : line);
+  }
+
+  function whenNear(box: Element, run: () => void) {
+    const watcher = new IntersectionObserver(([it]) => it?.isIntersecting && run(), {
+      rootMargin: "1000px",
+    });
+    watcher.observe(box);
+    return () => watcher.disconnect();
   }
 
   let lists: (ReturnType<typeof Virtual> | undefined)[] = $state([]);
@@ -625,7 +641,9 @@
           }
           {ondragstart}
         >
-          {#each blocks as { lines, from, isRows, across, height, title, isOld }, number (title)}
+          {#each
+            blocks as { id, lines, from, isRows, across, height, title, isOld, more }, number (id)
+          }
             {#if title}
               <div class="mb-1 font-medium text-mute not-first:mt-4" aria-hidden="true">
                 {title}
@@ -637,8 +655,7 @@
               aria-busy={isOld || undefined}
               class={[
                 "aria-busy:opacity-50 aria-busy:transition-opacity aria-busy:delay-150",
-                title === m.folders() && "-me-2.5 pt-1 [&_[role=row]]:me-2.5",
-                title === m.files() && "-mx-2",
+                !isRows && (id === "folders" ? "-me-2.5 pt-1 [&_[role=row]]:me-2.5" : "-mx-2"),
               ]}
             >
               <Virtual
@@ -653,6 +670,18 @@
                 {/snippet}
               </Virtual>
             </div>
+            {#if more}
+              <div
+                class="-ms-3"
+                {@attach (box) => {
+                  // At the very end nobody has to press it.
+                  if (number === blocks.length - 1 && more.isEndless)
+                    return whenNear(box, more.run);
+                }}
+              >
+                <Button look="plain" onclick={more.run}>{more.text}</Button>
+              </div>
+            {/if}
           {/each}
         </div>
       {/if}

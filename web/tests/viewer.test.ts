@@ -437,7 +437,8 @@ test("the part that shows a PDF gets lost, or is gone after an update", async ({
   let asked = 0;
   await page.route("**/_app/immutable/chunks/*.js", async (route) => {
     const answer = await route.fetch();
-    if (!(await answer.text()).includes("getDocument")) return route.fulfill({ response: answer });
+    if (!(await answer.text()).includes("getPdfFilename"))
+      return route.fulfill({ response: answer });
     asked++;
     return isLost ? route.abort() : route.fulfill({ response: answer });
   });

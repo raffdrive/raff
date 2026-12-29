@@ -61,7 +61,7 @@
     >
       {#each entries.filter((group) => group.length) as group, index (index)}
         <div role="group" class="border-line not-first:mt-2 not-first:border-t not-first:pt-2">
-          {#each group as { icon: Icon, text, href, run, isDanger, isOn, keys } (text)}
+          {#each group as { icon: Icon, text, href, run, isDanger, isOn, keys, count } (text)}
             <svelte:element
               this={href ? "a" : "button"}
               role={isOn === undefined ? "menuitem" : "menuitemradio"}
@@ -81,6 +81,7 @@
                 <Icon size={19} strokeWidth={1.75} class="shrink-0" aria-hidden="true" />
               {/if}
               <span class="min-w-0 flex-1 wrap-anywhere"><bdi>{text}</bdi></span>
+              {#if count}<span class="ps-4 text-mute">{count}</span>{/if}
               {#if keys}
                 <span class="ps-4 text-small text-mute max-tablet:hidden" aria-hidden="true">
                   {keysOf(keys).join("+")}
