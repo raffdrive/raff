@@ -126,7 +126,9 @@ impl Player {
             return Err(cannot());
         }
         let (body, pieces) = mpsc::channel(1);
+        let on_disk = stored.path.clone();
         let turns = self.turns.clone();
+        // Whether somebody still listens when nothing more comes.
         let send = async move |body: &mpsc::Sender<_>| {
             let mut out = ReaderStream::with_capacity(out, PIECE);
             let mut began = Instant::now();
@@ -140,18 +142,27 @@ impl Player {
                 if let Some(TrySendError::Full(piece) | TrySendError::Closed(piece)) = left
                     && !matches!(timeout(PAUSE, body.send(piece)).await, Ok(Ok(())))
                 {
-                    return;
+                    return false;
                 }
                 while is_converted && works.is_none() {
                     works = turns.processor(Work::Now).await.ok();
                 }
                 began = Instant::now();
             }
+            true
         };
         // It ends when nobody listens, and everything it needed goes with it.
         tokio::spawn(async move {
-            let _until_the_end = (playing, memory, one);
-            select! { () = send(&body) => {}, () = body.closed() => {} }
+            let _until_the_end = (memory, one);
+            let is_over = select! { is_over = send(&body) => is_over, () = body.closed() => false };
+            // Players see that it is too short, and ask for the rest. Nobody else would notice.
+            if is_over {
+                match timeout(Duration::from_secs(1), playing.wait()).await {
+                    Ok(Ok(status)) if status.success() => {}
+                    Ok(Ok(status)) => tracing::warn!(%status, on_disk, "a film broke off"),
+                    _ => tracing::warn!(on_disk, "a film got stuck"),
+                }
+            }
         });
         let pieces =
             stream::unfold(pieces, async |mut pieces| Some((pieces.recv().await?, pieces)));
