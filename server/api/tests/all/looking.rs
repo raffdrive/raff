@@ -315,6 +315,8 @@ async fn the_search_shows_only_files_that_i_may_open() {
     assert_eq!(names(&found).len(), 2, "both copies");
     assert_eq!(ida.with_words("boat").await.len(), 3);
     assert_eq!(names(&ida.with_words("lease").await), ["letter.pdf"]);
+    let (_, lease) = ida.get("/api/search/inside?text=lease").await;
+    assert_eq!(lease["files"][0]["page"], Value::Null, "it has only one");
     assert_eq!(names(&ida.with_words("CAFE").await), ["Caf\u{e9}.txt"]);
     for nothing in ["", "b", "+", "%00", "%22", "nowhere", "boat nowhere"] {
         assert_eq!(ida.with_words(nothing).await, []);

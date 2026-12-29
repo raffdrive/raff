@@ -73,25 +73,36 @@ fn zip(files: &[(&str, &str)]) -> Vec<u8> {
 
 /// The smallest PDF with these letters on its page.
 fn pdf(text: &str) -> Vec<u8> {
-    let page = format!("BT /F1 24 Tf 20 100 Td ({text}) Tj ET");
-    let objects = [
+    pages(&[text])
+}
+
+fn pages(texts: &[&str]) -> Vec<u8> {
+    // Two objects for each page come after the first three.
+    let numbers = (0..texts.len()).map(|page| 4 + 2 * page);
+    let kids: Vec<_> = numbers.clone().map(|number| format!("{number} 0 R")).collect();
+    let mut objects = vec![
         "<</Type/Catalog/Pages 2 0 R>>".into(),
-        "<</Type/Pages/Kids[3 0 R]/Count 1>>".into(),
-        "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R\
-         /Resources<</Font<</F1 5 0 R>>>>>>"
-            .into(),
-        format!("<</Length {}>>stream\n{page}\nendstream", page.len()),
+        format!("<</Type/Pages/Kids[{}]/Count {}>>", kids.join(" "), texts.len()),
         "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".into(),
     ];
+    for (number, text) in numbers.zip(texts) {
+        let page = format!("BT /F1 24 Tf 20 100 Td ({text}) Tj ET");
+        objects.push(format!(
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents {} 0 R\
+             /Resources<</Font<</F1 3 0 R>>>>>>",
+            number + 1
+        ));
+        objects.push(format!("<</Length {}>>stream\n{page}\nendstream", page.len()));
+    }
     let mut pdf = String::from("%PDF-1.4\n");
     let mut places = String::new();
     for (number, object) in (1..).zip(&objects) {
         places += &format!("{:010} 00000 n \n", pdf.len());
         pdf += &format!("{number} 0 obj{object}endobj\n");
     }
-    let table = pdf.len();
-    pdf += &format!("xref\n0 6\n0000000000 65535 f \n{places}");
-    pdf += &format!("trailer<</Size 6/Root 1 0 R>>\nstartxref\n{table}\n%%EOF");
+    let (table, all) = (pdf.len(), objects.len() + 1);
+    pdf += &format!("xref\n0 {all}\n0000000000 65535 f \n{places}");
+    pdf += &format!("trailer<</Size {all}/Root 1 0 R>>\nstartxref\n{table}\n%%EOF");
     pdf.into()
 }
 
@@ -108,6 +119,8 @@ fn plain_text_in_any_alphabet() {
 #[test]
 fn a_pdf() {
     assert_eq!(words(&pdf("Lease of the garden house")), "Lease of the garden house");
+    assert_eq!(words(&pages(&["Lease of", "", "the house"])), "Lease of\u{c}\u{c}the house");
+    assert_eq!(words(b"Lease\x0c of"), "Lease of", "only a PDF says where its pages are");
 }
 
 #[test]

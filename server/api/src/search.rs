@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use axkit::prelude::*;
-use raff_core::search::{Search, Wanted as Words};
+use raff_core::search::{Place, Search, Wanted as Words};
 use raff_db::lists::{self, Found};
 use raff_db::search::{self, Match, Matches, Wanted};
 use raff_db::{Db, files, looking};
@@ -56,6 +56,8 @@ const MOST_LOOKED_AT: usize = 10_000;
 struct FoundInside {
     #[serde(flatten)]
     found: Found,
+    /// The first page with the words, if it has more than one.
+    page: Option<u32>,
     /// What is written around the words. Every second piece is one of them.
     text: Vec<String>,
 }
@@ -93,10 +95,13 @@ async fn search_inside(
     mine.retain(|(id, _)| stored.contains_key(id));
 
     let (ids, keys): (Vec<_>, Vec<_>) = mine.into_iter().unzip();
-    let mut texts: HashMap<_, _> = ids.iter().zip(search.show(&text, &keys).await?).collect();
+    let mut places: HashMap<_, _> = ids.iter().zip(search.show(&text, &keys).await?).collect();
     let files = lists::some(&db, person, &ids).await?.into_iter();
     inside.files = files
-        .map(|found| FoundInside { text: texts.remove(&found.item.id).unwrap_or_default(), found })
+        .map(|found| {
+            let Place { page, text } = places.remove(&found.item.id).unwrap_or_default();
+            FoundInside { found, page, text }
+        })
         .collect();
     Ok(Json(inside))
 }

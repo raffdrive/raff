@@ -43,7 +43,16 @@ struct Kept {
 #[serde(rename_all = "snake_case")]
 enum Answer {
     Found(Vec<String>),
-    Shown(Vec<Vec<String>>),
+    Shown(Vec<Place>),
+}
+
+/// Where the words are in a file.
+#[derive(Debug, Default, Deserialize)]
+pub struct Place {
+    /// Counted from 1, if it has more than one.
+    pub page: Option<u32>,
+    /// What is written around the words. Every second piece is one of them.
+    pub text: Vec<String>,
 }
 
 impl Search {
@@ -92,9 +101,8 @@ impl Search {
         }
     }
 
-    /// What is written around these words, for each of the files. Every second piece of the text
-    /// is one of the words.
-    pub async fn show(&self, words: &str, keys: &[String]) -> io::Result<Vec<Vec<String>>> {
+    /// Where these words are, in each of the files.
+    pub async fn show(&self, words: &str, keys: &[String]) -> io::Result<Vec<Place>> {
         match self.question(json!({ "show": { "words": words, "keys": keys } })).await? {
             Answer::Shown(texts) if texts.len() == keys.len() => Ok(texts),
             _ => Err(io::Error::other("an answer to another question")),

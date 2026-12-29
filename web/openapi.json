@@ -1018,6 +1018,15 @@
           },
           {
             "properties": {
+              "page": {
+                "description": "The first page with the words, if it has more than one.",
+                "format": "int32",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
               "text": {
                 "description": "What is written around the words. Every second piece is one of them.",
                 "items": {
@@ -1027,6 +1036,7 @@
               }
             },
             "required": [
+              "page",
               "text"
             ],
             "type": "object"

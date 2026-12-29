@@ -52,7 +52,7 @@ impl Helper {
     }
 
     fn show(&mut self, words: &str, key: &str) -> Value {
-        self.ask(&json!({ "show": { "words": words, "keys": [key] } }))["shown"][0].take()
+        self.ask(&json!({ "show": { "words": words, "keys": [key] } }))["shown"][0]["text"].take()
     }
 
     /// Ends it like the server does when it stops.
@@ -178,6 +178,13 @@ fn shows_what_is_written_around_the_words() {
     assert!(all[2].as_str().unwrap().ends_with("more…"), "{shown}");
     let letters: usize = all.iter().map(|piece| piece.as_str().unwrap().chars().count()).sum();
     assert!((100..170).contains(&letters), "{letters}");
+
+    // Three pages, and it is on the last one.
+    index.add("book", "mine", "The sea\u{c}\u{c}and a whale");
+    index.ask(&json!("save"));
+    let shown = find.ask(&json!({ "show": { "words": "whale", "keys": ["book", "long"] } }));
+    let book = json!({ "page": 3, "text": ["The sea  and a ", "whale", ""] });
+    assert_eq!((&shown["shown"][0], &shown["shown"][1]["page"]), (&book, &Value::Null));
 }
 
 #[test]

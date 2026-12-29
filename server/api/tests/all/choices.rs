@@ -1,6 +1,5 @@
 //! What a search can be narrowed down to: menus with numbers, and typed words that could be a filter.
 
-use axkit::axum::body::Body;
 use axkit::axum::http::StatusCode;
 use raff_db::testing;
 use serde_json::{Value, json};
@@ -19,7 +18,8 @@ impl Browser {
 
     /// "Letter pdf": [("PDFs", "Letter", 2)]
     async fn offers(&mut self, text: &str) -> Vec<(String, String, u64)> {
-        let path = format!("/api/search/offers?text={}", text.replace(' ', "+"));
+        let path =
+            format!("/api/search/offers?text={}", text.replace(' ', "+").replace('"', "%22"));
         let (status, all) = self.get(&path).await;
         assert_eq!(status, StatusCode::OK, "{all}");
         let text = |it: &Value| it.as_str().unwrap().to_owned();
@@ -157,10 +157,8 @@ async fn typed_words_are_offered_as_filters() {
     assert_eq!(ida.offers("\"invoice pdf\"").await, [], "somebody wants exactly this");
     assert_eq!(ida.offers("invoice").await, []);
 
-    let german = [("accept-language", "de")];
-    let path = "/api/search/offers?text=invoice+heute";
-    let (_, _, offers) = ida.ask("GET", path, &german, Body::empty()).await;
-    let offers: Value = serde_json::from_slice(&offers).unwrap();
+    ida.language = "de";
+    let (_, offers) = ida.get("/api/search/offers?text=invoice+heute").await;
     let today = &offers[0]["filters"][0];
     assert_eq!((&today["label"], &today["value"]), (&json!("Heute"), &json!("today")));
 }

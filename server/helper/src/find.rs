@@ -16,6 +16,7 @@ use tantivy::schema::{IndexRecordOption, Value};
 use tantivy::{DocAddress, Index, IndexReader, ReloadPolicy, Searcher, TantivyDocument, Term};
 
 use crate::Result;
+use crate::documents::NEXT_PAGE;
 use crate::index::{Fields, KEY};
 use crate::words::{Word, words};
 
@@ -57,8 +58,16 @@ struct Wanted {
 #[serde(rename_all = "snake_case")]
 enum Answer {
     Found(Vec<String>),
-    /// Pieces of the text. Every second one is a word of the question.
-    Shown(Vec<Vec<String>>),
+    Shown(Vec<Place>),
+}
+
+/// Where the words of a question are in a file.
+#[derive(Default, Serialize)]
+struct Place {
+    /// Counted from 1, if it has more than one.
+    page: Option<usize>,
+    /// Every second piece is a word of the question.
+    text: Vec<String>,
 }
 
 pub fn run(folder: &Path, questions: impl BufRead, mut out: impl Write) -> Result<()> {
@@ -76,7 +85,9 @@ pub fn run(folder: &Path, questions: impl BufRead, mut out: impl Write) -> Resul
             Some(find) => find.answer(question)?,
             None => match question {
                 Question::Find(_) => Answer::Found(vec![]),
-                Question::Show { keys, .. } => Answer::Shown(vec![vec![]; keys.len()]),
+                Question::Show { keys, .. } => {
+                    Answer::Shown(keys.iter().map(|_| Place::default()).collect())
+                }
             },
         };
         serde_json::to_writer(&mut out, &answer)?;
@@ -151,11 +162,11 @@ impl Find {
     }
 
     /// The place in the text with the most words of the question.
-    fn show(&self, searcher: &Searcher, question: &str, key: &str) -> Result<Vec<String>> {
+    fn show(&self, searcher: &Searcher, question: &str, key: &str) -> Result<Place> {
         let key =
             TermQuery::new(Term::from_field_text(self.fields.key, key), IndexRecordOption::Basic);
         let found = searcher.search(&key, &TopDocs::with_limit(1).order_by_score())?;
-        let Some((_, at)) = found.first() else { return Ok(vec![]) };
+        let Some((_, at)) = found.first() else { return Ok(Place::default()) };
         let file: TantivyDocument = searcher.doc(*at)?;
         let text = file.get_first(self.fields.text).and_then(|text| text.as_str()).unwrap_or("");
         Ok(place(text, &parts(question)))
@@ -196,7 +207,7 @@ fn parts(question: &str) -> Vec<Part> {
 }
 
 /// A piece of the text with as many different words of the question as possible.
-fn place(text: &str, parts: &[Part]) -> Vec<String> {
+fn place(text: &str, parts: &[Part]) -> Place {
     let wanted: Vec<(&String, bool)> =
         parts.iter().flat_map(|part| part.words.iter().map(|word| (word, part.is_exact))).collect();
     // Which word of the question it is, if it is one.
@@ -241,7 +252,11 @@ fn place(text: &str, parts: &[Part]) -> Vec<String> {
     {
         last.push('…');
     }
-    pieces
+    let pages = || text.bytes().take(first).filter(|byte| *byte == NEXT_PAGE as u8).count();
+    Place {
+        page: text.contains(NEXT_PAGE).then(|| pages() + 1),
+        text: pieces.into_iter().map(|piece| piece.replace(NEXT_PAGE, " ")).collect(),
+    }
 }
 
 /// From a little before this place, so the words also show in a narrow line. Only whole words.

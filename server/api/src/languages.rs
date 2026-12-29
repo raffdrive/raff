@@ -3,6 +3,7 @@
 //! come errors and emails.
 
 use std::collections::HashMap;
+use std::iter::once;
 use std::sync::LazyLock;
 
 use axkit::axum::body::{HttpBody, to_bytes};
@@ -94,7 +95,9 @@ impl Language {
             return Some(text.clone());
         }
         // If two fit, the longer one says more about it.
-        let fits = words.iter().filter_map(|(english, text)| {
+        // "{month} {year}" is no sentence, and any two words would fit.
+        let sentences = words.iter().filter(|(english, _)| own_letters(english) > 4);
+        let fits = sentences.filter_map(|(english, text)| {
             places_in(english, whole).map(|places| (english.len(), text, places))
         });
         let (_, text, places) = fits.max_by_key(|(length, ..)| *length)?;
@@ -114,6 +117,13 @@ fn pieces(text: &str) -> (&str, impl Iterator<Item = (&str, &str)>) {
     let mut parts = text.split('{');
     let first = parts.next().unwrap_or_default();
     (first, parts.filter_map(|part| part.split_once('}')))
+}
+
+/// How many letters it has outside of its places.
+fn own_letters(text: &str) -> usize {
+    let (first, rest) = pieces(text);
+    let parts = once(first).chain(rest.map(|(_, after)| after));
+    parts.flat_map(str::chars).filter(|sign| sign.is_alphabetic()).count()
 }
 
 /// In one go, because a name can have such a place in it too.

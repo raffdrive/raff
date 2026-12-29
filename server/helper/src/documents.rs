@@ -21,10 +21,15 @@ const MOST_READ: usize = 4 * MOST_KEPT;
 /// Bigger than this does not fit into the memory we have.
 const BIGGEST: u64 = 100 * 1024 * 1024;
 
+/// Between two pages in the words of a file.
+pub const NEXT_PAGE: char = '\u{c}';
+
 /// The words found so far. Says stop when there are enough.
 #[derive(Default)]
 pub struct Found {
     words: Vec<u8>,
+    /// There is a [`NEXT_PAGE`] between the pages.
+    has_pages: bool,
     /// Many documents look like something else at first.
     pub kind: Option<&'static str>,
 }
@@ -48,15 +53,22 @@ impl Found {
         self.words.len() >= MOST_READ
     }
 
-    /// All words with one space between them.
+    /// All words with one space between them, or the sign for the next page.
     pub fn text(self) -> String {
         let mut text = String::new();
-        for word in String::from_utf8_lossy(&self.words).split_whitespace() {
-            if text.len() + word.len() > MOST_KEPT {
-                break;
+        let words = String::from_utf8_lossy(&self.words);
+        for (number, page) in words.split(NEXT_PAGE).enumerate() {
+            if number > 0 && self.has_pages {
+                text.push(NEXT_PAGE);
             }
-            text.push_str(if text.is_empty() { "" } else { " " });
-            text.extend(word.chars().filter(|letter| !letter.is_control()));
+            for word in page.split_whitespace() {
+                if text.len() + word.len() > MOST_KEPT {
+                    return text;
+                }
+                let is_first = text.is_empty() || text.ends_with(NEXT_PAGE);
+                text.push_str(if is_first { "" } else { " " });
+                text.extend(word.chars().filter(|letter| !letter.is_control()));
+            }
         }
         text
     }
@@ -75,10 +87,14 @@ pub fn whole(file: &File) -> Result<Arc<Vec<u8>>> {
 
 pub fn pdf(pdf: &Arc<Vec<u8>>, found: &mut Found) -> Result<()> {
     let pdf = PdfDocument::from_bytes(Arc::clone(pdf))?;
+    found.has_pages = true;
     for page in 0..pdf.page_count()? {
+        if page > 0 {
+            write!(found, "{NEXT_PAGE}")?;
+        }
         // One page that cannot be read says nothing about the others.
         if let Ok(text) = pdf.extract_text(page) {
-            writeln!(found, "{text}")?;
+            write!(found, "{}", text.replace(NEXT_PAGE, " "))?;
         }
     }
     Ok(())
