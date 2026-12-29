@@ -76,7 +76,7 @@ pub async fn all_again(db: &Db) -> Result<()> {
         let again = query_scalar!(
             "with part as (select id from contents where id > $1 order by id limit 5000), held as (
                select id from contents where id = any(array(select id from part)) and is_learned
-                 and not may_have_writing
+                 and not may_have_writing and is_worth_learning(id)
                order by drive_id, hash
                for update
              ), again as (

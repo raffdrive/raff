@@ -99,3 +99,20 @@ async fn more_like_this() {
     assert_eq!(lit.ida.similar(&like).await, ["d.txt"]);
     learning.abort();
 }
+
+#[tokio::test]
+async fn program_code_is_only_found_by_its_words() {
+    let (mut lit, learning) = learned().await;
+    let top = lit.top.clone();
+    lit.ida.upload(&top, &[("a.js", BREAD), ("b.min.CSS", BREAD), ("c.js.map", BREAD)]).await;
+    lit.learned().await;
+    assert_eq!(lit.ida.similar("text=Kuchen+backen").await, [""; 0]);
+    let (_, inside) = lit.ida.get("/api/search/inside?text=banana").await;
+    assert_eq!(names(&inside["files"]).len(), 3);
+
+    // The same bytes under a name for people.
+    lit.ida.upload(&top, &[("d.json", MIETE), ("d.txt", MIETE)]).await;
+    lit.learned().await;
+    assert_eq!(lit.ida.similar("text=apartment+contract").await.len(), 2);
+    learning.abort();
+}

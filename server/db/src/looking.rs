@@ -178,7 +178,7 @@ pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
              update contents c
              set looked = case when seen.note is null then 'done' else 'failed' end,
                look_note = seen.note, has_small = seen.small, has_large = seen.large,
-               file_kind = seen.kind, is_learned = not seen.words,
+               file_kind = seen.kind, is_learned = not (seen.words and is_worth_learning(seen.id)),
                may_have_writing = seen.note is null and not seen.words
                  and coalesce(seen.kind in ('picture', 'pdf'), false)
              from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[], $6::bool[])
