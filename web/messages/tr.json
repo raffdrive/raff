@@ -836,6 +836,7 @@
     }
   ],
   "upload_offline": "Çevrimdışı",
+  "upload_again": "Yeniden deneniyor",
   "upload_paused": "Duraklatıldı",
   "upload_left": "{time} kaldı",
   "upload_size": "{arrived} / {all}",

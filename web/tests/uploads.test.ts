@@ -211,6 +211,18 @@ test("without a connection it waits, and goes on by itself", async ({ browser },
   expect(content.equals(await saved.body()), "every byte").toBe(true);
 });
 
+test("a connection that got stuck is left behind", async ({ browser }, info) => {
+  const { page } = await newPerson(browser);
+  using network = await slowNetwork(40e6);
+  await page.goto(network.url);
+  network.getsStuck();
+  const files = { "a.bin": randomBytes(7_900_000), "b.bin": randomBytes(7_900_000) };
+  const device = await onDevice(info, files);
+  await upload(page, "Upload files", [join(device, "a.bin"), join(device, "b.bin")]);
+  await expect(page.getByText("1 of 2 uploaded")).toBeVisible();
+  await expect(page.getByText("2 files uploaded")).toBeVisible({ timeout: 15_000 });
+});
+
 test("after closing the page, only what is missing", async ({ browser }, info) => {
   const { page: before } = await newPerson(browser);
   using network = await slowNetwork(8e6);

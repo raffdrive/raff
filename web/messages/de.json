@@ -836,6 +836,7 @@
     }
   ],
   "upload_offline": "Offline",
+  "upload_again": "Neuer Versuch",
   "upload_paused": "Pausiert",
   "upload_left": "noch {time}",
   "upload_size": "{arrived} von {all}",

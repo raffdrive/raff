@@ -864,6 +864,7 @@
     }
   ],
   "upload_offline": "Sin conexión",
+  "upload_again": "Reintentando",
   "upload_paused": "En pausa",
   "upload_left": "Listo en {time}",
   "upload_size": "{arrived} de {all}",

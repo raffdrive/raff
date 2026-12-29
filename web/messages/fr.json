@@ -864,6 +864,7 @@
     }
   ],
   "upload_offline": "Hors connexion",
+  "upload_again": "Nouvel essai",
   "upload_paused": "En pause",
   "upload_left": "Temps restant : {time}",
   "upload_size": "{arrived} sur {all}",

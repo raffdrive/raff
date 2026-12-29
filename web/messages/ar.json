@@ -948,6 +948,7 @@
     }
   ],
   "upload_offline": "غير متصل",
+  "upload_again": "تجري إعادة المحاولة",
   "upload_paused": "متوقف مؤقتًا",
   "upload_left": "المتبقي: \u2068{time}\u2069",
   "upload_size": "\u2068{arrived}\u2069 من \u2068{all}\u2069",

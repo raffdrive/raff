@@ -12,6 +12,7 @@
   import Row from "#lib/ui/Row.svelte";
   import { size } from "#lib/size.ts";
   import { roughly } from "#lib/when.ts";
+  import { live } from "./live.svelte.ts";
   import { uploads } from "./uploads.svelte.ts";
 
   let isStopping = $state(false);
@@ -45,7 +46,7 @@
       );
     }
     if (isPaused) return m.upload_paused();
-    if (isWaiting) return m.upload_offline();
+    if (isWaiting) return live.isOffline ? m.upload_offline() : m.upload_again();
     return secondsLeft === undefined ? "" : m.upload_left({ time: roughly(secondsLeft) });
   });
 

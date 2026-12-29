@@ -4,7 +4,7 @@ import { tell } from "#lib/notices.svelte.ts";
 import { explain } from "#lib/problem.ts";
 import { m } from "#lib/texts.ts";
 import { askNow } from "./live.svelte.ts";
-import { forgetBig, sendBig, sendBundle } from "./sending.ts";
+import { Dead, forgetBig, sendBig, sendBundle } from "./sending.ts";
 
 /** A file on this device, and where it goes. */
 export interface Upload {
@@ -101,6 +101,8 @@ class Uploads {
   #small: Upload[] = [];
   #big: Upload[] = [];
   #lines = 0;
+  /** So many of them send a big one. */
+  #bigLines = 0;
   #questions: Promise<unknown> = Promise.resolve();
   /** How full a bundle is, at most. Finds the right size for this connection by itself. */
   #fill = 0.1;
@@ -273,6 +275,7 @@ class Uploads {
 
   #go(uploads: Upload[]) {
     for (const upload of uploads) (upload.file.size > BIG ? this.#big : this.#small).push(upload);
+    this.#big.sort((one, other) => other.file.size - one.file.size);
     while (this.#lines < LINES && this.#hasMore()) void this.#line();
   }
 
@@ -288,8 +291,10 @@ class Uploads {
   /** One bundle of small files, or one big file. */
   async #next() {
     const [{ signal }, cancelled] = [this.#paused, this.#cancelled.signal];
-    const bundle = this.#small.length ? this.#take() : this.#big.splice(0, 1);
-    const isSmall = bundle[0]!.file.size <= BIG;
+    // The biggest begins at once, beside the small ones. Otherwise all would wait for it at the end.
+    const isSmall = this.#small.length > 0 && (this.#bigLines > 0 || !this.#big.length);
+    const bundle = isSmall ? this.#take() : this.#big.splice(0, 1);
+    if (!isSmall) this.#bigLines += 1;
     const [load, began] = [loadOf(bundle), performance.now()];
     let arrived = bundle[0]!.arrived ?? 0;
     const onprogress = (part: number, wasThere = false) => {
@@ -300,7 +305,7 @@ class Uploads {
     try {
       const outcomes = await this.#untilItWorks(
         signal,
-        () => (isSmall ? sendBundle : sendBig)(bundle, signal, onprogress),
+        (tries) => (isSmall ? sendBundle : sendBig)(bundle, signal, onprogress, tries),
         () => isSmall && onprogress(0),
         bundle,
       );
@@ -314,6 +319,8 @@ class Uploads {
       else bundle[0]!.arrived = arrived;
       if (signal.aborted) (isSmall ? this.#small : this.#big).unshift(...bundle);
       else this.#fail(bundle, error as Error);
+    } finally {
+      if (!isSmall) this.#bigLines -= 1;
     }
   }
 
@@ -371,14 +378,14 @@ class Uploads {
    */
   async #untilItWorks<T>(
     signal: AbortSignal,
-    run: () => Promise<T>,
+    run: (tries: number) => Promise<T>,
     before?: () => void,
     reads: Upload[] = [],
   ) {
     for (let tries = 0; ; tries++) {
       try {
         signal.throwIfAborted();
-        const answer = await run();
+        const answer = await run(tries);
         this.isWaiting = false;
         return answer;
       } catch (error) {
@@ -388,7 +395,9 @@ class Uploads {
         before?.();
         this.#fill = Math.max(0.01, this.#fill / 2);
         this.isWaiting = tries > 0;
-        await pauseFor(Math.min(1000 * 2 ** tries, 10_000), signal);
+        // It waited long enough already if it got stuck.
+        const isStuck = error instanceof Dead && tries === 0;
+        await pauseFor(isStuck ? 0 : Math.min(1000 * 2 ** tries, 10_000), signal);
       }
     }
   }
