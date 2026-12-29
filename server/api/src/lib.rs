@@ -66,6 +66,7 @@ pub mod people;
 mod pictures;
 mod previews;
 pub mod push;
+mod saved_searches;
 mod saving;
 pub mod scanning;
 mod search;

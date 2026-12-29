@@ -216,3 +216,37 @@ async fn what_is_deleted_hides_nothing_else() {
     ida.delete(&gone).await;
     assert_eq!(ida.search("type=picture").await, ["sea.jpg"]);
 }
+
+#[tokio::test]
+async fn a_search_can_be_saved() {
+    let (_, mut ida, mut leo, _, _) = three().await;
+    let top = ida.top().await;
+    ida.upload(&top, &[("a.pdf", "\0"), ("b.jpg", "\u{1}")]).await;
+    let new = json!({ "name": " My PDFs ", "filters": "type=pdf&date=last-7-days" });
+    let saved = ida.must("POST", "/api/searches", new.clone()).await;
+    let saved = format!("/api/searches/{}", saved["id"].as_str().unwrap());
+    let (_, all) = ida.get("/api/searches").await;
+    assert_eq!((&all[0]["name"], &all[0]["filters"]), (&json!("My PDFs"), &new["filters"]));
+    let filters = all[0]["filters"].as_str().unwrap().to_owned();
+    assert_eq!(ida.search(&filters).await, ["a.pdf"]);
+    ida.upload(&top, &[("c.pdf", "\u{2}")]).await;
+    assert_eq!(ida.search(&filters).await.len(), 2, "it keeps itself up to date");
+
+    // Everybody has their own.
+    assert_eq!(leo.get("/api/searches").await.1, json!([]));
+    let name = json!({ "name": "Leo was here" });
+    assert_eq!(leo.send("PATCH", &saved, name.clone()).await.0, StatusCode::NOT_FOUND);
+    leo.send("DELETE", &saved, Value::Null).await;
+    ida.must("PATCH", &saved, json!({ "name": "Papers" })).await;
+    assert_eq!(ida.get("/api/searches").await.1[0]["name"], "Papers");
+
+    for (name, filters) in
+        [("", "type=pdf"), ("x", "type=boat"), ("x", "in=1"), ("x", &format!("in={top}"))]
+    {
+        let new = json!({ "name": name, "filters": filters });
+        let (status, _) = leo.send("POST", "/api/searches", new).await;
+        assert!(status.is_client_error(), "{name} {filters}: {status}");
+    }
+    ida.must("DELETE", &saved, Value::Null).await;
+    assert_eq!(ida.get("/api/searches").await.1, json!([]));
+}

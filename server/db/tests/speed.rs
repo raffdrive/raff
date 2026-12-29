@@ -59,6 +59,7 @@ const MANY: &str = "
     insert into actions (person_id, action, node_id, folder_id, detail)
       select id, 'moved', id, id, json_build_object('from', id) from nodes;
     insert into tags (person_id, name) select id, 'x' from people;
+    insert into saved_searches (person_id, name, filters) select id, 'x', 'type=pdf' from people;
     insert into node_tags (person_id, node_id, tag_id)
       select t.person_id, n.id, t.id from tags t join drives d using (person_id)
       join nodes n on n.drive_id = d.id;

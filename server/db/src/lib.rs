@@ -29,6 +29,7 @@ pub mod news;
 pub mod passkeys;
 pub mod people;
 pub mod pushes;
+pub mod saved_searches;
 pub mod saving;
 pub mod scanning;
 pub mod search;

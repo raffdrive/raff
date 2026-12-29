@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update saved_searches set name = $3 where id = $2 and person_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bd02ce9d80ea557e8120afa0cd9bf60abc129c9c6c9ddcbdfb1d703593986b3a"
+}

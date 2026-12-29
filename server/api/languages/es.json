@@ -208,5 +208,8 @@
   "big, large, huge": "grande, grandes, enorme",
   "opened, viewed, seen": "abierto, abiertos, visto",
   "from, by, in, of, on, the": "de, del, por, en, el, la, los, las",
-  "This filter does not exist.": "Este filtro no existe."
+  "This filter does not exist.": "Este filtro no existe.",
+  "A saved search has a name of 1 to {most} characters.": "El nombre de una búsqueda guardada tiene entre 1 y {most} caracteres.",
+  "You can have {most} saved searches.": "Puedes tener {most} búsquedas guardadas.",
+  "You have no such search any more.": "Ya no tienes esa búsqueda."
 }

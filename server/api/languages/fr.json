@@ -168,7 +168,7 @@
   "Texts": "Textes",
   "Zip files": "Fichiers ZIP",
   "Other files": "Autres fichiers",
-  "Today": "Aujourd'hui",
+  "Today": "Aujourd’hui",
   "Yesterday": "Hier",
   "Last 7 days": "7 derniers jours",
   "Last 30 days": "30 derniers jours",
@@ -177,7 +177,7 @@
   "This month": "Ce mois-ci",
   "Last month": "Le mois dernier",
   "This year": "Cette année",
-  "Last year": "L'année dernière",
+  "Last year": "L’année dernière",
   "Never opened": "Jamais ouverts",
   "Opened: {when}": "Ouverts : {when}",
   "Changed by {name}": "Modifiés par {name}",
@@ -185,7 +185,7 @@
   "Starred": "Favoris",
   "My files": "Mes fichiers",
   "Since {when}": "Depuis {when}",
-  "Until {when}": "Jusqu'à {when}",
+  "Until {when}": "Jusqu’à {when}",
   "{from} to {to}": "{from} à {to}",
   "{day} {month} {year}": "{day} {month} {year}",
   "{month} {year}": "{month} {year}",
@@ -208,5 +208,8 @@
   "big, large, huge": "gros, grand, grands, volumineux",
   "opened, viewed, seen": "ouvert, ouverts, consulté, vu",
   "from, by, in, of, on, the": "de, du, des, par, dans, en, le, la, les",
-  "This filter does not exist.": "Ce filtre n'existe pas."
+  "This filter does not exist.": "Ce filtre n’existe pas.",
+  "A saved search has a name of 1 to {most} characters.": "Le nom d’une recherche enregistrée compte de 1 à {most} caractères.",
+  "You can have {most} saved searches.": "Vous pouvez avoir {most} recherches enregistrées.",
+  "You have no such search any more.": "Vous n’avez plus cette recherche."
 }

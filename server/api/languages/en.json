@@ -208,5 +208,8 @@
   "big, large, huge": "big, large, huge",
   "opened, viewed, seen": "opened, viewed, seen",
   "from, by, in, of, on, the": "from, by, in, of, on, the",
-  "This filter does not exist.": "This filter does not exist."
+  "This filter does not exist.": "This filter does not exist.",
+  "A saved search has a name of 1 to {most} characters.": "A saved search has a name of 1 to {most} characters.",
+  "You can have {most} saved searches.": "You can have {most} saved searches.",
+  "You have no such search any more.": "You have no such search any more."
 }

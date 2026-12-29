@@ -208,5 +208,8 @@
   "big, large, huge": "كبير, كبيرة, ضخم",
   "opened, viewed, seen": "فتحت, فتحتها, فتحته, شاهدت",
   "from, by, in, of, on, the": "من, في, على, بواسطة",
-  "This filter does not exist.": "هذا المرشّح غير موجود."
+  "This filter does not exist.": "هذا المرشّح غير موجود.",
+  "A saved search has a name of 1 to {most} characters.": "يجب أن يتراوح عدد أحرف اسم البحث المحفوظ بين 1 و\u2068{most}\u2069.",
+  "You can have {most} saved searches.": "الحد الأقصى لعدد عمليات البحث المحفوظة: \u2068{most}\u2069.",
+  "You have no such search any more.": "لم يعد لديك هذا البحث."
 }

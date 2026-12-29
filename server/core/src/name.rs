@@ -17,6 +17,7 @@ pub fn plain(text: &str) -> String {
     let same = |letter| match letter {
         'ى' => 'ي',
         'ة' => 'ه',
+        '’' => '\'',
         letter => letter,
     };
     letters.flat_map(char::to_lowercase).map(same).collect()
