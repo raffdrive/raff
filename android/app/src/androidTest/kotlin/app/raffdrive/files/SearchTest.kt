@@ -19,6 +19,7 @@ import mockwebserver3.MockWebServer
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -73,6 +74,29 @@ class SearchTest {
         assertTrue(hits.insideTrouble)
     }
 
+    @Test fun whatDidNotAnswerIsAskedAgain() = runBlocking {
+        repeat(100) { raff.put("$it", "Boat $it") }
+        val boats = Wanted("Boat")
+        raff.isLost = true
+        val lost = find("Boat") { it.isWhole }
+        assertNotNull(lost.trouble)
+        search.remember(boats, lost)
+        raff.isLost = false
+        val again = Channel<Hits>(Channel.UNLIMITED)
+        val job = launch { search.find(boats).collect(again::send) }
+        val all = mutableListOf<Hits>()
+        withTimeout(9000) { again.consumeAsFlow().first { all.add(it) && it.isWhole } }
+        job.cancel()
+        assertFalse("until then it is on its way", all.first().hasNames || all.first().hasInside)
+        assertEquals(100, all.last().names.size)
+        assertTrue(all.last().trouble == null && !all.last().insideTrouble)
+
+        // The same lines came again, but the end of the list has to know that they came.
+        search.remember(boats, all.last())
+        assertEquals(0, search.find(boats).first().pages)
+        assertEquals(1, find("Boat") { it.pages > 0 }.pages)
+    }
+
     @Test fun shortWordsAreOnlyAtTheBeginning() {
         raff.put("a", "Boat")
         raff.put("b", "About")
@@ -118,18 +142,19 @@ class SearchTest {
         raff.put("b", "Two")
         var isRead = false
         raff.inside = {
-            if (isRead) Inside(listOf(inside("b"), inside("a")), 0) else Inside(listOf(inside("a")), 1)
+            if (isRead) Inside(listOf(inside("b"), inside("a")), true, 0) else Inside(listOf(inside("a")), false, 1)
         }
         assertEquals(1, find("word") { it.hasInside }.also { isRead = true }.unread)
         isRead = false
         val last = find("word") { hits -> (hits.inside.size == 2).also { isRead = hits.hasInside } }
         assertEquals(listOf("One", "Two"), names(last.inside.map { it.line }))
+        assertTrue(last.hasMoreInside)
     }
 
     @Test fun whatIsAboutTheSameComesFromTheServer() {
         raff.put("a", "Lease")
         raff.put("b", "Mietvertrag")
-        raff.similar = { Inside(listOf(inside("b")), 0) }
+        raff.similar = { Inside(listOf(inside("b")), false, 0) }
         val hits = find("rental contract") { it.isWhole }
         assertEquals(listOf("Mietvertrag"), names(hits.similar.map { it.line }))
         assertTrue("these words and no others", find("\"rental contract\"") { it.isWhole }.isEmpty)

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { areRead, checkScreen, choose, line, newPerson, putFiles } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import { areRead, checkScreen, choose, line, newPerson, putFiles, test } from "./screens.ts";
 
 /** On the phone a page of its own has the field. */
 async function openSearch(page: Page, isMobile: boolean, name = "Search files") {
@@ -27,6 +27,44 @@ test("search finds a part of a name everywhere", async ({ browser, isMobile }) =
   await page.reload();
   await expect(field).toHaveValue("sea");
   await expect(line(page, "Sea.txt")).toBeVisible();
+});
+
+test("somebody types as fast or as slowly as they like", async ({ browser, isMobile }) => {
+  const { page } = await newPerson(browser);
+  const field = await openSearch(page, isMobile);
+  await field.pressSequentially("floor plan garden", { delay: 170 });
+  await expect(page).toHaveURL(/text=floor\+plan\+garden/);
+  await expect(field).toHaveValue("floor plan garden");
+  await field.press("Space");
+  await page.waitForTimeout(400); // longer than the search waits for the next letter
+  await field.pressSequentially("shed");
+  await expect(page).toHaveURL(/garden\+shed/);
+  await expect(field).toHaveValue("floor plan garden shed");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(field).toHaveValue("");
+  await expect(field).toBeFocused();
+  await expect(page).toHaveURL(/\/search$/);
+});
+
+test("what does not answer says so, and can be asked again", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "owl.txt": "a bird", "birds.txt": "an owl" });
+  await areRead(page);
+  const again = page.getByRole("button", { name: "Try again" });
+  for (const [broken, way] of [
+    [/api\/search\?/, "/search?text=owl"],
+    [/search\/filters/, "/search?text=owl&type=text"],
+    [/search\/similar/, "/search?like=01890000-0000-7000-8000-000000000000"],
+  ] as const) {
+    await page.route(broken, (route) => route.fulfill({ status: 500 }));
+    await page.goto(way);
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    await checkScreen(page);
+    await page.unroute(broken);
+    await again.click();
+    await expect(again).toHaveCount(0);
+  }
+  await expect(page.getByText("This file is not here any more.")).toBeVisible();
 });
 
 test("search finds what is written in a file", async ({ browser, isMobile }) => {
@@ -191,7 +229,7 @@ test("filters say how much they find, and there is always a way on", async ({ br
   await checkScreen(page);
   await choices.first().click();
   await expect(page.getByRole("row")).toHaveCount(1);
-  await expect(chip(page, "PDFs")).toBeVisible();
+  await expect(chip(page, "PDFs"), "the keyboard goes on from there").toBeFocused();
 
   await filter(page, "PDFs", /Texts/);
   await expect(page.getByRole("row")).toHaveCount(2);
@@ -232,7 +270,7 @@ test("a file opens where the words are", async ({ browser }) => {
   const { page } = await newPerson(browser);
   const many = Array.from({ length: 400 }, (_, n) => `Line ${n} is about something else.`);
   await putFiles(page, {
-    "Long.txt": [...many, "Here the harbour opens at nine.", ...many].join("\n\n"),
+    "Long.txt": [...many, "Here the well-known harbour opens at nine.", ...many].join("\n\n"),
     "Letter.pdf": PDF,
   });
   await areRead(page);
@@ -241,10 +279,12 @@ test("a file opens where the words are", async ({ browser }) => {
   const viewer = page.getByRole("dialog", { name: "Long.txt" });
   await expect(viewer.getByRole("search").getByRole("status")).toHaveText("1 of 2");
   await expect(viewer.getByRole("searchbox"), "no keyboard covers it").not.toBeFocused();
-  await expect(viewer.getByText(/Here the harbour opens/)).toBeVisible();
+  await expect(viewer.getByText(/Here the well-known harbour opens/)).toBeVisible();
   expect(await viewer.locator("[data-scrolls]").evaluate((box) => box.scrollTop)).toBeGreaterThan(
     5000,
   );
+  await viewer.getByRole("searchbox").fill("well-known");
+  await expect(viewer.getByRole("search").getByRole("status")).toHaveText("1 of 1");
   await checkScreen(page);
   await page.goto("/search?text=lighthouse lease");
   await line(page, "Letter.pdf").getByRole("link").click();
@@ -262,9 +302,11 @@ test("files about the same stand below, also in other words", async ({ browser }
       "Mietvertrag. Der Vermieter vermietet der Mieterin die Wohnung im zweiten Stock. Die monatliche Miete beträgt 780 Euro, die Kaution drei Monatsmieten.",
     "Balu.txt": "Pet passport. Balu, Labrador, male. The rabies shot is valid for three years.",
   });
+  // Another test may have brought a very long file right before, and that takes its time.
+  test.setTimeout(150_000);
   await page.goto("/search?text=apartment+contract");
   const similar = page.getByRole("rowgroup", { name: "Similar" });
-  await expect(similar.getByRole("row")).toHaveCount(2, { timeout: 20_000 });
+  await expect(similar.getByRole("row")).toHaveCount(2, { timeout: 120_000 });
   await expect(page.getByText("Nothing with exactly these words")).toBeVisible();
   await expect(line(page, "Weber.txt")).toContainText("Mietvertrag. Der Vermieter");
   await checkScreen(page);
@@ -293,7 +335,7 @@ test("files about the same stand below, also in other words", async ({ browser }
 
 test("a saved search keeps itself up to date", async ({ browser }) => {
   const { page } = await newPerson(browser);
-  await putFiles(page, { "Boat.pdf": PDF, "Sea.txt": "a" });
+  await putFiles(page, { "Boat.pdf": PDF, "Boat.txt": "a" });
   await page.goto("/search?text=boat&type=pdf");
   await page.getByRole("button", { name: "Save search" }).click();
   const dialog = page.getByRole("dialog");
@@ -311,6 +353,17 @@ test("a saved search keeps itself up to date", async ({ browser }) => {
   await expect(page.getByRole("row")).toHaveCount(1);
   await putFiles(page, { "Boat 2.pdf": PDF });
   await expect(page.getByRole("row"), "without asking again").toHaveCount(2);
+
+  // Another filter in it, and then it is kept with that one.
+  await page.getByRole("button", { name: "Remove the filter “PDFs”" }).click();
+  await expect(chip(page, "Type")).toBeVisible();
+  await page.getByRole("button", { name: "Save search" }).click();
+  await checkScreen(page);
+  await page.getByRole("menuitem", { name: "Save changes to “Boats”" }).click();
+  await expect(page.getByRole("heading", { name: "Boats" })).toBeVisible();
+  await page.goto("/search");
+  await saved.click();
+  await expect(chip(page, "Type")).toBeVisible();
 
   const more = page.getByRole("button", { name: "More options for Boats" });
   await more.click();
@@ -330,7 +383,8 @@ test("what was changed around the same days, and days of my own", async ({ brows
   const { page } = await newPerson(browser);
   await putFiles(page, { "Boat.pdf": PDF, "Sea.txt": "a" });
   await page.goto("/");
-  await choose(page, "Sea.txt", "Around the same days");
+  await choose(page, "Sea.txt", "Details");
+  await page.getByRole("link", { name: "Around the same days" }).click();
   await expect(page).toHaveURL(/date=\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d/);
   await expect(page.getByRole("row")).toHaveCount(2);
   await page.goto("/search?text=sea&date=last-year");

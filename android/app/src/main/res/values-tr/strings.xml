@@ -109,6 +109,8 @@
     <string name="push_no_service">Bu telefonda anlık bildirim hizmeti yok. Google Play veya UnifiedPush destekleyen bir uygulama gerekir.</string>
     <string name="push_no_answer">Bu telefonun anlık bildirim hizmeti yanıt vermiyor. Birazdan tekrar deneyin.</string>
     <string name="switch_on">Aç</string>
+    <string name="turn_on">Aç</string>
+    <string name="turn_off">Kapat</string>
 
     <string name="search">Dosyalarda ara</string>
     <string name="search_hint">Adın bir bölümünü veya dosyanın içinden kelimeler yazın</string>
@@ -125,29 +127,33 @@
     <string name="days_title">Gün seçin</string>
     <string name="days_own">Gün seçin…</string>
     <string name="days_choose">Göster</string>
-    <string name="days_around">Aynı günlerden</string>
+    <string name="days_around">Aynı günler civarında</string>
     <string name="found_count">%1$s sonuç</string>
     <string name="found_elsewhere">Tüm dosyalarda %1$s sonuç daha</string>
-    <string name="offers">Yalnızca göster</string>
+    <string name="offers">Yalnızca şunları göster</string>
     <string name="all_folders">Tüm klasörler</string>
     <string name="more_files">Daha fazla dosya</string>
     <string name="search_save">Aramayı kaydet</string>
+    <string name="search_save_changes">Değişiklikleri “%1$s” aramasına kaydet</string>
+    <string name="search_save_new">Yeni arama olarak kaydet</string>
     <string name="searches">Kayıtlı aramalar</string>
     <string name="search_remove">“%1$s” kayıtlı araması kaldırılsın mı?</string>
     <string name="search_remove_text">Dosyalarınız olduğu gibi kalır.</string>
     <string name="search_none_filters">Hepsine uyan bir şey yok</string>
     <string name="search_without">“%1$s” olmadan: %2$s</string>
+    <string name="search_only">Yalnızca “%1$s”: %2$s</string>
     <string name="similar">Benzer</string>
     <string name="similar_files">Benzer dosyalar</string>
-    <string name="similar_to">Benzerleri: %s</string>
+    <string name="similar_to">%s dosyasına benzeyenler</string>
     <string name="similar_none">Benzer dosya yok</string>
-    <string name="found_no_words">Tam olarak bu sözcüklerle bir şey yok</string>
+    <string name="found_no_words">Tam olarak bu sözcükleri içeren sonuç yok</string>
     <string name="inside_files">Dosyaların içinde</string>
     <plurals name="inside_unread">
         <item quantity="one">%1$,d yeni dosya henüz okunmadı, burada eksik olabilir.</item>
         <item quantity="other">%1$,d yeni dosya henüz okunmadı, burada eksik olabilir.</item>
     </plurals>
     <string name="inside_trouble">Dosya içi arama yanıt vermiyor.</string>
+    <string name="inside_more">Bu sözcükleri içeren başka dosyalar da var. Bir sözcük daha eklemek veya filtre kullanmak doğru dosyayı bulmanıza yardımcı olur.</string>
 
     <string name="open_with">Başka bir uygulamada aç</string>
     <string name="no_app_for">Bu cihazda bu tür dosyaları açabilen bir uygulama yok.</string>
@@ -771,8 +777,12 @@
     <string name="task_learning">Anlama göre arama</string>
     <string name="task_learning_done">Başka sözcükleri ve başka dilleri de bulur</string>
     <string name="task_reading">Taramalar ve fotoğraflardaki yazılar</string>
-    <string name="task_reading_off">Kapalı: yalnızca adlarıyla bulunurlar</string>
-    <string name="task_reading_done">İçlerindeki yazılarla da bulunurlar</string>
+    <string name="task_reading_off">Kapalı: yalnızca adlarıyla bulunur</string>
+    <string name="task_reading_done">İçlerindeki yazılarla da bulunur</string>
+    <string name="task_reading_start">Taramalardaki ve fotoğraflardaki yazılar okunsun mu?</string>
+    <string name="task_reading_start_text">Bekleyen dosyalar: %1$s. Bir sayfa yaklaşık bir saniye sürer ve Raff yalnızca başka işi olmadığında okur. İstediğiniz zaman kapatabilirsiniz.</string>
+    <string name="task_reading_stop">Taramaların ve fotoğrafların okunması durdurulsun mu?</string>
+    <string name="task_reading_stop_text">Okunanlar aramada bulunmaya devam eder. Henüz okunmayan dosyalar: %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d dosya kaldı</item>
         <item quantity="other">%1$,d dosya kaldı</item>

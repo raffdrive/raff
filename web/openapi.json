@@ -314,6 +314,23 @@
         ],
         "type": "object"
       },
+      "ChangedSearch": {
+        "properties": {
+          "filters": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "Changes": {
         "properties": {
           "changes": {
@@ -1133,6 +1150,10 @@
             },
             "type": "array"
           },
+          "hasMore": {
+            "description": "These are only the best ones. Others have the words too.",
+            "type": "boolean"
+          },
           "unread": {
             "description": "So many files in the same drives are not read yet, and can be missing here.",
             "format": "int64",
@@ -1141,6 +1162,7 @@
         },
         "required": [
           "files",
+          "hasMore",
           "unread"
         ],
         "type": "object"
@@ -2698,17 +2720,6 @@
           "not_scannable"
         ],
         "type": "string"
-      },
-      "SearchName": {
-        "properties": {
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "name"
-        ],
-        "type": "object"
       },
       "SearchSaved": {
         "properties": {
@@ -11562,7 +11573,7 @@
         ]
       },
       "patch": {
-        "operationId": "rename_search",
+        "operationId": "change_search",
         "parameters": [
           {
             "in": "path",
@@ -11578,7 +11589,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/SearchName"
+                "$ref": "#/components/schemas/ChangedSearch"
               }
             }
           },
@@ -11614,6 +11625,7 @@
             "device": []
           }
         ],
+        "summary": "Gives it another name or other filters. What is left out stays as it is.",
         "tags": [
           "searches"
         ]

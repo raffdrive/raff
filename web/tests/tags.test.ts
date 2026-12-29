@@ -1,5 +1,14 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, choose, detailsIn, goTo, line, newPerson, putFiles } from "./screens.ts";
+import { expect } from "@playwright/test";
+import {
+  checkScreen,
+  choose,
+  detailsIn,
+  goTo,
+  line,
+  newPerson,
+  putFiles,
+  test,
+} from "./screens.ts";
 
 test("tags: my own words, across folders", async ({ browser, isMobile }) => {
   const { page } = await newPerson(browser);

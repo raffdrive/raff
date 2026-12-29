@@ -84,14 +84,15 @@ struct Work<'a> {
     looking: &'a Looking,
     db: Db,
     disk: Disk,
-    /// The one that it reads right now, and how often it began with that.
+    /// The one that it reads right now, and how often the helper died of it.
     busy: (i64, u32),
 }
 
 impl Work<'_> {
     /// Nothing if there is nothing to do right now.
     async fn one(&mut self) -> Result<bool> {
-        if !reading::is_on(&self.db).await? || looking::next(&self.db, &[]).await?.is_some() {
+        let is_ready = self.looking.cache.has_words() && reading::is_on(&self.db).await?;
+        if !is_ready || looking::next(&self.db, &[]).await?.is_some() {
             return Ok(false);
         }
         let Some((drive, content)) = reading::next(&self.db).await? else { return Ok(false) };
@@ -99,13 +100,16 @@ impl Work<'_> {
             return Err("There is no room left on the disk for the search.".into());
         }
         self.looking.reading.begin();
-        self.busy = (content.id, if self.busy.0 == content.id { self.busy.1 + 1 } else { 1 });
-        if self.busy.1 > 3 {
+        if self.busy.0 != content.id {
+            self.busy = (content.id, 0);
+        }
+        if self.busy.1 == 3 {
             // Otherwise it would stop all others for ever.
-            tracing::warn!(content = content.id, "the search cannot keep what is written here");
+            tracing::warn!(content = content.id, "nobody can read what is written here");
             reading::done(&self.db, content.id, false).await?;
             return Ok(true);
         }
+        self.busy.1 += 1;
         let Some(text) = self.read(&content).await? else { return Ok(true) };
         self.looking.keep_writing(&self.db, drive, &content, &text).await?;
         self.looking.reading.done(1);
@@ -113,12 +117,17 @@ impl Work<'_> {
     }
 
     /// Nothing if the disk lost it.
-    async fn read(&self, content: &OnDisk) -> Result<Option<String>> {
+    async fn read(&mut self, content: &OnDisk) -> Result<Option<String>> {
         let Some((helper, letters)) = self.looking.letters() else { return Ok(None) };
         let (position, bytes) = (content.position.cast_unsigned(), content.bytes.cast_unsigned());
         match self.disk.alone(&content.path, position, bytes).await {
             Ok(file) => {
-                let inside = helper.read_picture(file, MEMORY, letters).await?;
+                let read = helper.read_picture(file, MEMORY, letters).await;
+                // It is not because of this file.
+                let inside = read.inspect_err(|_| self.busy.1 = 0)?;
+                if inside.needs_more {
+                    return Err("The program that reads pictures stopped.".into());
+                }
                 if let Some(why) = inside.problem {
                     // It has a small picture and can be opened, so nobody needs to know.
                     tracing::info!(content = content.id, inside.exactly, "not read: {why}");

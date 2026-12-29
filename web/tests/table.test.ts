@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, line, newPerson, putFiles } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import { checkScreen, line, newPerson, putFiles, test } from "./screens.ts";
 
 const costs = readFileSync(new URL("files/costs.xlsx", import.meta.url));
 

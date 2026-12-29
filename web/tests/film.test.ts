@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { expect, type Locator, type Page, test } from "@playwright/test";
-import { checkScreen, choose, line, newBrowser, newPerson, putFiles } from "./screens.ts";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { checkScreen, choose, line, newBrowser, newPerson, putFiles, test } from "./screens.ts";
 
 // The browser of the tests knows none of the usual films. This one does, where it is installed.
 const hasChrome = existsSync("/opt/google/chrome/chrome");

@@ -113,6 +113,8 @@
     <string name="push_no_service">Ce téléphone n’a pas de service push. Il lui faut Google Play, ou une application pour UnifiedPush.</string>
     <string name="push_no_answer">Le service push de ce téléphone ne répond pas. Réessayez dans un instant.</string>
     <string name="switch_on">Activer</string>
+    <string name="turn_on">Activer</string>
+    <string name="turn_off">Désactiver</string>
 
     <string name="search">Rechercher des fichiers</string>
     <string name="search_hint">Saisissez une partie d’un nom, ou des mots contenus dans un fichier</string>
@@ -126,26 +128,29 @@
     <string name="changed_by">Modifié par</string>
     <string name="shared_by">Partagé par</string>
     <string name="filter_remove">Retirer le filtre « %1$s »</string>
-    <string name="days_title">Choisir des jours</string>
-    <string name="days_own">Choisir des jours…</string>
+    <string name="days_title">Choisir des dates</string>
+    <string name="days_own">Choisir des dates…</string>
     <string name="days_choose">Afficher</string>
-    <string name="days_around">Autour des mêmes jours</string>
+    <string name="days_around">Autour des mêmes dates</string>
     <string name="found_count">Résultats : %1$s</string>
     <string name="found_elsewhere">%1$s de plus dans tous les fichiers</string>
     <string name="offers">Afficher seulement</string>
     <string name="all_folders">Tous les dossiers</string>
     <string name="more_files">Plus de fichiers</string>
     <string name="search_save">Enregistrer la recherche</string>
+    <string name="search_save_changes">Enregistrer les modifications de « %1$s »</string>
+    <string name="search_save_new">Enregistrer comme nouvelle recherche</string>
     <string name="searches">Recherches enregistrées</string>
     <string name="search_remove">Supprimer la recherche enregistrée « %1$s » ?</string>
     <string name="search_remove_text">Vos fichiers restent tels quels.</string>
     <string name="search_none_filters">Rien ne correspond à tout cela</string>
     <string name="search_without">Sans « %1$s » : %2$s</string>
+    <string name="search_only">Uniquement « %1$s » : %2$s</string>
     <string name="similar">Similaires</string>
     <string name="similar_files">Fichiers similaires</string>
-    <string name="similar_to">Semblable à %s</string>
+    <string name="similar_to">Similaires à %s</string>
     <string name="similar_none">Aucun fichier similaire</string>
-    <string name="found_no_words">Rien avec exactement ces mots</string>
+    <string name="found_no_words">Rien ne contient exactement ces mots</string>
     <string name="inside_files">Dans les fichiers</string>
     <plurals name="inside_unread">
         <item quantity="one">%1$,d nouveau fichier n’a pas encore été lu et peut manquer ici.</item>
@@ -153,6 +158,7 @@
         <item quantity="other">%1$,d nouveaux fichiers n’ont pas encore été lus et peuvent manquer ici.</item>
     </plurals>
     <string name="inside_trouble">La recherche dans les fichiers ne répond pas.</string>
+    <string name="inside_more">D’autres fichiers contiennent ces mots. Un mot de plus ou un filtre aide à trouver le bon.</string>
 
     <string name="open_with">Ouvrir dans une autre application</string>
     <string name="no_app_for">Aucune application sur cet appareil n’ouvre ce type de fichier.</string>
@@ -815,6 +821,10 @@
     <string name="task_reading">Texte dans les scans et les photos</string>
     <string name="task_reading_off">Désactivé : ils ne sont trouvés que par leur nom</string>
     <string name="task_reading_done">Trouvés aussi par le texte qu’ils contiennent</string>
+    <string name="task_reading_start">Lire le texte des scans et des photos ?</string>
+    <string name="task_reading_start_text">Fichiers en attente : %1$s. Une page prend environ une seconde, et Raff ne lit que lorsqu’il n’a rien d’autre à faire. Vous pouvez désactiver cette option à tout moment.</string>
+    <string name="task_reading_stop">Arrêter de lire les scans et les photos ?</string>
+    <string name="task_reading_stop_text">Ce qui a été lu peut toujours être trouvé. Fichiers non encore lus : %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d fichier restant</item>
         <item quantity="many">%1$,d de fichiers restants</item>

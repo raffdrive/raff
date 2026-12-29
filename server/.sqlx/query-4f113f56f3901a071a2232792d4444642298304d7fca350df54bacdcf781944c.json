@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive shared as (\n             select node_id, created_by from access where person_id = $1\n             union\n             select a.node_id, a.created_by from group_members m join access a using (group_id)\n             where m.person_id = $1\n           ), found as materialized (\n             select id, parent_id from nodes where id = any($2)\n           ), above as (\n             select distinct parent_id as start, parent_id as id from found\n             union\n             select above.start, n.parent_id from above cross join lateral (\n               select parent_id from nodes where id = above.id and parent_id is not null offset 0\n             ) n\n           )\n           select by as \"by!\", count(*) as \"count!\" from (\n             select found.id, s.created_by as by from found join shared s on s.node_id = found.id\n             union\n             select found.id, s.created_by from found\n             join above on above.start = found.parent_id join shared s on s.node_id = above.id\n           ) them where by <> $1 group by by",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "by!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "4f113f56f3901a071a2232792d4444642298304d7fca350df54bacdcf781944c"
+}

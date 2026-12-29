@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, test } from "@playwright/test";
-import { checkScreen, choose, line, newBrowser, newPerson, putFiles } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, choose, line, newBrowser, newPerson, putFiles, test } from "./screens.ts";
 
 const trip = Buffer.from(readFileSync("tests/files/trip.zip"));
 

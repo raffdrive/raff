@@ -1,6 +1,6 @@
 //! Of which files Raff knows already what they are about.
 
-use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
+use sqlx::{PgExecutor, Result, query_as, query_scalar};
 use uuid::Uuid;
 
 use crate::Db;
@@ -13,16 +13,17 @@ pub struct Unlearned {
     pub hash: Vec<u8>,
 }
 
-/// The newest one without these.
+/// One of the newest ones without these. A small one goes first: a long table can take a minute, and a
+/// letter that came right after it would wait for all of it.
 pub async fn next(db: impl PgExecutor<'_>, known: &[i64]) -> Result<Option<Unlearned>> {
     query_as!(
         Unlearned,
         "select id, drive_id as drive, hash from contents
          where id = any(array(
            select id from contents where looked = 'done' and not is_learned
-           order by id desc limit 1 + cardinality($1::bigint[])
+           order by id desc limit 50 + cardinality($1::bigint[])
          )) and id <> all($1)
-         order by id desc limit 1",
+         order by bytes, id desc limit 1",
         known
     )
     .fetch_optional(db)
@@ -53,27 +54,29 @@ pub async fn left_in(db: impl PgExecutor<'_>, drives: &[Uuid]) -> Result<i64> {
     .await
 }
 
-pub async fn done(db: impl PgExecutor<'_>, ids: &[i64]) -> Result<()> {
-    query!(
+/// Says which of them are still there.
+pub async fn done(db: impl PgExecutor<'_>, ids: &[i64]) -> Result<Vec<i64>> {
+    query_scalar!(
         "with held as (
            select id from contents where id = any($1) order by drive_id, hash for update
          )
          update contents set is_learned = true
-         where id = any(array(select id from held)) and looked = 'done'",
+         where id = any(array(select id from held)) and looked = 'done' returning id",
         ids
     )
-    .execute(db)
+    .fetch_all(db)
     .await
-    .map(drop)
 }
 
-/// All of it is gone. Some at a time, so nobody has to wait for this.
+/// All of it is gone. Some at a time, so nobody has to wait for this. Whoever reads a scan says by
+/// themselves that there is something to learn.
 pub async fn all_again(db: &Db) -> Result<()> {
     let mut last = Some(0);
     while let Some(after) = last {
         let again = query_scalar!(
             "with part as (select id from contents where id > $1 order by id limit 5000), held as (
                select id from contents where id = any(array(select id from part)) and is_learned
+                 and not may_have_writing
                order by drive_id, hash
                for update
              ), again as (

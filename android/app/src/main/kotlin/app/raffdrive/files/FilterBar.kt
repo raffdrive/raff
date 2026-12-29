@@ -56,6 +56,7 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Skeleton
+import app.raffdrive.ui.Trouble
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -79,7 +80,14 @@ private val withDays = setOf("date", "opened")
 
 /** What is on, and what else there is to choose. One row that goes on at the side. */
 @Composable
-fun FilterBar(wanted: Wanted, narrow: Narrow?, isWaiting: Boolean, change: (Wanted) -> Unit) {
+fun FilterBar(
+    wanted: Wanted,
+    narrow: Narrow?,
+    isWaiting: Boolean,
+    trouble: String?,
+    again: () -> Unit,
+    change: (Wanted) -> Unit
+) {
     val names = LocalContext.current.raff.search.names
     var open by remember { mutableStateOf<String?>(null) }
     var days by remember { mutableStateOf<String?>(null) }
@@ -88,33 +96,42 @@ fun FilterBar(wanted: Wanted, narrow: Narrow?, isWaiting: Boolean, change: (Want
         if (filter == STARRED) change(wanted.with(filter, "true")) else open = filter
     }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).horizontalScroll(rememberScrollState())
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).horizontalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
-        Arrangement.spacedBy(8.dp)
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically
     ) {
         for ((filter, value) in wanted.filters) {
             val said = narrow?.active?.find { it.filter.value == filter && it.value == value }?.label
             val starred = stringResource(R.string.starred).takeIf { filter == STARRED }
+            val canChange = filter != STARRED && filter != Wanted.LIKE && narrow != null
             Chip(said ?: names[filter to value] ?: starred ?: stringResource(nameOf(filter)), isOn = true, {
                 change(wanted.with(filter, null))
-            }) { if (filter != STARRED && filter != Wanted.LIKE && narrow != null) open = filter }
+            }, onClick = if (canChange) ({ open = filter }) else null)
         }
         for (menu in narrow?.menus.orEmpty()) {
             val filter = menu.filter.value
             if (filter in wanted.filters) continue
             Chip(stringResource(nameOf(filter)), isOn = false, hasMore = filter != STARRED) { press(filter) }
         }
-        if (narrow == null && isWaiting) {
+        if (trouble != null) {
+            Trouble(trouble)
+            Button(stringResource(R.string.try_again), onClick = again)
+        } else if (isWaiting) {
             Skeleton {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (width in listOf(76, 104, 112, 90)) Bone(Modifier.size(width.dp, 44.dp), Look.control)
+                    for (width in listOf(76, 104, 112, 90)) Bone(Modifier.size(width.dp, 48.dp), Look.control)
                 }
             }
         }
     }
     open?.let { filter ->
-        val choices = narrow?.menus?.find { it.filter.value == filter }?.choices.orEmpty()
-        Choose(filter, choices, wanted.filters[filter], narrow?.isMore == true, { open = null }, { days = filter }) {
+        val all = narrow?.menus?.find { it.filter.value == filter }?.choices.orEmpty()
+        val chosen = wanted.filters[filter]
+        // It is still there if nothing fits, or if somebody chose their own days.
+        val label = chosen?.let { names[filter to it] }?.takeIf { all.none { it.value == chosen } }
+        val choices = if (label == null) all else listOf(Choice(narrow?.count ?: 0, label, chosen)) + all
+        Choose(filter, choices, chosen, narrow?.isMore == true, { open = null }, { days = filter }) {
             names[filter to it.value] = it.label
             change(wanted.with(filter, it.value))
         }
@@ -154,7 +171,7 @@ private fun Chip(
     isOn: Boolean,
     remove: (() -> Unit)? = null,
     hasMore: Boolean = false,
-    onClick: () -> Unit
+    onClick: (() -> Unit)?
 ) {
     val look = if (isOn) {
         Modifier.background(Look.colours.selected, Look.control)
@@ -162,8 +179,9 @@ private fun Chip(
         Modifier.border(1.dp, Look.colours.field, Look.control)
     }
     Row(
-        Modifier.heightIn(min = 44.dp).widthIn(max = 300.dp).then(look).clip(Look.control)
-            .clickable(role = Role.Button, onClick = onClick).padding(start = 14.dp, end = if (isOn) 0.dp else 12.dp),
+        Modifier.heightIn(min = 48.dp).widthIn(max = 300.dp).then(look).clip(Look.control)
+            .then(if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .padding(start = 14.dp, end = if (isOn) 0.dp else 12.dp),
         Arrangement.spacedBy(6.dp),
         Alignment.CenterVertically
     ) {
@@ -181,7 +199,7 @@ private fun Chip(
             IconButton(
                 Icons.close,
                 stringResource(R.string.filter_remove, text),
-                Modifier.size(44.dp),
+                Modifier.size(48.dp),
                 onClick = remove
             )
         }
@@ -193,16 +211,12 @@ private fun Chip(
 @Composable
 fun Offers(offers: List<Offer>, take: (Offer) -> Unit) {
     val words = LocalWords.current
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        Arrangement.spacedBy(8.dp),
-        Alignment.CenterVertically
-    ) {
-        Text(stringResource(R.string.offers), color = Look.colours.mute, style = Look.body, maxLines = 1)
+    val does = stringResource(R.string.offers)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         for (offer in offers) {
             Row(
-                Modifier.heightIn(min = 44.dp).background(Look.colours.soft, Look.control).clip(Look.control)
-                    .clickable(role = Role.Button) { take(offer) }.padding(horizontal = 14.dp),
+                Modifier.heightIn(min = 48.dp).background(Look.colours.soft, Look.control).clip(Look.control)
+                    .clickable(onClickLabel = does, role = Role.Button) { take(offer) }.padding(horizontal = 14.dp),
                 Arrangement.spacedBy(8.dp),
                 Alignment.CenterVertically
             ) {

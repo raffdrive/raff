@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use axkit::prelude::*;
 use raff_core::search::{Place, Search, Wanted as Words};
 use raff_db::lists::{self, Found};
-use raff_db::search::{self, Match, Matches, Wanted};
+use raff_db::search::{self, COPIES, Match, Matches, Wanted};
 use raff_db::{Db, files, looking};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -64,8 +64,11 @@ pub(crate) struct FoundInside {
 }
 
 #[derive(Default, Serialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
 pub(crate) struct Inside {
     pub files: Vec<FoundInside>,
+    /// These are only the best ones. Others have the words too.
+    pub has_more: bool,
     /// So many files in the same drives are not read yet, and can be missing here.
     pub unread: i64,
 }
@@ -125,10 +128,11 @@ async fn search_inside(
     inside.unread = looking::unread(&db, &search::drives_with(&db, person).await?).await?;
 
     let is_narrow = wanted.folder.is_some() || filters.is_narrow();
-    let mine = with_words(&db, search, person, &wanted, is_narrow, &text, MOST).await?;
+    let (mine, is_all) = with_words(&db, search, person, &wanted, is_narrow, &text, MOST).await?;
     let (ids, keys) = may_open(&db, &scanning, person, mine).await?;
     let places = search.show(&text, &keys).await?;
     inside.show(&db, person, &ids, places).await?;
+    inside.has_more = !is_all;
     Ok(Json(inside))
 }
 
@@ -155,20 +159,22 @@ impl Here {
 }
 
 /// Those files with these keys that pass the filters and that this person may open, in this order.
+/// Is that all of them?
 pub(crate) async fn mine(
     db: &Db,
     person: Uuid,
     wanted: &Wanted,
     keys: &[String],
-) -> ApiResult<Vec<(Match, String)>> {
+) -> ApiResult<(Vec<(Match, String)>, bool)> {
     let files = search::with_contents(db, keys).await?;
+    let is_all = !files.chunk_by(|(_, one), (_, next)| one == next).any(|it| it.len() == COPIES);
     let ids = files.iter().map(|(id, _)| *id).collect();
     let mut keys: HashMap<_, _> = files.into_iter().collect();
     let fit = search::among(db, person, wanted, ids).await?.into_iter();
-    Ok(fit.filter_map(|it| keys.remove(&it.id).map(|key| (it, key))).collect())
+    Ok((fit.filter_map(|it| keys.remove(&it.id).map(|key| (it, key))).collect(), is_all))
 }
 
-/// The files with these words in their text, each with its key in the search.
+/// The files with these words in their text, each with its key in the search. Is that all of them?
 async fn with_words(
     db: &Db,
     search: &Search,
@@ -177,13 +183,13 @@ async fn with_words(
     is_narrow: bool,
     text: &str,
     most: usize,
-) -> ApiResult<Vec<(Match, String)>> {
+) -> ApiResult<(Vec<(Match, String)>, bool)> {
     // One letter is in every file, but in Chinese it is a whole word.
     if text.chars().count() < 2 && text.is_ascii() {
-        return Ok(vec![]);
+        return Ok((vec![], true));
     }
     let here = Here::of(db, person, wanted, is_narrow).await?;
-    let mut all = Vec::new();
+    let (mut all, mut is_all) = (Vec::new(), true);
     for typos in [false, true] {
         let (mut skip, mut some) = (0, most.max(100));
         while all.len() < most && some > 0 {
@@ -196,10 +202,13 @@ async fn with_words(
                 typos,
             };
             let found = search.find(&words).await?;
-            all.extend(mine(db, person, wanted, &found).await?);
+            let (mine, has_all) = mine(db, person, wanted, &found).await?;
+            all.extend(mine);
+            is_all &= has_all;
             if found.len() < some {
                 break;
             }
+            is_all &= skip + some < MOST_LOOKED_AT && all.len() < most;
             // Everything so far belongs to others: this person has a small folder in a big drive.
             skip += some;
             some = (some * 4).min(MOST_LOOKED_AT.saturating_sub(skip));
@@ -208,8 +217,9 @@ async fn with_words(
             break;
         }
     }
+    is_all &= all.len() <= most;
     all.truncate(most);
-    Ok(all)
+    Ok((all, is_all))
 }
 
 /// What has these words in its name or in its text and passes the filters, each once. At most so
@@ -230,8 +240,8 @@ pub(crate) async fn fitting(
     let text = std::mem::take(&mut wanted.text);
     let Some(search) = looking.search().filter(|_| !text.is_empty()) else { return Ok(all) };
     let is_narrow = wanted.folder.is_some() || filters.is_narrow();
-    let inside = with_words(db, search, person, &wanted, is_narrow, &text, most).await?;
-    all.is_all &= inside.len() < most;
+    let (inside, is_all) = with_words(db, search, person, &wanted, is_narrow, &text, most).await?;
+    all.is_all &= is_all;
     let named: HashSet<_> = all.items.iter().map(|it| it.id).collect();
     all.items.extend(inside.into_iter().map(|(it, _)| it).filter(|it| !named.contains(&it.id)));
     Ok(all)

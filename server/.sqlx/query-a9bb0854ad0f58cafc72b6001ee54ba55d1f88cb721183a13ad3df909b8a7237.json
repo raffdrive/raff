@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with held as (\n           select id from contents where id = any($1) order by drive_id, hash for update\n         )\n         update contents set is_learned = true\n         where id = any(array(select id from held)) and looked = 'done' returning id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a9bb0854ad0f58cafc72b6001ee54ba55d1f88cb721183a13ad3df909b8a7237"
+}

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   checkScreen,
   choose,
@@ -10,6 +10,7 @@ import {
   person,
   putFiles,
   select,
+  test,
 } from "./screens.ts";
 
 test("an admin invites somebody and later switches them off", async ({ page, browser }) => {

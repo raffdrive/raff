@@ -1,5 +1,14 @@
-import { type Browser, expect, type Locator, test } from "@playwright/test";
-import { checkScreen, choose, detailsIn, goTo, line, newPerson, putFiles } from "./screens.ts";
+import { type Browser, expect, type Locator } from "@playwright/test";
+import {
+  checkScreen,
+  choose,
+  detailsIn,
+  goTo,
+  line,
+  newPerson,
+  putFiles,
+  test,
+} from "./screens.ts";
 
 /** Somebody new, with a few files and a folder. */
 async function withFiles(browser: Browser) {

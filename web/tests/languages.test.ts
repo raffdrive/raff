@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, expectTrouble, select } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, expectTrouble, select, test } from "./screens.ts";
 
 const start = { cookies: [], origins: [] };
 

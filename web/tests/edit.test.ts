@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { crc32, deflateSync } from "node:zlib";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { ALL, mirrored, pull, turned } from "../src/lib/files/crop.ts";
-import { checkScreen, line, newPerson, putFiles } from "./screens.ts";
+import { checkScreen, line, newPerson, putFiles, test } from "./screens.ts";
 
 /** A PNG consists of these. */
 function part(kind: string, bytes: Buffer) {

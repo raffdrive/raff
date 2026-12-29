@@ -39,11 +39,12 @@ ooxmlsdk-pdf.opt-level = "s"
 ooxmlsdk-render.opt-level = "s"
 
 # Checking a password is slow on purpose, and without this a hundred times slower in tests. So are
-# photos and long texts.
+# photos, long texts and learning what they are about.
 [profile.dev.package]
 argon2.opt-level = 3
 blake2.opt-level = 3
 fast_image_resize.opt-level = 3
+raff-helper.opt-level = 1
 image.opt-level = 3
 image-webp.opt-level = 3
 jpeg-decoder.opt-level = 3

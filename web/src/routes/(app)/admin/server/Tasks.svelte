@@ -14,6 +14,7 @@
   import { line, m } from "#lib/texts.ts";
   import { count, size } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
+  import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
   import Row from "#lib/ui/Row.svelte";
@@ -26,6 +27,10 @@
   const failed = createFailed(() => ({ query: { enabled: showsFailed } }));
   const again = createTryAgain();
   const turn = createTurnReading();
+  /** What is waiting takes long, so nobody begins or ends it by mistake. */
+  let isTurning = $state(false);
+  const turnTo = (isOn: boolean) =>
+    turn.mutate({ data: { isOn } }, { onSettled: () => (isTurning = false) });
 
   /** How many are left, how fast it is, and when it will be done. */
   function about({ left, perMinute, trouble }: Task, over: string) {
@@ -105,13 +110,28 @@
                 look="plain"
                 aria-label="{isOn ? m.turn_off() : m.turn_on()}: {m.task_reading()}"
                 busy={turn.isPending}
-                onclick={() => turn.mutate({ data: { isOn: !isOn } })}
+                onclick={() => (task.left ? (isTurning = true) : turnTo(!isOn))}
               >
                 {isOn ? m.turn_off() : m.turn_on()}
               </Button>
             {/if}
           </Row>
           {#if isOn}{@render bar(task, m.task_reading())}{/if}
+          {#if isTurning}
+            <Confirm
+              title={isOn ? m.task_reading_stop() : m.task_reading_start()}
+              text={
+                isOn
+                  ? m.task_reading_stop_text({ count: count(task.left) })
+                  : m.task_reading_start_text({ count: count(task.left) })
+              }
+              yes={isOn ? m.turn_off() : m.turn_on()}
+              look="main"
+              busy={turn.isPending}
+              onyes={() => turnTo(!isOn)}
+              onclose={() => (isTurning = false)}
+            />
+          {/if}
         {/if}
         {#if looking?.failed}
           <Row

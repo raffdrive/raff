@@ -1,5 +1,5 @@
-import { expect, type Route, test } from "@playwright/test";
-import { checkScreen, goTo } from "./screens.ts";
+import { expect, type Route } from "@playwright/test";
+import { checkScreen, goTo, test } from "./screens.ts";
 
 for (const path of ["/", "/settings"]) {
   test(`${path} works for everyone`, async ({ page }) => {

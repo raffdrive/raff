@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
   checkScreen,
   choose,
@@ -8,6 +8,7 @@ import {
   newBrowser,
   newPerson,
   putFiles,
+  test,
 } from "./screens.ts";
 
 const dialogOf = (page: Page) => page.getByRole("dialog");

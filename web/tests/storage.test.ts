@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, choose, goTo, line, newPerson, putFiles } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, choose, goTo, line, newPerson, putFiles, test } from "./screens.ts";
 
 test("what takes the space", async ({ browser, isMobile }) => {
   const { page } = await newPerson(browser);

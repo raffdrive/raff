@@ -1,5 +1,15 @@
-import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, goTo, line, newPerson, putFiles, select, share } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import {
+  checkScreen,
+  choose,
+  goTo,
+  line,
+  newPerson,
+  putFiles,
+  select,
+  share,
+  test,
+} from "./screens.ts";
 
 const dialogOf = (page: Page) => page.getByRole("dialog");
 const done = (page: Page) => dialogOf(page).getByRole("button", { name: "Done" }).click();

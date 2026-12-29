@@ -5,15 +5,19 @@
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import {
+    changeSearch,
     createMySearches,
     createSearchFilters,
     createSearchInside,
     createSearchOffers,
     createSearchSimilar,
     type Found,
+    getMySearchesQueryKey,
+    type SavedSearch,
   } from "#lib/api/index.ts";
+  import { client } from "#lib/client.ts";
   import type { Line } from "#lib/files/actions.ts";
-  import Empty from "#lib/files/Empty.svelte";
+  import Empty, { isNo } from "#lib/files/Empty.svelte";
   import type { Part } from "#lib/files/entries.ts";
   import Files from "#lib/files/Files.svelte";
   import FilterBar from "#lib/files/FilterBar.svelte";
@@ -27,9 +31,12 @@
     isNarrow,
     namesOf,
     searchFor,
+    searchWith,
   } from "#lib/files/search.ts";
   import SearchField from "#lib/files/SearchField.svelte";
   import ViewSwitch from "#lib/files/ViewSwitch.svelte";
+  import { menu } from "#lib/menu.svelte.ts";
+  import { tell } from "#lib/notices.svelte.ts";
   import { countOf } from "#lib/size.ts";
   import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
@@ -47,7 +54,10 @@
     ...namesOf(asked),
     enabled: isAsked && !asked.like,
     placeholderData: keepPreviousData,
-    select: ({ pages }: { pages: Found[][] }) => pages.flat(),
+    // Something new moves the others, and the last one of a page comes again on the next one.
+    select: ({ pages }: { pages: Found[][] }) => [
+      ...new Map(pages.flat().map((one) => [one.id, one])).values(),
+    ],
   }));
   const hasInside = $derived(canBeInside(asked));
   const inside = createSearchInside(
@@ -104,8 +114,9 @@
     const more = {
       text: m.more_files(),
       run: () => void (found.isFetchingNextPage || found.fetchNextPage()),
-      // Something else that is asked for again stops it. Then it begins once more.
-      isEndless: !found.isFetching,
+      // Something else that is asked for again stops it. Then it begins once more. After trouble
+      // somebody has to press it.
+      isEndless: !found.isFetching && !found.isFetchNextPageError,
     };
     const hasNext = found.hasNextPage && !isOld;
     const isOnlyFolders = asked.type === "folder";
@@ -135,38 +146,76 @@
   );
 
   const saved = createMySearches();
-  const own = $derived(saved.data?.find(({ id }) => id === page.url.searchParams.get("saved")));
+  const savedId = $derived(page.url.searchParams.get("saved"));
+  const own = $derived(saved.data?.find(({ id }) => id === savedId));
+  const title = $derived(own?.name ?? (savedId && saved.isPending ? undefined : m.search_short()));
+  /** The one that was open before somebody changed something in it. */
+  let before = $state.raw<SavedSearch>();
+  $effect(() => {
+    if (own || !isAsked) before = own;
+  });
   let searches: SavedSearches;
   let isSaving = $state(false);
+  function save(at: Element) {
+    if (!before) return void (isSaving = true);
+    const { id, name } = before;
+    const change = async () => {
+      const filters = searchFor({}).split("?")[1]!;
+      await changeSearch(id, { filters });
+      await client.invalidateQueries({ queryKey: getMySearchesQueryKey() });
+      void goto(`/search?${filters}&saved=${id}`, { replace: true, reset: false });
+    };
+    const run = () => void change().catch((error: Error) => tell({ error }));
+    const both = [
+      { text: m.search_save_changes({ name }), run },
+      { text: m.search_save_new(), run: () => (isSaving = true) },
+    ];
+    menu.now = { at, title: m.search_save(), entries: [both] };
+  }
   const nameForIt = $derived(
     line([text, ...(narrow.data?.active.map(({ label }) => label) ?? [])], ", ").slice(0, 50),
   );
 
   /** So much more is found without this folder. */
   const elsewhere = $derived.by(() => {
+    if (!narrow.data?.count) return 0;
     const all = narrow.data?.active.find(({ filter }) => filter === "in")?.without ?? 0;
-    return narrow.data && !narrow.isPlaceholderData ? all - narrow.data.count : 0;
+    return narrow.isPlaceholderData ? 0 : all - narrow.data.count;
   });
   const ways = $derived.by(() => {
     const all = narrow.isPlaceholderData ? [] : (narrow.data?.active ?? []);
     return all.filter(({ without }) => without && (text || all.length > 1));
   });
+
+  const isNothing = $derived(
+    isAsked && !names?.length && !!names && !texts.length && !alike.length && !coming,
+  );
+  const gone = $derived(asked.like && isNo(similar.error));
+  /** Something may be missing because of this. */
+  const trouble = $derived(asked.like ? similar : found);
 </script>
 
 {#snippet note(classes: string)}
-  {#if hasInside && inside.error}
+  {#if trouble.error && !isNo(trouble.error)}
+    <div class={["flex flex-wrap items-center gap-x-4 gap-y-2", classes]}>
+      <Trouble error={trouble.error} />
+      <Button onclick={() => trouble.refetch()}>{m.try_again()}</Button>
+    </div>
+  {:else if hasInside && inside.error}
     <div class={["flex flex-wrap items-center gap-x-4 gap-y-2", classes]}>
       <Trouble text={m.inside_trouble()} />
       <Button onclick={() => inside.refetch()}>{m.try_again()}</Button>
     </div>
   {:else if unread}
     <p class={["text-mute", classes]} role="status">{m.inside_unread({ count: unread })}</p>
+  {:else if texts.length && inside.data?.hasMore}
+    <p class={["text-mute", classes]}>{m.inside_more()}</p>
   {/if}
 {/snippet}
 
 <!-- What was found keeps its order: the best ones come first. -->
 <Files
-  name={own?.name ?? m.search_short()}
+  name={title ?? m.search_short()}
   items={isAsked ? (names ?? (found.error ? [] : undefined)) : []}
   {parts}
   isWhole={!found.hasNextPage}
@@ -174,7 +223,7 @@
   keepsOrder
 >
   {#snippet head()}
-    <Title text={own?.name ?? m.search_short()}>
+    <Title text={title}>
       {#if own}
         {const it = $derived(own)}
         <IconButton
@@ -186,7 +235,7 @@
         />
       {:else if isAsked}
         <span class="max-tablet:hidden">
-          <Button onclick={() => (isSaving = true)}>
+          <Button onclick={({ currentTarget }) => save(currentTarget as Element)}>
             <BookmarkPlus size={18} strokeWidth={1.75} aria-hidden="true" />
             {m.search_save()}
           </Button>
@@ -195,7 +244,7 @@
           icon={BookmarkPlus}
           label={m.search_save()}
           class="-me-3 outline-offset-[-3px] outline-bar-ink tablet:hidden"
-          onclick={() => (isSaving = true)}
+          onclick={({ currentTarget }) => save(currentTarget)}
         />
       {/if}
       <span class="max-tablet:hidden"><ViewSwitch /></span>
@@ -207,19 +256,25 @@
     </div>
     <SavedSearches bind:this={searches} isList={!isAsked} class="mb-3 tablet:mt-3" />
     <div class="grid gap-1 tablet:mt-3">
-      <FilterBar {asked} narrow={narrow.data} />
+      <FilterBar {asked} narrow={narrow.data} error={narrow.error} again={narrow.refetch} />
       {#if isAsked}
         <!-- One line that is always there, so what comes late moves nothing. -->
         <div class="flex min-h-11 min-w-0 items-center gap-4">
-          {#if text && offers.data?.length}
-            <Offers offers={offers.data} isOld={offers.isPlaceholderData} />
-          {:else if narrow.data}
-            <p role="status" class={["text-mute", elsewhere > 0 && "shrink-0"]}>
-              {alike.length && !narrow.data.count
-                ? m.found_no_words()
-                : m.found_count({ count: countOf(narrow.data.count, narrow.data.isMore) })}
+          {#if narrow.data && !isNothing}
+            <p
+              role="status"
+              aria-busy={narrow.isPlaceholderData || undefined}
+              class="min-w-fit text-mute aria-busy:opacity-50 aria-busy:transition-opacity aria-busy:delay-150"
+            >
+              {#if narrow.data.count}
+                {m.found_count({ count: countOf(narrow.data.count, narrow.data.isMore) })}
+              {:else if alike.length}
+                {m.found_no_words()}
+              {/if}
             </p>
-            {#if elsewhere > 0}
+            {#if text && offers.data?.length}
+              <Offers offers={offers.data} isOld={offers.isPlaceholderData} />
+            {:else if elsewhere > 0}
               <a
                 href={searchFor({ in: "" })}
                 data-sveltekit-reset={false}
@@ -239,7 +294,9 @@
         !isAsked
           ? m.search_hint()
           : asked.like && !ways.length
-            ? m.similar_none()
+            ? gone
+              ? m.file_gone()
+              : m.similar_none()
             : !text || ways.length
               ? m.search_none_filters()
               : isShort
@@ -248,8 +305,8 @@
                   ? m.search_none_name({ text })
                   : m.search_none({ text })
       }
-      error={isAsked ? found.error : undefined}
-      again={found.refetch}
+      error={isAsked ? trouble.error : undefined}
+      again={trouble.refetch}
     >
       {#if isAsked}
         {#if isShort && !ways.length}<p>{m.search_short_text()}</p>{/if}
@@ -258,6 +315,17 @@
       {#snippet action()}
         <!-- Never a dead end: what is there without one of the filters. -->
         <div class="flex flex-wrap justify-center gap-2">
+          {#each (text && !offers.isPlaceholderData && offers.data) || [] as offer, index (index)}
+            <Button onclick={() => goto(searchWith(offer), { reset: false })}>
+              {m.search_only({
+                name: line(
+                  offer.filters.map(({ label }) => label),
+                  ", ",
+                ),
+                count: countOf(offer.count, offer.isMore),
+              })}
+            </Button>
+          {/each}
           {#each ways as { filter, label, without } (filter)}
             <Button href={searchFor({ [filter]: "" })} data-sveltekit-reset={false}>
               {m.search_without({ name: label, count: countOf(without, narrow.data!.isMore) })}
@@ -272,7 +340,7 @@
   {/snippet}
 </Files>
 
-{#if isSaving && (narrow.data || narrow.error)}
+{#if isSaving}
   {#await import("#lib/files/SaveSearch.svelte") then { default: SaveSearch }}
     <SaveSearch
       filters={searchFor({}).split("?")[1]}

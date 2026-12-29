@@ -26,8 +26,8 @@ class FakeRaff : Dispatcher() {
     private val changes = ArrayList<String>()
     var recent = listOf<String>()
     var drives = listOf<Drive>()
-    var inside: () -> Inside = { Inside(emptyList(), 0) }
-    var similar: () -> Inside = { Inside(emptyList(), 0) }
+    var inside: () -> Inside = { Inside(emptyList(), false, 0) }
+    var similar: () -> Inside = { Inside(emptyList(), false, 0) }
     var isLost = false
     var isOther = false
 

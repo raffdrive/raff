@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import {
   checkScreen,
   codeOf,
@@ -7,6 +7,7 @@ import {
   newBrowser,
   newPerson,
   setHidden,
+  test,
 } from "./screens.ts";
 
 test("a finger is enough to log in", async ({ browser }) => {

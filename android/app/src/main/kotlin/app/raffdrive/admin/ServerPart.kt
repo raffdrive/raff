@@ -210,21 +210,33 @@ private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
 private fun ReadingRow(reading: Reading) {
     val raff = LocalContext.current.raff
     val doing = rememberDoing()
+    var isAsking by remember { mutableStateOf(false) }
     val (isFixed, isOn, task) = reading
     val state =
         if (isOn) about(task, stringResource(R.string.task_reading_done)) else stringResource(R.string.task_reading_off)
     val hint = if (isFixed) LocalWords.current.line(state, stringResource(R.string.is_fixed)) else state
     val name = stringResource(R.string.task_reading)
+    suspend fun turn() {
+        raff.login.api.put("admin/tasks/reading", TurnReading(!isOn))
+        raff.answers.tasks().load()
+    }
     val isTrouble = isOn && task.trouble != null
     if (isFixed) {
         IconRow({ LineIcon(Icons.scan) }, name, hint = hint, isTrouble = isTrouble)
     } else {
         MoreRow(Icons.scan, name, hint, isOn, isTrouble) {
-            doing.start {
-                raff.login.api.put("admin/tasks/reading", TurnReading(!isOn))
-                raff.answers.tasks().load()
-            }
+            if (task.left > 0) isAsking = true else doing.start { turn() }
         }
+    }
+    if (isAsking) {
+        val left = LocalWords.current.count(task.left.toInt())
+        Confirm(
+            stringResource(if (isOn) R.string.task_reading_stop else R.string.task_reading_start),
+            stringResource(if (isOn) R.string.task_reading_stop_text else R.string.task_reading_start_text, left),
+            stringResource(if (isOn) R.string.turn_off else R.string.turn_on),
+            { isAsking = false },
+            ButtonLook.Main
+        ) { turn() }
     }
     Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
     if (isOn) Bar(task)

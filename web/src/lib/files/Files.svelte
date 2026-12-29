@@ -135,8 +135,9 @@
 
   // svelte-ignore state_referenced_locally (it asks again each time)
   const picked = new Picked(() => all);
-  // Another folder begins without a selection. A file that opens on top of it changes nothing.
-  const list = $derived(at ?? page.url.pathname);
+  // Another folder or search begins without a selection. A file that opens on top of it changes nothing.
+  const search = $derived([...page.url.searchParams].filter(([key]) => key !== "open").join());
+  const list = $derived(at ?? page.url.pathname + search);
   $effect(() => {
     void list;
     picked.clear();

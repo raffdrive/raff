@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, goTo, newPerson } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, goTo, newPerson, test } from "./screens.ts";
 
 // That mails really arrive is a matter of `server/api/tests/all/mail.rs`.
 test("an admin sets up mails", async ({ browser }) => {

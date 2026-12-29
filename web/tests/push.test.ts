@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, goTo, newPerson } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, goTo, newPerson, test } from "./screens.ts";
 
 // The browser of the tests has no push service behind it. So the place where messages go is made up,
 // and the test itself delivers two.

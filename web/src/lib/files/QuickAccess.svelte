@@ -21,6 +21,7 @@
   // Whoever never opened a file has none of this. Its place is only kept if it was there before.
   const MEMORY = "had quick access";
   const wasThere = localStorage.getItem(MEMORY) === "true";
+  const hadSearches = localStorage.getItem("had searches") === "true";
   $effect(() => {
     if (some) localStorage.setItem(MEMORY, String(some.length > 0));
   });
@@ -48,7 +49,7 @@
   }
 </script>
 
-{#if saved.data?.length || (some ? some.length : wasThere)}
+{#if saved.data?.length || (some ? some.length : wasThere) || (saved.isPending && hadSearches)}
   <section aria-label={m.quick_access()} class="mb-3 tablet:mt-3">
     <button
       type="button"

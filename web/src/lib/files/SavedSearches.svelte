@@ -14,6 +14,7 @@
   import { menu, whereOf } from "#lib/menu.svelte.ts";
   import { tell } from "#lib/notices.svelte.ts";
   import { m } from "#lib/texts.ts";
+  import Skeleton from "#lib/ui/Skeleton.svelte";
 
   let {
     isList = true,
@@ -25,6 +26,12 @@
   } = $props();
 
   const all = createMySearches();
+  // Most people have none. The place is only kept if there were some before.
+  const MEMORY = "had searches";
+  const wasThere = localStorage.getItem(MEMORY) === "true";
+  $effect(() => {
+    if (all.data) localStorage.setItem(MEMORY, String(all.data.length > 0));
+  });
   let changing = $state.raw<{ one: SavedSearch; isGoing?: boolean }>();
 
   /** What can be done with one of them. */
@@ -85,6 +92,16 @@
       </li>
     {/each}
   </ul>
+{:else if isList && all.isPending && wasThere}
+  <div class={classes}>
+    <Skeleton>
+      <div class="flex gap-2">
+        {#each [8, 6.5] as width (width)}
+          <span class="bone h-11 rounded-control!" style:width="{width}rem"></span>
+        {/each}
+      </div>
+    </Skeleton>
+  </div>
 {/if}
 {#if changing?.isGoing}
   {const { one } = $derived(changing)}

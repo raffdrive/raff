@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, drive_id as drive, hash from contents\n         where id = any(array(\n           select id from contents where looked = 'done' and not is_learned\n           order by id desc limit 1 + cardinality($1::bigint[])\n         )) and id <> all($1)\n         order by id desc limit 1",
+  "query": "select id, drive_id as drive, hash from contents\n         where id = any(array(\n           select id from contents where looked = 'done' and not is_learned\n           order by id desc limit 50 + cardinality($1::bigint[])\n         )) and id <> all($1)\n         order by bytes, id desc limit 1",
   "describe": {
     "columns": [
       {
@@ -48,5 +48,5 @@
       false
     ]
   },
-  "hash": "38d6c3831e01b48ba724ebf0be97567df97af090fd374098710be0485c7e0381"
+  "hash": "20e448c299775a43dc5a9a682302d77fc096131dace5f0f6bc5ed2c2a52266ba"
 }

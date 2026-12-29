@@ -212,7 +212,7 @@ impl Book {
         }
         if let [end] = words
             && let Some(name) = end.strip_prefix("*.").or(end.strip_prefix('.'))
-            && !name.is_empty()
+            && (1..20).contains(&name.len())
             && name.chars().all(char::is_alphanumeric)
         {
             return Some((Filter::Type, format!(".{name}")));
@@ -298,13 +298,14 @@ async fn names(db: &Db, me: Uuid, words: &[&str]) -> ApiResult<Vec<Meaning>> {
     for (at, word) in words.iter().enumerate().filter(|_| words.len() > 1) {
         let wanted =
             Wanted { text: (*word).to_owned(), what: Some("folder".into()), ..Wanted::default() };
-        for folder in search::find(db, me, &wanted, 20).await?.items {
-            let name = labels::name(db, me, Filter::In, &folder.id.to_string()).await?;
-            if plain(&name) == plain(word) {
-                found.push((at..at + 1, Filter::In, folder.id.to_string()));
-                break;
-            }
-        }
+        let ids: Vec<_> = search::find(db, me, &wanted, 20).await?.items;
+        let ids: Vec<_> = ids.into_iter().map(|folder| folder.id).collect();
+        let named = search::names(db, &ids).await?.into_iter();
+        let named: Vec<_> =
+            named.filter(|it| plain(&it.name) == plain(word)).map(|it| it.id).collect();
+        // The first one that was found is the best one.
+        let best = ids.iter().find(|id| named.contains(id));
+        found.extend(best.map(|id| (at..at + 1, Filter::In, id.to_string())));
     }
     Ok(found)
 }

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { deflateSync } from "node:zlib";
-import { expect, type Page, test } from "@playwright/test";
-import { areRead, checkScreen, goTo, line, newPerson, putFiles } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import { areRead, checkScreen, goTo, line, newPerson, putFiles, test } from "./screens.ts";
 
 /** A blue picture, a few pixels wide. */
 const picture = Buffer.from(

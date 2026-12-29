@@ -320,6 +320,11 @@ pub async fn sharing_with(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<K
     .await
 }
 
+/// What these files and folders are called.
+pub async fn names(db: impl PgExecutor<'_>, ids: &[Uuid]) -> Result<Vec<Known>> {
+    query_as!(Known, "select id, name from nodes where id = any($1)", ids).fetch_all(db).await
+}
+
 /// Whoever changed something in these drives and has one of these parts in the name, at most 5.
 pub async fn changing(
     db: impl PgExecutor<'_>,
@@ -346,6 +351,39 @@ pub async fn changing(
     .await
 }
 
+/// How many of these files and folders each of them shared with this person.
+pub async fn shared(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, i64>> {
+    let shared = query!(
+        r#"with recursive shared as (
+             select node_id, created_by from access where person_id = $1
+             union
+             select a.node_id, a.created_by from group_members m join access a using (group_id)
+             where m.person_id = $1
+           ), found as materialized (
+             select id, parent_id from nodes where id = any($2)
+           ), above as (
+             select distinct parent_id as start, parent_id as id from found
+             union
+             select above.start, n.parent_id from above cross join lateral (
+               select parent_id from nodes where id = above.id and parent_id is not null offset 0
+             ) n
+           )
+           select by as "by!", count(*) as "count!" from (
+             select found.id, s.created_by as by from found join shared s on s.node_id = found.id
+             union
+             select found.id, s.created_by from found
+             join above on above.start = found.parent_id join shared s on s.node_id = above.id
+           ) them where by <> $1 group by by"#,
+        person,
+        ids
+    );
+    Ok(shared.fetch_all(db).await?.into_iter().map(|it| (it.by, it.count)).collect())
+}
+
 /// How many of these files and folders have each tag of this person.
 pub async fn tagged(
     db: impl PgExecutor<'_>,
@@ -361,15 +399,19 @@ pub async fn tagged(
     Ok(tagged.fetch_all(db).await?.into_iter().map(|it| (it.tag_id, it.count)).collect())
 }
 
-/// What day it is there. A place that nobody knows is at the time of London.
+/// What day it is there. A place that nobody knows is at UTC.
 pub async fn today(db: &Db, zone: &str) -> Result<(Date, String)> {
-    let known = query!(
-        r#"select zone as "zone!", (now() at time zone zone)::date as "today!"
-           from (select coalesce(max(name), 'UTC') as zone from pg_timezone_names
-                 where name = $1) known"#,
-        zone
-    );
-    known.fetch_one(db).await.map(|it| (it.today, it.zone))
+    let today = async |zone: &str| {
+        query_scalar!(r#"select (now() at time zone $1::text)::date as "today!""#, zone)
+            .fetch_one(db)
+            .await
+    };
+    // To look into the list of all places first takes longer than most searches.
+    let zone = if zone.is_empty() { "UTC" } else { zone };
+    match today(zone).await {
+        Err(sqlx::Error::Database(_)) => Ok((today("UTC").await?, "UTC".into())),
+        day => Ok((day?, zone.into())),
+    }
 }
 
 /// When these days begin there.
@@ -415,7 +457,11 @@ pub async fn drives_with(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Uu
     .await
 }
 
-/// The files with these contents, in the same order, each with its key. This does not ask who may open them.
+/// Nobody needs more copies of one file than this.
+pub const COPIES: usize = 1_000;
+
+/// The files with these contents, in the same order, each with its key: of each at most [`COPIES`],
+/// the newest ones. This does not ask who may open them.
 pub async fn with_contents(
     db: impl PgExecutor<'_>,
     keys: &[String],
@@ -425,11 +471,14 @@ pub async fn with_contents(
            from unnest($1::text[]) with ordinality asked (key, at)
            join contents c on c.drive_id = left(asked.key, 36)::uuid
              and c.hash = decode(substr(asked.key, 38), 'hex')
-           join versions v on v.content_id = c.id
-           join nodes n on n.version_id = v.id
-           where n.trashed_at is null
+           cross join lateral (
+             select n.id, n.changed_at from versions v join nodes n on n.version_id = v.id
+             where v.content_id = c.id and n.trashed_at is null
+             order by n.changed_at desc, n.id limit $2
+           ) n
            order by asked.at, n.changed_at desc, n.id"#,
-        keys
+        keys,
+        i64::try_from(COPIES).unwrap_or(i64::MAX)
     );
     Ok(found.fetch_all(db).await?.into_iter().map(|it| (it.id, it.key)).collect())
 }

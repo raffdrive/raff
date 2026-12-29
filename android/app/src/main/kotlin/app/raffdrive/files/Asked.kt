@@ -176,11 +176,6 @@ private fun Menu(
                 }
             }
         }
-        if (one != null) {
-            DrawerItem(Icons.aroundDays, stringResource(R.string.days_around)) {
-                close { actions.toOpen.value = Place.Search(Wanted.around(one.changedAt)) }
-            }
-        }
         if (one != null) DrawerItem(Icons.about, stringResource(R.string.details)) { close { ask(Question.Details) } }
         if (mayEdit) {
             DrawerItem(Icons.bin, stringResource(R.string.remove_file), isDanger = true) {

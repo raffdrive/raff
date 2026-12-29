@@ -70,6 +70,22 @@
     externalLinkRel: "noopener noreferrer",
   });
 
+  /** It always moves what it found to the top, also if everybody can see it already. */
+  class Finder extends PDFFindController {
+    override scrollMatchIntoView(match: {
+      element: HTMLElement;
+      pageIndex: number;
+      matchIndex: number;
+    }) {
+      const { container: box } = viewer;
+      const { scrollTop, scrollLeft } = box;
+      const [there, seen] = [match.element, box].map((it) => it?.getBoundingClientRect());
+      super.scrollMatchIntoView(match);
+      if (there && seen && there.top > seen.top && there.bottom < seen.bottom)
+        box.scrollTo({ top: scrollTop, left: scrollLeft });
+    }
+  }
+
   let viewer: PDFViewer;
   /** So big is a page that is as wide as there is room, and not wider than a sheet on a table. */
   let fit = 1;
@@ -78,7 +94,7 @@
       container: box,
       eventBus: bus,
       linkService: links,
-      findController: new PDFFindController({ eventBus: bus, linkService: links }),
+      findController: new Finder({ eventBus: bus, linkService: links }),
       annotationMode: AnnotationMode.ENABLE, // links and notes, but nothing to fill in
       abortSignal: ended.signal, // forgotten in its types
     };

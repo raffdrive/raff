@@ -300,11 +300,18 @@ private suspend fun Raff.bringBack(answer: Answer<Trash>, items: List<TrashItem>
 
 /** For what nobody can take back. */
 @Composable
-fun Confirm(title: String, text: String, yes: String, onClose: () -> Unit, act: suspend () -> Unit) {
+fun Confirm(
+    title: String,
+    text: String,
+    yes: String,
+    onClose: () -> Unit,
+    look: ButtonLook = ButtonLook.Danger,
+    act: suspend () -> Unit
+) {
     val doing = rememberDoing()
     Dialog(title, onClose, yes, {
         doing.start(onClose, act)
-    }, ButtonLook.Danger, doing.isBusy, trouble = doing.trouble) {
+    }, look, doing.isBusy, trouble = doing.trouble) {
         Text(text, color = Look.colours.mute, style = Look.body)
     }
 }

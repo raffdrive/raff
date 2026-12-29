@@ -95,8 +95,9 @@ async fn nearest(
         let is_all = near.len() < most;
         let keys: Vec<_> = near.iter().map(|near| near.key.clone()).collect();
         let near: HashMap<_, _> = near.into_iter().map(|near| (near.key.clone(), near)).collect();
-        let mine = mine(db, person, &wanted, &keys).await?.into_iter();
+        let (mine, _) = mine(db, person, &wanted, &keys).await?;
         all = mine
+            .into_iter()
             .filter(|(it, _)| Some(it.id) != filters.like)
             .filter_map(|(it, key)| Some((it, near.get(&key)?.clone())))
             .collect();

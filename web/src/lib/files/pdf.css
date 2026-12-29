@@ -19,8 +19,9 @@
         background: rgb(28 63 148 / 0.25);
       }
       & .highlight {
-        --highlight-bg-color: rgb(240 180 41 / 0.45);
-        --highlight-selected-bg-color: rgb(28 63 148 / 0.4);
+        /* As in a text: gold is where somebody is. */
+        --highlight-bg-color: rgb(28 63 148 / 0.2);
+        --highlight-selected-bg-color: rgb(240 180 41 / 0.6);
       }
     }
   }

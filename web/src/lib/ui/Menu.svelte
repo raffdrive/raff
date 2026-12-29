@@ -14,8 +14,10 @@
     const { offsetWidth: width, offsetHeight: height } = box;
     const isRtl = document.dir === "rtl";
     const isPoint = !(at instanceof Element);
-    const x = isRtl === isPoint ? near.right - width : near.left;
-    const start = !isPoint && near.left > innerWidth / 2 ? near.right - width : x;
+    // It begins where the button begins, or ends where it ends if there is no room.
+    const middle = innerWidth / 2;
+    const isAtEnd = !isPoint && (isRtl ? near.right < middle : near.left > middle);
+    const start = isRtl === isAtEnd ? near.left : near.right - width;
     const under = near.bottom + 4;
     const y = under + height > innerHeight - 8 ? near.top - height - 4 : under;
     box.style.setProperty("--x", `${Math.max(8, Math.min(start, innerWidth - width - 8))}px`);

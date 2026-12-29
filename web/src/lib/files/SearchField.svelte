@@ -1,5 +1,6 @@
 <script lang="ts">
   import Search from "@lucide/svelte/icons/search";
+  import X from "@lucide/svelte/icons/x";
   import { untrack } from "svelte";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
@@ -12,8 +13,17 @@
     $props();
 
   const isHere = $derived(page.url.pathname === "/search");
-  // What stands in the address counts, also after "back".
-  let typed = $derived(isHere ? (page.url.searchParams.get("text") ?? "") : "");
+  const written = $derived(isHere ? (page.url.searchParams.get("text") ?? "") : "");
+  let typed = $state("");
+  /** So many searches from this field are on their way to the address. */
+  let sent = 0;
+  // What stands in the address counts, also after "back". But not what was just typed here: until it
+  // stands there, somebody typed on.
+  $effect.pre(() => {
+    const now = written;
+    if (!sent) typed = now;
+  });
+  let field: HTMLInputElement;
   const text = $derived(folder ? m.search_in({ name: folder.name }) : m.search());
   let wait: ReturnType<typeof setTimeout>;
 
@@ -25,7 +35,8 @@
       if (!isHere && !wanted) return;
       if (folder) names.set(`in${folder.id}`, folder.name);
       const to = searchFor({ text: wanted, ...(folder && { in: folder.id }) });
-      void goto(to, { replace: isHere, reset: false });
+      sent += 1;
+      void goto(to, { replace: isHere, reset: false }).finally(() => (sent -= 1));
     }, after);
   }
 
@@ -61,6 +72,8 @@
     placeholder={text}
     autocomplete="off"
     enterkeyhint="search"
+    aria-describedby={isHere ? "offer" : undefined}
+    bind:this={field}
     bind:value={typed}
     oninput={() => look(150)}
     {onkeydown}
@@ -69,6 +82,23 @@
       const isEmpty = () => !typed && !page.url.searchParams.has("saved");
       if (isHere && untrack(isEmpty)) field.focus();
     }}
-    class="h-11.5 w-full truncate rounded-control border border-field bg-paper ps-11 pe-3 text-ink caret-accent max-tablet:border-0 max-tablet:text-[1rem]"
+    class={[
+      "h-11.5 w-full truncate rounded-control border border-field bg-paper ps-11 text-ink caret-accent max-tablet:border-0 max-tablet:text-[1rem] [&::-webkit-search-cancel-button]:hidden",
+      typed ? "pe-11.5" : "pe-3",
+    ]}
   />
+  {#if typed}
+    <button
+      type="button"
+      aria-label={m.search_clear()}
+      onclick={() => {
+        typed = "";
+        field.focus();
+        look(0);
+      }}
+      class="absolute inset-y-0 end-0 grid w-11.5 place-items-center rounded-control outline-offset-[-3px] hover:text-ink"
+    >
+      <X size={18} strokeWidth={2} aria-hidden="true" />
+    </button>
+  {/if}
 </form>

@@ -19,6 +19,8 @@
     $props();
 
   let sheet = $state(0);
+  /** What a search found can be on another sheet, until somebody chooses one. */
+  let isLooking = true;
   const query = createQuery(() => ({
     queryKey: ["table", src(sheet)],
     queryFn: ({ signal }) => ask<Table>(src(sheet), { signal, patience: 120_000 }),
@@ -151,9 +153,13 @@
         matches.findIndex(({ row }) => row >= top),
       );
       const next = matches[at];
-      if (next) go(next.row, next.column);
-      // What a search found can be on another sheet.
-      else if (wanted === reading.wanted && sheet + 1 < table!.sheets.length) sheet += 1;
+      if (next) {
+        go(next.row, next.column);
+        isLooking = false;
+      } else if (isLooking && wanted === reading.wanted) {
+        if (sheet + 1 < table!.sheets.length) sheet += 1;
+        else [sheet, isLooking] = [0, false];
+      }
     }, 200);
     return () => clearTimeout(later);
   });
@@ -308,7 +314,7 @@
       <button
         type="button"
         aria-pressed={index === sheet}
-        onclick={() => (sheet = index)}
+        onclick={() => ([sheet, isLooking] = [index, false])}
         class="h-11 max-w-60 shrink-0 truncate rounded-control px-3.5 text-mute hover:text-ink aria-pressed:bg-paper aria-pressed:font-semibold aria-pressed:text-ink"
       >
         <bdi>{title}</bdi>

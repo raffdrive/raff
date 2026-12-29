@@ -113,6 +113,8 @@
     <string name="push_no_service">Este teléfono no tiene servicio de notificaciones push. Necesita Google Play o una app compatible con UnifiedPush.</string>
     <string name="push_no_answer">El servicio de notificaciones push de este teléfono no responde. Inténtalo de nuevo en un momento.</string>
     <string name="switch_on">Activar</string>
+    <string name="turn_on">Activar</string>
+    <string name="turn_off">Desactivar</string>
 
     <string name="search">Buscar archivos</string>
     <string name="search_hint">Escribe parte de un nombre o palabras del contenido de un archivo</string>
@@ -129,23 +131,26 @@
     <string name="days_title">Elegir días</string>
     <string name="days_own">Elegir días…</string>
     <string name="days_choose">Mostrar</string>
-    <string name="days_around">De los mismos días</string>
+    <string name="days_around">Por los mismos días</string>
     <string name="found_count">Encontrados: %1$s</string>
     <string name="found_elsewhere">%1$s más en todos los archivos</string>
     <string name="offers">Mostrar solo</string>
     <string name="all_folders">Todas las carpetas</string>
     <string name="more_files">Más archivos</string>
     <string name="search_save">Guardar búsqueda</string>
+    <string name="search_save_changes">Guardar los cambios en «%1$s»</string>
+    <string name="search_save_new">Guardar como búsqueda nueva</string>
     <string name="searches">Búsquedas guardadas</string>
     <string name="search_remove">¿Eliminar la búsqueda guardada «%1$s»?</string>
     <string name="search_remove_text">Tus archivos se quedan como están.</string>
-    <string name="search_none_filters">Nada cumple todo esto</string>
+    <string name="search_none_filters">Nada coincide con todo esto</string>
     <string name="search_without">Sin «%1$s»: %2$s</string>
+    <string name="search_only">Solo «%1$s»: %2$s</string>
     <string name="similar">Similares</string>
     <string name="similar_files">Archivos similares</string>
     <string name="similar_to">Similar a %s</string>
     <string name="similar_none">No hay archivos similares</string>
-    <string name="found_no_words">Nada con exactamente estas palabras</string>
+    <string name="found_no_words">Nada con estas palabras exactas</string>
     <string name="inside_files">Dentro de los archivos</string>
     <plurals name="inside_unread">
         <item quantity="one">Hay %1$,d archivo nuevo sin leer que puede faltar aquí.</item>
@@ -153,6 +158,7 @@
         <item quantity="other">Hay %1$,d archivos nuevos sin leer que pueden faltar aquí.</item>
     </plurals>
     <string name="inside_trouble">La búsqueda dentro de los archivos no responde.</string>
+    <string name="inside_more">Hay más archivos con estas palabras. Otra palabra o un filtro ayuda a encontrar el que buscas.</string>
 
     <string name="open_with">Abrir en otra app</string>
     <string name="no_app_for">Ninguna app de este dispositivo abre este tipo de archivo.</string>
@@ -815,6 +821,10 @@
     <string name="task_reading">Texto en escaneos y fotos</string>
     <string name="task_reading_off">Desactivado: solo se encuentran por su nombre</string>
     <string name="task_reading_done">También se encuentran por el texto que contienen</string>
+    <string name="task_reading_start">¿Leer el texto de escaneos y fotos?</string>
+    <string name="task_reading_start_text">Archivos en espera: %1$s. Una página tarda más o menos un segundo, y Raff solo lee cuando no tiene nada más que hacer. Puedes desactivarlo en cualquier momento.</string>
+    <string name="task_reading_stop">¿Dejar de leer escaneos y fotos?</string>
+    <string name="task_reading_stop_text">Lo que ya se leyó aún se puede encontrar. Archivos sin leer todavía: %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">Queda %1$,d archivo</item>
         <item quantity="many">Quedan %1$,d de archivos</item>

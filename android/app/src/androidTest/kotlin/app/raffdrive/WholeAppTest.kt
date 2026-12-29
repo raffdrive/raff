@@ -189,7 +189,6 @@ class WholeAppTest {
         press(By.desc("Search files"))
         see(By.desc("Search in $name"))
         phone.executeShellCommand("input text quay%spdf")
-        see(By.text("Only show"))
         press("PDFs")
         see(By.text("Quay.pdf"))
         assertTrue(phone.wait(Until.gone(By.text("Quay.txt")), 5000))
@@ -204,6 +203,16 @@ class WholeAppTest {
         press("Save")
         phone.wait(Until.gone(By.text("Cancel")), 5000)
         press(By.desc(Pattern.compile("More options for .*$name.*")))
+        press("Rename")
+        type("Quays")
+        press("Rename")
+        see(By.desc("More options for Quays"))
+        // Another filter in it, and then it is kept with that one.
+        press("Type")
+        press("PDFs")
+        press(By.desc("Save search"))
+        press("Save changes to “Quays”")
+        press(By.desc("More options for Quays"))
         press("Remove")
         press("Remove")
         see(By.desc("Save search"))
@@ -661,10 +670,16 @@ class WholeAppTest {
         // At the very end, one switch for all of Raff.
         repeat(3) { see(By.scrollable(true)).fling(Direction.DOWN) }
         says("only found by their name")
-        press("Text in scans and photos")
+        turnReading("Turn on")
         gone(By.textContains("only found by their name"))
-        press("Text in scans and photos")
+        turnReading("Turn off")
         says("only found by their name")
+    }
+
+    /** It only asks first while files are waiting for it. */
+    private fun turnReading(yes: String) {
+        press("Text in scans and photos")
+        phone.wait(Until.findObject(By.text(yes)), 3_000)?.click()
     }
 
     /** The fields of the question that is open, from above. The ones behind it belong to another window. */

@@ -1,7 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHmac } from "node:crypto";
-import { type Browser, expect, type Locator, type Page } from "@playwright/test";
+import { test as base, type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { sam } from "../playwright.config.ts";
+
+/** Closes every browser that a test opened. Otherwise all of them go on asking for news. */
+export const test = base.extend<{ closesAll: void }>({
+  closesAll: [
+    async ({ browser }, use) => {
+      await use();
+      await Promise.all(browser.contexts().map((one) => one.close()));
+    },
+    { auto: true },
+  ],
+});
 
 /** Checks the open page in light, dark, right-to-left and with large letters: usable by everyone. */
 export async function checkScreen(page: Page) {

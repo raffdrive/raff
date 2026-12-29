@@ -1,14 +1,10 @@
 package app.raffdrive.files
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,28 +13,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.Place
@@ -49,11 +40,8 @@ import app.raffdrive.raff
 import app.raffdrive.store.Line
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.ButtonLook
-import app.raffdrive.ui.LocalWords
-import app.raffdrive.ui.Look
 import app.raffdrive.ui.SearchBar
 import app.raffdrive.ui.Skeleton
-import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.explain
 import app.raffdrive.view.Marks
 import java.io.IOException
@@ -68,7 +56,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 
 /** What the server said about a search, and for which one it said that. */
-private data class About(val wanted: Wanted, val narrow: Narrow?, val offers: List<Offer>)
+data class About(
+    val wanted: Wanted,
+    val narrow: Narrow?,
+    val offers: List<Offer> = emptyList(),
+    val trouble: IOException? = null
+)
 
 /** Finds while somebody types: first what this phone knows, then what the server knows. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -81,8 +74,10 @@ fun SearchScreen(first: Wanted, open: (Place) -> Unit, back: () -> Unit) {
     val wanted by remember { derivedStateOf { Wanted(typed.text.trim().toString(), filters) } }
     var found by remember { mutableStateOf(search.last?.takeIf { it.first == wanted }) }
     val pages = remember { MutableStateFlow(1) }
+    // Counts how often somebody wanted to try it again.
+    var tries by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
-        snapshotFlow { wanted }.transformLatest { now ->
+        snapshotFlow { wanted to tries }.transformLatest { (now) ->
             if (!now.isAsked) return@transformLatest emit(null)
             if (found != null) delay(150)
             pages.value = 1
@@ -94,7 +89,7 @@ fun SearchScreen(first: Wanted, open: (Place) -> Unit, back: () -> Unit) {
             if (isAnswer || found?.second?.isEmpty != false) found = now
         }
     }
-    val about = aboutOf(wanted)
+    val about = aboutOf(wanted, tries)
 
     fun change(to: Wanted) {
         if (to.text != wanted.text) typed.setTextAndPlaceCursorAtEnd(to.text)
@@ -146,7 +141,9 @@ fun SearchScreen(first: Wanted, open: (Place) -> Unit, back: () -> Unit) {
                 SaveButton(wanted, about?.takeIf { it.wanted == wanted }?.narrow)
             }
         }
-        LookingFor(wanted, found, names, inside to similar, doing, about, { pages.value += 1 }, ::change)
+        LookingFor(wanted, found, names, inside to similar, doing, about, {
+            pages.value += 1
+        }, { tries += 1 }, ::change)
     }
 }
 
@@ -154,20 +151,25 @@ private fun About.nameOf(filter: String) = narrow?.active?.find { it.filter.valu
 
 /** Filters and offers for what somebody looks for. The last answer stays until the next one is there. */
 @Composable
-private fun aboutOf(wanted: Wanted): About? {
+private fun aboutOf(wanted: Wanted, tries: Int): About? {
     val search = LocalContext.current.raff.search
     var about by remember { mutableStateOf<About?>(null) }
-    LaunchedEffect(wanted) {
+    LaunchedEffect(wanted, tries) {
+        if (about?.trouble != null) about = null
         if (about != null) delay(150)
-        try {
-            coroutineScope {
-                val offers = async { if (wanted.text.isEmpty()) emptyList() else search.offers(wanted) }
-                val narrow = search.narrow(wanted)
-                about = About(wanted, narrow, offers.await())
+        about = coroutineScope {
+            val offers = async {
+                try {
+                    if (wanted.text.isEmpty()) emptyList() else search.offers(wanted)
+                } catch (_: IOException) {
+                    emptyList()
+                }
             }
-        } catch (_: IOException) {
-            // Without it, the search only has no filters.
-            about = About(wanted, null, emptyList())
+            try {
+                About(wanted, search.narrow(wanted), offers.await())
+            } catch (error: IOException) {
+                About(wanted, null, trouble = error)
+            }
         }
     }
     return about
@@ -185,10 +187,12 @@ private fun LookingFor(
     doing: Doing,
     about: About?,
     onMore: () -> Unit,
+    again: () -> Unit,
     change: (Wanted) -> Unit
 ) {
     val (inside, similar) = texts
     val list = rememberLazyListState()
+    val resources = LocalResources.current
     // Something else, another list. It begins at its top again.
     var shown by rememberSaveable { mutableStateOf(wanted.address()) }
     LaunchedEffect(found?.first) {
@@ -197,13 +201,18 @@ private fun LookingFor(
         shown = address
     }
     LazyColumn(Modifier.fillMaxSize().imePadding(), list, PaddingValues(top = 12.dp, bottom = 24.dp)) {
-        item("filters") { FilterBar(wanted, about?.narrow, about == null, change) }
+        item("filters") {
+            // If the names have trouble too, they say so already.
+            val trouble = about?.trouble?.takeIf { found?.second?.trouble == null && !isGone(it) }
+            FilterBar(wanted, about?.narrow, about == null, trouble?.let(resources::explain), again, change)
+        }
         if (found == null) {
             if (!wanted.isAsked) savedSearches(change)
             return@LazyColumn
         }
         val hits = found.second
-        item("count") { CountLine(wanted, about, similar.isNotEmpty(), change) }
+        val isNothing = hits.isWhole && hits.isEmpty
+        item("count") { CountLine(wanted, about.takeIf { !isNothing }, similar.isNotEmpty(), change) }
         val folders = names.filter { it.item.isFolder }
         val hasMany = folders.size > FEW + 1 && wanted.filters["type"] != "folder"
         part("folders", R.string.folders, if (hasMany) folders.take(FEW) else folders, doing)
@@ -215,19 +224,21 @@ private fun LookingFor(
             }
         }
         part("files", R.string.files, names.filter { !it.item.isFolder }, doing)
-        if (hits.hasMore) {
-            item("more") { More(names.size, isLast = inside.isEmpty() && similar.isEmpty() && hits.isWhole, onMore) }
-        }
+        val isLast = inside.isEmpty() && similar.isEmpty() && hits.isWhole
+        // With trouble there is a button below that tries it again.
+        if (hits.hasMore && !(isLast && hits.trouble != null)) item("more") { More(hits.pages, isLast, onMore) }
         texts("inside", R.string.inside_files, inside, doing)
         texts("similar", R.string.similar, similar, doing)
         val isLooking = !hits.isWhole
         if (isLooking) {
             item("bones") { Skeleton { Column { repeat(if (hits.isEmpty) 8 else 2) { RowBones(it) } } } }
         } else if (hits.isEmpty) {
-            item("nothing") { NothingFound(found.first, hits, about?.takeIf { it.wanted == found.first }, change) }
+            val its = about?.takeIf { it.wanted == found.first }
+            item("nothing") { NothingFound(found.first, hits, its, again, change) }
         }
-        if (!isLooking && (hits.unread > 0 || hits.insideTrouble)) {
-            item("note") { Box(Modifier.fillMaxWidth().padding(16.dp)) { Note(hits) } }
+        // Why nothing was found stands in the middle already.
+        if (!isLooking && !(hits.isEmpty && hits.trouble != null)) {
+            item("note") { Note(hits, again, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
         }
     }
 }
@@ -246,88 +257,12 @@ private fun LazyListScope.texts(key: String, @StringRes name: Int, hits: List<In
 
 /** The end of a long list. If nothing stands below it, more comes by itself. */
 @Composable
-private fun More(known: Int, isLast: Boolean, onMore: () -> Unit) {
+private fun More(pages: Int, isLast: Boolean, onMore: () -> Unit) {
     if (isLast) {
-        LaunchedEffect(known) { onMore() }
+        // Whoever comes back sees what was there, before the first page came again.
+        LaunchedEffect(pages) { if (pages > 0) onMore() }
         Skeleton { Column { repeat(2) { RowBones(it) } } }
     } else {
         Button(stringResource(R.string.more_files), Modifier.padding(start = 4.dp), ButtonLook.Plain, onClick = onMore)
     }
-}
-
-/** One line that is always there, so what comes late moves nothing. */
-@Composable
-private fun CountLine(wanted: Wanted, about: About?, hasSimilar: Boolean, change: (Wanted) -> Unit) {
-    val words = LocalWords.current
-    val narrow = about?.narrow
-    val offers = about?.offers.orEmpty()
-    Box(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 48.dp), Alignment.CenterStart) {
-        if (wanted.text.isNotEmpty() && offers.isNotEmpty()) {
-            val search = LocalContext.current.raff.search
-            Offers(offers) { offer ->
-                for (it in offer.filters) search.names[it.filter.value to it.value] = it.label
-                change(Wanted(offer.text, wanted.filters + offer.filters.map { it.filter.value to it.value }))
-            }
-        } else if (narrow != null) {
-            Row(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                val count = stringResource(R.string.found_count, words.count(narrow.count, narrow.isMore))
-                val says = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                if (narrow.count > 0) {
-                    Text(count, says, Look.colours.mute, style = Look.body, maxLines = 1)
-                } else if (hasSimilar) {
-                    Text(stringResource(R.string.found_no_words), says, Look.colours.mute, style = Look.body)
-                }
-                // So much more is found without this folder.
-                val all = narrow.active.find { it.filter.value == Wanted.FOLDER }?.without ?: 0
-                if (all > narrow.count) {
-                    val more = words.count(all - narrow.count, narrow.isMore)
-                    Button(stringResource(R.string.found_elsewhere, more), look = ButtonLook.Plain) {
-                        change(wanted.with(Wanted.FOLDER, null))
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun NothingFound(wanted: Wanted, hits: Hits, about: About?, change: (Wanted) -> Unit) {
-    val text = wanted.text
-    val trouble = hits.trouble
-    if (trouble != null) return Nothing(LocalResources.current.explain(trouble), null, isTrouble = true)
-    val narrow = about?.narrow
-    // Never a dead end: what is there without one of the filters.
-    val ways = narrow?.active.orEmpty().filter { it.without > 0 && (text.isNotEmpty() || wanted.filters.size > 1) }
-    val isShort = Search.isShort(text)
-    val title = when {
-        Wanted.LIKE in wanted.filters && ways.isEmpty() -> stringResource(R.string.similar_none)
-        text.isEmpty() || ways.isNotEmpty() -> stringResource(R.string.search_none_filters)
-        isShort -> stringResource(R.string.search_none_short, text)
-        hits.insideTrouble -> stringResource(R.string.search_none_name, text)
-        else -> stringResource(R.string.search_none, text)
-    }
-    val hint = stringResource(R.string.search_short_text).takeIf { isShort && text.isNotEmpty() && ways.isEmpty() }
-    Nothing(title, hint) {
-        val words = LocalWords.current
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            for (way in ways) {
-                val count = words.count(way.without, narrow?.isMore == true)
-                Button(stringResource(R.string.search_without, way.label, count)) {
-                    change(wanted.with(way.filter.value, null))
-                }
-            }
-        }
-    }
-}
-
-/** Why something may be missing. */
-@Composable
-private fun Note(hits: Hits) {
-    if (hits.insideTrouble) {
-        // Without a network, the line at the bottom says so already.
-        if (hits.trouble == null) Trouble(stringResource(R.string.inside_trouble))
-        return
-    }
-    val count = hits.unread.toInt()
-    Text(pluralStringResource(R.plurals.inside_unread, count, count), color = Look.colours.mute, style = Look.body)
 }

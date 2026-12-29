@@ -1,9 +1,18 @@
 import { randomBytes } from "node:crypto";
 import { mkdir, utimes, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { expect, test, type TestInfo } from "@playwright/test";
+import { expect, type TestInfo } from "@playwright/test";
 import { slowNetwork } from "./network.ts";
-import { checkScreen, choose, line, newPerson, progress, putFiles, upload } from "./screens.ts";
+import {
+  checkScreen,
+  choose,
+  line,
+  newPerson,
+  progress,
+  putFiles,
+  upload,
+  test,
+} from "./screens.ts";
 
 /** Files on this device, all from last Monday. What ends with a slash is an empty folder. */
 async function onDevice(info: TestInfo, files: Record<string, string | Buffer>) {

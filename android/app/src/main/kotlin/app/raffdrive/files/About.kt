@@ -29,6 +29,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Level
@@ -142,6 +143,9 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
                 stringResource(R.string.changed),
                 item.changedBy?.let { stringResource(R.string.when_by, date, it) } ?: date
             )
+            Fact("", stringResource(R.string.days_around)) {
+                close { raff.actions.toOpen.value = Place.Search(Wanted.around(item.changedAt)) }
+            }
             if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
             Fact(stringResource(R.string.place), place)
             if (!item.isFolder) {

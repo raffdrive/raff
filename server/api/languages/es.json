@@ -116,6 +116,7 @@
   "There is no room left on the disk for small pictures.": "No queda espacio en el disco para las miniaturas.",
   "There is no room left on the disk for the search.": "No queda espacio en el disco para la búsqueda.",
   "The search had to start again.": "La búsqueda tuvo que reiniciarse.",
+  "The program that reads pictures stopped.": "El programa que lee las imágenes se ha detenido.",
   "The search cannot keep its words.": "La búsqueda no puede guardar sus palabras.",
   "It is too big.": "Es demasiado grande.",
   "It takes too long.": "Tarda demasiado.",
@@ -212,7 +213,7 @@
   "opened, viewed, seen": "abierto, abiertos, visto",
   "from, by, in, of, on, the": "de, del, por, en, el, la, los, las",
   "This filter does not exist.": "Este filtro no existe.",
-  "A saved search has a name of 1 to {most} characters.": "El nombre de una búsqueda guardada tiene entre 1 y {most} caracteres.",
+  "A saved search has a name of 1 to {most} characters.": "El nombre de una búsqueda guardada debe tener entre 1 y {most} caracteres.",
   "You can have {most} saved searches.": "Puedes tener {most} búsquedas guardadas.",
   "You have no such search any more.": "Ya no tienes esa búsqueda."
 }

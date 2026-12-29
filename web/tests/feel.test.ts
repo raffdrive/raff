@@ -1,5 +1,5 @@
-import { expect, type Page, type Request, test } from "@playwright/test";
-import { areRead, goTo, newPerson, putFiles } from "./screens.ts";
+import { expect, type Page, type Request } from "@playwright/test";
+import { areRead, goTo, newPerson, putFiles, test } from "./screens.ts";
 
 declare global {
   interface Window {

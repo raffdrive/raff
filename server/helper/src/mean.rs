@@ -32,6 +32,7 @@ enum Task {
         pieces: Vec<Piece>,
         is_first: bool,
     },
+    /// These are gone at once, and for ever.
     Remove {
         keys: Vec<String>,
     },
@@ -178,7 +179,10 @@ impl All<'_> {
                     self.writer.add_document(piece)?;
                 }
             }
-            Task::Remove { keys } => keys.iter().for_each(|key| self.remove(key)),
+            Task::Remove { keys } => {
+                keys.iter().for_each(|key| self.remove(key));
+                index::save(&mut self.writer, name)?;
+            }
             Task::Save => index::save(&mut self.writer, name)?,
             Task::Name | Task::Find(_) => {}
         }

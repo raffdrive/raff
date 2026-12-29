@@ -22,6 +22,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +46,10 @@ import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.NameDialog
+import app.raffdrive.ui.explain
 import app.raffdrive.ui.rememberDoing
+import java.io.IOException
+import kotlinx.coroutines.launch
 
 /** Above my files: they open like a folder, and what is in them is always up to date. */
 @Composable
@@ -63,7 +67,7 @@ fun SavedSearches(inset: Dp, open: (Wanted) -> Unit) {
     ) {
         for (one in some) {
             Row(
-                Modifier.heightIn(min = 44.dp).widthIn(max = 240.dp).clip(Look.control)
+                Modifier.heightIn(min = 48.dp).widthIn(max = 240.dp).clip(Look.control)
                     .background(Look.colours.panel)
                     .combinedClickable(onLongClick = { asked = one }) { open(Wanted.of(one.filters)) }
                     .padding(horizontal = 14.dp),
@@ -162,7 +166,10 @@ private fun AskAbout(one: SavedSearch, onClose: () -> Unit) {
     }
 }
 
-/** Saves the search that is open. If it is saved already, it says what can be done with it. */
+/**
+ * Saves the search that is open. If it is saved already, it says what can be done with it. If it was
+ * a saved one before somebody changed it, they choose what becomes of the changes.
+ */
 @Composable
 fun SaveButton(wanted: Wanted, narrow: Narrow?) {
     val searches = LocalContext.current.raff.searches
@@ -170,15 +177,24 @@ fun SaveButton(wanted: Wanted, narrow: Narrow?) {
     val saved = all.orEmpty().find { Wanted.of(it.filters) == wanted }
     var asked by remember { mutableStateOf<SavedSearch?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var isAsking by remember { mutableStateOf(false) }
+    var last by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(saved?.id, wanted.isAsked) { if (saved != null || !wanted.isAsked) last = saved?.id }
+    val before = all.orEmpty().find { it.id == last }
     if (saved != null) {
         IconButton(Icons.more, stringResource(R.string.more, saved.name), tint = Color.White) { asked = saved }
     } else if (wanted.isAsked) {
-        IconButton(Icons.saveSearch, stringResource(R.string.search_save), tint = Color.White) { isSaving = true }
+        IconButton(Icons.saveSearch, stringResource(R.string.search_save), tint = Color.White) {
+            if (before == null) isSaving = true else isAsking = true
+        }
     } else {
         // Its place is kept, so the field does not get smaller while somebody types.
         Spacer(Modifier.size(48.dp))
     }
     asked?.let { AskAbout(it) { asked = null } }
+    if (isAsking && before != null) {
+        SaveChanges(before, wanted, { isAsking = false }) { isSaving = true }
+    }
     if (isSaving) {
         val name = listOf(wanted.text, *narrow?.active.orEmpty().map { it.label }.toTypedArray())
             .filter { it.isNotEmpty() }.joinToString(", ").take(50)
@@ -186,5 +202,23 @@ fun SaveButton(wanted: Wanted, narrow: Narrow?) {
         NameDialog(title, stringResource(R.string.save), name, { isSaving = false }, isNew = true) {
             searches.save(it, wanted)
         }
+    }
+}
+
+@Composable
+private fun SaveChanges(before: SavedSearch, wanted: Wanted, onClose: () -> Unit, saveNew: () -> Unit) {
+    val raff = LocalContext.current.raff
+    Drawer(stringResource(R.string.search_save), onClose) { close ->
+        DrawerItem(Icons.savedSearch, stringResource(R.string.search_save_changes, before.name)) {
+            close {}
+            raff.life.launch {
+                try {
+                    raff.searches.keep(before, wanted)
+                } catch (error: IOException) {
+                    raff.notices.tell(raff.resources.explain(error))
+                }
+            }
+        }
+        DrawerItem(Icons.saveSearch, stringResource(R.string.search_save_new)) { close(saveNew) }
     }
 }

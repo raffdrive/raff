@@ -18,6 +18,7 @@
   import { kindOf } from "./kinds.ts";
   import PhotoFacts from "./PhotoFacts.svelte";
   import Picture from "./Picture.svelte";
+  import { daysAround, nothing, searchFor } from "./search.ts";
 
   let {
     item,
@@ -149,12 +150,20 @@
         </div>
       {/if}
       <dl class="grid grid-cols-[fit-content(45%)_minmax(0,1fr)] gap-x-5 gap-y-2.5">
-        {@render fact(
-          m.changed(),
-          item.changedBy
+        <dt class="text-mute">{m.changed()}</dt>
+        <dd class="wrap-anywhere">
+          {item.changedBy
             ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
-            : exactly(item.changedAt),
-        )}
+            : exactly(item.changedAt)}
+          {#if !place.isVisitor}
+            <a
+              href={searchFor({ ...nothing, date: daysAround(item.changedAt) })}
+              class="reach mt-0.5 block w-fit rounded-icon font-semibold text-accent hover:underline"
+            >
+              {m.days_around()}
+            </a>
+          {/if}
+        </dd>
         {#if !item.isFolder || item.bytes}{@render fact(m.size(), size(item.bytes))}{/if}
         {#if home}{@render fact(m.place(), home)}{/if}
         {#if !item.isFolder && !place.isVisitor}

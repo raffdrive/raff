@@ -1,8 +1,8 @@
 package app.raffdrive.files
 
+import app.raffdrive.api.models.ChangedSearch
 import app.raffdrive.api.models.NewSearch
 import app.raffdrive.api.models.SavedSearch
-import app.raffdrive.api.models.SearchName
 import app.raffdrive.api.models.SearchSaved
 import app.raffdrive.net.Api
 import app.raffdrive.net.json
@@ -33,9 +33,17 @@ class Searches(private val settings: Settings, life: CoroutineScope, private val
         load()
     }
 
-    suspend fun rename(one: SavedSearch, name: String) {
-        api().ask<Unit>("PATCH", "searches/${one.id}", api().say(SearchName(name)))
-        say(now.value.orEmpty().map { if (it.id == one.id) it.copy(name = name) else it })
+    suspend fun rename(one: SavedSearch, name: String) = change(one.copy(name = name), ChangedSearch(name = name))
+
+    /** From now on it finds this. */
+    suspend fun keep(one: SavedSearch, wanted: Wanted) {
+        val filters = wanted.address()
+        change(one.copy(filters = filters), ChangedSearch(filters = filters))
+    }
+
+    private suspend fun change(to: SavedSearch, change: ChangedSearch) {
+        api().ask<Unit>("PATCH", "searches/${to.id}", api().say(change))
+        say(now.value.orEmpty().map { if (it.id == to.id) to else it })
     }
 
     /** It goes away at once, and comes back if the server says no. */

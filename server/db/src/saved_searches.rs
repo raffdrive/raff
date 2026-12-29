@@ -46,13 +46,21 @@ pub async fn add(
     .await
 }
 
-/// False if this person has no such search.
-pub async fn rename(db: impl PgExecutor<'_>, person: Uuid, id: Uuid, name: &str) -> Result<bool> {
+/// What is not given stays as it was. False if this person has no such search.
+pub async fn change(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    id: Uuid,
+    name: Option<&str>,
+    filters: Option<&str>,
+) -> Result<bool> {
     let done = query!(
-        "update saved_searches set name = $3 where id = $2 and person_id = $1",
+        "update saved_searches set name = coalesce($3, name), filters = coalesce($4, filters)
+         where id = $2 and person_id = $1",
         person,
         id,
-        name
+        name,
+        filters
     );
     Ok(done.execute(db).await?.rows_affected() == 1)
 }

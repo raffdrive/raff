@@ -109,6 +109,8 @@
     <string name="push_no_service">Dieses Handy hat keinen Push-Dienst. Es braucht Google Play oder eine App für UnifiedPush.</string>
     <string name="push_no_answer">Der Push-Dienst dieses Handys antwortet nicht. Versuch es gleich noch einmal.</string>
     <string name="switch_on">Einschalten</string>
+    <string name="turn_on">Einschalten</string>
+    <string name="turn_off">Ausschalten</string>
 
     <string name="search">Dateien suchen</string>
     <string name="search_hint">Gib einen Teil des Namens ein oder Wörter aus einer Datei</string>
@@ -125,18 +127,21 @@
     <string name="days_title">Tage auswählen</string>
     <string name="days_own">Tage auswählen…</string>
     <string name="days_choose">Anzeigen</string>
-    <string name="days_around">Aus denselben Tagen</string>
+    <string name="days_around">Rund um dieselben Tage</string>
     <string name="found_count">%1$s gefunden</string>
     <string name="found_elsewhere">%1$s weitere in allen Dateien</string>
     <string name="offers">Nur anzeigen</string>
     <string name="all_folders">Alle Ordner</string>
     <string name="more_files">Weitere Dateien</string>
     <string name="search_save">Suche speichern</string>
+    <string name="search_save_changes">Änderungen in „%1$s“ speichern</string>
+    <string name="search_save_new">Als neue Suche speichern</string>
     <string name="searches">Gespeicherte Suchen</string>
     <string name="search_remove">Gespeicherte Suche „%1$s“ entfernen?</string>
     <string name="search_remove_text">Deine Dateien bleiben, wie sie sind.</string>
-    <string name="search_none_filters">Nichts passt zu allem</string>
+    <string name="search_none_filters">Nichts passt zu allen Filtern</string>
     <string name="search_without">Ohne „%1$s“: %2$s</string>
+    <string name="search_only">Nur „%1$s“: %2$s</string>
     <string name="similar">Ähnlich</string>
     <string name="similar_files">Ähnliche Dateien</string>
     <string name="similar_to">Ähnlich wie %s</string>
@@ -148,6 +153,7 @@
         <item quantity="other">%1$,d neue Dateien sind noch nicht gelesen und fehlen hier vielleicht.</item>
     </plurals>
     <string name="inside_trouble">Die Suche im Inhalt von Dateien antwortet nicht.</string>
+    <string name="inside_more">Weitere Dateien enthalten diese Wörter. Ein zusätzliches Wort oder ein Filter hilft, die richtige Datei zu finden.</string>
 
     <string name="open_with">In anderer App öffnen</string>
     <string name="no_app_for">Keine App auf diesem Gerät öffnet diese Art von Datei.</string>
@@ -773,6 +779,10 @@
     <string name="task_reading">Text in Scans und Fotos</string>
     <string name="task_reading_off">Aus: Sie werden nur über ihren Namen gefunden</string>
     <string name="task_reading_done">Werden auch über ihren Text gefunden</string>
+    <string name="task_reading_start">Text in Scans und Fotos lesen?</string>
+    <string name="task_reading_start_text">Ausstehende Dateien: %1$s. Eine Seite dauert etwa eine Sekunde, und Raff liest nur, wenn es sonst nichts zu tun hat. Du kannst das jederzeit ausschalten.</string>
+    <string name="task_reading_stop">Text in Scans und Fotos nicht mehr lesen?</string>
+    <string name="task_reading_stop_text">Was gelesen wurde, wird weiterhin gefunden. Noch nicht gelesene Dateien: %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">Noch %1$,d Datei</item>
         <item quantity="other">Noch %1$,d Dateien</item>

@@ -123,7 +123,8 @@ impl Helper {
         Ok(inside)
     }
 
-    /// The words that are written in a picture or a scan. Nothing if there are none.
+    /// The words that are written in a picture or a scan. Nothing if there are none. An error means
+    /// that it could not begin, whatever the file is.
     pub async fn read_picture(
         &self,
         file: File,
@@ -132,7 +133,11 @@ impl Helper {
     ) -> io::Result<Inside> {
         let letters = letters.to_str().ok_or(io::ErrorKind::InvalidFilename)?;
         let job = self.give("scan", file, megabytes, &[letters])?;
-        Ok(understand(&listen_for(job, PATIENCE * 5).await?.0))
+        let (answer, ended) = listen_for(job, PATIENCE * 5).await?;
+        if answer.is_empty() && ended.is_some_and(|status| status.code() == Some(1)) {
+            return Err(io::Error::other("raff-helper cannot open its models"));
+        }
+        Ok(understand(&answer))
     }
 
     /// Changes a picture, and says nothing but the new one. That only counts if it ends well.
@@ -348,8 +353,9 @@ impl Talk {
 
     /// It finishes what it does, and goes. The next question starts a new one.
     pub async fn end(&self) {
-        let with = std::mem::take(&mut *self.with.lock().await);
-        if let With::Somebody(running) = with {
+        // Until it is gone, nobody starts another one: only one can have the folder.
+        let mut with = self.with.lock().await;
+        if let With::Somebody(running) = std::mem::take(&mut *with) {
             let Running { mut program, to, .. } = *running;
             drop(to); // no more questions
             let _ = timeout(PATIENCE, program.wait()).await;

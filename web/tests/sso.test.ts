@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, expectTrouble, newBrowser } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import { checkScreen, expectTrouble, newBrowser, test } from "./screens.ts";
 
 // Desktop and phone run at the same time, so each has a Nora of its own.
 const email = () => `nora-${test.info().project.name}@example.com`;

@@ -14,7 +14,6 @@ object Icons {
     val saveSearch = R.drawable.lucide_ic_bookmark_plus
     val savedSearch = R.drawable.lucide_ic_folder_search
     val similar = R.drawable.lucide_ic_text_search
-    val aroundDays = R.drawable.lucide_ic_calendar_search
     val add = R.drawable.lucide_ic_plus
     val star = R.drawable.lucide_ic_star
     val link = R.drawable.lucide_ic_link

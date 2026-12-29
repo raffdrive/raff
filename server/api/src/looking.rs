@@ -234,8 +234,11 @@ impl Work {
                 .collect();
             self.both.search.remove(&keys).await?;
             self.both.search.save().await?;
-            if let Some(meanings) = &self.both.meanings {
-                meanings.remove(&keys).await?;
+            // Nobody can find them any more, and it is only numbers. So new files do not wait for it.
+            if let Some(meanings) = &self.both.meanings
+                && let Err(error) = meanings.remove(&keys).await
+            {
+                tracing::warn!(%error, "what some deleted files were about is still on the disk");
             }
             let ids: Vec<_> = gone.iter().map(|content| content.id).collect();
             looking::cleaned(&self.db, &ids).await?;

@@ -154,6 +154,7 @@ async fn typed_words_are_offered_as_filters() {
     assert_eq!(ida.offers("invoice from today").await, [found("Today", "invoice", 2)]);
     assert_eq!(ida.offers("today").await, [found("Today", "", 3)]);
     assert_eq!(ida.offers("invoice yesterday").await, [], "that finds nothing");
+    assert_eq!(ida.offers(&format!("invoice .{}", "a".repeat(30))).await, [], "no name ends so");
     assert_eq!(ida.offers("\"invoice pdf\"").await, [], "somebody wants exactly this");
     assert_eq!(ida.offers("invoice").await, []);
 

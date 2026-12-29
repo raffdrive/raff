@@ -107,7 +107,7 @@ async fn search_filters(
             Filter::Opened => opened(found, &times),
             Filter::Size => by_size(found),
             Filter::By => changed_by(&db, found).await?,
-            Filter::From => shared_by(&db, &looking, &me, &filters).await?,
+            Filter::From => shared_by(&db, person, found).await?,
             Filter::Tag => with_tag(&db, person, found).await?,
             Filter::In => in_drive(&db, person, found).await?,
             Filter::Starred => {
@@ -184,41 +184,38 @@ fn opened(found: &[Match], times: &Times) -> Vec<Choice> {
 }
 
 async fn changed_by(db: &Db, found: &[Match]) -> ApiResult<Vec<Choice>> {
-    let mut counts: HashMap<Uuid, usize> = HashMap::new();
+    let mut counts: HashMap<Uuid, i64> = HashMap::new();
     for person in found.iter().filter_map(|it| it.changed_by) {
         *counts.entry(person).or_default() += 1;
     }
+    people(db, counts).await
+}
+
+async fn shared_by(db: &Db, me: Uuid, found: &[Match]) -> ApiResult<Vec<Choice>> {
+    let ids: Vec<_> = found.iter().map(|it| it.id).collect();
+    people(db, search::shared(db, me, &ids).await?).await
+}
+
+/// Those with the most, each with their name.
+async fn people(db: &Db, counts: HashMap<Uuid, i64>) -> ApiResult<Vec<Choice>> {
     let most = biggest(counts.into_iter().map(|(id, count)| (count, id)).collect());
     let ids: Vec<_> = most.iter().map(|(_, id)| *id).collect();
     let names = search::people(db, &ids).await?.into_iter();
     let names: HashMap<_, _> = names.map(|it| (it.id, it.name)).collect();
-    let one = |(count, id): &(usize, Uuid)| Some(choice(*id, names.get(id)?.clone(), *count));
+    let one = |(count, id): &(i64, Uuid)| {
+        Some(choice(*id, names.get(id)?.clone(), usize::try_from(*count).ok()?))
+    };
     Ok(most.iter().filter_map(one).collect())
-}
-
-/// This one has to be looked up for everybody: it is about the folders above.
-async fn shared_by(
-    db: &Db,
-    looking: &Looking,
-    me: &LoggedIn,
-    filters: &Filters,
-) -> ApiResult<Vec<Choice>> {
-    let mut choices = Vec::new();
-    for person in search::sharing_with(db, me.session.person).await?.into_iter().take(LONGEST) {
-        let filters = filters.with(Filter::From, Some(&person.id.to_string()));
-        let found = fitting(db, looking, me, &filters, MOST).await?;
-        choices.push(choice(person.id, person.name, found.items.len()));
-    }
-    Ok(choices)
 }
 
 async fn with_tag(db: &Db, me: Uuid, found: &[Match]) -> ApiResult<Vec<Choice>> {
     let ids: Vec<_> = found.iter().map(|it| it.id).collect();
     let counts = search::tagged(db, me, &ids).await?;
     let all = tags::list(db, me).await?.into_iter().filter_map(|tag| {
-        Some(choice(tag.id, tag.name, usize::try_from(*counts.get(&tag.id)?).ok()?))
+        let count = *counts.get(&tag.id)?;
+        Some((count, choice(tag.id, tag.name, usize::try_from(count).ok()?)))
     });
-    Ok(biggest(all.map(|tag| (tag.count, tag)).collect()).into_iter().map(|(_, tag)| tag).collect())
+    Ok(biggest(all.collect()).into_iter().map(|(_, tag)| tag).collect())
 }
 
 async fn in_drive(db: &Db, me: Uuid, found: &[Match]) -> ApiResult<Vec<Choice>> {
@@ -230,7 +227,7 @@ async fn in_drive(db: &Db, me: Uuid, found: &[Match]) -> ApiResult<Vec<Choice>> 
 }
 
 /// Those with the most, first.
-fn biggest<T>(mut all: Vec<(usize, T)>) -> Vec<(usize, T)> {
+fn biggest<T>(mut all: Vec<(i64, T)>) -> Vec<(i64, T)> {
     all.sort_by_key(|(count, _)| std::cmp::Reverse(*count));
     all.truncate(LONGEST);
     all

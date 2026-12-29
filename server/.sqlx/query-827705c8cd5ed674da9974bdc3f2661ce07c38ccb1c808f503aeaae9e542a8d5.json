@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id, asked.key as \"key!\"\n           from unnest($1::text[]) with ordinality asked (key, at)\n           join contents c on c.drive_id = left(asked.key, 36)::uuid\n             and c.hash = decode(substr(asked.key, 38), 'hex')\n           cross join lateral (\n             select n.id, n.changed_at from versions v join nodes n on n.version_id = v.id\n             where v.content_id = c.id and n.trashed_at is null\n             order by n.changed_at desc, n.id limit $2\n           ) n\n           order by asked.at, n.changed_at desc, n.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "key!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "827705c8cd5ed674da9974bdc3f2661ce07c38ccb1c808f503aeaae9e542a8d5"
+}

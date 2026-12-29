@@ -40,6 +40,15 @@ fn checked(name: &str) -> ApiResult<&str> {
     is_good.then_some(name).ok_or_else(text)
 }
 
+async fn known(db: &Db, me: &LoggedIn, filters: &str) -> ApiResult<()> {
+    let address = format!("/?{filters}").parse().ok().filter(|_| filters.len() <= 2000);
+    let known = address.and_then(|address| Query::<Filters>::try_from_uri(&address).ok());
+    let Some(Query(known)) = known else {
+        return Err(ApiError::bad_request("This filter does not exist."));
+    };
+    known.wanted(db, me).await.map(drop)
+}
+
 /// Keeps a search with its filters. "The last 7 days" still means that a month later.
 #[post("/api/searches")]
 async fn save_search(
@@ -48,30 +57,32 @@ async fn save_search(
     Json(new): Json<NewSearch>,
 ) -> ApiResult<Json<SearchSaved>> {
     let name = checked(&new.name)?;
-    let address = format!("/?{}", new.filters).parse().ok().filter(|_| new.filters.len() <= 2000);
-    let filters = address.and_then(|address| Query::<Filters>::try_from_uri(&address).ok());
-    let Some(Query(filters)) = filters else {
-        return Err(ApiError::bad_request("This filter does not exist."));
-    };
-    filters.wanted(&db, &me).await?;
+    known(&db, &me, &new.filters).await?;
     let id = saved_searches::add(&db, me.session.person, name, &new.filters, MOST).await?;
     let too_many = || ApiError::conflict(format!("You can have {MOST} saved searches."));
     Ok(Json(SearchSaved { id: id.ok_or_else(too_many)? }))
 }
 
 #[derive(Deserialize, ToSchema)]
-struct SearchName {
-    name: String,
+struct ChangedSearch {
+    name: Option<String>,
+    filters: Option<String>,
 }
 
+/// Gives it another name or other filters. What is left out stays as it is.
 #[patch("/api/searches/{id}")]
-async fn rename_search(
+async fn change_search(
     State(db): State<Db>,
     me: LoggedIn,
     Path(id): Path<Uuid>,
-    Json(new): Json<SearchName>,
+    Json(new): Json<ChangedSearch>,
 ) -> ApiResult<StatusCode> {
-    let is_there = saved_searches::rename(&db, me.session.person, id, checked(&new.name)?).await?;
+    let name = new.name.as_deref().map(checked).transpose()?;
+    if let Some(filters) = &new.filters {
+        known(&db, &me, filters).await?;
+    }
+    let filters = new.filters.as_deref();
+    let is_there = saved_searches::change(&db, me.session.person, id, name, filters).await?;
     let gone = || ApiError::not_found("You have no such search any more.");
     is_there.then_some(StatusCode::NO_CONTENT).ok_or_else(gone)
 }

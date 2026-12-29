@@ -41,11 +41,25 @@ data class Hits(
     val hasSimilar: Boolean = false,
     /** The server found more names than it sent. */
     val hasMore: Boolean = false,
+    /** So many pages of names came. */
+    val pages: Int = 0,
+    /** Others have the words inside too, but these are the best ones. */
+    val hasMoreInside: Boolean = false,
     val trouble: IOException? = null,
     val insideTrouble: Boolean = false
 ) {
     val isEmpty get() = names.isEmpty() && inside.isEmpty() && similar.isEmpty()
     val isWhole get() = hasNames && hasInside && hasSimilar
+
+    /** The same, but it is asked for again. What did not answer is not known yet. */
+    fun again(isLike: Boolean) = copy(
+        hasNames = hasNames && (isLike || trouble == null),
+        hasInside = hasInside && !insideTrouble,
+        hasSimilar = hasSimilar && (!isLike || trouble == null),
+        pages = 0,
+        trouble = null,
+        insideTrouble = false
+    )
 }
 
 /** The same as they are now: somebody may do something with what they found. */
@@ -81,7 +95,7 @@ class Search(
         val looksInside = !isLike && canBeInside(wanted.text)
         // Whoever puts words in quotes means exactly these.
         val looksAround = isLike || (looksInside && wanted.text.none { it in QUOTES })
-        val first = last?.takeIf { it.first == wanted }?.second
+        val first = last?.takeIf { it.first == wanted }?.second?.again(isLike)
             ?: Hits(here(wanted), hasNames = isLike, hasInside = !looksInside, hasSimilar = !looksAround)
         val now = MutableStateFlow(first)
         launch { now.collect { send(it) } }
@@ -95,29 +109,29 @@ class Search(
         }
         if (looksInside) {
             launch {
-                follow("search/inside", wanted) { found ->
+                follow("search/inside", wanted, { found ->
                     now.update {
-                        val inside = found?.let { more -> inOrder(it.inside, more) } ?: it.inside
-                        val unread = found?.unread ?: it.unread
-                        it.copy(inside = inside, unread = unread, hasInside = true, insideTrouble = found == null)
+                        val inside = inOrder(it.inside, found)
+                        it.copy(
+                            inside = inside,
+                            unread = found.unread,
+                            hasInside = true,
+                            hasMoreInside = found.hasMore
+                        )
                     }
-                }
+                }) { now.update { it.copy(hasInside = true, insideTrouble = true) } }
             }
         }
         if (looksAround) {
             launch {
-                follow("search/similar", wanted) { found ->
+                follow("search/similar", wanted, { found ->
                     now.update {
-                        val similar = found?.let { more -> inOrder(it.similar, more) } ?: it.similar
-                        val unread = found?.unread?.takeIf { isLike } ?: it.unread
-                        val trouble = isLike && found == null
-                        it.copy(
-                            similar = similar,
-                            unread = unread,
-                            hasSimilar = true,
-                            insideTrouble = it.insideTrouble || trouble
-                        )
+                        val unread = if (isLike) found.unread else it.unread
+                        it.copy(similar = inOrder(it.similar, found), unread = unread, hasSimilar = true)
                     }
+                }) { error ->
+                    // Next to files with these words, nobody misses it.
+                    now.update { it.copy(hasSimilar = true, trouble = if (isLike) error else it.trouble) }
                 }
             }
         }
@@ -128,8 +142,11 @@ class Search(
     }
 
     /** Which filters there are, and how much each of them leaves. */
-    suspend fun narrow(wanted: Wanted): Narrow =
-        api().ask("GET", "search/filters", null, *wanted.question())
+    suspend fun narrow(wanted: Wanted): Narrow {
+        val narrow: Narrow = api().ask("GET", "search/filters", null, *wanted.question())
+        for (it in narrow.active) names[it.filter.value to it.value] = it.label
+        return narrow
+    }
 
     /** Filters that the typed words could also mean. */
     suspend fun offers(wanted: Wanted): List<Offer> =
@@ -148,7 +165,13 @@ class Search(
         val lines = found.map(::line)
         val hasMore = found.size == PAGE
         now.update {
-            it.copy(names = together(it.names, lines), hasNames = true, hasMore = hasMore, trouble = null)
+            it.copy(
+                names = together(it.names, lines),
+                hasNames = true,
+                hasMore = hasMore,
+                pages = page + 1,
+                trouble = null
+            )
         }
         hasMore
     } catch (error: IOException) {
@@ -156,18 +179,22 @@ class Search(
         false
     }
 
-    /** Tells what it finds, or nothing if the server does not answer. */
-    private suspend fun follow(path: String, wanted: Wanted, tell: (Inside?) -> Unit) {
+    /** Tells what it finds, or once that the server does not answer. */
+    private suspend fun follow(path: String, wanted: Wanted, tell: (Inside) -> Unit, fail: (IOException) -> Unit) {
+        var known: Inside? = null
         do {
-            val found = try {
-                api().ask<Inside>("GET", path, null, *wanted.question()).also { keep(it.files.map(::plain)) }
-            } catch (_: IOException) {
-                null
+            try {
+                val found = api().ask<Inside>("GET", path, null, *wanted.question())
+                keep(found.files.map(::plain))
+                tell(found)
+                known = found
+            } catch (error: IOException) {
+                // What it said before is still good, and it is asked again anyway.
+                if (known == null) return fail(error)
             }
-            tell(found)
             // What is still being read shows by itself as soon as it can be found.
             delay(5000)
-        } while (found != null && found.unread > 0)
+        } while (known.unread > 0)
     }
 
     /** Whatever comes later stands at the end, so no line moves away from under a finger. */

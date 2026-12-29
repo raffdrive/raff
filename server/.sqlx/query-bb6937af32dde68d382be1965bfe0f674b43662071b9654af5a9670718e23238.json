@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update saved_searches set name = coalesce($3, name), filters = coalesce($4, filters)\n         where id = $2 and person_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bb6937af32dde68d382be1965bfe0f674b43662071b9654af5a9670718e23238"
+}

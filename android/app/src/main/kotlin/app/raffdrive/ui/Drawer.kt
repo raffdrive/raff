@@ -161,7 +161,7 @@ fun DrawerItem(
     Row(
         Modifier.fillMaxWidth().clickable(
             onClick = onClick
-        ).heightIn(min = 52.dp).padding(horizontal = 20.dp, vertical = 6.dp),
+        ).heightIn(min = 48.dp).padding(horizontal = 20.dp, vertical = 4.dp),
         Arrangement.spacedBy(18.dp),
         Alignment.CenterVertically
     ) {

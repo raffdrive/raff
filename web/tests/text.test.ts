@@ -1,5 +1,5 @@
-import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, line, newPerson, putFiles } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import { checkScreen, choose, line, newPerson, putFiles, test } from "./screens.ts";
 
 const list = `# Trip
 
@@ -121,7 +121,7 @@ test("a text is written here, and every save is a version", async ({ browser }) 
   await editor.press("ControlOrMeta+s");
   await editor.press("Escape");
   await expect(editor).toHaveCount(0);
-  await page.unroute("**/content?version=*");
+  await page.unrouteAll({ behavior: "wait" });
   await expect.poll(read).toContain("olives, nuts, figs");
   await viewer.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(editor).toBeVisible();

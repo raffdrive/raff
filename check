@@ -47,6 +47,7 @@ web() (
   bun themes.ts --check
   bun run lint
   bun ../tests/languages.ts
+  bun ../tests/kinds.ts
   bun run build # makes the texts that the types need
   bun run types
 )

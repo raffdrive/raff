@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { expect, test } from "@playwright/test";
-import { checkScreen, logIn, person } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, logIn, person, test } from "./screens.ts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

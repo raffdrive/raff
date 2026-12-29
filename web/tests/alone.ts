@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, expectTrouble, line, newBrowser, newPerson, putFiles } from "./screens.ts";
+import { expect, type Locator, type Page } from "@playwright/test";
+import {
+  checkScreen,
+  expectTrouble,
+  line,
+  newBrowser,
+  newPerson,
+  putFiles,
+  test,
+} from "./screens.ts";
 
 // One after the other.
 test.describe.configure({ mode: "default" });
@@ -66,8 +74,18 @@ test("what is written in a scan can be found", async ({ page, browser }) => {
   const row = page.getByRole("listitem").filter({ hasText: "Text in scans and photos" });
   await expect(row).toContainText("only found by their name");
   await checkScreen(page);
-  await row.getByRole("button", { name: "Turn on" }).click();
-  await expect(row.getByRole("button", { name: "Turn off" })).toBeVisible();
+  /** It only asks first while files are waiting for it. */
+  const turn = async (yes: string, then: Locator) => {
+    await row.getByRole("button", { name: yes }).click();
+    const sure = page.getByRole("dialog").getByRole("button", { name: yes });
+    await expect(sure.or(then)).toBeVisible();
+    if (await sure.isVisible()) {
+      await checkScreen(page);
+      await sure.click();
+    }
+    await expect(then).toBeVisible();
+  };
+  await turn("Turn on", row.getByRole("button", { name: "Turn off" }));
   await ida.goto("/search?text=lighthouse+lamp");
   await expect(async () => {
     await ida.reload();
@@ -76,6 +94,5 @@ test("what is written in a scan can be found", async ({ page, browser }) => {
     });
   }).toPass({ timeout: 30_000 });
   await checkScreen(ida);
-  await row.getByRole("button", { name: "Turn off" }).click();
-  await expect(row).toContainText("only found by their name");
+  await turn("Turn off", row.getByText("only found by their name"));
 });

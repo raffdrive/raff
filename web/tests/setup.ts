@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { sam } from "../playwright.config.ts";
-import { checkScreen, expectTrouble, person } from "./screens.ts";
+import { checkScreen, expectTrouble, person, test } from "./screens.ts";
 
 test("a new Raff is set up with the code from its log", async ({ page }) => {
   await page.goto("/");

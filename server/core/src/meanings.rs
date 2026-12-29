@@ -91,9 +91,9 @@ impl Meanings {
         self.keep(json!("save")).await
     }
 
+    /// They are gone for ever.
     pub async fn remove(&self, keys: &[String]) -> io::Result<()> {
-        let removed = self.keep(json!({ "remove": { "keys": keys } })).await?;
-        if self.save().await? == removed { Ok(()) } else { Err(io::Error::other("it died")) }
+        self.keep(json!({ "remove": { "keys": keys } })).await.map(drop)
     }
 
     pub async fn find(&self, wanted: &Wanted<'_>) -> io::Result<Vec<Near>> {

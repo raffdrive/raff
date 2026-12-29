@@ -1,6 +1,6 @@
-//! What environment variables say about logging in and the search. At every start they are written into the database, so
-//! everything else looks only there. While one is set, admins see it on the website but cannot
-//! change it.
+//! What environment variables say about logging in and the search. At every start they are written
+//! into the database, so everything else looks only there. While one is set, admins see it on the
+//! website but cannot change it.
 
 use std::time::Duration;
 

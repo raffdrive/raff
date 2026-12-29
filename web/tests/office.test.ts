@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, line, newBrowser, newPerson, putFiles } from "./screens.ts";
+import { expect, type Page } from "@playwright/test";
+import { checkScreen, choose, line, newBrowser, newPerson, putFiles, test } from "./screens.ts";
 
 const sample = (name: string) =>
   readFileSync(new URL(`../../server/helper/tests/files/${name}`, import.meta.url));

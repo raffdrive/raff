@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, line, newPerson, putFiles, share } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, line, newPerson, putFiles, share, test } from "./screens.ts";
 
 test("the bell tells when somebody shares something", async ({ browser }) => {
   const [{ page: ida }, { page: leo, email }] = [

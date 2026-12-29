@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { checkScreen, expectTrouble, logIn, newPerson, setHidden } from "./screens.ts";
+import { expect } from "@playwright/test";
+import { checkScreen, expectTrouble, logIn, newPerson, setHidden, test } from "./screens.ts";
 
 test.use({ storageState: { cookies: [], origins: [] } });
 

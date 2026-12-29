@@ -17,12 +17,14 @@
   role="group"
   aria-label={m.offers()}
   aria-busy={isOld || undefined}
-  class="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] max-tablet:-mx-4 max-tablet:px-4 aria-busy:opacity-50 aria-busy:transition-opacity aria-busy:delay-150"
+  class="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] max-tablet:-me-4 max-tablet:pe-4 aria-busy:opacity-50 aria-busy:transition-opacity aria-busy:delay-150"
 >
-  <span class="shrink-0 text-mute">{m.offers()}</span>
+  <span class="shrink-0 text-mute max-tablet:hidden">{m.offers()}</span>
   {#each offers as offer, index (offer.filters.map(({ filter, value }) => filter + value).join())}
+    <!-- The field for searching says the first one, because "Tab" takes it. -->
     <button
       type="button"
+      id={index ? undefined : "offer"}
       onclick={() => goto(searchWith(offer), { reset: false })}
       class="flex h-11 shrink-0 items-center gap-1.5 rounded-control border border-dashed border-field px-3 font-medium outline-offset-[-3px] hover:bg-soft"
     >
@@ -37,7 +39,6 @@
       {#if !index}
         <kbd
           class="ms-1 rounded-icon border border-line px-1.5 font-sans text-small font-normal text-mute max-tablet:hidden pointer-coarse:hidden"
-          aria-hidden="true"
         >
           Tab
         </kbd>

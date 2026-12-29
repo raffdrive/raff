@@ -18,7 +18,7 @@ use crate::lines::{Finder, Line};
 use crate::pictures::{self, LARGE};
 use crate::read::{Kind, Part, kind_of, send};
 
-/// A long book ends here, and what was read counts.
+/// Whatever takes longer ends here, and what was read counts.
 const LONG: Duration = Duration::from_mins(4);
 /// So sure it has to be, or somebody else may read it better.
 const SURE: f32 = 0.93;
@@ -35,6 +35,7 @@ pub struct Eyes {
     first: Reader,
     others: [Reader; 2],
     threads: Arc<ThreadPool>,
+    began: Instant,
 }
 
 impl Eyes {
@@ -44,6 +45,7 @@ impl Eyes {
             first: Reader::open(folder, "latin")?,
             others: [Reader::open(folder, "arabic")?, Reader::open(folder, "cyrillic")?],
             threads: Arc::new(ThreadPool::with_num_threads(1)),
+            began: Instant::now(),
         })
     }
 
@@ -62,12 +64,14 @@ impl Eyes {
         if text.chars().any(|letter| letter != NEXT_PAGE) {
             send(&mut out, Part::Text, text.as_bytes())?;
         }
-        done?;
-        send(out, Part::End, &[])
+        // Nobody has to know why: it has a small picture and can be opened.
+        match done {
+            Ok(()) => send(out, Part::End, &[]),
+            Err(error) => send(out, Part::Failed, error.to_string().as_bytes()),
+        }
     }
 
     fn pages(&self, file: &File, found: &mut Found) -> Result<()> {
-        let began = Instant::now();
         let pdf = Pdf::new(documents::whole(file)?).map_err(|e| format!("{e:?}"))?;
         for (number, page) in pdf.pages().iter().enumerate() {
             if number > 0 {
@@ -77,7 +81,7 @@ impl Eyes {
             if let Ok(page) = pictures::draw(page, LARGE) {
                 self.page(page.0.into_rgb8(), found)?;
             }
-            if began.elapsed() > LONG {
+            if self.began.elapsed() > LONG {
                 break;
             }
         }
@@ -119,7 +123,7 @@ impl Eyes {
         };
         let mut read = Vec::new();
         let mut in_vain = 0;
-        for line in lines {
+        for line in lines.iter().take_while(|_| self.began.elapsed() < LONG) {
             let mut best = self.first.read(&cut(line, 1.0), &self.threads)?;
             // It leaves out what it does not know, and is very sure of the few letters that are left.
             #[allow(clippy::cast_precision_loss, reason = "a line has a few hundred letters")]

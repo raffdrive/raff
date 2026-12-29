@@ -1,5 +1,5 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, detailsIn, line, newPerson, putFiles } from "./screens.ts";
+import { type Browser, expect, type Page } from "@playwright/test";
+import { checkScreen, choose, detailsIn, line, newPerson, putFiles, test } from "./screens.ts";
 
 /** The details of a file stand at the end of the screen, wherever somebody asks for them. */
 const panelOf = (page: Page) => page.getByRole("complementary", { name: "Details" });

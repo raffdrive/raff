@@ -157,6 +157,7 @@ async fn by_day_and_by_size() {
     // Then it is the new year already in Berlin.
     assert_eq!(ida.search("date=2025&zone=Europe/Berlin").await, ["old.txt", "late.txt"]);
     assert_eq!(ida.search("date=2025&zone=Nowhere/Land").await, ["old.txt"]);
+    assert_eq!(ida.search("date=2025&zone=%00").await, ["old.txt"]);
 
     assert_eq!(ida.search("size=2-4").await, ["late.txt"]);
     assert_eq!(ida.search("size=3-").await, ["old.txt", "late.txt"], "the newest first");
@@ -239,6 +240,11 @@ async fn a_search_can_be_saved() {
     leo.send("DELETE", &saved, Value::Null).await;
     ida.must("PATCH", &saved, json!({ "name": "Papers" })).await;
     assert_eq!(ida.get("/api/searches").await.1[0]["name"], "Papers");
+    ida.must("PATCH", &saved, json!({ "filters": "type=picture" })).await;
+    let now = ida.get("/api/searches").await.1[0].clone();
+    assert_eq!((&now["name"], &now["filters"]), (&json!("Papers"), &json!("type=picture")));
+    let (status, _) = ida.send("PATCH", &saved, json!({ "filters": "type=boat" })).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
 
     for (name, filters) in
         [("", "type=pdf"), ("x", "type=boat"), ("x", "in=1"), ("x", &format!("in={top}"))]

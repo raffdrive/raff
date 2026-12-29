@@ -1,6 +1,7 @@
 //! Learns what every file is about, when there is nothing else to do. The words come from the search,
 //! so no file is opened again.
 
+use std::collections::HashMap;
 use std::time::Duration;
 
 use raff_core::meanings::{Kept, Meanings};
@@ -33,7 +34,7 @@ pub async fn run(looking: Looking, db: Db) {
         looking: &looking,
         meanings,
         db,
-        busy: None,
+        failed: HashMap::new(),
         is_ready: false,
         learned: Instant::now(),
     };
@@ -62,8 +63,8 @@ struct Work<'a> {
     looking: &'a Looking,
     meanings: &'a Meanings,
     db: Db,
-    /// The one that it learns right now, and how often it began with that.
-    busy: Option<(i64, u32)>,
+    /// How often it could not learn one of them.
+    failed: HashMap<i64, u32>,
     is_ready: bool,
     /// The last time that it learned something.
     learned: Instant,
@@ -89,14 +90,25 @@ impl Work<'_> {
         let (began, mut learned) = (Instant::now(), Vec::new());
         self.looking.learning.begin();
         while began.elapsed() < A_WHILE {
-            let Some(content) = learning::next(&self.db, &learned).await? else { break };
-            self.learn(&content, &process).await?;
-            learned.push(content.id);
+            let known: Vec<_> = learned.iter().map(|it: &Unlearned| it.id).collect();
+            let Some(content) = learning::next(&self.db, &known).await? else { break };
+            if let Err(error) = self.learn(&content, &process).await {
+                *self.failed.entry(content.id).or_default() += 1;
+                return Err(error);
+            }
+            learned.push(content);
         }
         // First it is safe, and then the database may say so.
         same(&self.meanings.save().await?, &process)?;
-        learning::done(&self.db, &learned).await?;
-        self.busy = None;
+        let ids: Vec<_> = learned.iter().map(|content| content.id).collect();
+        let done = learning::done(&self.db, &ids).await?;
+        // Somebody deleted these in the meantime.
+        let gone = learned.iter().filter(|content| !done.contains(&content.id));
+        let gone: Vec<_> = gone.map(|it| key(&it.drive.to_string(), &it.hash)).collect();
+        if !gone.is_empty() {
+            self.meanings.remove(&gone).await?;
+        }
+        self.failed.retain(|id, _| !ids.contains(id));
         self.learned = Instant::now();
         self.looking.learning.done(learned.len());
         Ok(false)
@@ -113,10 +125,8 @@ impl Work<'_> {
         Ok(())
     }
 
-    async fn learn(&mut self, content: &Unlearned, process: &Kept) -> Result<()> {
-        let times = self.busy.filter(|(id, _)| *id == content.id).map_or(1, |(_, times)| times + 1);
-        self.busy = Some((content.id, times));
-        if times > 3 {
+    async fn learn(&self, content: &Unlearned, process: &Kept) -> Result<()> {
+        if self.failed.get(&content.id).is_some_and(|times| *times > 2) {
             // It can still be found by its words. Otherwise it would stop all others for ever.
             tracing::warn!(content = content.id, "nobody can learn what this file is about");
             return Ok(());

@@ -25,4 +25,4 @@ export class Reading {
 
 /** Any of these words, whatever signs are in them. */
 export const anyOf = (words: string[]) =>
-  words.map((word) => word.replaceAll(/[\\^$.*+?()[\]{}|/-]/g, String.raw`\$&`)).join("|");
+  words.map((word) => word.replaceAll(/[\\^$.*+?()[\]{}|/]/g, String.raw`\$&`)).join("|");

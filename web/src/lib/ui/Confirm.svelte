@@ -9,6 +9,7 @@
     text,
     yes,
     no = m.cancel(),
+    look = "danger",
     busy = false,
     error,
     onyes,
@@ -19,6 +20,7 @@
     /** What happens, in a word or two. */
     yes: string;
     no?: string;
+    look?: "danger" | "main";
     busy?: boolean;
     error?: Error | null;
     onyes: () => void;
@@ -26,14 +28,14 @@
   } = $props();
 </script>
 
-<!-- Before something that cannot be taken back. -->
+<!-- Before something that cannot be taken back, or that takes long. -->
 <Dialog {title} {onclose}>
   <p class="text-mute">{text}</p>
   <div class="mt-5 grid gap-4">
     <Trouble {error} />
     <div class="flex flex-wrap gap-3 *:flex-1">
       <Button onclick={onclose}>{no}</Button>
-      <Button look="danger" {busy} onclick={onyes}>{yes}</Button>
+      <Button {look} {busy} onclick={onyes}>{yes}</Button>
     </div>
   </div>
 </Dialog>

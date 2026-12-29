@@ -1,8 +1,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { sam } from "../playwright.config.ts";
 import { slowNetwork } from "./network.ts";
-import { line, newPerson, progress, putFiles, upload } from "./screens.ts";
+import { line, newPerson, progress, putFiles, upload, test } from "./screens.ts";
 
 // What somebody feels with a middling phone, outside. `./check speed` fills the Raff before.
 declare global {

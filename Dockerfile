@@ -89,5 +89,5 @@ COPY --from=server --chown=nonroot:nonroot /data /data
 ENV RAFF__DATA=/data
 VOLUME /data
 EXPOSE 8480
-HEALTHCHECK --interval=30s --start-interval=1s --start-period=60s CMD ["raff", "health"]
+HEALTHCHECK --interval=30s --start-interval=1s --start-period=10m CMD ["raff", "health"]
 CMD ["raff"]

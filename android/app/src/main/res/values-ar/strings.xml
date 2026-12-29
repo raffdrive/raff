@@ -125,6 +125,8 @@
     <string name="push_no_service">لا توجد خدمة إشعارات على هذا الهاتف. يلزم توفّر Google Play أو تطبيق يدعم UnifiedPush.</string>
     <string name="push_no_answer">خدمة الإشعارات على هذا الهاتف لا تستجيب. حاول مرة أخرى بعد قليل.</string>
     <string name="switch_on">تفعيل</string>
+    <string name="turn_on">تفعيل</string>
+    <string name="turn_off">إيقاف</string>
 
     <string name="search">البحث في الملفات</string>
     <string name="search_hint">اكتب جزءًا من الاسم أو كلمات من داخل ملف</string>
@@ -135,29 +137,32 @@
     <string name="search_clear">محو</string>
     <string name="search_in">البحث في ⁨%1$s⁩</string>
     <string name="filter_type">النوع</string>
-    <string name="changed_by">عدّله</string>
+    <string name="changed_by">تم التعديل بواسطة</string>
     <string name="shared_by">المشاركة من</string>
     <string name="filter_remove">إزالة عامل التصفية «⁨%1$s⁩»</string>
     <string name="days_title">اختيار الأيام</string>
     <string name="days_own">اختيار الأيام…</string>
     <string name="days_choose">عرض</string>
-    <string name="days_around">من الأيام نفسها</string>
+    <string name="days_around">في الأيام نفسها تقريبًا</string>
     <string name="found_count">النتائج: ⁨%1$s⁩</string>
-    <string name="found_elsewhere">⁨%1$s⁩ أخرى في كل الملفات</string>
-    <string name="offers">عرض فقط</string>
+    <string name="found_elsewhere">نتائج أخرى في كل الملفات: ⁨%1$s⁩</string>
+    <string name="offers">إظهار ما يلي فقط</string>
     <string name="all_folders">كل المجلدات</string>
     <string name="more_files">المزيد من الملفات</string>
     <string name="search_save">حفظ البحث</string>
+    <string name="search_save_changes">حفظ التغييرات في «⁨%1$s⁩»</string>
+    <string name="search_save_new">حفظ كبحث جديد</string>
     <string name="searches">عمليات البحث المحفوظة</string>
     <string name="search_remove">هل تريد إزالة البحث المحفوظ «⁨%1$s⁩»؟</string>
     <string name="search_remove_text">تبقى ملفاتك كما هي.</string>
-    <string name="search_none_filters">لا شيء يطابق كل هذا</string>
+    <string name="search_none_filters">لا توجد نتائج تطابق كل هذا</string>
     <string name="search_without">من دون «⁨%1$s⁩»: ⁨%2$s⁩</string>
+    <string name="search_only">«⁨%1$s⁩» فقط: ⁨%2$s⁩</string>
     <string name="similar">مشابهة</string>
     <string name="similar_files">ملفات مشابهة</string>
     <string name="similar_to">مشابه لـ %s</string>
     <string name="similar_none">لا توجد ملفات مشابهة</string>
-    <string name="found_no_words">لا شيء بهذه الكلمات تمامًا</string>
+    <string name="found_no_words">لا توجد نتائج بهذه الكلمات بالضبط</string>
     <string name="inside_files">داخل الملفات</string>
     <plurals name="inside_unread">
         <item quantity="zero">هناك %1$,d ملف جديد لم تتم قراءتها بعد، وقد لا تظهر هنا.</item>
@@ -168,6 +173,7 @@
         <item quantity="other">هناك %1$,d ملف جديد لم تتم قراءتها بعد، وقد لا تظهر هنا.</item>
     </plurals>
     <string name="inside_trouble">البحث داخل الملفات لا يستجيب.</string>
+    <string name="inside_more">توجد ملفات أخرى فيها هذه الكلمات. تساعدك كلمة إضافية أو عامل تصفية في العثور على الملف المطلوب.</string>
 
     <string name="open_with">فتح في تطبيق آخر</string>
     <string name="no_app_for">لا يوجد تطبيق على هذا الجهاز يفتح هذا النوع من الملفات.</string>
@@ -938,9 +944,13 @@
     </plurals>
     <string name="task_learning">البحث بالمعنى</string>
     <string name="task_learning_done">يجد أيضًا كلمات أخرى ولغات أخرى</string>
-    <string name="task_reading">النص في المستندات الممسوحة والصور</string>
+    <string name="task_reading">النص في المستندات الممسوحة ضوئيًا والصور</string>
     <string name="task_reading_off">متوقف: لا يمكن العثور عليها إلا بأسمائها</string>
     <string name="task_reading_done">يمكن العثور عليها أيضًا بما هو مكتوب فيها</string>
+    <string name="task_reading_start">هل تريد قراءة النص في المستندات الممسوحة ضوئيًا والصور؟</string>
+    <string name="task_reading_start_text">الملفات قيد الانتظار: ⁨%1$s⁩. تستغرق الصفحة نحو ثانية، ولا يقرأ Raff إلا عندما لا يكون لديه عمل آخر. يمكنك إيقاف ذلك في أي وقت.</string>
+    <string name="task_reading_stop">هل تريد إيقاف قراءة المستندات الممسوحة ضوئيًا والصور؟</string>
+    <string name="task_reading_stop_text">ما تمت قراءته يبقى قابلًا للبحث. الملفات التي لم تُقرأ بعد: ⁨%1$s⁩.</string>
     <plurals name="task_left">
         <item quantity="zero">بقي %1$,d ملف</item>
         <item quantity="one">بقي ملف واحد</item>

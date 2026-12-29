@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { getMySearchesQueryKey, renameSearch, saveSearch } from "#lib/api/index.ts";
+  import { changeSearch, getMySearchesQueryKey, saveSearch } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
   import { m } from "#lib/texts.ts";
   import Dialog from "#lib/ui/Dialog.svelte";
@@ -21,8 +21,9 @@
     onclose: () => void;
   } = $props();
 
-  // svelte-ignore state_referenced_locally (it is only what stands there first)
-  let name = $state(before);
+  /** Until somebody writes something else, it is the name that was there, or what the filters say. */
+  let typed = $state<string>();
+  const name = $derived(typed ?? before);
   let busy = $state(false);
   let error = $state.raw<Error>();
 
@@ -31,7 +32,7 @@
     error = undefined;
     try {
       const saved = id
-        ? void (await renameSearch(id, { name }))
+        ? void (await changeSearch(id, { name }))
         : await saveSearch({ name, filters });
       await client.invalidateQueries({ queryKey: getMySearchesQueryKey() });
       onclose();
@@ -55,7 +56,7 @@
       dir="auto"
       autofocus
       onfocus={({ currentTarget }) => currentTarget.select()}
-      bind:value={name}
+      bind:value={() => name, (now) => (typed = now)}
     />
   </Form>
 </Dialog>

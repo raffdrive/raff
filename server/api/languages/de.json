@@ -115,7 +115,8 @@
   "Nothing answers at {address}.": "Unter {address} antwortet nichts.",
   "There is no room left on the disk for small pictures.": "Auf der Festplatte ist kein Platz mehr für kleine Vorschaubilder.",
   "There is no room left on the disk for the search.": "Auf der Festplatte ist kein Platz mehr für die Suche.",
-  "The search had to start again.": "Die Suche musste neu starten.",
+  "The search had to start again.": "Die Suche musste neu gestartet werden.",
+  "The program that reads pictures stopped.": "Das Programm, das Text in Bildern liest, wurde beendet.",
   "The search cannot keep its words.": "Die Suche kann ihre Wörter nicht speichern.",
   "It is too big.": "Sie ist zu groß.",
   "It takes too long.": "Es dauert zu lange.",
@@ -212,7 +213,7 @@
   "opened, viewed, seen": "geöffnet, angesehen, gesehen",
   "from, by, in, of, on, the": "von, vom, aus, im, in, der, die, das, am",
   "This filter does not exist.": "Diesen Filter gibt es nicht.",
-  "A saved search has a name of 1 to {most} characters.": "Der Name einer gespeicherten Suche hat 1 bis {most} Zeichen.",
+  "A saved search has a name of 1 to {most} characters.": "Der Name einer gespeicherten Suche muss 1 bis {most} Zeichen lang sein.",
   "You can have {most} saved searches.": "Du kannst {most} gespeicherte Suchen haben.",
   "You have no such search any more.": "Diese gespeicherte Suche hast du nicht mehr."
 }

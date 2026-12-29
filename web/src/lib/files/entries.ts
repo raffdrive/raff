@@ -1,4 +1,3 @@
-import CalendarSearch from "@lucide/svelte/icons/calendar-search";
 import Copy from "@lucide/svelte/icons/copy";
 import Download from "@lucide/svelte/icons/download";
 import Eye from "@lucide/svelte/icons/eye";
@@ -32,7 +31,7 @@ import {
   unpack,
 } from "./actions.ts";
 import { hasWords, isZip } from "./kinds.ts";
-import { daysAround, names, nothing, searchFor } from "./search.ts";
+import { names, nothing, searchFor } from "./search.ts";
 
 export type Question =
   | "rename"
@@ -178,11 +177,6 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
           names.set(`like${item.id}`, m.similar_to({ name: item.name }));
           void goto(searchFor({ ...nothing, like: item.id }));
         },
-      }),
-      ...when(own && isOne, {
-        icon: CalendarSearch,
-        text: m.days_around(),
-        run: () => void goto(searchFor({ ...nothing, date: daysAround(item.changedAt) })),
       }),
       ...when(isOne, { icon: Info, text: m.details(), keys: "details", run: question("details") }),
     ],
