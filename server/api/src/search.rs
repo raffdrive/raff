@@ -110,6 +110,7 @@ pub(crate) async fn may_open<T>(
 
 /// Files with all these words in their text that pass the filters, the best ones first, at most 50.
 /// The last letters of a word may be missing, and words in quotes stand side by side.
+/// Files with exactly what was typed go first.
 #[get("/api/search/inside")]
 async fn search_inside(
     State(db): State<Db>,

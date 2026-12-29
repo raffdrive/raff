@@ -24,12 +24,16 @@ async fn the_search_finds_only_what_i_may_open() {
         ("Caf\u{e9}.txt", "6"),
     ];
     ida.upload(&top, &files).await;
-    let find = |text: &str| format!("search?text={}", text.replace('%', "%25").replace(' ', "+"));
+    let find = |text: &str| {
+        format!("search?text={}", text.replace('%', "%25").replace(' ', "+").replace('"', "%22"))
+    };
 
     let found = ida.list(&find("boat")).await;
     assert_eq!(found.len(), 4);
     assert!(found[..3].iter().all(|name| name.to_lowercase().starts_with("boat")), "{found:?}");
     assert_eq!(ida.list(&find("jpg trip SUM")).await, ["Summer trip.jpg"], "in any order");
+    assert_eq!(ida.list(&find("\"summer trip\"")).await, ["Summer trip.jpg"], "in quotes");
+    assert_eq!(ida.list(&find("\"trip summer\"")).await, [""; 0]);
     assert_eq!(ida.list(&find("bo")).await.len(), 3, "two letters: only how it begins");
     assert_eq!(ida.list(&find("100%_s")).await, ["100%_sure.txt"]);
     assert_eq!(ida.list(&find("%")).await, [""; 0]);

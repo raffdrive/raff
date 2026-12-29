@@ -1,16 +1,18 @@
 //! `raff-helper find <folder>` looks for words in the files. It takes one question per line and
 //! answers each with one line.
 
-use std::collections::HashSet;
+use std::cmp::Reverse;
+use std::collections::{HashSet, VecDeque};
 use std::io::{BufRead, Write};
 use std::ops::Range;
 use std::path::Path;
+use std::slice;
 
 use serde::{Deserialize, Serialize};
 use tantivy::collector::TopDocs;
 use tantivy::query::{
-    BooleanQuery, BoostQuery, FuzzyTermQuery, PhrasePrefixQuery, PhraseQuery, Query, TermQuery,
-    TermSetQuery,
+    BooleanQuery, BoostQuery, FuzzyTermQuery, Occur, PhrasePrefixQuery, PhraseQuery, Query,
+    TermQuery, TermSetQuery,
 };
 use tantivy::schema::{IndexRecordOption, Value};
 use tantivy::{DocAddress, Index, IndexReader, ReloadPolicy, Searcher, TantivyDocument, Term};
@@ -23,8 +25,14 @@ use crate::words::{Word, words};
 
 /// So many letters of the text are shown around the words.
 const SHOWN: usize = 160;
+/// Words that stand further apart than this are not shown together.
+const TOGETHER: usize = SHOWN * 3 / 4;
 /// So many words of a question count. With more of them, everybody else would have to wait.
 const MOST_WORDS: usize = 20;
+/// Of so many of the best files it reads the text, and those with exactly what somebody typed go first.
+const READ: usize = 200;
+/// But not more text than this, or everybody else would have to wait.
+const MOST_READ: usize = 8 * 1024 * 1024;
 /// After so many questions it opens the index anew. Tantivy remembers every file that it ever opened,
 /// also when it is long gone: 2 to 3 kB for every time that something was saved.
 const FRESH: usize = 1000;
@@ -153,9 +161,53 @@ impl Find {
         };
         let here = TermSetQuery::new(names.iter().map(|name| Term::from_field_text(field, name)));
         all.push(Box::new(BoostQuery::new(Box::new(here), 0.0)));
-        let best = TopDocs::with_limit(wanted.most).and_offset(wanted.skip).order_by_score();
-        let found = searcher.search(&BooleanQuery::intersection(all), &best)?;
-        found.into_iter().map(|(_, at)| key(searcher, at)).collect()
+        let mut all: Vec<_> = all.into_iter().map(|query| (Occur::Must, query)).collect();
+        // Better if the words also stand side by side.
+        if parts.len() > 1 {
+            let words = parts.iter().flat_map(|part| &part.words);
+            let words = words.map(|word| Term::from_field_text(self.fields.text, word)).collect();
+            all.push((Occur::Should, Box::new(PhraseQuery::new(words))));
+        }
+        let all = BooleanQuery::new(all);
+        let best = |skip: usize, most: usize| -> Result<Vec<DocAddress>> {
+            let best = TopDocs::with_limit(most).and_offset(skip).order_by_score();
+            Ok(searcher.search(&all, &best)?.into_iter().map(|(_, at)| at).collect())
+        };
+        // The index knows the words, but not what stands between them, such as the "_" in "my_file".
+        let signs: Vec<_> = parts.into_iter().filter(Part::has_signs).collect();
+        let found = if signs.is_empty() || wanted.skip >= READ {
+            best(wanted.skip, wanted.most)?
+        } else {
+            let mut found = best(0, READ.max(wanted.skip + wanted.most))?;
+            let rest = found.split_off(READ.min(found.len()));
+            self.exact_first(searcher, &signs, &mut found)?;
+            found.extend(rest);
+            found.into_iter().skip(wanted.skip).take(wanted.most).collect()
+        };
+        found.into_iter().map(|at| key(searcher, at)).collect()
+    }
+
+    /// Those with exactly these signs go first. Apart from that, all keep their order.
+    fn exact_first(
+        &self,
+        searcher: &Searcher,
+        parts: &[Part],
+        files: &mut [DocAddress],
+    ) -> Result<()> {
+        let (mut exact, mut read) = (HashSet::new(), 0);
+        for at in &*files {
+            let text = self.text_at(searcher, *at)?;
+            let has = |part| hits(&text, slice::from_ref(part)).any(|hit| hit.is_exact);
+            if parts.iter().all(has) {
+                exact.insert(*at);
+            }
+            read += text.len();
+            if read > MOST_READ {
+                break;
+            }
+        }
+        files.sort_by_key(|at| !exact.contains(at));
+        Ok(())
     }
 
     fn query(&self, part: &Part, typos: bool) -> Box<dyn Query> {
@@ -184,7 +236,11 @@ impl Find {
             TermQuery::new(Term::from_field_text(self.fields.key, key), IndexRecordOption::Basic);
         let found = searcher.search(&key, &TopDocs::with_limit(1).order_by_score())?;
         let Some((_, at)) = found.first() else { return Ok(String::new()) };
-        let file: TantivyDocument = searcher.doc(*at)?;
+        self.text_at(searcher, *at)
+    }
+
+    fn text_at(&self, searcher: &Searcher, at: DocAddress) -> Result<String> {
+        let file: TantivyDocument = searcher.doc(at)?;
         let text = file.get_first(self.fields.text).and_then(|text| text.as_str());
         Ok(text.unwrap_or_default().into())
     }
@@ -202,6 +258,56 @@ fn key(searcher: &Searcher, at: DocAddress) -> Result<String> {
 struct Part {
     words: Vec<String>,
     is_exact: bool,
+    /// What stands before, between and after its words, such as the "_" in "my_file".
+    signs: Vec<String>,
+}
+
+/// A place in a text with one of the parts.
+struct Hit {
+    /// Which one it is.
+    part: usize,
+    at: Range<usize>,
+    /// Also the signs are the same.
+    is_exact: bool,
+}
+
+impl Part {
+    /// Is one word not all there is to look for?
+    fn has_signs(&self) -> bool {
+        self.words.len() > 1 || self.signs.iter().any(|it| !it.is_empty())
+    }
+
+    /// Where it stands if these are the last words so far, and if its signs are there too.
+    fn place(&self, text: &str, last: &VecDeque<Word>) -> Option<(Range<usize>, bool)> {
+        let from = last.len().checked_sub(self.words.len())?;
+        let here = || last.iter().skip(from);
+        let is_word = |(at, (word, wanted)): (usize, (&Word, &String))| {
+            let may_go_on = !self.is_exact && at + 1 == self.words.len();
+            word.text == *wanted || (may_go_on && word.text.starts_with(wanted.as_str()))
+        };
+        if !here().zip(&self.words).enumerate().all(is_word) {
+            return None;
+        }
+        let (first, end) = (here().next()?.at.start, here().last()?.at.end);
+        let [before, between @ .., after] = &self.signs[..] else { return None };
+        let gaps = here().zip(here().skip(1)).map(|(one, next)| one.at.end..next.at.start);
+        let is_exact = text.get(..first)?.ends_with(before.as_str())
+            && text.get(end..)?.starts_with(after.as_str())
+            && gaps
+                .zip(between)
+                .all(|(gap, sign)| text.get(gap).is_some_and(|gap| one_line(gap).eq(sign.chars())));
+        Some((first..end, is_exact))
+    }
+}
+
+/// A new line or a new page is only a space.
+fn one_line(text: &str) -> impl Iterator<Item = char> {
+    let mut was_space = false;
+    text.chars().filter_map(move |letter| {
+        let is_again = was_space && letter.is_whitespace();
+        was_space = letter.is_whitespace();
+        (!is_again).then_some(if was_space { ' ' } else { letter })
+    })
 }
 
 fn parts(question: &str) -> Vec<Part> {
@@ -211,57 +317,76 @@ fn parts(question: &str) -> Vec<Part> {
     for (number, piece) in question.split(['"', '“', '”', '„', '«', '»']).enumerate() {
         let is_exact = number % 2 == 1;
         let side_by_side: Vec<&str> =
-            if is_exact { vec![piece] } else { piece.split_whitespace().collect() };
+            if is_exact { vec![piece.trim()] } else { piece.split_whitespace().collect() };
         for piece in side_by_side {
-            let words: Vec<_> = words(piece).take(left).map(|word| word.text).collect();
-            left -= words.len();
-            if !words.is_empty() {
-                parts.push(Part { words, is_exact });
+            let (mut found, mut signs, mut at) = (Vec::new(), Vec::new(), 0);
+            for word in words(piece).take(left) {
+                signs.push(one_line(piece.get(at..word.at.start).unwrap_or_default()).collect());
+                at = word.at.end;
+                found.push(word.text);
+            }
+            left -= found.len();
+            // If that was not all of it, what comes next does not count.
+            let rest = if left > 0 { piece.get(at..).unwrap_or_default() } else { "" };
+            signs.push(rest.into());
+            if !found.is_empty() {
+                parts.push(Part { words: found, is_exact, signs });
             }
         }
     }
     parts
 }
 
-/// The piece of the text with as many different words of the question as possible.
+/// Every place with one of these parts.
+fn hits<'a>(text: &'a str, parts: &'a [Part]) -> impl Iterator<Item = Hit> + use<'a> {
+    let longest = parts.iter().map(|part| part.words.len()).max().unwrap_or_default();
+    let mut last = VecDeque::with_capacity(longest + 1);
+    words(text).flat_map(move |word| {
+        last.push_back(word);
+        if last.len() > longest {
+            last.pop_front();
+        }
+        let one = |(part, it): (usize, &Part)| {
+            it.place(text, &last).map(|(at, is_exact)| Hit { part, at, is_exact })
+        };
+        parts.iter().enumerate().filter_map(one).collect::<Vec<_>>()
+    })
+}
+
+/// The piece of the text with as many different parts of the question as possible, and of these
+/// the most with their signs.
 fn place(text: &str, parts: &[Part]) -> Place {
     if text.is_empty() {
         return Place::default();
     }
-    let wanted: Vec<(&String, bool)> =
-        parts.iter().flat_map(|part| part.words.iter().map(|word| (word, part.is_exact))).collect();
-    // Which word of the question it is, if it is one.
-    let which = |word: &Word| {
-        let is = |(wanted, is_exact): &(&String, bool)| {
-            word.text == **wanted || (!is_exact && word.text.starts_with(*wanted))
-        };
-        wanted.iter().position(is)
-    };
-    let (mut most, mut first) = (0, 0);
-    let mut near: Vec<(usize, usize)> = Vec::new();
-    for word in words(text) {
-        let Some(number) = which(&word) else { continue };
-        near.push((number, word.at.start));
-        near.retain(|(_, start)| word.at.end - start < SHOWN);
-        let different: HashSet<_> = near.iter().map(|(number, _)| number).collect();
-        if different.len() > most {
-            (most, first) = (different.len(), near.first().map_or(0, |(_, start)| *start));
+    let (mut most, mut best) = ((0, 0), 0..0);
+    let mut near: Vec<Hit> = Vec::new();
+    for hit in hits(text, parts) {
+        let end = hit.at.end;
+        near.retain(|it| it.part != hit.part && end - it.at.start < TOGETHER);
+        near.push(hit);
+        let now = (near.len(), near.iter().filter(|it| it.is_exact).count());
+        if now > most {
+            (most, best) = (now, near.iter().map(|it| it.at.start).min().unwrap_or(end)..end);
         }
-        if most == wanted.len() {
+        if most == (parts.len(), parts.len()) {
             break;
         }
     }
-    let shown = around(text, first);
-    let mut pieces = Vec::new();
-    let mut at = shown.start;
+    let shown = around(text, &best);
     let part = text.get(shown.clone()).unwrap_or_default();
-    for word in words(part).filter(|word| which(word).is_some()) {
-        let (start, end) = (shown.start + word.at.start, shown.start + word.at.end);
-        pieces.push(text.get(at..start).unwrap_or_default().to_owned());
-        pieces.push(text.get(start..end).unwrap_or_default().to_owned());
-        at = end;
+    let mut found: Vec<_> = hits(part, parts).map(|hit| hit.at).collect();
+    found.sort_by_key(|at| (at.start, Reverse(at.end)));
+    let (mut pieces, mut at) = (Vec::new(), 0);
+    for hit in found {
+        if hit.start < at {
+            continue; // it is in the one before
+        }
+        pieces.push(part.get(at..hit.start).unwrap_or_default().to_owned());
+        at = hit.end;
+        pieces.push(part.get(hit).unwrap_or_default().to_owned());
     }
-    pieces.push(text.get(at..shown.end).unwrap_or_default().to_owned());
+    pieces.push(part.get(at..).unwrap_or_default().to_owned());
     if shown.start > 0
         && let Some(first) = pieces.first_mut()
     {
@@ -273,7 +398,7 @@ fn place(text: &str, parts: &[Part]) -> Place {
         last.push('…');
     }
     let clean = |piece: String| piece.replace(NEXT_PAGE, " ");
-    Place { page: page(text, first), text: pieces.into_iter().map(clean).collect() }
+    Place { page: page(text, best.start), text: pieces.into_iter().map(clean).collect() }
 }
 
 /// Nothing if there is only one.
@@ -288,7 +413,7 @@ fn there(text: &str, at: usize) -> Place {
         return Place::default();
     }
     let at = text.floor_char_boundary(at);
-    let to = around(text.get(at..).unwrap_or_default(), 0).end;
+    let to = around(text.get(at..).unwrap_or_default(), &(0..0)).end;
     let mut piece = text.get(at..at + to).unwrap_or_default().replace(NEXT_PAGE, " ");
     if at + to < text.len() {
         piece.push('…');
@@ -296,8 +421,10 @@ fn there(text: &str, at: usize) -> Place {
     Place { page: page(text, at), text: vec![piece] }
 }
 
-/// From a little before this place, so the words also show in a narrow line. Only whole words.
-fn around(text: &str, first: usize) -> Range<usize> {
+/// From a little before this place, so it also shows in a narrow line, and all of it. Only whole
+/// words.
+fn around(text: &str, place: &Range<usize>) -> Range<usize> {
+    let first = place.start;
     let from = text.floor_char_boundary(first.saturating_sub(SHOWN / 8));
     let from = if from == 0 {
         0
@@ -310,5 +437,5 @@ fn around(text: &str, first: usize) -> Range<usize> {
     } else {
         text.get(from..to).and_then(|s| s.rfind(' ')).map_or(to, |at| from + at)
     };
-    from..to
+    from..to.max(place.end)
 }

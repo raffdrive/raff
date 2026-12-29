@@ -113,6 +113,40 @@ fn words_in_quotes_stand_side_by_side() {
 }
 
 #[test]
+fn exactly_what_was_typed_goes_first() {
+    let (_folder, mut index, mut find) = some_files();
+    index.add("comment", "mine", "/** Access token expires at */");
+    let other = r#""id_token": { "name": "id_token", "type": "text", "key": false }, "#;
+    let columns = format!("{other}\n \"access_token_expires_at\": {{ }}, {}", other.repeat(9));
+    index.add("columns", "mine", &columns);
+    index.add("lines", "mine", "The token\n  expires at noon (or later). ".repeat(20).as_str());
+    index.add("noon", "mine", "Noon, or later: the token expires - at last.");
+    index.add("apart", "mine", "A house. And a garden.");
+    index.ask(&json!("save"));
+
+    let name = "access_token_expires_at";
+    let exact = "\"access_token_expires_at\"";
+    for (asked, mark) in [(name, name), (exact, name), ("ACCESS_token_exp", "access_token_expires")]
+    {
+        assert_eq!(find.find(asked), json!(["columns", "comment"]), "{asked}");
+        // It shows this very place, and not another one with some of its words.
+        let shown = find.show(asked, "columns");
+        let marked: Vec<_> = shown.as_array().unwrap().iter().skip(1).step_by(2).collect();
+        assert_eq!(marked, [mark], "{shown}");
+    }
+    assert_eq!(find.find("\"Access token expires at\""), json!(["comment", "columns"]));
+    assert_eq!(find.find("\"token expires at\"")[0], "lines", "over two lines");
+    assert_eq!(find.find("\"noon (or later)\""), json!(["lines", "noon"]));
+    assert_eq!(find.find("\"noon, or later\""), json!(["noon", "lines"]));
+    assert_eq!(find.find("garden house")[0], "lease", "side by side");
+    let mut from = |skip: u32| {
+        let find_it = json!({ "words": name, "drives": ["mine"], "skip": skip, "most": 1 });
+        find.ask(&json!({ "find": find_it }))["found"].take()
+    };
+    assert_eq!([from(0), from(1), from(2)], [json!(["columns"]), json!(["comment"]), json!([])]);
+}
+
+#[test]
 fn one_typo_is_forgiven() {
     let (_folder, _index, mut find) = some_files();
     let mut typos = |words| {

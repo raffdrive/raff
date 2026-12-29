@@ -11089,7 +11089,7 @@
             "device": []
           }
         ],
-        "summary": "Files with all these words in their text that pass the filters, the best ones first, at most 50.\nThe last letters of a word may be missing, and words in quotes stand side by side.",
+        "summary": "Files with all these words in their text that pass the filters, the best ones first, at most 50.\nThe last letters of a word may be missing, and words in quotes stand side by side.\nFiles with exactly what was typed go first.",
         "tags": [
           "search"
         ]

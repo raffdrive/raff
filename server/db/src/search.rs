@@ -210,8 +210,7 @@ async fn best(
     places: &Places,
     looked_at: i64,
 ) -> Result<Matches> {
-    let text = as_typed(&wanted.text);
-    let mut words: Vec<_> = text.split_whitespace().collect();
+    let (text, mut words) = typed(&wanted.text);
     words.sort_by_key(|word| Reverse(word.chars().count()));
     let is_short = words.first().is_some_and(|word| word.chars().count() < SHORT);
     let begins = (!words.is_empty()).then(|| format!("{text}%"));
@@ -291,6 +290,18 @@ async fn best(
         })
     });
     Ok(Matches { items: items.collect(), is_all })
+}
+
+/// The text without its quotes, and each of its words. What is in quotes stays together.
+fn typed(text: &str) -> (String, Vec<String>) {
+    let text = as_typed(text);
+    let mut words = Vec::new();
+    for (number, piece) in text.split(['"', '“', '”', '„', '«', '»']).enumerate() {
+        let some =
+            if number % 2 == 1 { vec![piece.trim()] } else { piece.split_whitespace().collect() };
+        words.extend(some.into_iter().filter(|word| !word.is_empty()).map(str::to_owned));
+    }
+    (words.join(" "), words)
 }
 
 /// Somebody that a search can ask for.
