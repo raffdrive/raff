@@ -30,6 +30,7 @@ import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.YellowButton
 import app.raffdrive.ui.belowAdd
 import app.raffdrive.ui.readable
+import app.raffdrive.ui.rememberListAtTop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -75,7 +76,7 @@ private fun <T : Any> Lines(
     } else {
         Skeleton(Modifier.readable()) { Column { repeat(6) { RowBones(it) } } }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = belowAdd()) {
+    LazyColumn(Modifier.fillMaxSize(), rememberListAtTop(lines), belowAdd()) {
         items(lines.take(MOST), key) { Box(Modifier.animateItem().readable()) { line(it) } }
         if (lines.isEmpty() || lines.size >= MOST) {
             item("more") {

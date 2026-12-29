@@ -53,6 +53,7 @@ import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.above
 import app.raffdrive.ui.explain
 import app.raffdrive.ui.readable
+import app.raffdrive.view.Marks
 import app.raffdrive.view.view
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -108,12 +109,19 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
     val picked = remember(id) { Picked() }
     val doing = doing(listing?.lines.orEmpty(), picked, open)
     val hasField = back == null && !Look.isLow
-    val find = @Composable { SearchButton { open(Place.Search) } }
     val title = listing?.itself?.name ?: name ?: stringResource(R.string.my_files)
+    val search = LocalContext.current.raff.search
+    val look = {
+        // From an open folder, the search begins in it.
+        val here = if (back == null) Wanted() else Wanted(filters = mapOf(Wanted.FOLDER to id))
+        search.names[Wanted.FOLDER to id] = title
+        open(Place.Search(here))
+    }
+    val find = @Composable { SearchButton(look) }
     Column(Modifier.fillMaxSize()) {
         PickBar(picked, listing?.lines.orEmpty(), find.takeIf { hasField }) {
             TopBar(title, back, {
-                if (!hasField) SearchIcon(open)
+                if (!hasField) SearchIcon(look)
                 val raff = LocalContext.current.raff
                 val itself = listing?.itself
                 if (back == null) {
@@ -136,7 +144,13 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
                 { quietly { files.load(id) } },
                 { Nothing(stringResource(R.string.empty_title), stringResource(text)) },
                 trouble = trouble
-            )
+            ) {
+                if (back == null) {
+                    whole("searches") {
+                        SavedSearches(if (choices.isTiles) 12.dp else 16.dp) { open(Place.Search(it)) }
+                    }
+                }
+            }
             if (canAdd &&
                 !picked.isOn
             ) {
@@ -148,10 +162,17 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
 
 /** A folder opens in its place, and a file on top of everything. */
 @Composable
-fun doing(lines: List<Line>, picked: Picked, open: (Place) -> Unit): Doing {
+fun doing(
+    lines: List<Line>,
+    picked: Picked,
+    open: (Place) -> Unit,
+    /** Where a search found something in them, by their IDs. */
+    marks: Map<String, Marks> = emptyMap()
+): Doing {
     val raff = LocalContext.current.raff
     val now by rememberUpdatedState(lines)
     val go by rememberUpdatedState(open)
+    val where by rememberUpdatedState(marks)
     return remember(picked) {
         Doing({ line ->
             if (line.item.isFolder) {
@@ -160,7 +181,7 @@ fun doing(lines: List<Line>, picked: Picked, open: (Place) -> Unit): Doing {
                 raff.files.wasOpened(line.item.id)
                 go(Place.Zip(line.item.id, line.item.name))
             } else {
-                raff.view(now, line)
+                raff.view(now, line, where)
             }
         }, { raff.asked.value = Asked(listOf(it.item)) }, picked)
     }
@@ -214,8 +235,8 @@ fun Me(who: Who.Somebody, open: (Place) -> Unit) {
 
 /** The way to the search where there is no field for it. */
 @Composable
-private fun SearchIcon(open: (Place) -> Unit) =
-    IconButton(Icons.search, stringResource(R.string.search), tint = Look.colours.barInk) { open(Place.Search) }
+private fun SearchIcon(open: () -> Unit) =
+    IconButton(Icons.search, stringResource(R.string.search), tint = Look.colours.barInk, onClick = open)
 
 /** What is shared with me, what I opened last, what has a star, and what has a public link. */
 @Composable
@@ -236,10 +257,11 @@ fun ListScreen(who: Who.Somebody, which: Lists, open: (Place) -> Unit, back: (()
     }
     Column(Modifier.fillMaxSize()) {
         val hasField = back == null && !Look.isLow
-        val find = @Composable { SearchButton { open(Place.Search) } }
+        val look = { open(Place.Search()) }
+        val find = @Composable { SearchButton(look) }
         PickBar(picked, listing?.lines.orEmpty(), find.takeIf { hasField }) {
             TopBar(stringResource(title), back, {
-                if (!hasField) SearchIcon(open)
+                if (!hasField) SearchIcon(look)
                 if (back == null) {
                     Bell(open)
                     Me(who, open)

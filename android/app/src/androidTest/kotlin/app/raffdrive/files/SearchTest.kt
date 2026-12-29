@@ -8,7 +8,11 @@ import app.raffdrive.api.models.Inside
 import app.raffdrive.net.Api
 import app.raffdrive.store.Line
 import app.raffdrive.store.Store
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.consumeAsFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockWebServer
@@ -44,7 +48,7 @@ class SearchTest {
     }
 
     private fun find(text: String, isGood: (Hits) -> Boolean) =
-        runBlocking { withTimeout(9000) { search.find(text).first(isGood) } }
+        runBlocking { withTimeout(9000) { search.find(Wanted(text)).first(isGood) } }
 
     private fun names(lines: List<Line>) = lines.map { it.item.name }
 
@@ -74,13 +78,46 @@ class SearchTest {
         assertEquals(emptyList<String>(), names(find("a%t") { true }.names))
     }
 
+    @Test fun inAFolderOnlyWhatIsBelowIt() = runBlocking {
+        raff.put("boats", "Boats", isFolder = true)
+        raff.put("old", "Old", "boats", isFolder = true)
+        raff.put("a", "Boat 1", "old")
+        raff.put("b", "Boat 2")
+        find("") { it.hasNames }
+        raff.isLost = true
+        val inBoats = search.find(Wanted("Boat", mapOf("in" to "boats"))).first()
+        assertEquals("this phone knows it too", listOf("Boat 1"), names(inBoats.names))
+        val pictures = search.find(Wanted("Boat", mapOf("type" to "picture"))).first()
+        assertEquals("only the server knows kinds", emptyList<String>(), names(pictures.names))
+    }
+
+    @Test fun longListsComeInPages() = runBlocking {
+        repeat(150) { raff.put("$it", "Boat $it") }
+        val pages = MutableStateFlow(1)
+        val all = Channel<Hits>(Channel.UNLIMITED)
+        val job = launch { search.find(Wanted("Boat"), pages).collect(all::send) }
+        val first = withTimeout(9000) { all.consumeAsFlow().first { it.hasNames }.also { pages.value = 2 } }
+        assertEquals(100, first.names.size)
+        assertTrue(first.hasMore)
+        job.cancel()
+        val whole =
+            withTimeout(9000) { search.find(Wanted("Boat"), pages).first { it.names.size == 150 && !it.hasMore } }
+        assertEquals("nothing is there twice", 150, whole.names.map { it.item.id }.distinct().size)
+        assertTrue(raff.searched.any { "skip=100" in it })
+    }
+
     @Test fun whatIsReadLaterStandsAtTheEnd() {
         raff.put("a", "One")
         raff.put("b", "Two")
         fun inside(id: String) = raff.items.getValue(id).run {
             FoundInside(
                 bytes, changedAt, changedBy, fileKind, hasLarge, hasLink, hasSmall, id, isFolder, isStarred, name,
-                scan, sharedWith, tags, version, drive, folder, level, link, openedAt, sharedBy, listOf("", "word", "")
+                scan, sharedWith, tags, version, drive, folder, level, link, openedAt, sharedBy, 3,
+                listOf(
+                    "",
+                    "word",
+                    ""
+                )
             )
         }
         var isRead = false
@@ -90,6 +127,6 @@ class SearchTest {
         assertEquals(1, find("word") { it.hasInside }.also { isRead = true }.unread)
         isRead = false
         val last = find("word") { hits -> (hits.inside.size == 2).also { isRead = hits.hasInside } }
-        assertEquals(listOf("One", "Two"), names(last.inside.map { it.first }))
+        assertEquals(listOf("One", "Two"), names(last.inside.map { it.line }))
     }
 }

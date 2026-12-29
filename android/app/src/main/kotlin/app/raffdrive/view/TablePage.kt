@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -74,14 +75,27 @@ import kotlin.math.max
 
 /** The sheets of a table, to look at. Every value looks as the file says. */
 @Composable
-fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
+fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, marks: Marks? = null) {
     val answers = LocalContext.current.raff.answers
     var sheet by remember(item.version) { mutableIntStateOf(0) }
     var known by remember(item.version) { mutableStateOf<Table?>(null) }
     var trouble by remember(item.version) { mutableStateOf<IOException?>(null) }
     var tries by remember { mutableIntStateOf(0) }
     // Below it stands all of the value that somebody pressed.
-    var chosen by remember(known) { mutableStateOf<Cell?>(null) }
+    var chosen by remember(known) { mutableStateOf(known?.cellWith(marks)) }
+    // Which sheet a search meant, only the sheets themselves know.
+    var isLooking by remember(item.version) { mutableStateOf(marks != null) }
+    LaunchedEffect(known) {
+        val table = known ?: return@LaunchedEffect
+        if (!isLooking) return@LaunchedEffect
+        val hasNext = chosen == null && table.sheet + 1 < table.sheets.size
+        isLooking = hasNext
+        if (hasNext) {
+            sheet = table.sheet + 1
+        } else if (chosen == null) {
+            sheet = 0
+        }
+    }
     if (isHere) {
         // A press chooses a value here, so the bars stay.
         LaunchedEffect(Unit) { frame.hasBars = true }
@@ -105,7 +119,7 @@ fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
             val table = known
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    table == null || table.sheet != sheet -> Skeleton { TableBones() }
+                    table == null || table.sheet != sheet || (isLooking && chosen == null) -> Skeleton { TableBones() }
 
                     table.columns.isEmpty() -> Text(
                         stringResource(R.string.table_empty),
@@ -121,7 +135,12 @@ fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
                 }
             }
             chosen?.let { Chosen(table?.valueAt(it).orEmpty()) }
-            if (table != null && table.sheets.size > 1) Sheets(table.sheets, sheet) { sheet = it }
+            if (table != null && table.sheets.size > 1) {
+                Sheets(table.sheets, sheet) {
+                    isLooking = false
+                    sheet = it
+                }
+            }
         }
     }
 }
@@ -129,6 +148,15 @@ fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
 private data class Cell(val row: Int, val column: Int)
 
 private fun Table.valueAt(it: Cell) = rows.getOrNull(it.row)?.getOrNull(it.column).orEmpty()
+
+private fun Table.cellWith(marks: Marks?): Cell? {
+    if (marks == null) return null
+    rows.forEachIndexed { row, values ->
+        val column = values.indexOfFirst { marks.isIn(it) }
+        if (column >= 0) return Cell(row, column)
+    }
+    return null
+}
 
 /** 0 is "A", 25 is "Z", 26 is "AA", as in every table program. */
 fun lettersOf(column: Int): String =
@@ -166,6 +194,13 @@ private fun Grid(table: Table, chosen: Cell?, choose: (Cell) -> Unit) = BoxWithC
         }
     }
     val line = Look.colours.line
+    // What a search found is chosen from the beginning.
+    val start = remember(table) { chosen }
+    val list = rememberLazyListState(((start?.row ?: 0) - first).coerceAtLeast(0))
+    LaunchedEffect(table) {
+        val place = places.getOrNull(start?.column ?: return@LaunchedEffect) ?: return@LaunchedEffect
+        if (place > wide / 2) across.scrollTo(place - wide / 4)
+    }
 
     @Composable
     fun Line(number: String, isHead: Boolean, values: @Composable (Int, Modifier) -> Unit) {
@@ -185,7 +220,7 @@ private fun Grid(table: Table, chosen: Cell?, choose: (Cell) -> Unit) = BoxWithC
         }
     }
     Box(Modifier.fillMaxSize().horizontalScroll(across)) {
-        LazyColumn(Modifier.width(side + with(density) { places.last().toDp() })) {
+        LazyColumn(Modifier.width(side + with(density) { places.last().toDp() }), list) {
             stickyHeader(contentType = 0) {
                 Line("", true) { column, modifier ->
                     val name = if (table.hasHead) table.rows[0].getOrNull(column).orEmpty() else lettersOf(column)

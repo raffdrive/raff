@@ -12,6 +12,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.Scan
@@ -164,6 +165,11 @@ private fun Menu(
         DrawerItem(Icons.tag, stringResource(R.string.tags)) { close { ask(Question.Tags) } }
         if (one != null && !one.isFolder) {
             DrawerItem(Icons.versions, stringResource(R.string.versions)) { close { ask(Question.Versions) } }
+        }
+        if (one != null) {
+            DrawerItem(Icons.aroundDays, stringResource(R.string.days_around)) {
+                close { actions.toOpen.value = Place.Search(Wanted.around(one.changedAt)) }
+            }
         }
         if (one != null) DrawerItem(Icons.about, stringResource(R.string.details)) { close { ask(Question.Details) } }
         if (mayEdit) {

@@ -3,33 +3,41 @@ package app.raffdrive.files
 import app.raffdrive.api.models.Found
 import app.raffdrive.api.models.FoundInside
 import app.raffdrive.api.models.Inside
+import app.raffdrive.api.models.Narrow
+import app.raffdrive.api.models.Offer
 import app.raffdrive.net.Api
 import app.raffdrive.store.Entries
 import app.raffdrive.store.Entry
 import app.raffdrive.store.Line
 import app.raffdrive.store.Listed
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** A file with the words inside, and what is written around them. Every second piece is one of them. */
+data class Inner(val line: Line, val text: List<String>, val page: Int? = null)
+
 /** What was found so far. */
 data class Hits(
     val names: List<Line> = emptyList(),
-    /** Files with these words inside, and what is written around them. */
-    val inside: List<Pair<Line, List<String>>> = emptyList(),
+    val inside: List<Inner> = emptyList(),
     /** So many files are not read yet. */
     val unread: Long = 0,
     /** Nothing more comes, unless there is something unread. */
     val hasNames: Boolean = false,
     val hasInside: Boolean = false,
+    /** The server found more names than it sent. */
+    val hasMore: Boolean = false,
     val trouble: IOException? = null,
     val insideTrouble: Boolean = false
 ) {
@@ -37,11 +45,11 @@ data class Hits(
 }
 
 /** The same as they are now: somebody may do something with what they found. */
-fun Files.live(hits: Hits): Flow<Hits> = live(hits.names + hits.inside.map { it.first }).map { lines ->
+fun Files.live(hits: Hits): Flow<Hits> = live(hits.names + hits.inside.map { it.line }).map { lines ->
     val now = lines.associateBy { it.item.id }
     hits.copy(
         names = hits.names.mapNotNull { now[it.item.id] },
-        inside = hits.inside.mapNotNull { (line, around) -> now[line.item.id]?.let { it to around } }
+        inside = hits.inside.mapNotNull { hit -> now[hit.line.item.id]?.let { hit.copy(line = it) } }
     )
 }
 
@@ -52,44 +60,70 @@ class Search(
     private val keep: suspend (List<Found>) -> Unit
 ) {
     /** Whoever comes back from a file sees the same again, at once. */
-    @Volatile var last: Pair<String, Hits>? = null
+    @Volatile var last: Pair<Wanted, Hits>? = null
         private set
 
-    fun find(text: String): Flow<Hits> = channelFlow {
-        val first = last?.takeIf { it.first == text }?.second ?: Hits(here(text), hasInside = !canBeInside(text))
+    /** How a filter was called where somebody chose it, until the server says it. */
+    val names = ConcurrentHashMap<Pair<String, String>, String>()
+
+    /** `pages`: so many of them somebody wants to see by now. */
+    fun find(wanted: Wanted, pages: Flow<Int> = flowOf(1)): Flow<Hits> = channelFlow {
+        val hasInside = !canBeInside(wanted.text)
+        val first = last?.takeIf { it.first == wanted }?.second ?: Hits(here(wanted), hasInside = hasInside)
         val now = MutableStateFlow(first)
         launch { now.collect { send(it) } }
         launch {
-            try {
-                val found = api().ask<List<Found>>("GET", "search", null, "text" to text)
-                keep(found)
-                val lines = found.map(::line)
-                now.update { it.copy(names = together(it.names, lines), hasNames = true, trouble = null) }
-            } catch (error: IOException) {
-                now.update { it.copy(hasNames = true, trouble = error) }
+            var known = 0
+            pages.collect { wantedPages ->
+                while (known < wantedPages && nextNames(wanted, known, now)) known += 1
             }
         }
-        if (canBeInside(text)) launch { lookInside(text, now) }
+        if (!hasInside) launch { lookInside(wanted, now) }
     }.conflate().flowOn(Dispatchers.Default)
 
-    fun remember(text: String, hits: Hits) {
-        last = text to hits
+    fun remember(wanted: Wanted, hits: Hits) {
+        last = wanted to hits
     }
+
+    /** Which filters there are, and how much each of them leaves. */
+    suspend fun narrow(wanted: Wanted): Narrow =
+        api().ask("GET", "search/filters", null, *wanted.question())
+
+    /** Filters that the typed words could also mean. */
+    suspend fun offers(wanted: Wanted): List<Offer> =
+        api().ask("GET", "search/offers", null, *wanted.question())
 
     fun forgetAll() {
         last = null
+        names.clear()
     }
 
-    private suspend fun lookInside(text: String, now: MutableStateFlow<Hits>) {
+    /** Whether there is something after it. */
+    private suspend fun nextNames(wanted: Wanted, page: Int, now: MutableStateFlow<Hits>): Boolean = try {
+        val skip = "$page".takeIf { page > 0 }?.let { "${page * PAGE}" }
+        val found = api().ask<List<Found>>("GET", "search", null, *wanted.question("skip" to skip))
+        keep(found)
+        val lines = found.map(::line)
+        val hasMore = found.size == PAGE
+        now.update {
+            it.copy(names = together(it.names, lines), hasNames = true, hasMore = hasMore, trouble = null)
+        }
+        hasMore
+    } catch (error: IOException) {
+        now.update { it.copy(hasNames = true, trouble = error) }
+        false
+    }
+
+    private suspend fun lookInside(wanted: Wanted, now: MutableStateFlow<Hits>) {
         do {
             val unread = try {
-                val found = api().ask<Inside>("GET", "search/inside", null, "text" to text)
+                val found = api().ask<Inside>("GET", "search/inside", null, *wanted.question())
                 keep(found.files.map(::plain))
-                val hits = found.files.map { line(plain(it)) to it.text }
+                val hits = found.files.map { Inner(line(plain(it)), it.text, it.page) }
                 now.update {
                     // Whatever comes later stands at the end, so no line moves away from under a finger.
-                    val places = it.inside.withIndex().associate { (place, hit) -> hit.first.item.id to place }
-                    val sorted = hits.sortedBy { hit -> places[hit.first.item.id] ?: places.size }
+                    val places = it.inside.withIndex().associate { (place, hit) -> hit.line.item.id to place }
+                    val sorted = hits.sortedBy { hit -> places[hit.line.item.id] ?: places.size }
                     it.copy(inside = sorted, unread = found.unread, hasInside = true, insideTrouble = false)
                 }
                 found.unread
@@ -102,18 +136,35 @@ class Search(
         } while (unread > 0)
     }
 
-    private suspend fun here(text: String): List<Line> {
-        val words = wordsOf(text)
+    /** The phone knows names, and in which folder something is. All other filters are for the server. */
+    private suspend fun here(wanted: Wanted): List<Line> {
+        if (wanted.filters.keys.any { it != Wanted.FOLDER }) return emptyList()
+        val words = wordsOf(wanted.text)
         val longest = words.maxByOrNull { it.length } ?: return emptyList()
         val typed = longest.replace(Regex("[!%_]")) { "!${it.value}" }
         val found = entries.named(if (longest.length > 2) "%$typed%" else "$typed%", MOST)
             .filter { item -> words.all { fits(item.name, it) } }
+            .let { items -> wanted.filters[Wanted.FOLDER]?.let { below(it, items) } ?: items }
         val folders = entries.these(found.mapNotNull { it.folder }.distinct()).associate { it.id to it.name }
         return found.map { Line(it, listed(it.id, it.folder?.let { id -> folders[id] })) }
     }
 
+    private suspend fun below(folder: String, items: List<Entry>): List<Entry> {
+        val above = HashMap<String, String?>()
+        var next = items.mapNotNull { it.folder }.toSet()
+        while (next.isNotEmpty()) {
+            val found = entries.these(next.toList())
+            found.associateTo(above) { it.id to it.folder }
+            next = found.mapNotNull { it.folder }.filter { it !in above }.toSet()
+        }
+        return items.filter { item -> generateSequence(item.folder) { above[it] }.contains(folder) }
+    }
+
     companion object {
         private const val MOST = 50
+
+        /** As many names as the server sends at once. */
+        const val PAGE = 100
 
         fun wordsOf(text: String) = text.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
 

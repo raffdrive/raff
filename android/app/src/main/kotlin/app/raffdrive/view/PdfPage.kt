@@ -72,7 +72,7 @@ import kotlinx.coroutines.launch
 
 /** The pages of a PDF below each other. They are drawn on this phone, so it also works without a network. */
 @Composable
-fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
+fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, marks: Marks? = null) {
     val context = LocalContext.current
     var pdf by remember(item.version) { mutableStateOf<Pdf?>(null) }
     var first by remember(item.version) { mutableFloatStateOf(1.414f) }
@@ -108,7 +108,7 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
 
         now == null -> Waiting(item, coming, stringResource(R.string.pages_slow).takeIf { item.isOffice })
 
-        else -> Pages(now, first, frame, isHere, room)
+        else -> Pages(now, first, frame, isHere, room, marks?.page ?: 1)
     }
 }
 
@@ -167,8 +167,8 @@ private class Zoom(val list: LazyListState, private val scope: CoroutineScope, p
 }
 
 @Composable
-private fun Pages(pdf: Pdf, first: Float, frame: Frame, isHere: Boolean, room: PaddingValues) {
-    val list = rememberLazyListState()
+private fun Pages(pdf: Pdf, first: Float, frame: Frame, isHere: Boolean, room: PaddingValues, from: Int) {
+    val list = rememberLazyListState((from - 1).coerceIn(0, pdf.count - 1))
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
     // Nearly always all pages are like the first one. Whoever is not says so when it is drawn.

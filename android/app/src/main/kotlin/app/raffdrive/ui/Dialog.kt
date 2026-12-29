@@ -98,7 +98,15 @@ private fun Window(
 
 /** One name, for something new or something that is there. `save` may take a moment and may fail. */
 @Composable
-fun NameDialog(title: String, yes: String, name: String, onClose: () -> Unit, save: suspend (String) -> Unit) {
+fun NameDialog(
+    title: String,
+    yes: String,
+    name: String,
+    onClose: () -> Unit,
+    /** The name is only an idea. */
+    isNew: Boolean = false,
+    save: suspend (String) -> Unit
+) {
     val doing = rememberDoing()
     // Whoever renames a photo keeps its ending.
     val end = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
@@ -108,7 +116,7 @@ fun NameDialog(title: String, yes: String, name: String, onClose: () -> Unit, sa
 
     fun go() {
         if (typed.isEmpty() || doing.isBusy) return
-        if (typed == name) return onClose()
+        if (typed == name && !isNew) return onClose()
         doing.start(onClose) { save(typed) }
     }
     Dialog(title, onClose, yes, ::go, isBusy = doing.isBusy, isEnabled = typed.isNotEmpty(), trouble = doing.trouble) {

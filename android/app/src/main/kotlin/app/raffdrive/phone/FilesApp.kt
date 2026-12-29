@@ -26,6 +26,7 @@ import app.raffdrive.R
 import app.raffdrive.Raff
 import app.raffdrive.api.models.Level
 import app.raffdrive.files.Lists
+import app.raffdrive.files.Wanted
 import app.raffdrive.files.may
 import app.raffdrive.files.pictureOf
 import app.raffdrive.files.split
@@ -205,7 +206,7 @@ class FilesApp : DocumentsProvider() {
     override fun querySearchDocuments(rootId: String, query: String, projection: Array<String>?): Cursor =
         some(rootId, projection) {
             // Without a network, what this phone knows has to do.
-            raff.search.find(query).first { it.hasNames }.names.map { it.item }
+            raff.search.find(Wanted(query)).first { it.hasNames }.names.map { it.item }
         }
 
     private fun some(rootId: String, projection: Array<String>?, find: suspend () -> List<Entry>) = answer {

@@ -19,6 +19,7 @@ import app.raffdrive.files.Copies
 import app.raffdrive.files.Files
 import app.raffdrive.files.Handing
 import app.raffdrive.files.Search
+import app.raffdrive.files.Searches
 import app.raffdrive.files.pictureLoader
 import app.raffdrive.files.pictureOf
 import app.raffdrive.files.signed
@@ -78,6 +79,7 @@ class Raff(private val context: Context) {
         }, makeRoom = context::makeRoom)
     val search = Search(store.entries(), { login.api }, files::keep)
 
+    val searches = Searches(store.settings(), life) { login.api }
     val answers = Answers { login.api }
     val resources: Resources get() = context.resources
 
@@ -204,6 +206,7 @@ class Raff(private val context: Context) {
         handing.stop()
         files.forgetAll()
         search.forgetAll()
+        searches.forgetAll()
         copies.forgetAll()
         forgetPages(context)
         answers.forgetAll()

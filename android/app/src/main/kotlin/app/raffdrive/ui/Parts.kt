@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
@@ -43,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -224,6 +227,18 @@ fun YellowButton(name: String, modifier: Modifier = Modifier, onClick: () -> Uni
 /** Room below a list, so its last line can get out from under the yellow button. */
 @Composable
 fun belowAdd() = WindowInsets.navigationBars.add(WindowInsets(bottom = 92.dp)).asPaddingValues()
+
+/** A list keeps its place when something new comes above it. But whoever sees its top wants to see what is new. */
+@Composable
+fun rememberListAtTop(lines: Any): LazyListState {
+    val list = rememberLazyListState()
+    remember(lines) {
+        Snapshot.withoutReadObservation {
+            if (list.firstVisibleItemIndex == 0 && list.firstVisibleItemScrollOffset == 0) list.requestScrollToItem(0)
+        }
+    }
+    return list
+}
 
 /** An arrow points to where one gets, so it is the other way round in a language from right to left. */
 @Composable

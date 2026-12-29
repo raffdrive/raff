@@ -12,6 +12,7 @@ import android.view.View
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.unit.LayoutDirection
 import app.raffdrive.R
+import java.text.NumberFormat
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -56,6 +57,11 @@ class Words(phone: Context) {
     }
 
     fun line(vararg parts: String?) = line(parts.filterNotNull())
+
+    private val numbers = NumberFormat.getIntegerInstance(locale)
+
+    /** "1,284", or "10,000+" if nobody counted to the end. */
+    fun count(number: Int, isMore: Boolean = false): String = numbers.format(number) + if (isMore) "+" else ""
 
     /** "2.4 MB" */
     fun size(bytes: Long): String = Formatter.formatShortFileSize(context, bytes)

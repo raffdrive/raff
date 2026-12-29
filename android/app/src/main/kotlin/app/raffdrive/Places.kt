@@ -71,6 +71,7 @@ import app.raffdrive.files.Share
 import app.raffdrive.files.StorageScreen
 import app.raffdrive.files.TagScreen
 import app.raffdrive.files.TagsScreen
+import app.raffdrive.files.Wanted
 import app.raffdrive.files.ZipScreen
 import app.raffdrive.login.ProveDialog
 import app.raffdrive.login.Who
@@ -117,8 +118,9 @@ sealed interface Place : NavKey {
     @Serializable
     data class Files(val which: Lists) : Place
 
+    /** It begins with this. */
     @Serializable
-    data object Search : Place
+    data class Search(val wanted: Wanted = Wanted()) : Place
 
     /** Of my own drive, if nothing else is said. */
     @Serializable
@@ -363,7 +365,7 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Folder> { FolderScreen(who, it.id, it.name, open, back) }
         entry<Place.Zip> { ZipScreen(it, open, back) }
         entry<Place.Files> { ListScreen(who, it.which, open, back.takeIf { _ -> it !in roots }) }
-        entry<Place.Search> { SearchScreen(open, back) }
+        entry<Place.Search> { SearchScreen(it.wanted, open, back) }
         entry<Place.Bin> { BinScreen(it.drive, back) }
         entry<Place.Storage> { StorageScreen(open, back) }
         entry<Place.Tags> { TagsScreen(open, back) }

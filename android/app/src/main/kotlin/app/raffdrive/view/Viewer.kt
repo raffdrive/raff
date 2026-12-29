@@ -114,16 +114,19 @@ class Viewing(
     val files: List<Entry>,
     val first: Int,
     /** They are in a zip, so nobody can do much with them, and nothing changes them. */
-    val isInside: Boolean = false
+    val isInside: Boolean = false,
+    /** Where a search found something in them, by their IDs. */
+    val marks: Map<String, Marks> = emptyMap()
 )
 
 /** The file that is open beside its list, on a screen with room for both. */
 val LocalOpen = compositionLocalOf<String?> { null }
 
 /** Opens a file, and all others of the same list are left and right of it. */
-fun Raff.view(lines: List<Line>, line: Line) {
+fun Raff.view(lines: List<Line>, line: Line, marks: Map<String, Marks> = emptyMap()) {
     val files = lines.map { it.item }.filter { (!it.isFolder && !it.isZip) || it.id == line.item.id }
-    viewing.value = Viewing(files, files.indexOfFirst { it.id == line.item.id }.coerceAtLeast(0))
+    val first = files.indexOfFirst { it.id == line.item.id }.coerceAtLeast(0)
+    viewing.value = Viewing(files, first, marks = marks)
 }
 
 /** What a page tells the frame around it, and the other way round. */
@@ -206,7 +209,8 @@ fun Viewer(viewing: Viewing, isBeside: Boolean, turn: (() -> Unit)?, onClose: ()
             val file = files.getOrNull(page) ?: return@HorizontalPager
             val item by remember(file.id) { live(file) }.collectAsStateWithLifecycle(file)
             Box(Modifier.fillMaxSize()) {
-                Page(item ?: file, frame, file.id == here.id, page == viewing.first, viewing.isInside, room)
+                val marks = viewing.marks[file.id]
+                Page(item ?: file, frame, file.id == here.id, page == viewing.first, viewing.isInside, room, marks)
             }
         }
         Bar(frame.hasBars, Modifier.align(Alignment.TopCenter).under(frame.editing != null)) {
@@ -412,7 +416,8 @@ private fun Page(
     isHere: Boolean,
     isFirst: Boolean,
     isInside: Boolean,
-    room: PaddingValues
+    room: PaddingValues,
+    marks: Marks?
 ) {
     val login = LocalContext.current.raff.login
     val kind = item.what
@@ -425,11 +430,11 @@ private fun Page(
 
         kind == Kind.Video || kind == Kind.Sound -> FilmPage(item, frame, isHere, isFirst, room)
 
-        kind == Kind.Pdf || item.isOffice -> PdfPage(item, frame, isHere, room)
+        kind == Kind.Pdf || item.isOffice -> PdfPage(item, frame, isHere, room, marks)
 
-        item.isTable -> TablePage(item, frame, isHere, room)
+        item.isTable -> TablePage(item, frame, isHere, room, marks)
 
-        kind == Kind.Text -> TextPage(item, frame, isHere, room)
+        kind == Kind.Text -> TextPage(item, frame, isHere, room, marks)
 
         wholePictureOf(item, login) != null -> PhotoPage(item, frame, isHere)
 

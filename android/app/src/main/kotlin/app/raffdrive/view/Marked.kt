@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -36,23 +39,26 @@ import app.raffdrive.R
 import app.raffdrive.raff
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
-import com.mikepenz.markdown.compose.LazyMarkdownSuccess
 import com.mikepenz.markdown.compose.Markdown
+import com.mikepenz.markdown.compose.MarkdownElement
+import com.mikepenz.markdown.compose.components.MarkdownComponents
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import com.mikepenz.markdown.model.DefaultMarkdownColors
 import com.mikepenz.markdown.model.DefaultMarkdownTypography
+import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.rememberMarkdownState
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.ColorHighlight
 import dev.snipme.highlights.model.SyntaxLanguage
 import dev.snipme.highlights.model.SyntaxThemes
+import org.intellij.markdown.ast.getTextInNode
 
 /** Markdown as it is meant. Pictures from other servers do not come: they would learn who reads this, and when. */
 @Composable
-fun Marked(text: String, room: PaddingValues) {
+fun Marked(text: String, room: PaddingValues, marks: Marks? = null) {
     val context = LocalContext.current
     val colours = Look.colours
     val ink = colours.ink
@@ -87,9 +93,27 @@ fun Marked(text: String, room: PaddingValues) {
                 }
             ),
             loading = { Waiting(null) },
-            success = { state, components, modifier -> LazyMarkdownSuccess(state, components, modifier, room) },
+            success = { state, components, modifier -> Parts(state, components, modifier, room, marks) },
             modifier = Modifier.fillMaxSize()
         )
+    }
+}
+
+/** Part by part, so also a long one scrolls without waiting. It begins where a search found something. */
+@Composable
+private fun Parts(
+    state: State.Success,
+    components: MarkdownComponents,
+    modifier: Modifier,
+    room: PaddingValues,
+    marks: Marks?
+) {
+    val parts = state.node.children
+    val first = remember(state) {
+        parts.indexOfFirst { marks?.isIn(it.getTextInNode(state.content).toString()) == true }.coerceAtLeast(0)
+    }
+    LazyColumn(modifier, rememberLazyListState(first), room) {
+        items(parts) { MarkdownElement(it, components, state.content) }
     }
 }
 

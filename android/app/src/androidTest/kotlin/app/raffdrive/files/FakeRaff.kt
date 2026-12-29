@@ -86,7 +86,7 @@ class FakeRaff : Dispatcher() {
         if (path.startsWith("items/")) return change(request, path.split('/')[1])
         return when {
             path == "changes" -> say(whatChanged(request.url.queryParameter("after")))
-            path == "search" -> say(items.values.filter { request.url.queryParameter("text")!! in it.name })
+            path == "search" -> search(request)
             path == "search/inside" -> say(inside())
             path == "recent" -> say(recent.map(items::getValue))
             path == "drives" -> say(drives)
@@ -95,6 +95,19 @@ class FakeRaff : Dispatcher() {
             else -> no(404)
         }
     }
+
+    private fun search(request: RecordedRequest): MockResponse {
+        fun ask(name: String) = request.url.queryParameter(name)
+        searched += request.url.encodedQuery.orEmpty()
+        val found = items.values.filter {
+            ask("text").orEmpty() in it.name &&
+                (ask("in") ?: it.folder?.id) == it.folder?.id
+        }
+        return say(found.drop(ask("skip")?.toInt() ?: 0).take(Search.PAGE))
+    }
+
+    /** What the searches asked for. */
+    val searched = CopyOnWriteArrayList<String>()
 
     private fun no(code: Int) = MockResponse(code = code, body = """{"message":"Not yours."}""")
 

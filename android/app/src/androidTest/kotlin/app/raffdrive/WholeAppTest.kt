@@ -177,6 +177,37 @@ class WholeAppTest {
         see(By.text("Trip"))
     }
 
+    @Test fun searchesInAFolderAndSavesIt() {
+        val name = own("Search")
+        val folder = server.folder(name)
+        val lines = List(300) { "Line $it is about something else." }
+        server.file(folder, "Long.txt", (lines + "Here the quay opens." + lines).joinToString("\n").toByteArray())
+        server.file(folder, "Quay.pdf", pdf(2))
+        server.file(folder, "Quay.txt", "Nothing".toByteArray())
+        press(name)
+        press(By.desc("Search files"))
+        see(By.desc("Search in $name"))
+        phone.executeShellCommand("input text quay%spdf")
+        see(By.text("Only show"))
+        press("PDFs")
+        see(By.text("Quay.pdf"))
+        assertTrue(phone.wait(Until.gone(By.text("Quay.txt")), 5000))
+        press(By.desc("Remove the filter “PDFs”"))
+        see(By.text("Quay.txt"))
+        // What is inside takes a moment until the server read it.
+        press("Long.txt")
+        see(By.text("Here the quay opens."))
+        phone.pressBack()
+
+        press(By.desc("Save search"))
+        press("Save")
+        phone.wait(Until.gone(By.text("Cancel")), 5000)
+        press(By.desc(Pattern.compile("More options for .*$name.*")))
+        press("Remove")
+        press("Remove")
+        see(By.desc("Save search"))
+    }
+
     @Test fun editsAPicture() {
         val name = own("Edit")
         server.file(server.folder(name), "boat.jpg", picture(Color.RED))

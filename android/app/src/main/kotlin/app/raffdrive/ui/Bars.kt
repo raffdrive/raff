@@ -113,14 +113,21 @@ fun SearchButton(onClick: () -> Unit) {
 
 /** The bar of the search itself: the way back, and what somebody types. */
 @Composable
-fun SearchBar(text: TextFieldState, focus: FocusRequester, onBack: () -> Unit) {
-    val name = stringResource(R.string.search)
+fun SearchBar(
+    text: TextFieldState,
+    focus: FocusRequester,
+    onBack: () -> Unit,
+    /** What the search is for, if it is not for everything. */
+    hint: String? = null,
+    end: @Composable () -> Unit
+) {
+    val name = hint ?: stringResource(R.string.search)
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
     val style = Look.name.copy(Look.colours.ink, fontWeight = FontWeight.Normal)
     val keyboard = LocalSoftwareKeyboardController.current
     Row(
         Modifier.fillMaxWidth().background(Look.colours.bar).statusBarsPadding().windowInsetsPadding(sides)
-            .padding(4.dp, 8.dp, 12.dp, 10.dp),
+            .padding(4.dp, 8.dp, 4.dp, 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(Icons.back, stringResource(R.string.back), tint = Color.White, onClick = onBack)
@@ -132,7 +139,14 @@ fun SearchBar(text: TextFieldState, focus: FocusRequester, onBack: () -> Unit) {
         ) {
             Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
                 if (text.text.isEmpty()) {
-                    Text(name, Modifier.clearAndSetSemantics {}, Look.colours.mute, style = style)
+                    Text(
+                        name,
+                        Modifier.clearAndSetSemantics {},
+                        Look.colours.mute,
+                        style = style,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 BasicTextField(
                     text,
@@ -151,6 +165,7 @@ fun SearchBar(text: TextFieldState, focus: FocusRequester, onBack: () -> Unit) {
                 }
             }
         }
+        end()
     }
 }
 

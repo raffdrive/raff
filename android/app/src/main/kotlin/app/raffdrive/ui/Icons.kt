@@ -11,6 +11,9 @@ object Icons {
     val places = R.drawable.lucide_ic_ellipsis
     val more = R.drawable.lucide_ic_ellipsis_vertical
     val search = R.drawable.lucide_ic_search
+    val saveSearch = R.drawable.lucide_ic_bookmark_plus
+    val savedSearch = R.drawable.lucide_ic_folder_search
+    val aroundDays = R.drawable.lucide_ic_calendar_search
     val add = R.drawable.lucide_ic_plus
     val star = R.drawable.lucide_ic_star
     val link = R.drawable.lucide_ic_link

@@ -53,6 +53,7 @@ import app.raffdrive.ui.YellowButton
 import app.raffdrive.ui.belowAdd
 import app.raffdrive.ui.readable
 import app.raffdrive.ui.rememberDoing
+import app.raffdrive.ui.rememberListAtTop
 
 @Composable
 fun Groups(open: (Place) -> Unit) {
@@ -82,7 +83,7 @@ private fun AllGroups(open: (Place) -> Unit) {
     val text = stringResource(R.string.groups_text)
     Text(text, Modifier.readable().padding(16.dp, 8.dp), Look.colours.mute, style = Look.body)
     Loaded(LocalContext.current.raff.answers.groups(), 3) { groups ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = belowAdd()) {
+        LazyColumn(Modifier.fillMaxSize(), rememberListAtTop(groups), belowAdd()) {
             items(groups, { it.id }) { one ->
                 Box(Modifier.animateItem().readable()) {
                     val people = pluralStringResource(R.plurals.group_people, one.people.toInt(), one.people)

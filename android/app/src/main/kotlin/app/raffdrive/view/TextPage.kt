@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +51,7 @@ private const val MOST = 1_000_000
 
 /** Words as they are, line by line, so also a long file scrolls without waiting. */
 @Composable
-fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
+fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, marks: Marks? = null) {
     val raff = LocalContext.current.raff
     var lines by remember(item.version) { mutableStateOf<List<AnnotatedString>?>(null) }
     var marked by remember(item.version) { mutableStateOf<String?>(null) }
@@ -77,7 +78,7 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
     }
     marked?.let { text ->
         Box(Modifier.pointerInput(isHere) { detectTapGestures { frame.hasBars = !frame.hasBars } }) {
-            OnDark { SelectionContainer { Marked(text, wider(room, 20)) } }
+            OnDark { SelectionContainer { Marked(text, wider(room, 20), marks) } }
         }
         return
     }
@@ -85,11 +86,18 @@ fun TextPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues) {
     val ink = Look.colours.track
     val style = TextStyle(ink, 13.sp, fontFamily = FontFamily.Monospace, lineHeight = 20.sp)
     val directed = remember(style) { style.copy(textDirection = TextDirection.Content) }
+    val list =
+        rememberLazyListState(
+            remember {
+                marks?.let { all.indexOfFirst { line -> it.isIn(line.text) } } ?: 0
+            }.coerceAtLeast(0)
+        )
+    val (pen, onPen) = Look.colours.gold to Look.colours.goldInk
     SelectionContainer(
         Modifier.pointerInput(isHere) { detectTapGestures { frame.hasBars = !frame.hasBars } }
     ) {
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = wider(room, 16)) {
-            items(all) { Text(it, style = directed) }
+        LazyColumn(Modifier.fillMaxSize(), list, wider(room, 16)) {
+            items(all) { Text(remember(it) { marks?.on(it, pen, onPen) ?: it }, style = directed) }
             if (item.bytes > MOST) {
                 item {
                     val text = stringResource(R.string.text_more)

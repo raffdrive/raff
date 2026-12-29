@@ -143,7 +143,7 @@ fun DrawerItem(
     hint,
     isDanger,
     isChosen,
-    onClick
+    onClick = onClick
 )
 
 /** With something else than an icon before it, such as a colour. */
@@ -154,6 +154,8 @@ fun DrawerItem(
     hint: String? = null,
     isDanger: Boolean = false,
     isChosen: Boolean? = null,
+    /** At the end of the line, such as how many there are. */
+    end: String? = null,
     onClick: () -> Unit
 ) {
     Row(
@@ -168,6 +170,7 @@ fun DrawerItem(
             Text(text, color = if (isDanger) Look.colours.danger else Look.colours.ink, style = Look.name)
             if (hint != null) Text(hint, color = Look.colours.mute, style = Look.small)
         }
+        if (end != null) Text(end, color = Look.colours.mute, style = Look.body)
         if (isChosen == true) {
             Icon(
                 painterResource(Icons.check),
