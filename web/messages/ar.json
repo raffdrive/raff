@@ -242,6 +242,11 @@
   "search_remove_text": "تبقى ملفاتك كما هي.",
   "search_none_filters": "لا شيء يطابق كل هذا",
   "search_without": "من دون «\u2068{name}\u2069»: \u2068{count}\u2069",
+  "similar": "مشابهة",
+  "similar_files": "ملفات مشابهة",
+  "similar_to": "مشابه لـ {name}",
+  "similar_none": "لا توجد ملفات مشابهة",
+  "found_no_words": "لا شيء بهذه الكلمات تمامًا",
   "inside_files": "داخل الملفات",
   "inside_unread": [
     {
@@ -1050,6 +1055,8 @@
   "task_looking": "البحث والمعاينات",
   "task_looking_done": "تمت قراءة كل الملفات",
   "task_looking_off": "برنامج raff-helper غير موجود، لذا لا يمكن العثور على الملفات إلا بأسمائها.",
+  "task_learning": "البحث بالمعنى",
+  "task_learning_done": "يجد أيضًا كلمات أخرى ولغات أخرى",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

@@ -2,6 +2,7 @@
   import FileQuestion from "@lucide/svelte/icons/file-question-mark";
   import FileSearch from "@lucide/svelte/icons/file-search";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import TextSearch from "@lucide/svelte/icons/text-search";
   import { createFailed, createTasks, createTryAgain, type Task } from "#lib/api/index.ts";
   import { line, m } from "#lib/texts.ts";
   import { count, size } from "#lib/size.ts";
@@ -54,7 +55,7 @@
 
 <Section title={m.tasks()} text={m.tasks_text()}>
   <Loaded name="tasks" query={tasks} rows={2}>
-    {#snippet children({ scanning, looking })}
+    {#snippet children({ scanning, looking, learning })}
       <ul>
         <Row
           icon={ShieldCheck}
@@ -70,6 +71,15 @@
           trouble={looking?.trouble}
         />
         {#if looking}{@render bar(looking, m.task_looking())}{/if}
+        {#if learning}
+          <Row
+            icon={TextSearch}
+            name={m.task_learning()}
+            text={about(learning, m.task_learning_done())}
+            trouble={learning.trouble}
+          />
+          {@render bar(learning, m.task_learning())}
+        {/if}
         {#if looking?.failed}
           <Row
             icon={FileQuestion}

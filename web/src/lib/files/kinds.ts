@@ -57,6 +57,9 @@ export const isDrawn = ({ name, fileKind }: Named) => {
   return isKnown || (fileKind === "picture" && !kinds.has(ending));
 };
 
+/** Something that can be read, and so be about the same as another one. */
+export const hasWords = (file: Named) => /^(pdf|doc|sheet|text)$/.test(kindOf(file));
+
 /** As small as an icon, a page is only white. */
 export const isPage = (file: Named) => /^(pdf|doc|sheet)$/.test(kindOf(file));
 

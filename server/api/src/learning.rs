@@ -15,7 +15,7 @@ use crate::looking::Looking;
 /// The helper takes so many pieces at once. Whoever asks something in the meantime waits for them.
 const TOGETHER: usize = 2;
 /// So long it learns before that is kept. Afterwards it can be found.
-const A_WHILE: Duration = Duration::from_secs(20);
+const A_WHILE: Duration = Duration::from_secs(5);
 /// If nobody searches for so long, the helper ends.
 const QUIET: Duration = Duration::from_mins(10);
 

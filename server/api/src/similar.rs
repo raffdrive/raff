@@ -6,7 +6,7 @@ use axkit::prelude::*;
 use raff_core::meanings::{About, Near, Wanted};
 use raff_db::access::Level;
 use raff_db::search::{self, Match, Matches};
-use raff_db::{Db, learning};
+use raff_db::{Db, learning, looking};
 
 use crate::device::LoggedIn;
 use crate::files::need;
@@ -43,7 +43,8 @@ async fn search_similar(
         return Ok(Json(similar));
     };
     let person = me.session.person;
-    similar.unread = learning::left_in(&db, &search::drives_with(&db, person).await?).await?;
+    let drives = search::drives_with(&db, person).await?;
+    similar.unread = looking::unread(&db, &drives).await? + learning::left_in(&db, &drives).await?;
     let near = nearest(&db, &looking, &me, &filters).await?;
     let (ids, near) = may_open(&db, &scanning, person, near).await?;
     let places: Vec<_> = near.into_iter().map(|near| (near.key, near.at)).collect();

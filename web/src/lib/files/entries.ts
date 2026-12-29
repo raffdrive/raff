@@ -12,6 +12,7 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
 import Star from "@lucide/svelte/icons/star";
 import StarOff from "@lucide/svelte/icons/star-off";
+import TextSearch from "@lucide/svelte/icons/text-search";
 import TagIcon from "@lucide/svelte/icons/tag";
 import Trash from "@lucide/svelte/icons/trash-2";
 import Users from "@lucide/svelte/icons/users";
@@ -30,8 +31,8 @@ import {
   type Source,
   unpack,
 } from "./actions.ts";
-import { isZip } from "./kinds.ts";
-import { daysAround, nothing, searchFor } from "./search.ts";
+import { hasWords, isZip } from "./kinds.ts";
+import { daysAround, names, nothing, searchFor } from "./search.ts";
 
 export type Question =
   | "rename"
@@ -76,7 +77,7 @@ export interface Place {
 
 /** Some lines of a list with the same reason to be there. */
 export interface Part {
-  id: "all" | "folders" | "files" | "inside";
+  id: "all" | "folders" | "files" | "inside" | "similar";
   lines: Line[];
   /** The answer to a question from before. The new one is on its way. */
   isOld?: boolean;
@@ -169,6 +170,14 @@ export function entriesFor(items: Line[], place: Place): Entry[][] {
         icon: History,
         text: m.versions(),
         run: question("versions"),
+      }),
+      ...when(own && isOne && !item.isFolder && hasWords(item), {
+        icon: TextSearch,
+        text: m.similar_files(),
+        run: () => {
+          names.set(`like${item.id}`, m.similar_to({ name: item.name }));
+          void goto(searchFor({ ...nothing, like: item.id }));
+        },
       }),
       ...when(own && isOne, {
         icon: CalendarSearch,

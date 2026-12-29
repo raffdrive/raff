@@ -89,7 +89,7 @@ test("search finds what is written in a file", async ({ browser, isMobile }) => 
   await field.fill("harbour master");
   await expect(page.getByText("1,234 new files are not read yet")).toBeVisible();
   await page.unroute(/search\/inside/);
-  await page.route(/search\/inside/, async (route) => route.fulfill({ status: 500 }));
+  await page.route(/search\/(inside|similar)/, async (route) => route.fulfill({ status: 500 }));
   await field.fill("harbours");
   await expect(page.getByRole("alert").getByText("does not answer")).toBeVisible();
   await expect(page.getByText("No name with “harbours”")).toBeVisible();
@@ -251,6 +251,44 @@ test("a file opens where the words are", async ({ browser }) => {
   const letter = page.getByRole("dialog", { name: "Letter.pdf" });
   await expect(letter.locator(".highlight").first()).toBeVisible();
   await expect(letter.getByRole("search").getByRole("status")).toHaveText(/^1 of/);
+});
+
+test("files about the same stand below, also in other words", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    "Park Road.txt":
+      "Lease agreement. The landlord lets the flat to the tenant for twelve months. The rent of 950 pounds is due on the first day of each month.",
+    "Weber.txt":
+      "Mietvertrag. Der Vermieter vermietet der Mieterin die Wohnung im zweiten Stock. Die monatliche Miete beträgt 780 Euro, die Kaution drei Monatsmieten.",
+    "Balu.txt": "Pet passport. Balu, Labrador, male. The rabies shot is valid for three years.",
+  });
+  await page.goto("/search?text=apartment+contract");
+  const similar = page.getByRole("rowgroup", { name: "Similar" });
+  await expect(similar.getByRole("row")).toHaveCount(2, { timeout: 20_000 });
+  await expect(page.getByText("Nothing with exactly these words")).toBeVisible();
+  await expect(line(page, "Weber.txt")).toContainText("Mietvertrag. Der Vermieter");
+  await checkScreen(page);
+
+  await page.goto("/search?text=lease");
+  await expect(page.getByRole("rowgroup", { name: "Inside files" }).getByRole("row")).toHaveCount(
+    1,
+  );
+  await expect(similar.getByRole("row"), "each file is there once").toHaveCount(1);
+
+  await choose(page, "Park Road.txt", "Similar files");
+  await expect(
+    page.getByRole("button", { name: "Similar to Park Road.txt", exact: true }),
+  ).toBeVisible();
+  await expect(line(page, "Weber.txt")).toBeVisible();
+  await expect(page.getByRole("row")).toHaveCount(1);
+  await expect(page.getByText("1 found")).toBeVisible();
+  await checkScreen(page);
+  await choose(page, "Weber.txt", "Similar files");
+  await expect(line(page, "Park Road.txt")).toBeVisible();
+
+  await page.goto('/search?text="apartment contract"');
+  await expect(page.getByText(/Nothing found/)).toBeVisible();
+  await expect(similar).toBeHidden();
 });
 
 test("a saved search keeps itself up to date", async ({ browser }) => {

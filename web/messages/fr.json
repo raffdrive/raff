@@ -242,6 +242,11 @@
   "search_remove_text": "Vos fichiers restent tels quels.",
   "search_none_filters": "Rien ne correspond à tout cela",
   "search_without": "Sans « {name} » : {count}",
+  "similar": "Similaires",
+  "similar_files": "Fichiers similaires",
+  "similar_to": "Semblable à {name}",
+  "similar_none": "Aucun fichier similaire",
+  "found_no_words": "Rien avec exactement ces mots",
   "inside_files": "Dans les fichiers",
   "inside_unread": [
     {
@@ -963,6 +968,8 @@
   "task_looking": "Recherche et aperçus",
   "task_looking_done": "Tous les fichiers sont lus",
   "task_looking_off": "Le programme raff-helper est absent : les fichiers ne peuvent être trouvés que par leur nom.",
+  "task_learning": "Recherche par le sens",
+  "task_learning_done": "Trouve aussi d’autres mots et d’autres langues",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

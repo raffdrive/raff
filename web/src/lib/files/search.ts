@@ -1,7 +1,9 @@
+import { keepPreviousData, replaceEqualDeep } from "@tanstack/svelte-query";
 import { page } from "$app/state";
 import {
   Filter,
   getSearchQueryKey,
+  type Inside,
   type Offer,
   search,
   type SearchFiltersParams,
@@ -68,4 +70,34 @@ export const namesOf = (asked: Asked) => ({
   initialPageParam: 0,
   getNextPageParam: (last: unknown[], _all: unknown[], skip: number) =>
     last.length < PAGE ? undefined : skip + PAGE,
+});
+
+/** One letter is in every file, but in Chinese it is a whole word. */
+export const canBeInside = ({ text = "", like }: Asked) =>
+  !like && ([...text].length > 1 || /[^\0-\x7f]/.test(text));
+
+/** Whoever puts words in quotes means exactly these. */
+export const canBeSimilar = ({ text = "", like }: Asked) =>
+  !!like || (canBeInside({ text }) && !/["“”„«»]/.test(text));
+
+/** Whatever comes later stands at the end, so no line moves away from under a finger. */
+function inOrder(before: Inside | undefined, now: Inside): Inside {
+  if (!before?.unread) return replaceEqualDeep(before, now);
+  const places = new Map(before.files.map(({ id }, index) => [id, index]));
+  const placeOf = ({ id }: { id: string }) => places.get(id) ?? places.size;
+  const files = now.files.toSorted((one, other) => placeOf(one) - placeOf(other));
+  return replaceEqualDeep(before, { ...now, files });
+}
+
+/** How the files with these words, and those about the same, are asked for. */
+export const growing = (enabled: boolean) => ({
+  query: {
+    enabled,
+    placeholderData: keepPreviousData,
+    // What is still being read shows by itself as soon as it can be found.
+    refetchInterval: ({ state }: { state: { data?: Inside } }) =>
+      state.data?.unread ? 5000 : (false as const),
+    structuralSharing: (before: unknown, now: unknown) =>
+      inOrder(before as Inside | undefined, now as Inside),
+  },
 });

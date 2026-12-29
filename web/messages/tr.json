@@ -242,6 +242,11 @@
   "search_remove_text": "Dosyalarınız olduğu gibi kalır.",
   "search_none_filters": "Hepsine uyan bir şey yok",
   "search_without": "“{name}” olmadan: {count}",
+  "similar": "Benzer",
+  "similar_files": "Benzer dosyalar",
+  "similar_to": "Benzerleri: {name}",
+  "similar_none": "Benzer dosya yok",
+  "found_no_words": "Tam olarak bu sözcüklerle bir şey yok",
   "inside_files": "Dosyaların içinde",
   "inside_unread": [
     {
@@ -934,6 +939,8 @@
   "task_looking": "Arama ve önizlemeler",
   "task_looking_done": "Tüm dosyalar okundu",
   "task_looking_off": "raff-helper programı eksik olduğu için dosyalar yalnızca adlarıyla bulunabilir.",
+  "task_learning": "Anlama göre arama",
+  "task_learning_done": "Başka sözcükleri ve başka dilleri de bulur",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

@@ -21,6 +21,7 @@
     tag: m.tags,
     size: m.size,
     starred: m.starred,
+    like: m.similar_files,
   };
   const on = $derived(Object.values(Filter).filter((one) => asked[one]));
   const off = $derived(narrow?.menus.filter(({ filter }) => !asked[filter]) ?? []);
@@ -64,11 +65,12 @@
 >
   {#each on as filter (filter)}
     {const name = $derived(nameOf(filter))}
+    {const isFixed = filter === "starred" || filter === "like"}
     <span class={[chip, "max-w-96 bg-selected font-medium"]}>
       <button
         type="button"
-        aria-haspopup={filter === "starred" ? undefined : "menu"}
-        disabled={filter === "starred" || !narrow}
+        aria-haspopup={isFixed ? undefined : "menu"}
+        disabled={isFixed || !narrow}
         onclick={({ currentTarget }) => open(filter, currentTarget)}
         class="h-full min-w-0 truncate rounded-control ps-3.5"
       >

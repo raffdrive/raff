@@ -1,7 +1,7 @@
 <script lang="ts">
   import BookmarkPlus from "@lucide/svelte/icons/bookmark-plus";
   import EllipsisVertical from "@lucide/svelte/icons/ellipsis-vertical";
-  import { createInfiniteQuery, keepPreviousData, replaceEqualDeep } from "@tanstack/svelte-query";
+  import { createInfiniteQuery, keepPreviousData } from "@tanstack/svelte-query";
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
   import {
@@ -9,16 +9,25 @@
     createSearchFilters,
     createSearchInside,
     createSearchOffers,
+    createSearchSimilar,
     type Found,
-    type Inside,
   } from "#lib/api/index.ts";
+  import type { Line } from "#lib/files/actions.ts";
   import Empty from "#lib/files/Empty.svelte";
   import type { Part } from "#lib/files/entries.ts";
   import Files from "#lib/files/Files.svelte";
   import FilterBar from "#lib/files/FilterBar.svelte";
   import Offers from "#lib/files/Offers.svelte";
   import SavedSearches from "#lib/files/SavedSearches.svelte";
-  import { askedIn, isNarrow, namesOf, searchFor } from "#lib/files/search.ts";
+  import {
+    askedIn,
+    canBeInside,
+    canBeSimilar,
+    growing,
+    isNarrow,
+    namesOf,
+    searchFor,
+  } from "#lib/files/search.ts";
   import SearchField from "#lib/files/SearchField.svelte";
   import ViewSwitch from "#lib/files/ViewSwitch.svelte";
   import { countOf } from "#lib/size.ts";
@@ -36,23 +45,18 @@
 
   const found = createInfiniteQuery(() => ({
     ...namesOf(asked),
-    enabled: isAsked,
+    enabled: isAsked && !asked.like,
     placeholderData: keepPreviousData,
     select: ({ pages }: { pages: Found[][] }) => pages.flat(),
   }));
-  // One letter is in every file, but in Chinese it is a whole word.
-  const canBeInside = $derived([...text].length > 1 || /[^\0-\x7f]/.test(text));
+  const hasInside = $derived(canBeInside(asked));
   const inside = createSearchInside(
     () => asked,
-    () => ({
-      query: {
-        enabled: canBeInside,
-        placeholderData: keepPreviousData,
-        // What is still being read shows by itself as soon as it can be found.
-        refetchInterval: ({ state }) => (state.data?.unread ? 5000 : false),
-        structuralSharing: (before, now) => inOrder(before as Inside | undefined, now as Inside),
-      },
-    }),
+    () => growing(hasInside),
+  );
+  const similar = createSearchSimilar(
+    () => asked,
+    () => growing(canBeSimilar(asked)),
   );
   const narrow = createSearchFilters(
     () => asked,
@@ -63,25 +67,27 @@
     () => ({ query: { enabled: !!text, placeholderData: keepPreviousData } }),
   );
 
-  /** Whatever comes later stands at the end, so no line moves away from under a finger. */
-  function inOrder(before: Inside | undefined, now: Inside): Inside {
-    if (!before?.unread) return replaceEqualDeep(before, now);
-    const places = new Map(before.files.map(({ id }, index) => [id, index]));
-    const placeOf = ({ id }: { id: string }) => places.get(id) ?? places.size;
-    const files = now.files.toSorted((one, other) => placeOf(one) - placeOf(other));
-    return replaceEqualDeep(before, { ...now, files });
-  }
-
   // While they type, the last answer stays until the next one is there. But "nothing" was only the
   // answer to the last question.
-  const names = $derived(found.isPlaceholderData && !found.data?.length ? undefined : found.data);
-  const texts = $derived.by(() => {
-    if (!canBeInside || !names) return [];
-    const ids = new Set(names.map(({ id }) => id));
-    return inside.data?.files.filter(({ id }) => !ids.has(id)) ?? [];
+  const names = $derived.by(() => {
+    if (asked.like) return [];
+    return found.isPlaceholderData && !found.data?.length ? undefined : found.data;
   });
+  /** Those that are not above already. */
+  function others(query: typeof inside, isOn: boolean, above: Line[]) {
+    const ids = new Set(above.map(({ id }) => id));
+    return (isOn && query.data?.files.filter(({ id }) => !ids.has(id))) || [];
+  }
+  const isPending = (query: typeof inside, lines: Line[]) =>
+    query.isPending || (query.isPlaceholderData && !lines.length);
+  const texts = $derived(others(inside, hasInside, names ?? []));
+  const waitsForTexts = $derived(!names || (hasInside && isPending(inside, texts)));
+  // They come last, so nothing moves them down.
+  const alike = $derived(
+    waitsForTexts ? [] : others(similar, canBeSimilar(asked), [...names!, ...texts]),
+  );
   const isLooking = $derived(
-    canBeInside && !!names && (inside.isPending || (inside.isPlaceholderData && !texts.length)),
+    !!names && (waitsForTexts || (canBeSimilar(asked) && isPending(similar, alike))),
   );
 
   /** Many folders with this name would hide the files below them. */
@@ -97,7 +103,8 @@
     const more = {
       text: m.more_files(),
       run: () => void (found.isFetchingNextPage || found.fetchNextPage()),
-      isEndless: true,
+      // Something else that is asked for again stops it. Then it begins once more.
+      isEndless: !found.isFetching,
     };
     const hasNext = found.hasNextPage && !isOld;
     const isOnlyFolders = asked.type === "folder";
@@ -115,11 +122,16 @@
         more: !isOnlyFolders && hasNext ? more : undefined,
       },
       { id: "inside", lines: texts, isOld: inside.isPlaceholderData },
+      { id: "similar", lines: alike, isOld: similar.isPlaceholderData },
     ];
   });
 
   // With less, the server only looks at how a name begins.
   const isShort = $derived(!!text && !text.split(/\s+/).some((word) => [...word].length > 2));
+
+  const unread = $derived(
+    (hasInside && inside.data?.unread) || (asked.like && similar.data?.unread),
+  );
 
   const saved = createMySearches();
   const own = $derived(saved.data?.find(({ id }) => id === page.url.searchParams.get("saved")));
@@ -141,15 +153,13 @@
 </script>
 
 {#snippet note(classes: string)}
-  {#if canBeInside && inside.error}
+  {#if hasInside && inside.error}
     <div class={["flex flex-wrap items-center gap-x-4 gap-y-2", classes]}>
       <Trouble text={m.inside_trouble()} />
       <Button onclick={() => inside.refetch()}>{m.try_again()}</Button>
     </div>
-  {:else if canBeInside && inside.data?.unread}
-    <p class={["text-mute", classes]} role="status">
-      {m.inside_unread({ count: inside.data.unread })}
-    </p>
+  {:else if unread}
+    <p class={["text-mute", classes]} role="status">{m.inside_unread({ count: unread })}</p>
   {/if}
 {/snippet}
 
@@ -199,12 +209,14 @@
       <FilterBar {asked} narrow={narrow.data} />
       {#if isAsked}
         <!-- One line that is always there, so what comes late moves nothing. -->
-        <div class="flex h-11 min-w-0 items-center gap-4">
+        <div class="flex min-h-11 min-w-0 items-center gap-4">
           {#if text && offers.data?.length}
             <Offers offers={offers.data} isOld={offers.isPlaceholderData} />
           {:else if narrow.data}
-            <p role="status" class="shrink-0 text-mute">
-              {m.found_count({ count: countOf(narrow.data.count, narrow.data.isMore) })}
+            <p role="status" class={["text-mute", elsewhere > 0 && "shrink-0"]}>
+              {alike.length && !narrow.data.count
+                ? m.found_no_words()
+                : m.found_count({ count: countOf(narrow.data.count, narrow.data.isMore) })}
             </p>
             {#if elsewhere > 0}
               <a
@@ -225,13 +237,15 @@
       title={
         !isAsked
           ? m.search_hint()
-          : !text || ways.length
-            ? m.search_none_filters()
-            : isShort
-              ? m.search_none_short({ text })
-              : canBeInside && inside.error
-                ? m.search_none_name({ text })
-                : m.search_none({ text })
+          : asked.like && !ways.length
+            ? m.similar_none()
+            : !text || ways.length
+              ? m.search_none_filters()
+              : isShort
+                ? m.search_none_short({ text })
+                : hasInside && inside.error
+                  ? m.search_none_name({ text })
+                  : m.search_none({ text })
       }
       error={isAsked ? found.error : undefined}
       again={found.refetch}
@@ -253,7 +267,7 @@
     </Empty>
   {/snippet}
   {#snippet foot()}
-    {#if names?.length || texts.length}{@render note("mt-5")}{/if}
+    {#if names?.length || texts.length || alike.length}{@render note("mt-5")}{/if}
   {/snippet}
 </Files>
 

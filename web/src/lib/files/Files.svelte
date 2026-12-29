@@ -115,6 +115,7 @@
         title: m.files(),
       },
       inside: { ...rows, height: "var(--row-text)", title: m.inside_files() },
+      similar: { ...rows, height: "var(--row-text)", title: m.similar() },
     };
     const own: Part[] = isList
       ? [{ id: "all", lines: first }]

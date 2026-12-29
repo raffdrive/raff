@@ -9,6 +9,7 @@ import {
   type Folder,
   type Found,
   getSearchInsideQueryKey,
+  getSearchSimilarQueryKey,
   type Inside,
   type Item,
   type Listing,
@@ -122,8 +123,8 @@ export const isList = ([key]: readonly unknown[]) =>
 export const isStorage = ([key]: readonly unknown[]) =>
   /^\/api\/drives\/.*\/storage$/.test(String(key));
 
-/** Files with the words of a search in their text. */
-const [INSIDE] = getSearchInsideQueryKey();
+/** Files with the words of a search in their text, or about the same. */
+const INSIDE = [...getSearchInsideQueryKey(), ...getSearchSimilarQueryKey()];
 
 /** Something changed. Every folder that we know gets these lines as they are now, and no others. */
 export function patch(changed: Iterable<string>, items: Found[]) {
@@ -142,7 +143,7 @@ export function patch(changed: Iterable<string>, items: Found[]) {
         : known && fresh(known),
   );
   client.setQueriesData<Inside>(
-    { queryKey: [INSIDE] },
+    { predicate: ({ queryKey }) => INSIDE.includes(String(queryKey[0]) as never) },
     (known) => known && { ...known, files: fresh(known.files) },
   );
   client.setQueriesData<StorageParts>(
