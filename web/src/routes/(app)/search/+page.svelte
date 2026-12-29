@@ -86,9 +86,10 @@
   const alike = $derived(
     waitsForTexts ? [] : others(similar, canBeSimilar(asked), [...names!, ...texts]),
   );
-  const isLooking = $derived(
-    !!names && (waitsForTexts || (canBeSimilar(asked) && isPending(similar, alike))),
-  );
+  const coming = $derived.by(() => {
+    if (names && waitsForTexts) return m.inside_files();
+    return names && canBeSimilar(asked) && isPending(similar, alike) ? m.similar() : undefined;
+  });
 
   /** Many folders with this name would hide the files below them. */
   const FEW = 5;
@@ -169,7 +170,7 @@
   items={isAsked ? (names ?? (found.error ? [] : undefined)) : []}
   {parts}
   isWhole={!found.hasNextPage}
-  {isLooking}
+  {coming}
   keepsOrder
 >
   {#snippet head()}

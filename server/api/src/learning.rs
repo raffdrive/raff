@@ -16,6 +16,8 @@ use crate::looking::Looking;
 const TOGETHER: usize = 2;
 /// So long it learns before that is kept. Afterwards it can be found.
 const A_WHILE: Duration = Duration::from_secs(5);
+/// Reading new files goes first, but not for longer than this: somewhere, new ones come all day.
+const PATIENCE: Duration = Duration::from_secs(10);
 /// If nobody searches for so long, the helper ends.
 const QUIET: Duration = Duration::from_mins(10);
 
@@ -27,7 +29,14 @@ pub async fn run(looking: Looking, db: Db) {
         );
         return;
     };
-    let mut work = Work { looking: &looking, meanings, db, busy: None, is_ready: false };
+    let mut work = Work {
+        looking: &looking,
+        meanings,
+        db,
+        busy: None,
+        is_ready: false,
+        learned: Instant::now(),
+    };
     let mut pause = 1;
     loop {
         match work.some().await {
@@ -56,6 +65,8 @@ struct Work<'a> {
     /// The one that it learns right now, and how often it began with that.
     busy: Option<(i64, u32)>,
     is_ready: bool,
+    /// The last time that it learned something.
+    learned: Instant,
 }
 
 impl Work<'_> {
@@ -68,8 +79,7 @@ impl Work<'_> {
         if learning::next(&self.db, &[]).await?.is_none() {
             return Ok(true);
         }
-        // Reading new files goes first.
-        if looking::next(&self.db, &[]).await?.is_some() {
+        if self.learned.elapsed() < PATIENCE && looking::next(&self.db, &[]).await?.is_some() {
             return Ok(false);
         }
         if !self.looking.cache.has_room()? {
@@ -87,6 +97,7 @@ impl Work<'_> {
         same(&self.meanings.save().await?, &process)?;
         learning::done(&self.db, &learned).await?;
         self.busy = None;
+        self.learned = Instant::now();
         self.looking.learning.done(learned.len());
         Ok(false)
     }

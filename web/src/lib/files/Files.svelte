@@ -39,7 +39,7 @@
     keepsOrder = false,
     isWhole = true,
     parts,
-    isLooking = false,
+    coming,
     head,
     empty,
     foot,
@@ -62,8 +62,8 @@
     isWhole?: boolean;
     /** Or a list in parts, for example by why a search found them. */
     parts?: Part[];
-    /** The search is still looking inside files. */
-    isLooking?: boolean;
+    /** The search is still looking for this part of it. */
+    coming?: string;
     /** The title, and whatever else stands above the list. */
     head: Snippet<[Place]>;
     /** Instead of a list without lines. */
@@ -609,7 +609,7 @@
       {@render head(place)}
       {#if !items}
         <Shapes {view} />
-      {:else if !all.length && !isLooking}
+      {:else if !all.length && !coming}
         {@render empty()}
       {:else}
         <Head {keepsOrder} {view} {hasViews} {place}>
@@ -686,8 +686,11 @@
           {/each}
         </div>
       {/if}
-      {#if items && isLooking}
-        <div class={all.length ? "mt-4" : undefined}><Shapes isInside /></div>
+      {#if items && coming}
+        <!-- Another part has a skeleton of its own, and the one from before does not move. -->
+        {#key coming}
+          <div class={all.length ? "mt-4" : undefined}><Shapes title={coming} /></div>
+        {/key}
       {/if}
       {@render foot?.()}
     </div>

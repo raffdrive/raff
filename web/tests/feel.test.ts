@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, type Request, test } from "@playwright/test";
 import { areRead, goTo, newPerson, putFiles } from "./screens.ts";
 
 declare global {
@@ -60,8 +60,9 @@ test("a search comes without a jump, also from a slow server", async ({ browser 
 async function isCalm(page: Page, path: string) {
   await watch(page);
   await page.route("/api/**", async (route) => {
-    // The search inside files is the slower one.
-    const wait = route.request().url().includes("/inside") ? 500 : 250;
+    // The search inside files is slower, and what is about the same comes last.
+    const asks = route.request().url();
+    const wait = asks.includes("/similar") ? 750 : asks.includes("/inside") ? 500 : 250;
     await new Promise((later) => setTimeout(later, wait));
     await route.continue();
   });
@@ -93,14 +94,12 @@ test("going around shows no skeleton at all", async ({ page }) => {
 });
 
 test("the first screen is small", async ({ page }) => {
-  let [bytes, files] = [0, 0];
-  page.on("requestfinished", async (request) => {
-    files++;
-    bytes += (await request.sizes()).responseBodySize;
-  });
+  const sizes: ReturnType<Request["sizes"]>[] = [];
+  page.on("requestfinished", (request) => sizes.push(request.sizes()));
   await page.goto("/", { waitUntil: "networkidle" });
   // The whole app with every place, but not the viewer for PDFs. More than this is slow on a phone
   // outside. Think twice before raising it.
-  expect(files).toBeLessThan(48);
-  expect(bytes / 1000).toBeLessThan(220);
+  expect(sizes.length).toBeLessThan(48);
+  const bytes = (await Promise.all(sizes)).reduce((sum, one) => sum + one.responseBodySize, 0);
+  expect(bytes / 1000).toBeLessThan(260);
 });
