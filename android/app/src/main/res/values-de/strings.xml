@@ -770,6 +770,9 @@
     </plurals>
     <string name="task_learning">Suche nach Bedeutung</string>
     <string name="task_learning_done">Findet auch andere Wörter und andere Sprachen</string>
+    <string name="task_reading">Text in Scans und Fotos</string>
+    <string name="task_reading_off">Aus: Sie werden nur über ihren Namen gefunden</string>
+    <string name="task_reading_done">Werden auch über ihren Text gefunden</string>
     <plurals name="task_left">
         <item quantity="one">Noch %1$,d Datei</item>
         <item quantity="other">Noch %1$,d Dateien</item>

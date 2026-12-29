@@ -772,6 +772,9 @@
     </plurals>
     <string name="task_learning">Search by meaning</string>
     <string name="task_learning_done">Also finds other words and other languages</string>
+    <string name="task_reading">Text in scans and photos</string>
+    <string name="task_reading_off">Off: they are only found by their name</string>
+    <string name="task_reading_done">Also found by what is written in them</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d file left</item>
         <item quantity="other">%1$,d files left</item>

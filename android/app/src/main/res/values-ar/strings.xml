@@ -938,6 +938,9 @@
     </plurals>
     <string name="task_learning">البحث بالمعنى</string>
     <string name="task_learning_done">يجد أيضًا كلمات أخرى ولغات أخرى</string>
+    <string name="task_reading">النص في المستندات الممسوحة والصور</string>
+    <string name="task_reading_off">متوقف: لا يمكن العثور عليها إلا بأسمائها</string>
+    <string name="task_reading_done">يمكن العثور عليها أيضًا بما هو مكتوب فيها</string>
     <plurals name="task_left">
         <item quantity="zero">بقي %1$,d ملف</item>
         <item quantity="one">بقي ملف واحد</item>

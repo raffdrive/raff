@@ -8,6 +8,7 @@ import androidx.core.net.toUri
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -657,6 +658,13 @@ class WholeAppTest {
         press("Server")
         see(By.text("Server address"))
         see(By.text("SSO"))
+        // At the very end, one switch for all of Raff.
+        repeat(3) { see(By.scrollable(true)).fling(Direction.DOWN) }
+        says("only found by their name")
+        press("Text in scans and photos")
+        gone(By.textContains("only found by their name"))
+        press("Text in scans and photos")
+        says("only found by their name")
     }
 
     /** The fields of the question that is open, from above. The ones behind it belong to another window. */
@@ -749,7 +757,9 @@ class WholeAppTest {
 
     private fun more(name: String) = press(By.desc("More options for $name"))
 
-    private fun gone(name: String) = check(phone.wait(Until.gone(By.text(name)), 12_000)) { "still there: $name" }
+    private fun gone(name: String) = gone(By.text(name))
+
+    private fun gone(what: BySelector) = check(phone.wait(Until.gone(what), 12_000)) { "still there: $what" }
 
     /** On a busy computer, a finger can be so slow that it is none. */
     private fun next(name: String) {

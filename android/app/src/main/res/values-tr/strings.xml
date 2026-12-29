@@ -770,6 +770,9 @@
     </plurals>
     <string name="task_learning">Anlama göre arama</string>
     <string name="task_learning_done">Başka sözcükleri ve başka dilleri de bulur</string>
+    <string name="task_reading">Taramalar ve fotoğraflardaki yazılar</string>
+    <string name="task_reading_off">Kapalı: yalnızca adlarıyla bulunurlar</string>
+    <string name="task_reading_done">İçlerindeki yazılarla da bulunurlar</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d dosya kaldı</item>
         <item quantity="other">%1$,d dosya kaldı</item>

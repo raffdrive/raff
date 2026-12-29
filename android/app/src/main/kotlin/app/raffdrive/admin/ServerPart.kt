@@ -27,7 +27,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import app.raffdrive.R
 import app.raffdrive.api.models.Keep
 import app.raffdrive.api.models.NewLimit
+import app.raffdrive.api.models.Reading
 import app.raffdrive.api.models.Task
+import app.raffdrive.api.models.TurnReading
 import app.raffdrive.files.Confirm
 import app.raffdrive.files.Section
 import app.raffdrive.raff
@@ -183,6 +185,7 @@ private fun Tasks() {
                 stringResource(R.string.task_learning_done)
             )
         }
+        now.reading?.let { ReadingRow(it) }
         val failed = looking?.failed ?: 0
         if (failed > 0) {
             MoreRow(
@@ -196,9 +199,40 @@ private fun Tasks() {
     }
 }
 
-/** How many are left, how fast it is, and when it will be done. */
 @Composable
 private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
+    IconRow({ LineIcon(icon) }, name, hint = about(task, over), isTrouble = task?.trouble != null)
+    task?.let { Bar(it) }
+}
+
+/** The only one that an admin switches on, because it takes long. */
+@Composable
+private fun ReadingRow(reading: Reading) {
+    val raff = LocalContext.current.raff
+    val doing = rememberDoing()
+    val (isFixed, isOn, task) = reading
+    val state =
+        if (isOn) about(task, stringResource(R.string.task_reading_done)) else stringResource(R.string.task_reading_off)
+    val hint = if (isFixed) LocalWords.current.line(state, stringResource(R.string.is_fixed)) else state
+    val name = stringResource(R.string.task_reading)
+    val isTrouble = isOn && task.trouble != null
+    if (isFixed) {
+        IconRow({ LineIcon(Icons.scan) }, name, hint = hint, isTrouble = isTrouble)
+    } else {
+        MoreRow(Icons.scan, name, hint, isOn, isTrouble) {
+            doing.start {
+                raff.login.api.put("admin/tasks/reading", TurnReading(!isOn))
+                raff.answers.tasks().load()
+            }
+        }
+    }
+    Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
+    if (isOn) Bar(task)
+}
+
+/** How many are left, how fast it is, and when it will be done. */
+@Composable
+private fun about(task: Task?, over: String): String {
     val left = task?.left ?: 0
     val speed = task?.perMinute
     val words = LocalWords.current
@@ -221,10 +255,13 @@ private fun TaskRow(icon: Int, name: String, task: Task?, over: String) {
             }
         }
     }
-    val hint = listOfNotNull(words.line(parts), task?.trouble).joinToString("\n")
-    IconRow({ LineIcon(icon) }, name, hint = hint, isTrouble = task?.trouble != null)
-    if (task != null && left > 0 && task.done > 0) {
-        val part = task.done.toFloat() / (task.done + left)
+    return listOfNotNull(words.line(parts), task?.trouble).joinToString("\n")
+}
+
+@Composable
+private fun Bar(task: Task) {
+    if (task.left > 0 && task.done > 0) {
+        val part = task.done.toFloat() / (task.done + task.left)
         Mosaic(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) { part }
     }
 }

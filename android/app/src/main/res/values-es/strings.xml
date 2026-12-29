@@ -812,6 +812,9 @@
     </plurals>
     <string name="task_learning">Búsqueda por significado</string>
     <string name="task_learning_done">También encuentra otras palabras y otros idiomas</string>
+    <string name="task_reading">Texto en escaneos y fotos</string>
+    <string name="task_reading_off">Desactivado: solo se encuentran por su nombre</string>
+    <string name="task_reading_done">También se encuentran por el texto que contienen</string>
     <plurals name="task_left">
         <item quantity="one">Queda %1$,d archivo</item>
         <item quantity="many">Quedan %1$,d de archivos</item>

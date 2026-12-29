@@ -89,6 +89,7 @@ object Icons {
     val limit = R.drawable.lucide_ic_gauge
     val hold = R.drawable.lucide_ic_archive
     val reading = R.drawable.lucide_ic_file_search
+    val scan = R.drawable.lucide_ic_scan_text
     val unreadable = R.drawable.lucide_ic_file_question_mark
     val sso = R.drawable.lucide_ic_building
     val mail = R.drawable.lucide_ic_mail
