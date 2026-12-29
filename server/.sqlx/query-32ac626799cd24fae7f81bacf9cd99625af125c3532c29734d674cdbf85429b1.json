@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update nodes set what = $3 where id = $1 and version_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "32ac626799cd24fae7f81bacf9cd99625af125c3532c29734d674cdbf85429b1"
+}

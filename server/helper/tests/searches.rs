@@ -96,6 +96,12 @@ fn finds_all_words_in_my_drives() {
     assert_eq!(find.find("東京"), json!(["daigaku"]));
     assert_eq!(find.find("京東"), json!([])); // the other way round is another word
     assert_eq!(find.find(" ?! "), json!([]));
+    let mut only = |keys: Value| {
+        let find_it = json!({ "words": "house", "drives": [], "only": keys, "skip": 0, "most": 9 });
+        find.ask(&json!({ "find": find_it }))["found"].take()
+    };
+    assert_eq!(only(json!(["notes", "secret", "gone"])), json!(["notes"]));
+    assert_eq!(only(json!([])), json!([]));
 }
 
 #[test]

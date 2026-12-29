@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select day::timestamp at time zone $1 from unnest($2::date[]) with ordinality d (day, at)\n         order by at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "timezone",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "DateArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a87ba3e8d962d562ef24274f52abd2632316655b7a224824cb055808acceb16d"
+}

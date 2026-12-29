@@ -351,7 +351,12 @@ async fn the_search_finds_the_few_among_many() {
     let few = testing::ids(&lit.db, "select id from nodes where name = 'Few'").await[0];
     allow(&lit.db, "leo", &few.to_string(), 10).await;
     assert_eq!(names(&leo.with_words("boat").await), ["plan.txt"]);
-    assert_eq!(lit.ida.with_words("boat").await.len(), 50);
+    let ida = &mut lit.ida;
+    assert_eq!(ida.with_words("boat").await.len(), 50);
+    assert_eq!(names(&ida.with_words(&format!("boat&in={few}")).await), ["plan.txt"]);
+    assert_eq!(names(&ida.with_words("baot&type=.txt").await), [""; 0]);
+    assert_eq!(names(&ida.with_words("boat&type=.txt").await), ["plan.txt"]);
+    assert_eq!(names(&ida.with_words("boat&type=picture").await), [""; 0]);
 }
 
 #[tokio::test]

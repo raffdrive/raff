@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive mine as (\n             select node_id from access where person_id = $1 and ($3::uuid is null or created_by = $3)\n             union\n             select a.node_id from group_members m join access a using (group_id)\n             where m.person_id = $1 and ($3::uuid is null or a.created_by = $3)\n           ), start as (\n             select n.id, n.drive_id, n.parent_id is null as is_whole\n             from (select node_id from mine where $2::uuid is null union all select $2) s\n             join nodes n on n.id = s.node_id\n           ), below as (\n             select id from start where not is_whole\n             union\n             select n.id from below cross join lateral (\n               select id from nodes where parent_id = below.id and trashed_at is null offset 0\n             ) n\n           ), near as materialized (select id from below limit $4)\n           select array(select node_id from mine) as \"mine!\",\n             array(select distinct drive_id from start\n                   where is_whole or (select count(*) from near) >= $4) as \"drives!\",\n             array(select id from near) as \"ids!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "mine!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "drives!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "ids!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "126b5c1a0debb228818b1082dff988216cca50dfe44a21804fba552e57863090"
+}

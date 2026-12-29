@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select node_id from person_nodes\n             where person_id = $1 and (not $2 or starred_at is not null)\n               and (not $3 or opened_at is not null)\n               and ($4::timestamptz is null or opened_at >= $4)\n               and ($5::timestamptz is null or opened_at < $5)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "person_nodes",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Bool",
+        "Bool",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "9859f7264070e19034dff99d7777da2a63e75ba1b16a4640333e2bfcade4e29a"
+}

@@ -10257,9 +10257,113 @@
             "description": "Any words, in any order.",
             "in": "query",
             "name": "text",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "description": "Only below this folder. The top folder of a drive means the whole drive.",
+            "in": "query",
+            "name": "in",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`folder`, `pdf`, `doc`, `sheet`, `picture`, `video`, `sound`, `text`, `zip`, `other`, or the\nend of a name, such as `.docx`.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When it was changed: `today`, `yesterday`, `last-7-days`, `last-30-days`, `this-week`,\n`last-week`, `this-month`, `last-month`, `this-year`, `last-year`, a day such as `2026-03-14`,\na month `2026-03`, a year `2026`, or from one until the other `2026-03-14..2026-04`.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When I opened it, in the same words, or `never`.",
+            "in": "query",
+            "name": "opened",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who changed it last.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who shared it with me.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of my tags.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "From so many bytes to so many: `1000000-5000000`, `1000000-` or `-5000000`.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what I starred.",
+            "in": "query",
+            "name": "starred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Where I am, such as `Europe/Berlin`, to know when a day begins.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "So many were here before.",
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "minimum": 0,
+              "type": "integer"
             }
           }
         ],
@@ -10303,7 +10407,7 @@
             "device": []
           }
         ],
-        "summary": "Files and folders with all these parts of words in their name, in everything that I can open, at\nmost 100.",
+        "summary": "Files and folders with all these parts of words in their name that pass the filters, in everything\nthat I can open: 100 of them, the newest first. Without a word and without a filter, nothing.",
         "tags": [
           "search"
         ]
@@ -10317,7 +10421,101 @@
             "description": "Any words, in any order.",
             "in": "query",
             "name": "text",
-            "required": true,
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only below this folder. The top folder of a drive means the whole drive.",
+            "in": "query",
+            "name": "in",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`folder`, `pdf`, `doc`, `sheet`, `picture`, `video`, `sound`, `text`, `zip`, `other`, or the\nend of a name, such as `.docx`.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When it was changed: `today`, `yesterday`, `last-7-days`, `last-30-days`, `this-week`,\n`last-week`, `this-month`, `last-month`, `this-year`, `last-year`, a day such as `2026-03-14`,\na month `2026-03`, a year `2026`, or from one until the other `2026-03-14..2026-04`.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When I opened it, in the same words, or `never`.",
+            "in": "query",
+            "name": "opened",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who changed it last.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who shared it with me.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of my tags.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "From so many bytes to so many: `1000000-5000000`, `1000000-` or `-5000000`.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what I starred.",
+            "in": "query",
+            "name": "starred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Where I am, such as `Europe/Berlin`, to know when a day begins.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
             "schema": {
               "type": "string"
             }
@@ -10360,7 +10558,7 @@
             "device": []
           }
         ],
-        "summary": "Files with all these words in their text, the best ones first, at most 50. The last letters of a\nword may be missing, and words in quotes stand side by side.",
+        "summary": "Files with all these words in their text that pass the filters, the best ones first, at most 50.\nThe last letters of a word may be missing, and words in quotes stand side by side.",
         "tags": [
           "search"
         ]

@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select set_config('plan_cache_mode', 'force_custom_plan', true)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "set_config",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4276813abb0c941021af9c648e682ba359aac12db7b1007daa1cf758ca72b28e"
+}

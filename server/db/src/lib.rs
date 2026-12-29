@@ -31,6 +31,7 @@ pub mod people;
 pub mod pushes;
 pub mod saving;
 pub mod scanning;
+pub mod search;
 pub mod sessions;
 pub mod settings;
 pub mod sso;
@@ -89,7 +90,6 @@ pub async fn keep_house(db: &Db) -> Result<(), Error> {
     login_steps::forget_old(db).await?;
     changes::forget_old(db).await?;
     invitations::forget_old(db).await?;
-    lists::forget_old(db).await?;
     news::forget_old(db).await?;
     sessions::forget_old(db).await
 }

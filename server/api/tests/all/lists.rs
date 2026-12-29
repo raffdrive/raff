@@ -1,4 +1,4 @@
-//! Shared with me, starred, opened last, and the search.
+//! Shared with me, starred and opened last.
 
 use axkit::axum::http::StatusCode;
 use raff_db::testing;
@@ -9,14 +9,14 @@ use crate::folders::{allow, ida, names};
 use crate::sharing::three;
 
 impl Browser {
-    async fn list(&mut self, which: &str) -> Vec<String> {
+    pub async fn list(&mut self, which: &str) -> Vec<String> {
         let (status, list) = self.get(&format!("/api/{which}")).await;
         assert_eq!(status, StatusCode::OK, "{list}");
         names(&list)
     }
 
     /// Stars it, or says that I opened it.
-    async fn mark(&mut self, method: &str, item: &str, how: &str) -> StatusCode {
+    pub async fn mark(&mut self, method: &str, item: &str, how: &str) -> StatusCode {
         self.send(method, &format!("/api/items/{item}/{how}"), Value::Null).await.0
     }
 }
@@ -95,66 +95,4 @@ async fn stars_and_what_was_opened_last() {
     ida.delete(&b).await;
     assert_eq!(ida.list("starred").await, [""; 0]);
     assert_eq!(ida.list("recent").await, ["a"]);
-    testing::run(&db, "update person_nodes set opened_at = now() - interval '91 days'").await;
-    raff_db::keep_house(&db).await.unwrap();
-    assert_eq!(testing::count(&db, "select count(*) from person_nodes").await, 1, "b has a star");
-}
-
-#[tokio::test]
-async fn the_search_finds_only_what_i_may_open() {
-    let (mut ida, db) = ida().await;
-    let leo = person(&db, "leo").await;
-    let mut leo = Browser::logged_in(&ida.raff(), &db, leo).await;
-    let top = ida.top().await;
-    let files = [
-        ("Boats/Summer trip.jpg", "1"),
-        ("Boats/old boat.jpg", "2"),
-        ("Boat plan.pdf", "3"),
-        ("Boats/100%_sure.txt", "4"),
-        ("Secret/boat.key", "5"),
-        ("Caf\u{e9}.txt", "6"),
-    ];
-    ida.upload(&top, &files).await;
-    let find = |text: &str| format!("search?text={}", text.replace('%', "%25").replace(' ', "+"));
-
-    let found = ida.list(&find("boat")).await;
-    assert_eq!(found.len(), 4);
-    assert!(found[..3].iter().all(|name| name.to_lowercase().starts_with("boat")), "{found:?}");
-    assert_eq!(ida.list(&find("jpg trip SUM")).await, ["Summer trip.jpg"], "in any order");
-    assert_eq!(ida.list(&find("bo")).await.len(), 3, "two letters: only how it begins");
-    assert_eq!(ida.list(&find("100%_s")).await, ["100%_sure.txt"]);
-    assert_eq!(ida.list(&find("%")).await, [""; 0]);
-    assert_eq!(ida.list(&find("cafe\u{301}")).await, ["Café.txt"]);
-    for nothing in ["", "+", "%00", "nowhere"] {
-        assert_eq!(ida.list(&format!("search?text={nothing}")).await, [""; 0]);
-    }
-    let (_, found) = ida.get(&format!("/api/{}", find("summer"))).await;
-    assert_eq!(found[0]["folder"]["name"], "Boats");
-
-    assert_eq!(leo.list(&find("boat")).await, [""; 0]);
-    let (_, folder) = ida.get(&format!("/api/folders/{top}")).await;
-    let boats = folder["items"][0]["id"].as_str().unwrap();
-    allow(&db, "leo", boats, 10).await;
-    assert_eq!(leo.list(&find("boat")).await, ["Boats", "old boat.jpg"]);
-    ida.delete(boats).await;
-    assert_eq!(leo.list(&find("boat")).await, [""; 0]);
-    assert_eq!(ida.list(&find("jpg")).await, [""; 0], "its folder is in the trash");
-}
-
-/// Leo may open one small folder in a drive with very many files that fit.
-#[tokio::test]
-async fn the_search_finds_the_few_among_very_many() {
-    let (mut ida, db) = ida().await;
-    let leo = person(&db, "leo").await;
-    let mut leo = Browser::logged_in(&ida.raff(), &db, leo).await;
-    let top = ida.top().await;
-    ida.add_folder(&top, "Many").await;
-    let many = "insert into nodes (drive_id, parent_id, kind, name)
-        select drive_id, id, 'folder', 'Photo ' || n from nodes, generate_series(1, 10001) n
-        where name = 'Many'";
-    testing::run(&db, many).await;
-    let few = ida.add_folder(&top, "Few").await;
-    ida.upload(&few, &[("Day 1/photo.jpg", "sea")]).await;
-    allow(&db, "leo", &few, 10).await;
-    assert_eq!(leo.list("search?text=photo").await, ["photo.jpg"]);
 }

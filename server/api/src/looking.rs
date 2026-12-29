@@ -200,6 +200,7 @@ impl Work {
     }
 
     async fn tell(&self, seen: &[Seen]) -> Result<()> {
+        looking::say_what_they_are(&self.db, seen).await?;
         let mut tx = self.db.begin().await?;
         looking::done(&mut tx, seen).await?;
         Ok(tx.commit().await?)

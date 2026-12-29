@@ -42,6 +42,7 @@ pub mod env;
 pub mod export;
 mod files;
 mod films;
+mod filters;
 mod groups;
 pub mod import;
 mod inside;

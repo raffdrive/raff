@@ -1,5 +1,4 @@
-//! Lists that are not a folder: what others share with me, what I starred or opened last, and what
-//! a search finds.
+//! Lists that are not a folder: what others share with me, and what I starred or opened last.
 
 use serde::Serialize;
 use sqlx::{PgExecutor, Result, query, query_scalar};
@@ -10,7 +9,6 @@ use uuid::Uuid;
 use crate::access::Level;
 use crate::files::{Above, Item};
 use crate::looking::FileKind;
-use crate::people::as_typed;
 use crate::scanning::Scan;
 
 /// A file or folder outside of its folder.
@@ -191,122 +189,4 @@ pub async fn open(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<()>
     .execute(db)
     .await
     .map(drop)
-}
-
-/// What somebody opened long ago is not "recent" any more.
-pub async fn forget_old(db: impl PgExecutor<'_>) -> Result<()> {
-    query!(
-        "delete from person_nodes
-         where starred_at is null and opened_at < now() - interval '90 days'"
-    )
-    .execute(db)
-    .await
-    .map(drop)
-}
-
-/// So many of the names that fit are looked at in every drive, and so many files below what was
-/// shared with this person. In a huge drive the few they may open could be missing in the first.
-const MOST_LOOKED_AT: i64 = 10_000;
-/// Postgres finds a part of a name only by three letters or more.
-const SHORT: usize = 3;
-
-/// Files and folders with all these words in their name, in every drive in which this person can
-/// open something. First those that begin with the text, then the newest, at most 100. With one or
-/// two letters only names that begin with them.
-pub async fn search(db: impl PgExecutor<'_>, person: Uuid, text: &str) -> Result<Vec<Uuid>> {
-    let anywhere = |word: &str| format!("%{word}%");
-    let text = as_typed(text);
-    let words: Vec<_> = text.split_whitespace().collect();
-    // The longest word is the rarest one, most of the time.
-    let Some(longest) = words.iter().max_by_key(|word| word.chars().count()) else {
-        return Ok(vec![]);
-    };
-    let begins = format!("{text}%");
-    let is_short = longest.chars().count() < SHORT;
-    let first = if is_short { begins.clone() } else { anywhere(longest) };
-    let all: Vec<_> = words.iter().map(|word| anywhere(word)).collect();
-    query_scalar!(
-        r#"with recursive mine as (
-             select node_id from access where person_id = $1
-             union all
-             select a.node_id from group_members m join access a using (group_id)
-             where m.person_id = $1
-           ), below as (
-             select n.id, n.name, n.changed_at from mine join nodes n on n.id = mine.node_id
-             where n.parent_id is not null and n.trashed_at is null
-             union
-             select n.* from below cross join lateral (
-               select id, name, changed_at from nodes
-               where parent_id = below.id and trashed_at is null offset 0
-             ) n
-           ), near as materialized (select * from below limit $5), found as (
-             select id, name ilike $4 as begins, changed_at from near
-             where name ilike $2 and name ilike all ($3)
-             union
-             select n.id, n.name ilike $4 as begins, n.changed_at
-             from (select distinct drive_id from mine join nodes n on n.id = mine.node_id) d
-             cross join lateral (
-               select id, name, changed_at from nodes n
-               where n.drive_id = d.drive_id and n.name ilike $2 and n.name ilike all ($3)
-                 and n.trashed_at is null and n.parent_id is not null
-               limit $5
-             ) n
-           )
-           -- "offset 0": first sorted, then checked, and only until there are 100.
-           select id as "id!" from (
-             select * from found order by begins desc, changed_at desc, id offset 0
-           ) best
-           where access_of($1, id) is not null
-           limit 100"#,
-        person,
-        first,
-        &all,
-        begins,
-        MOST_LOOKED_AT
-    )
-    .fetch_all(db)
-    .await
-}
-
-/// Every drive in which this person can open something.
-pub async fn drives_with(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Uuid>> {
-    query_scalar!(
-        "select distinct n.drive_id from (
-           select node_id from access where person_id = $1
-           union all
-           select a.node_id from group_members m join access a using (group_id)
-           where m.person_id = $1
-         ) mine join nodes n on n.id = mine.node_id",
-        person
-    )
-    .fetch_all(db)
-    .await
-}
-
-/// The files with these contents that this person may open, in the same order, each with its key. A
-/// key is what the search calls a content: "drive-hash".
-pub async fn with_contents(
-    db: impl PgExecutor<'_>,
-    person: Uuid,
-    keys: &[String],
-    most: usize,
-) -> Result<Vec<(Uuid, String)>> {
-    let found = query!(
-        r#"select id as "id!", key as "key!" from (
-             select n.id, asked.key
-             from unnest($2::text[]) with ordinality asked (key, at)
-             join contents c on c.drive_id = left(asked.key, 36)::uuid
-               and c.hash = decode(substr(asked.key, 38), 'hex')
-             join versions v on v.content_id = c.id
-             join nodes n on n.version_id = v.id
-             where n.trashed_at is null
-             order by asked.at, n.changed_at desc, n.id offset 0
-           ) best
-           where access_of($1, id) is not null
-           limit $3"#,
-        person,
-        keys,
-        i64::try_from(most).unwrap_or(i64::MAX)
-    );
-    Ok(found.fetch_all(db).await?.into_iter().map(|it| (it.id, it.key)).collect())
 }

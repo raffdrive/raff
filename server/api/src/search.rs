@@ -1,45 +1,50 @@
 //! Finds files and folders by their name, and files by what is written in them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axkit::prelude::*;
-use raff_core::search::Wanted;
+use raff_core::search::{Search, Wanted as Words};
 use raff_db::lists::{self, Found};
+use raff_db::search::{self, Wanted};
 use raff_db::{Db, files, looking};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
+use crate::filters::Filters;
 use crate::lists::all;
 use crate::looking::Looking;
 use crate::scanning::Scanning;
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
-struct Words {
-    /// Any words, in any order.
-    text: String,
+struct Page {
+    /// So many were here before.
+    #[serde(default)]
+    skip: usize,
 }
 
-impl Words {
-    fn text(&self) -> String {
-        // A longer one would make everybody else wait.
-        let text: String = self.text.chars().take(200).collect();
-        // No name can have this letter, and Postgres refuses it.
-        raff_core::name::normal(&text).replace('\0', " ").trim().to_owned()
-    }
-}
+/// So many files and folders in one answer.
+const PAGE: usize = 100;
 
-/// Files and folders with all these parts of words in their name, in everything that I can open, at
-/// most 100.
+/// Files and folders with all these parts of words in their name that pass the filters, in everything
+/// that I can open: 100 of them, the newest first. Without a word and without a filter, nothing.
 #[get("/api/search")]
 async fn search(
     State(db): State<Db>,
     me: LoggedIn,
-    Query(words): Query<Words>,
+    Query(filters): Query<Filters>,
+    Query(page): Query<Page>,
 ) -> ApiResult<Json<Vec<Found>>> {
-    all(&db, &me, lists::search(&db, me.session.person, &words.text()).await).await
+    let wanted = filters.wanted(&db, &me).await?;
+    if wanted.text.is_empty() && !filters.is_narrow() {
+        return Ok(Json(vec![]));
+    }
+    let person = me.session.person;
+    let found = search::find(&db, person, &wanted, page.skip.saturating_add(PAGE)).await?;
+    let ids = found.items.iter().skip(page.skip).map(|it| it.id).collect();
+    all(&db, &me, Ok(ids)).await
 }
 
 /// So many files at most.
@@ -62,45 +67,25 @@ struct Inside {
     unread: i64,
 }
 
-/// Files with all these words in their text, the best ones first, at most 50. The last letters of a
-/// word may be missing, and words in quotes stand side by side.
+/// Files with all these words in their text that pass the filters, the best ones first, at most 50.
+/// The last letters of a word may be missing, and words in quotes stand side by side.
 #[get("/api/search/inside")]
 async fn search_inside(
     State(db): State<Db>,
     State(looking): State<Looking>,
     State(scanning): State<Scanning>,
     me: LoggedIn,
-    Query(words): Query<Words>,
+    Query(filters): Query<Filters>,
 ) -> ApiResult<Json<Inside>> {
-    let (person, text) = (me.session.person, words.text());
+    let mut wanted = filters.wanted(&db, &me).await?;
+    let text = std::mem::take(&mut wanted.text);
     let mut inside = Inside { files: vec![], unread: 0 };
     let Some(search) = looking.search() else { return Ok(Json(inside)) };
-    // One letter is in every file, but in Chinese it is a whole word.
-    if text.chars().count() < 2 && text.is_ascii() {
-        return Ok(Json(inside));
-    }
-    let drives = lists::drives_with(&db, person).await?;
-    inside.unread = looking::unread(&db, &drives).await?;
-    let drives: Vec<_> = drives.iter().map(Uuid::to_string).collect();
+    let person = me.session.person;
+    inside.unread = looking::unread(&db, &search::drives_with(&db, person).await?).await?;
 
-    let mut mine = Vec::new();
-    for typos in [false, true] {
-        let (mut skip, mut most) = (0, 100);
-        while mine.len() < MOST && most > 0 {
-            let wanted = Wanted { words: &text, drives: &drives, skip, most, typos };
-            let found = search.find(&wanted).await?;
-            mine.extend(lists::with_contents(&db, person, &found, MOST - mine.len()).await?);
-            if found.len() < most {
-                break;
-            }
-            // Everything so far belongs to others: this person has a small folder in a big drive.
-            skip += most;
-            most = (most * 4).min(MOST_LOOKED_AT.saturating_sub(skip));
-        }
-        if !mine.is_empty() {
-            break;
-        }
-    }
+    let is_narrow = wanted.folder.is_some() || filters.is_narrow();
+    let mut mine = with_words(&db, search, person, &wanted, is_narrow, &text, MOST).await?;
     let ids: Vec<_> = mine.iter().map(|(id, _)| *id).collect();
     let mut stored = files::contents(&db, person, &ids).await?;
     stored.retain(|_, stored| scanning.may_open(stored).is_ok());
@@ -113,4 +98,64 @@ async fn search_inside(
         .map(|found| FoundInside { text: texts.remove(&found.item.id).unwrap_or_default(), found })
         .collect();
     Ok(Json(inside))
+}
+
+/// The files with these words in their text, each with its key in the search.
+async fn with_words(
+    db: &Db,
+    search: &Search,
+    person: Uuid,
+    wanted: &Wanted,
+    is_narrow: bool,
+    text: &str,
+    most: usize,
+) -> ApiResult<Vec<(Uuid, String)>> {
+    // One letter is in every file, but in Chinese it is a whole word.
+    if text.chars().count() < 2 && text.is_ascii() {
+        return Ok(vec![]);
+    }
+    // A few files in a big drive: the search looks only at these, so none of them can be missed.
+    let mut only = None;
+    if is_narrow {
+        let few = search::find(db, person, wanted, MOST_LOOKED_AT).await?;
+        if few.is_all {
+            let ids: Vec<_> = few.items.iter().map(|it| it.id).collect();
+            only = Some(search::keys(db, &ids).await?);
+        }
+    }
+    let drives: Vec<_> = match only {
+        Some(_) => vec![],
+        None => search::drives_with(db, person).await?.iter().map(Uuid::to_string).collect(),
+    };
+    let mut mine = Vec::new();
+    for typos in [false, true] {
+        let (mut skip, mut some) = (0, most.max(100));
+        while mine.len() < most && some > 0 {
+            let words = Words {
+                words: text,
+                drives: &drives,
+                only: only.as_deref(),
+                skip,
+                most: some,
+                typos,
+            };
+            let found = search.find(&words).await?;
+            let files = search::with_contents(db, &found).await?;
+            let ids = files.iter().map(|(id, _)| *id).collect();
+            let fit = search::among(db, person, wanted, ids).await?;
+            let fit: HashSet<_> = fit.into_iter().map(|it| it.id).collect();
+            mine.extend(files.into_iter().filter(|(id, _)| fit.contains(id)));
+            if found.len() < some {
+                break;
+            }
+            // Everything so far belongs to others: this person has a small folder in a big drive.
+            skip += some;
+            some = (some * 4).min(MOST_LOOKED_AT.saturating_sub(skip));
+        }
+        if !mine.is_empty() {
+            break;
+        }
+    }
+    mine.truncate(most);
+    Ok(mine)
 }

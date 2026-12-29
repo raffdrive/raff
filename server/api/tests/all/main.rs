@@ -32,6 +32,7 @@ mod passkeys;
 mod people;
 mod push;
 mod scanning;
+mod search;
 mod sharing;
 mod sso;
 mod storage;

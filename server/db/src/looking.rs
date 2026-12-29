@@ -139,6 +139,28 @@ pub struct Seen {
     pub note: Option<String>,
 }
 
+/// Files whose bytes say something else than their name. One at a time: whoever moves a folder with
+/// all its files right now would otherwise wait for this, and this for them.
+pub async fn say_what_they_are(db: &Db, seen: &[Seen]) -> Result<()> {
+    let ids: Vec<_> = seen.iter().map(|seen| seen.id).collect();
+    let kinds: Vec<_> = seen.iter().map(|seen| seen.kind).collect();
+    let wrong = query!(
+        r#"select n.id, v.id as version, what_is(n.kind, n.name, seen.kind) as "what!"
+           from unnest($1::bigint[], $2::text[]) seen (id, kind)
+           join versions v on v.content_id = seen.id join nodes n on n.version_id = v.id
+           where n.what <> what_is(n.kind, n.name, seen.kind)"#,
+        &ids,
+        &kinds as _
+    );
+    for file in wrong.fetch_all(db).await? {
+        let (id, version, what) = (file.id, file.version, file.what);
+        query!("update nodes set what = $3 where id = $1 and version_id = $2", id, version, what)
+            .execute(db)
+            .await?;
+    }
+    Ok(())
+}
+
 /// Writes it down, and tells everybody who has one of these files open if that shows something new:
 /// a picture, or what a file is whose name does not say it.
 pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {

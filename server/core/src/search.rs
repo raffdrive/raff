@@ -26,6 +26,8 @@ pub fn key(drive: &str, hash: &[u8]) -> String {
 pub struct Wanted<'a> {
     pub words: &'a str,
     pub drives: &'a [String],
+    /// Only these files, whatever drive they are in.
+    pub only: Option<&'a [String]>,
     pub skip: usize,
     pub most: usize,
     /// One wrong letter in a longer word is forgiven.

@@ -43,6 +43,9 @@ enum Question {
 struct Wanted {
     words: String,
     drives: Vec<String>,
+    /// Only these files, whatever drive they are in.
+    #[serde(default)]
+    only: Option<Vec<String>>,
     skip: usize,
     most: usize,
     /// One wrong letter in a longer word is forgiven.
@@ -116,9 +119,12 @@ impl Find {
         }
         let mut all: Vec<Box<dyn Query>> =
             parts.iter().map(|part| self.query(part, wanted.typos)).collect();
-        let drives = wanted.drives.iter();
-        let drives = drives.map(|drive| Term::from_field_text(self.fields.drive, drive));
-        all.push(Box::new(BoostQuery::new(Box::new(TermSetQuery::new(drives)), 0.0)));
+        let (field, names) = match &wanted.only {
+            Some(keys) => (self.fields.key, keys),
+            None => (self.fields.drive, &wanted.drives),
+        };
+        let here = TermSetQuery::new(names.iter().map(|name| Term::from_field_text(field, name)));
+        all.push(Box::new(BoostQuery::new(Box::new(here), 0.0)));
         let best = TopDocs::with_limit(wanted.most).and_offset(wanted.skip).order_by_score();
         let found = searcher.search(&BooleanQuery::intersection(all), &best)?;
         found.into_iter().map(|(_, at)| key(searcher, at)).collect()
