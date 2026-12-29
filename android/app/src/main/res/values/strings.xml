@@ -119,6 +119,7 @@
     <string name="search_none">Nothing found for “%1$s”</string>
     <string name="search_none_name">No name with “%1$s”</string>
     <string name="search_none_short">No name begins with “%1$s”</string>
+    <string name="search_no_quotes">Search without quotes</string>
     <string name="search_short_text">With three letters or more, the search also looks in the middle of names.</string>
     <string name="search_clear">Clear</string>
     <string name="search_in">Search in %1$s</string>
@@ -627,8 +628,12 @@
     <string name="log_out">Log out</string>
     <string name="log_out_others">Log out all other devices</string>
     <string name="log_out_others_title">Log out all other devices?</string>
+    <string name="log_out_others_text">Whoever uses them has to log in again. Network drives stop working and need a new password.</string>
     <string name="log_out_device_title">Log out %1$s?</string>
     <string name="log_out_device_text">Whoever uses it has to log in again.</string>
+    <string name="program_remove_title">Remove %1$s?</string>
+    <string name="program_remove_text">Its password stops working. The files stay as they are.</string>
+    <string name="program_unused">Not used yet</string>
     <string name="log_out_title">Log out on this device?</string>
     <string name="log_out_text">Your files stay in Raff. What is kept on this device is removed from it.</string>
     <plurals name="log_out_uploads">

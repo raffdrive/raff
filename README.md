@@ -1,12 +1,13 @@
 # Raff
 
-A file server you run yourself, for a family or a company. "Raff" is a working name.
+A file server you run yourself, for a family or a company. Raff (رفّ) is Arabic for shelf.
 
 It is being built. What works in the browser, on a computer and on a phone:
 
 - Files and folders: upload whole folders, share with people, groups and by link, versions, a bin, zips
 - Search in names and in the text of PDFs, Word, Excel, PowerPoint, LibreOffice and books
 - Small pictures of photos (iPhones too), films and PDFs, and a viewer for them
+- A [network drive](#network-drive) for the file manager of your computer and for other programs
 - In English, Arabic, German, French, Spanish and Turkish, see [Languages](#languages)
 - Accounts with a password, an authenticator app, a passkey or your SSO, and shared drives for teams
 
@@ -41,7 +42,11 @@ Other proxies work too, if they pass on two things: the address that people type
 proxy_pass http://localhost:8480;
 proxy_set_header Host $http_host;
 proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+client_max_body_size 0;       # otherwise it refuses files over 1 MB
+proxy_request_buffering off;  # otherwise it collects every upload first
 ```
+
+Traefik ends an upload after 60 seconds, which is too short for a big file through a slow line. Give its entry point `transport.respondingTimeouts.readTimeout: 0`.
 
 Open Raff there and do the setup, so it knows its address. Did you set it up somewhere else? Admin, Server, "Use this address from now on".
 
@@ -84,6 +89,15 @@ The SSO wants to know a redirect URL: the address of your Raff with `/api/sso/ca
 Does your SSO have a certificate from your own authority? Put a file into the container and set `SSL_CERT_FILE` to its path. It replaces the usual list, so if you also use an SSO on the internet, the file needs both.
 
 If the SSO is down, everybody who is logged in stays logged in.
+
+## Network drive
+
+Settings, "Network drive" makes a password for one computer or program, and says where to enter it. Any program that speaks WebDAV can use it: the file managers of Windows, Mac and Linux, LibreOffice, rclone, and many apps for phones. The address is that of your Raff with `/dav` at the end.
+
+- Whoever has the password sees the same files as you, and nothing else: no settings, no other people. Every program is a line under Devices. Remove it there, and it is out.
+- What is deleted goes into the bin, and a file that is saved again gets a newer version.
+- A file that is open in LibreOffice or Word is locked for everybody else, also when they came to it through a shared folder. The website still saves, as a newer version.
+- Windows needs [https](#with-https), and by itself only opens files up to 50 MB. Its registry value `FileSizeLimitInBytes` under `WebClient\Parameters` raises that.
 
 ## Mails
 

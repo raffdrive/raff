@@ -115,6 +115,10 @@ fun NothingFound(wanted: Wanted, hits: Hits, about: About?, again: () -> Unit, c
     Nothing(title, hint) {
         val words = LocalWords.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            if (Regex("[\"“”„«][^\"“”„«»]+[\"“”»]").containsMatchIn(text)) {
+                val free = text.replace(Regex("[\"“”„«»\\s]+"), " ").trim()
+                Button(stringResource(R.string.search_no_quotes)) { change(wanted.copy(text = free)) }
+            }
             for (offer in about?.offers.orEmpty()) {
                 val name = words.line(offer.filters.map { it.label }, ", ")
                 Button(stringResource(R.string.search_only, name, words.count(offer.count, offer.isMore))) {

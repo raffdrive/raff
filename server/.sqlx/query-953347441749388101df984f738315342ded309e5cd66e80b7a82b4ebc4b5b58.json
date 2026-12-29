@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select n.id, n.kind = 'folder' as \"is_folder!\", n.name, n.bytes, n.created_at,\n             n.changed_at, n.version_id as version, c.hash as \"hash?\"\n           from nodes n\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           where n.id = any($1) and n.trashed_at is null\n           order by n.created_at, n.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "is_folder!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "bytes",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "bytes"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "changed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "changed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "version",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "version_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "hash?",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "contents",
+            "name": "hash"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "953347441749388101df984f738315342ded309e5cd66e80b7a82b4ebc4b5b58"
+}

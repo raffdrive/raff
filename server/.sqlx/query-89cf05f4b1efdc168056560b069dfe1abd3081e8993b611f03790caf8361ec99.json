@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with version as (\n           update versions set changed_at = $2 where id = (select version_id from nodes where id = $1)\n         )\n         update nodes set changed_at = $2 where id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "89cf05f4b1efdc168056560b069dfe1abd3081e8993b611f03790caf8361ec99"
+}

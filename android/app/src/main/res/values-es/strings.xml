@@ -106,9 +106,9 @@
     <string name="news_none">No hay nada nuevo</string>
     <string name="news_none_text">Aquí verás un aviso cuando alguien comparta algo contigo o se inicie sesión en un dispositivo nuevo.</string>
 
-    <string name="push">En este dispositivo, también con Raff cerrado</string>
+    <string name="push">En este dispositivo, incluso con Raff cerrado</string>
     <string name="push_text">Su servicio de notificaciones push solo ve que llegó una, no lo que dice.</string>
-    <string name="push_offer">¿Activar las notificaciones en este dispositivo, también con Raff cerrado?</string>
+    <string name="push_offer">¿Activar las notificaciones en este dispositivo, incluso con Raff cerrado?</string>
     <string name="push_forbidden">Este teléfono no permite que Raff muestre notificaciones.</string>
     <string name="push_no_service">Este teléfono no tiene servicio de notificaciones push. Necesita Google Play o una app compatible con UnifiedPush.</string>
     <string name="push_no_answer">El servicio de notificaciones push de este teléfono no responde. Inténtalo de nuevo en un momento.</string>
@@ -121,6 +121,7 @@
     <string name="search_none">No hay resultados para «%1$s»</string>
     <string name="search_none_name">Ningún nombre contiene «%1$s»</string>
     <string name="search_none_short">Ningún nombre empieza por «%1$s»</string>
+    <string name="search_no_quotes">Buscar sin comillas</string>
     <string name="search_short_text">Con tres letras o más, también se busca en medio de los nombres.</string>
     <string name="search_clear">Borrar</string>
     <string name="search_in">Buscar en %1$s</string>
@@ -290,7 +291,7 @@
     <string name="photos">Subida de fotos</string>
     <string name="photos_off">Desactivada</string>
     <string name="photos_upload">Subir fotos automáticamente</string>
-    <string name="photos_hint">Tus fotos y videos se suben solos a una de tus carpetas, también con Raff cerrado.</string>
+    <string name="photos_hint">Tus fotos y videos se suben solos a una de tus carpetas, incluso con Raff cerrado.</string>
     <string name="photos_folder">Carpeta</string>
     <string name="photos_need_folder">Elige una carpeta para tus fotos</string>
     <string name="photos_place">¿Dónde quieres guardar tus fotos?</string>
@@ -306,7 +307,7 @@
     <string name="photos_loose_text">Tus fotos quedarían mezcladas con todo lo demás. En una carpeta propia son más fáciles de encontrar y de compartir.</string>
     <string name="photos_loose">Sí, a «%1$s»</string>
     <string name="photos_background_title">Seguir subiendo con Raff cerrado</string>
-    <string name="photos_background_text">Ahora tu teléfono te preguntará si Raff puede ejecutarse siempre en segundo plano. Sin ese permiso, dejará de subir fotos después de unos días.</string>
+    <string name="photos_background_text">Ahora tu teléfono te preguntará si Raff puede ejecutarse siempre en segundo plano. Sin ese permiso, dejará de subir archivos después de unos días.</string>
     <string name="not_now">Ahora no</string>
     <string name="photos_no_name">Sin nombre</string>
     <string name="photos_not_allowed">Raff no tiene permiso para ver tus fotos</string>
@@ -322,7 +323,7 @@
     <string name="photos_choose">Elige al menos un álbum</string>
     <string name="photos_start">Empezar a subir</string>
     <string name="photos_all_done">Todas las fotos están subidas</string>
-    <string name="photos_next">Las nuevas se subirán automáticamente, también con Raff cerrado.</string>
+    <string name="photos_next">Las nuevas se subirán automáticamente, incluso con Raff cerrado.</string>
     <string name="photos_stop_title">¿Dejar de subir fotos?</string>
     <string name="photos_stop_text">Lo que ya se subió se conserva. Las fotos nuevas ya no se subirán automáticamente.</string>
     <string name="photos_stop">Dejar de subir</string>
@@ -652,7 +653,7 @@
     <string name="hue_brown">Marrón</string>
     <string name="hue_grey">Gris</string>
     <string name="lock">Bloquear con huella digital</string>
-    <string name="lock_hint">Pide tu huella, tu cara o el bloqueo de pantalla cuando abres Raff. Las demás apps ya no podrán ver la lista de tus archivos.</string>
+    <string name="lock_hint">Pide tu huella, tu rostro o el bloqueo de pantalla cuando abres Raff. Las demás apps ya no podrán ver la lista de tus archivos.</string>
     <string name="lock_none">Este teléfono no tiene bloqueo de pantalla. Configúralo primero en sus ajustes.</string>
     <string name="lock_title">Desbloquear Raff</string>
     <string name="locked">Raff está bloqueado</string>
@@ -665,10 +666,14 @@
     <string name="log_out">Cerrar sesión</string>
     <string name="log_out_others">Cerrar sesión en los demás dispositivos</string>
     <string name="log_out_others_title">¿Cerrar sesión en todos los demás dispositivos?</string>
+    <string name="log_out_others_text">Quien los use tendrá que volver a iniciar sesión. Las unidades de red dejarán de funcionar y necesitarán una contraseña nueva.</string>
     <string name="log_out_device_title">¿Cerrar la sesión de %1$s?</string>
     <string name="log_out_device_text">Quien lo use tendrá que volver a iniciar sesión.</string>
+    <string name="program_remove_title">¿Quitar %1$s?</string>
+    <string name="program_remove_text">Su contraseña dejará de funcionar. Los archivos se quedan como están.</string>
+    <string name="program_unused">Aún sin usar</string>
     <string name="log_out_title">¿Cerrar sesión en este dispositivo?</string>
-    <string name="log_out_text">Tus archivos siguen en Raff. Lo que conservas en este dispositivo se quitará de él.</string>
+    <string name="log_out_text">Tus archivos siguen en Raff. Lo que esté guardado en este dispositivo se eliminará.</string>
     <plurals name="log_out_uploads">
         <item quantity="one">%1$,d archivo todavía no se ha subido y ya no se subirá.</item>
         <item quantity="many">%1$,d de archivos todavía no se han subido y ya no se subirán.</item>

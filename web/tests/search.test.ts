@@ -19,6 +19,11 @@ test("search finds a part of a name everywhere", async ({ browser, isMobile }) =
   await field.fill("nothing like this");
   await expect(page.getByText("Nothing found for “nothing like this”")).toBeVisible();
   await checkScreen(page);
+  await field.fill('"sea blue"');
+  await expect(page.getByText("Nothing found for “sea blue”")).toBeVisible();
+  await page.getByRole("link", { name: "Search without quotes" }).click();
+  await expect(field).toHaveValue("sea blue");
+  await expect(page.getByRole("link", { name: "Search without quotes" })).toHaveCount(0);
   await field.fill("ea");
   await expect(page.getByText("No name begins with “ea”")).toBeVisible();
   await expect(page.getByText(/With three letters/)).toBeVisible();
@@ -216,6 +221,7 @@ test("the search begins in the open folder, and one press looks everywhere", asy
   await field.fill("boat");
   await expect(page.getByRole("row")).toHaveCount(2);
   await expect(chip(page, "House")).toBeVisible();
+  await expect(page.locator('#content [aria-busy="true"]')).toHaveCount(0);
   await checkScreen(page);
   await page.getByRole("link", { name: "1 more in all files" }).click();
   await expect(page.getByRole("row")).toHaveCount(3);

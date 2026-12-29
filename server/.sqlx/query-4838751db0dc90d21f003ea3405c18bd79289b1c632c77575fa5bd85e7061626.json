@@ -1,0 +1,109 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update locks set ends_at = now() + make_interval(secs => $3)\n           where id = $1 and person_id = $2 and ends_at > now()\n           returning id, node_id as node, person_id as person, owner, is_shared, is_deep, ends_at,\n             0 as \"above!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "node",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "person",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "owner",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "owner"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "is_shared",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "is_shared"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_deep",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "is_deep"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "ends_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "above!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "4838751db0dc90d21f003ea3405c18bd79289b1c632c77575fa5bd85e7061626"
+}

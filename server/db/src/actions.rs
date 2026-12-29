@@ -17,6 +17,7 @@ pub enum What {
     LoginFailed,
     Logout,
     DeviceCancelled,
+    ProgramAdded,
     PersonAdded,
     PersonChanged,
     PersonInvited,

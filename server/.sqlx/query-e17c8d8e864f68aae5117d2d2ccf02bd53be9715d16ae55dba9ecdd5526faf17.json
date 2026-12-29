@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select s.id, p.id as person, p.name, p.email, p.is_admin,\n             s.confirmed_at > now() - interval '10 minutes' as \"confirmed!\",\n             s.last_used_at < now() - interval '1 hour'\n               or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)\n               as \"write_use!\"\n           from sessions s\n           join people p on p.id = s.person_id\n           where s.key_hash = $1\n             and s.ends_at > now()\n             and s.kind <> 'webdav'\n             and p.disabled_at is null",
+  "query": "select s.id, p.id as person, p.name, p.email, p.is_admin,\n             s.confirmed_at > now() - interval '10 minutes' as \"confirmed!\",\n             s.last_used_at < now() - interval '1 hour'\n               or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)\n               or s.last_used_at = s.created_at\n               as \"write_use!\"\n           from sessions s\n           join people p on p.id = s.person_id\n           where s.key_hash = $1\n             and s.ends_at > now()\n             and (s.kind = 'webdav') = $3\n             and p.disabled_at is null",
   "describe": {
     "columns": [
       {
@@ -74,7 +74,8 @@
     "parameters": {
       "Left": [
         "Bytea",
-        "Text"
+        "Text",
+        "Bool"
       ]
     },
     "nullable": [
@@ -87,5 +88,5 @@
       null
     ]
   },
-  "hash": "7c63a989fbd2dad8b48989bafaf90de1f172fb3bc79f7046a48a3f0fbef2a70f"
+  "hash": "e17c8d8e864f68aae5117d2d2ccf02bd53be9715d16ae55dba9ecdd5526faf17"
 }

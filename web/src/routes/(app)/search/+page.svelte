@@ -48,6 +48,13 @@
   const text = $derived(asked.text ?? "");
   // Our own quotes stand around it already.
   const shown = $derived(text.replace(/^["“”„«]([^"“”„«»]+)["“”»]$/, "$1"));
+  const noQuotes = $derived(
+    text
+      .replace(/["“”„«»]/g, " ")
+      .trim()
+      .replace(/\s+/g, " "),
+  );
+  const isQuoted = $derived(/["“”„«][^"“”„«»]+["“”»]/.test(text));
   const folder = $derived(asked.in);
   /** With only a folder there is nothing to look for yet. */
   const isAsked = $derived(!!text || isNarrow({ ...asked, in: undefined }));
@@ -317,6 +324,11 @@
       {#snippet action()}
         <!-- Never a dead end: what is there without one of the filters. -->
         <div class="flex flex-wrap justify-center gap-2">
+          {#if isAsked && isQuoted}
+            <Button href={searchFor({ text: noQuotes })} data-sveltekit-reset={false}>
+              {m.search_no_quotes()}
+            </Button>
+          {/if}
           {#each (text && !offers.isPlaceholderData && offers.data) || [] as offer, index (index)}
             <Button onclick={() => goto(searchWith(offer), { reset: false })}>
               {m.search_only({

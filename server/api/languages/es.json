@@ -80,7 +80,7 @@
   "There is already an account with this email.": "Ya hay una cuenta con este correo.",
   "Another admin has to do this for you.": "Esto lo tiene que hacer por ti alguien con otra cuenta de admin.",
   "This link was already used, or it is too old. Ask for a new one.": "Este enlace ya se usó o es demasiado antiguo. Pide uno nuevo.",
-  "Raff cannot send messages to this place.": "Raff no puede enviar mensajes a este lugar.",
+  "Raff cannot send messages to this place.": "Raff no puede enviar mensajes a este destino.",
   "Too many changes at once. Try again.": "Demasiados cambios a la vez. Inténtalo de nuevo.",
   "Somebody else saved this file in the meantime.": "Mientras tanto, otra persona guardó este archivo.",
   "There is a file where this folder should be.": "Hay un archivo donde debería estar esta carpeta.",
@@ -216,5 +216,15 @@
   "This filter does not exist.": "Este filtro no existe.",
   "A saved search has a name of 1 to {most} characters.": "El nombre de una búsqueda guardada debe tener entre 1 y {most} caracteres.",
   "You can have {most} saved searches.": "Puedes tener {most} búsquedas guardadas.",
-  "You have no such search any more.": "Ya no tienes esa búsqueda."
+  "You have no such search any more.": "Ya no tienes esa búsqueda.",
+  "What is the name of the program?": "¿Cómo se llama el programa?",
+  "This address is not for browsers.": "Esta dirección no es para navegadores.",
+  "Make a password for this program in the settings of Raff.": "Crea una contraseña para este programa en los ajustes de Raff.",
+  "A file has to come as a whole.": "Un archivo debe enviarse completo.",
+  "This condition is not complete.": "Esta condición no está completa.",
+  "These are lists of Raff. Open one of the folders in them.": "Estas son listas de Raff. Abre una de las carpetas que contienen.",
+  "The folder is missing.": "Falta la carpeta.",
+  "There are too many locks on this file.": "Hay demasiados bloqueos en este archivo.",
+  "Another program is changing this file.": "Otro programa está modificando este archivo.",
+  "Nothing can take the place of itself.": "Nada puede sustituirse a sí mismo."
 }

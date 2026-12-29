@@ -1,5 +1,6 @@
 <script lang="ts">
   import Monitor from "@lucide/svelte/icons/monitor";
+  import Network from "@lucide/svelte/icons/network";
   import Smartphone from "@lucide/svelte/icons/smartphone";
   import {
     createDevices,
@@ -14,6 +15,18 @@
   import More from "#lib/ui/More.svelte";
   import Row from "#lib/ui/Row.svelte";
   import { ago } from "#lib/when.ts";
+
+  const isProgram = ({ kind }: Device) => kind === "webdav";
+  /** What the button does, in a word. A program does not log in again, it is out for good. */
+  const word = (device: Device) => (isProgram(device) ? m.remove() : m.log_out());
+  const used = (device: Device) => {
+    // Until then the address is the one of the browser that made the password.
+    if (isProgram(device) && device.lastUsedAt === device.createdAt) return m.program_unused();
+    const when = device.current ? m.this_device() : m.used({ when: ago(device.lastUsedAt) });
+    return line([when, device.lastIp]);
+  };
+  const icon = (device: Device) =>
+    isProgram(device) ? Network : /Android|iPhone|iPad/.test(device.name) ? Smartphone : Monitor;
 
   const devices = createDevices();
   // A lost device is only gone from the list when it is really logged out.
@@ -34,21 +47,14 @@
   {#snippet children(devices)}
     <ul>
       {#each devices as device (device.id)}
-        <Row
-          icon={/Android|iPhone|iPad/.test(device.name) ? Smartphone : Monitor}
-          name={device.name}
-          text={line([
-            device.current ? m.this_device() : m.used({ when: ago(device.lastUsedAt) }),
-            device.lastIp,
-          ])}
-        >
+        <Row icon={icon(device)} name={device.name} text={used(device)}>
           {#if !device.current}
             <Button
               look="plain"
-              aria-label="{m.log_out()}: {device.name}"
+              aria-label="{word(device)}: {device.name}"
               onclick={() => (ending = device)}
             >
-              {m.log_out()}
+              {word(device)}
             </Button>
           {/if}
         </Row>
@@ -67,7 +73,7 @@
 {#if endsOthers}
   <Confirm
     title={m.log_out_others_title()}
-    text={m.log_out_device_text()}
+    text={m.log_out_others_text()}
     yes={m.log_out()}
     busy={endOthers.isPending}
     error={endOthers.error}
@@ -76,9 +82,13 @@
   />
 {:else if ending}
   <Confirm
-    title={m.log_out_device_title({ name: ending.name })}
-    text={m.log_out_device_text()}
-    yes={m.log_out()}
+    title={
+      isProgram(ending)
+        ? m.program_remove_title({ name: ending.name })
+        : m.log_out_device_title({ name: ending.name })
+    }
+    text={isProgram(ending) ? m.program_remove_text() : m.log_out_device_text()}
+    yes={word(ending)}
     busy={end.isPending}
     error={end.error}
     onyes={() => end.mutate({ id: ending!.id }, { onSuccess: close })}

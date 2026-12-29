@@ -103,7 +103,7 @@ async fn edit_picture(
             let arrived = Arrived { on_disk, bytes: content.bytes, upload: None };
             let (first, ending) = name::split(&file.name);
             if ending.is_none_or(|ending| STAYS.contains(&ending.to_lowercase().as_str())) {
-                save_version(&db, &disk, &me, id, None, (arrived, &content)).await?;
+                save_version(&db, &disk, &me, id, None, (arrived, &content, None)).await?;
                 return Ok(id);
             }
             let folder = file.parent.ok_or_else(gone)?;
@@ -163,7 +163,8 @@ async fn write_file(
             writer.confirm().await.map_err(disk_error)?;
             let content = Content { hash: fingerprint.finish(), bytes: length, position: 0 };
             let arrived = Arrived { on_disk, bytes: length, upload: None };
-            save_version(&db, &disk, &me, id, Some(before.version), (arrived, &content)).await
+            let file = (arrived, &content, None);
+            save_version(&db, &disk, &me, id, Some(before.version), file).await
         };
         let written = written.await;
         if written.is_err() {

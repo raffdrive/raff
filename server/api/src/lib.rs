@@ -59,6 +59,7 @@ pub mod login;
 pub mod looking;
 mod made;
 pub mod mail;
+mod network;
 mod news;
 mod offers;
 pub mod oidc;
@@ -225,6 +226,8 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        // After the time limit of all others: a big file takes as long as it takes.
+        .layer(|all| all.merge(network::routes()))
         .state(Player { disk: disk.clone(), looking: looking.clone(), turns: turns.clone() })
         .layer(|all| all.layer(axkit::axum::middleware::from_fn(languages::speak)))
         .state(turns)

@@ -48,7 +48,7 @@ pub struct Session {
     pub is_admin: bool,
     /// They proved who they are in the last few minutes.
     pub confirmed: bool,
-    /// Time to write down that it is used: once an hour, or when the address changed.
+    /// Time to write down that it is used: the first time, once an hour, or when the address changed.
     pub write_use: bool,
 }
 
@@ -70,14 +70,16 @@ pub struct Device {
     pub current: bool,
 }
 
-/// Logs a device in.
+/// Logs a device in. It ends 60 days after its last use. A program may only make a backup now and
+/// then, so its password counts until somebody cancels it.
 pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
     query_scalar!(
         "insert into sessions
            (person_id, key_hash, kind, method, name, user_agent, first_ip, last_ip, ends_at,
             confirmed_at)
          values ($1, $2, $3, $4, $5, $6, $7::text::inet, $7::text::inet,
-           now() + interval '60 days', case when $8 then now() else '-infinity' end)
+           case when $3 = 'webdav' then 'infinity' else now() + interval '60 days' end,
+           case when $8 then now() else '-infinity' end)
          returning id",
         new.person,
         new.key_hash,
@@ -92,12 +94,13 @@ pub async fn start(db: impl PgExecutor<'_>, new: New<'_>) -> Result<Uuid> {
     .await
 }
 
-/// Whose key is this? Nothing if the device has ended or the person is switched off. A password for
-/// WebDAV opens only WebDAV.
+/// Whose key is this? Nothing if the device has ended or the person is switched off. The password of
+/// a program opens only the network drive, and nothing else opens that.
 pub async fn check(
     db: impl PgExecutor<'_>,
     key_hash: &[u8],
     ip: IpAddr,
+    is_program: bool,
 ) -> Result<Option<Session>> {
     query_as!(
         Session,
@@ -105,15 +108,17 @@ pub async fn check(
              s.confirmed_at > now() - interval '10 minutes' as "confirmed!",
              s.last_used_at < now() - interval '1 hour'
                or (s.last_used_at < now() - interval '1 minute' and s.last_ip <> $2::text::inet)
+               or s.last_used_at = s.created_at
                as "write_use!"
            from sessions s
            join people p on p.id = s.person_id
            where s.key_hash = $1
              and s.ends_at > now()
-             and s.kind <> 'webdav'
+             and (s.kind = 'webdav') = $3
              and p.disabled_at is null"#,
         key_hash,
-        ip.to_string()
+        ip.to_string(),
+        is_program
     )
     .fetch_optional(db)
     .await
@@ -124,7 +129,8 @@ pub async fn check(
 pub async fn used(db: impl PgExecutor<'_>, session: Uuid, ip: IpAddr) -> Result<()> {
     query!(
         "update sessions
-         set last_used_at = now(), last_ip = $2::text::inet, ends_at = now() + interval '60 days'
+         set last_used_at = now(), last_ip = $2::text::inet,
+           ends_at = greatest(ends_at, now() + interval '60 days')
          where id = $1 and ends_at > clock_timestamp()",
         session,
         ip.to_string()

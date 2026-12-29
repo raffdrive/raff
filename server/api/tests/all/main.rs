@@ -27,6 +27,7 @@ mod login;
 mod looking;
 mod mail;
 mod moving;
+mod network;
 mod news;
 mod only_sso;
 mod passkeys;

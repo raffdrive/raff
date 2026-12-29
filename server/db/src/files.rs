@@ -161,9 +161,19 @@ pub async fn way_inside(db: impl PgExecutor<'_>, folder: Uuid, id: Uuid) -> Resu
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct After(bool, String, Uuid);
 
+impl After {
+    pub fn new(is_folder: bool, name: String, id: Uuid) -> Self {
+        Self(!is_folder, name, id)
+    }
+
+    pub fn parts(&self) -> (bool, &str, Uuid) {
+        (self.0, &self.1, self.2)
+    }
+}
+
 impl From<&Item> for After {
     fn from(last: &Item) -> Self {
-        Self(!last.is_folder, last.name.clone(), last.id)
+        Self::new(last.is_folder, last.name.clone(), last.id)
     }
 }
 

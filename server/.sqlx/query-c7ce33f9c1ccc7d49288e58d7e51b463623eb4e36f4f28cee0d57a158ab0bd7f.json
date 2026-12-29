@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update sessions\n         set last_used_at = now(), last_ip = $2::text::inet,\n           ends_at = greatest(ends_at, now() + interval '60 days')\n         where id = $1 and ends_at > clock_timestamp()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c7ce33f9c1ccc7d49288e58d7e51b463623eb4e36f4f28cee0d57a158ab0bd7f"
+}

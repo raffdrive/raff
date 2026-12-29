@@ -39,7 +39,7 @@ impl Browser {
         names(&trash["items"])
     }
 
-    async fn versions(&mut self, file: &str) -> Vec<Value> {
+    pub async fn versions(&mut self, file: &str) -> Vec<Value> {
         let (status, versions) = self.get(&format!("/api/files/{file}/versions")).await;
         assert_eq!(status, StatusCode::OK);
         versions.as_array().unwrap().clone()

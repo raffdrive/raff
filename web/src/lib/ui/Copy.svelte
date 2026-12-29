@@ -32,7 +32,7 @@
   </code>
   <IconButton
     icon={copied ? Check : CopyIcon}
-    label={copied ? m.copied() : m.copy()}
+    label={copied ? m.copied() : `${m.copy()}: ${label}`}
     onclick={copy}
   />
 </div>

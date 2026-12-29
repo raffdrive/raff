@@ -66,6 +66,9 @@ const MANY: &str = "
     insert into news (person_id, kind, node_id, session_id, at)
       select d.person_id, 'shared', n.id, s.id, now() - random() * interval '90 days' from drives d join nodes n on n.drive_id = d.id
       join sessions s on s.person_id = d.person_id;
+    insert into locks (node_id, person_id, is_shared, is_deep, ends_at)
+      select n.id, d.person_id, false, false, now() + random() * interval '10 minutes'
+      from drives d join nodes n on n.drive_id = d.id and n.parent_id is null;
     insert into pushes (session_id, endpoint, key, auth) select id, id, '', '' from sessions;
     insert into changes (drive_id, node_id, kind) select drive_id, id, 'saved' from nodes;
     insert into meanings (hash, model, about) select distinct on (hash) hash, 'one', hash from contents;

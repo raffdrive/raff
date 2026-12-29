@@ -79,6 +79,7 @@ object Icons {
     val tag = R.drawable.lucide_ic_tag
     val languages = R.drawable.lucide_ic_languages
     val computer = R.drawable.lucide_ic_monitor
+    val network = R.drawable.lucide_ic_network
     val logOut = R.drawable.lucide_ic_log_out
     val database = R.drawable.lucide_ic_database
     val drive = R.drawable.lucide_ic_hard_drive

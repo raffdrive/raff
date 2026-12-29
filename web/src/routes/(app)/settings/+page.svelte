@@ -22,6 +22,7 @@
   import Trouble from "#lib/ui/Trouble.svelte";
   import Devices from "./Devices.svelte";
   import Mails from "./Mails.svelte";
+  import Programs from "./Programs.svelte";
   import Ways from "./Ways.svelte";
 
   let { data } = $props();
@@ -95,6 +96,10 @@
 
 <Section id="devices" title={m.devices()} text={m.devices_text()}>
   <Devices />
+</Section>
+
+<Section id="programs" title={m.network()} text={m.network_text()}>
+  <Programs email={me.email} />
 </Section>
 
 <Section title={m.news()}>

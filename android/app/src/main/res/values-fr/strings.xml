@@ -121,6 +121,7 @@
     <string name="search_none">Aucun résultat pour « %1$s »</string>
     <string name="search_none_name">Aucun nom ne contient « %1$s »</string>
     <string name="search_none_short">Aucun nom ne commence par « %1$s »</string>
+    <string name="search_no_quotes">Rechercher sans guillemets</string>
     <string name="search_short_text">À partir de trois lettres, la recherche porte aussi sur le milieu des noms.</string>
     <string name="search_clear">Effacer</string>
     <string name="search_in">Rechercher dans %1$s</string>
@@ -652,7 +653,7 @@
     <string name="hue_brown">Marron</string>
     <string name="hue_grey">Gris</string>
     <string name="lock">Verrouiller avec l’empreinte</string>
-    <string name="lock_hint">Demande votre empreinte, votre visage ou le verrouillage de l’écran à l’ouverture de Raff. Les autres applications ne voient alors plus la liste de vos fichiers.</string>
+    <string name="lock_hint">Demande votre empreinte, votre visage ou le déverrouillage de l’écran à l’ouverture de Raff. Les autres applications ne voient alors plus la liste de vos fichiers.</string>
     <string name="lock_none">Ce téléphone n’a pas de verrouillage de l’écran. Configurez-en un d’abord dans ses paramètres.</string>
     <string name="lock_title">Déverrouiller Raff</string>
     <string name="locked">Raff est verrouillé</string>
@@ -665,10 +666,14 @@
     <string name="log_out">Déconnexion</string>
     <string name="log_out_others">Déconnecter tous les autres appareils</string>
     <string name="log_out_others_title">Déconnecter tous les autres appareils ?</string>
+    <string name="log_out_others_text">Les personnes qui les utilisent devront se reconnecter. Les lecteurs réseau cesseront de fonctionner et auront besoin d’un nouveau mot de passe.</string>
     <string name="log_out_device_title">Déconnecter %1$s ?</string>
     <string name="log_out_device_text">Il faudra se reconnecter pour y utiliser Raff.</string>
+    <string name="program_remove_title">Supprimer %1$s ?</string>
+    <string name="program_remove_text">Son mot de passe ne fonctionnera plus. Les fichiers restent tels quels.</string>
+    <string name="program_unused">Pas encore utilisé</string>
     <string name="log_out_title">Se déconnecter de cet appareil ?</string>
-    <string name="log_out_text">Vos fichiers restent dans Raff. Ceux que vous gardez sur cet appareil en seront retirés.</string>
+    <string name="log_out_text">Vos fichiers restent dans Raff. Les copies conservées sur cet appareil seront supprimées.</string>
     <plurals name="log_out_uploads">
         <item quantity="one">%1$,d fichier n’est pas encore importé et ne le sera pas.</item>
         <item quantity="many">%1$,d de fichiers ne sont pas encore importés et ne le seront pas.</item>

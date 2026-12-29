@@ -121,7 +121,7 @@ impl<S: Send + Sync> FromRequestParts<S> for LoggedIn {
         let State(db) = State::<Db>::from_request_parts(parts, state).await?;
         let client = Client::from_request_parts(parts, state).await?;
         let key = shown_key(&parts.headers, &client).ok_or_else(logged_out)?;
-        let session = sessions::check(&db, &key::fingerprint(&key), client.ip).await?;
+        let session = sessions::check(&db, &key::fingerprint(&key), client.ip, false).await?;
         let session = session.ok_or_else(logged_out)?;
         if session.write_use {
             sessions::used(&db, session.id, client.ip).await?;

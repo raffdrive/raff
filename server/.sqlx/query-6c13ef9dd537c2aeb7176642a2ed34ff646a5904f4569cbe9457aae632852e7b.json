@@ -1,0 +1,107 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select l.id, l.node_id as node, l.person_id as person, l.owner, l.is_shared, l.is_deep,\n             l.ends_at, up.depth as \"above!\"\n           from path_up($1) up\n           cross join lateral (select * from locks where node_id = up.id offset 0) l\n           where (up.depth = 0 or l.is_deep) and l.ends_at > now()\n           order by l.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "node",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "node_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "person",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "person_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "owner",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "owner"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "is_shared",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "is_shared"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "is_deep",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "is_deep"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "ends_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "locks",
+            "name": "ends_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "above!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "6c13ef9dd537c2aeb7176642a2ed34ff646a5904f4569cbe9457aae632852e7b"
+}

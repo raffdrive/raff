@@ -8,8 +8,8 @@
     <string name="server_title">خادم Raff الخاص بك</string>
     <string name="server_text">أدخل عنوانه، ثم سجّل الدخول مرة واحدة في متصفحك.</string>
     <string name="server_address">عنوان الخادم</string>
-    <string name="server_new">لم يتم إعداد Raff هذا بعد. افتحه في متصفح أولًا.</string>
-    <string name="server_unknown">لا يوجد Raff على هذا العنوان.</string>
+    <string name="server_new">لم يتم إعداد خادم Raff هذا بعد. افتحه في متصفح أولًا.</string>
+    <string name="server_unknown">لا يوجد خادم Raff على هذا العنوان.</string>
     <string name="go_on_anyway">المتابعة على أي حال</string>
     <string name="server_unreachable">تعذّر الوصول إلى هذا الخادم. تحقّق من العنوان ومن اتصالك.</string>
     <string name="server_open">هذا الاتصال غير مشفّر، لذا يمكن للآخرين على الشبكة نفسها الاطلاع على البيانات. لا تتابع إلا في المنزل.</string>
@@ -112,7 +112,7 @@
         <item quantity="many">%1$,d ملفًا تالفًا آخر على الخادم</item>
         <item quantity="other">%1$,d ملف تالف آخر على الخادم</item>
     </plurals>
-    <string name="news_damaged_text">ربما بدأ القرص يتعطّل. استعد مجلد Raff من آخر نسخة احتياطية.</string>
+    <string name="news_damaged_text">ربما بدأ القرص يتعطّل. استرجع مجلد Raff من آخر نسخة احتياطية.</string>
     <string name="news_scanner">فاحص الفيروسات لا يستجيب</string>
     <string name="news_scanner_text">إلى أن يعود إلى العمل، لا يمكن فتح الملفات الجديدة إلا لمن رفعها.</string>
     <string name="news_none">لا جديد</string>
@@ -133,6 +133,7 @@
     <string name="search_none">لا نتائج لـ «\u2068%1$s\u2069»</string>
     <string name="search_none_name">لا يوجد اسم يتضمّن «\u2068%1$s\u2069»</string>
     <string name="search_none_short">لا يوجد اسم يبدأ بـ «\u2068%1$s\u2069»</string>
+    <string name="search_no_quotes">البحث بدون علامات اقتباس</string>
     <string name="search_short_text">عند كتابة ثلاثة أحرف أو أكثر، يشمل البحث وسط الأسماء أيضًا.</string>
     <string name="search_clear">محو</string>
     <string name="search_in">البحث في ⁨%1$s⁩</string>
@@ -364,7 +365,7 @@
     <string name="photos_choose">اختر ألبومًا واحدًا على الأقل</string>
     <string name="photos_start">بدء الرفع</string>
     <string name="photos_all_done">تم رفع كل الصور</string>
-    <string name="photos_next">تُرفع الصور الجديدة تلقائيًا، حتى عندما يكون Raff مغلقًا.</string>
+    <string name="photos_next">تُرفع الصور والفيديوهات الجديدة تلقائيًا، حتى عندما يكون Raff مغلقًا.</string>
     <string name="photos_stop_title">إيقاف رفع الصور؟</string>
     <string name="photos_stop_text">سيبقى ما تم رفعه حتى الآن، ولن تُرفع الصور الجديدة تلقائيًا بعد ذلك.</string>
     <string name="photos_stop">إيقاف الرفع</string>
@@ -785,10 +786,14 @@
     <string name="log_out">تسجيل الخروج</string>
     <string name="log_out_others">تسجيل خروج كل الأجهزة الأخرى</string>
     <string name="log_out_others_title">تسجيل خروج كل الأجهزة الأخرى؟</string>
+    <string name="log_out_others_text">سيتعيّن على من يستخدمها تسجيل الدخول من جديد. وستتوقف محركات أقراص الشبكة عن العمل وتحتاج إلى كلمة مرور جديدة.</string>
     <string name="log_out_device_title">تسجيل خروج \u2068%1$s\u2069؟</string>
     <string name="log_out_device_text">سيتطلّب استخدام Raff عليه تسجيل الدخول من جديد.</string>
+    <string name="program_remove_title">إزالة %1$s؟</string>
+    <string name="program_remove_text">ستتوقف كلمة مروره عن العمل. تبقى الملفات كما هي.</string>
+    <string name="program_unused">لم يُستخدم بعد</string>
     <string name="log_out_title">تسجيل الخروج من هذا الجهاز؟</string>
-    <string name="log_out_text">تبقى ملفاتك في Raff، ويُزال من هذا الجهاز ما احتفظت به عليه.</string>
+    <string name="log_out_text">تبقى ملفاتك في Raff، ويُزال ما حُفظ على هذا الجهاز.</string>
     <plurals name="log_out_uploads">
         <item quantity="zero">هناك %1$,d ملف لم تُرفع بعد، ولن يتم رفعها.</item>
         <item quantity="one">هناك ملف واحد لم يُرفع بعد، ولن يتم رفعه.</item>

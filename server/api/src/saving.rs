@@ -8,17 +8,19 @@ use std::iter;
 use axkit::prelude::*;
 use raff_core::disk::{Content, Disk};
 use raff_core::name::numbered;
+use raff_db::access::Level;
 use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, DEEPEST, Node};
 use raff_db::saving::{self, Arriving, Contents, Existing, Files, IfExists};
-use raff_db::{Db, Error, PgConnection, PgExecutor, drives, uploads, versions};
+use raff_db::{Db, Error, PgConnection, PgExecutor, drives, network, trash, uploads, versions};
 use serde::Serialize;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
-use crate::files::{drive_full, gone, hold_folder, hold_item, too_deep};
+use crate::files::{drive_full, gone, hold_folder, hold_item, must_take_from, need, too_deep};
+use crate::scanning::Scanning;
 
 /// A file whose bytes are on the disk.
 #[derive(Debug)]
@@ -96,9 +98,9 @@ pub async fn save_version(
     me: &LoggedIn,
     id: Uuid,
     after: Option<Uuid>,
-    (arrived, content): (Arrived<'_>, &Content),
+    (arrived, content, changed_at): (Arrived<'_>, &Content, Option<OffsetDateTime>),
 ) -> ApiResult<Uuid> {
-    let (mut tx, file, _) = hold_item(db, me, id, None, false).await?;
+    let (mut tx, file, _) = hold_item(db, me, id, None, None, false).await?;
     if let Some(after) = after {
         let (newest, hash) = versions::newest(&mut *tx, id).await?.ok_or_else(gone)?;
         // They sent it before, and only the answer never came.
@@ -118,7 +120,7 @@ pub async fn save_version(
         versions: vec![new],
         hashes: vec![content.hash],
         bytes: vec![content.bytes.cast_signed()],
-        changed_at: vec![None],
+        changed_at: vec![changed_at],
         ..Files::default()
     };
     let contents = BTreeMap::from([(content.hash, content)]);
@@ -136,6 +138,66 @@ pub async fn save_version(
         forget(db, disk, arrived.on_disk).await;
     }
     Ok(new)
+}
+
+/// The newest version of `new` becomes the newest version of `old`, a file in the same drive, with
+/// the date it has. If it `moves`, then `new` itself is gone, or in the trash if it has older versions.
+pub async fn replace_with(
+    db: &Db,
+    scanning: &Scanning,
+    me: &LoggedIn,
+    old: Uuid,
+    (new, changed_at, moves): (Uuid, OffsetDateTime, bool),
+    days: i32,
+) -> ApiResult<()> {
+    let (mut tx, new, old) = if moves {
+        let to = files::find(db, me.session.person, old).await?.ok_or_else(gone)?.parent;
+        let (mut tx, new, _) = hold_item(db, me, new, to, None, true).await?;
+        files::lock(&mut *tx, old).await?;
+        let old = need(&mut *tx, me, old, Level::Edit).await?;
+        (tx, new, old)
+    } else {
+        let (mut tx, old, _) = hold_item(db, me, old, None, None, false).await?;
+        let new = need(&mut *tx, me, new, Level::View).await?;
+        (tx, new, old)
+    };
+    if old.drive != new.drive || old.id == new.id {
+        return Err(gone());
+    }
+    let person = me.session.person;
+    let content = files::content(&mut *tx, person, new.id, None, days).await?.ok_or_else(gone)?;
+    // The new version is from me, so it opens at once for me. That must not be a way around the scan.
+    scanning.may_open(&content)?;
+    let (_, before) = versions::newest(&mut *tx, old.id).await?.ok_or_else(gone)?;
+    if before == content.hash {
+        network::changed_at(&mut *tx, old.id, changed_at).await?;
+    } else {
+        let files = Files {
+            ids: vec![old.id],
+            versions: vec![Uuid::now_v7()],
+            contents: vec![content.id],
+            bytes: vec![content.bytes],
+            changed_at: vec![Some(changed_at)],
+            ..Files::default()
+        };
+        saving::replace(&mut *tx, person, &files).await?;
+        saving::add_versions(&mut *tx, person, &files).await?;
+        actions::add_all(&mut *tx, me.who(), What::FileSaved, old.drive, &[old.id]).await?;
+    }
+    changes::add(&mut *tx, old.drive, &[old.id], Kind::Saved).await?;
+    if moves {
+        let from = new.parent.ok_or_else(gone)?;
+        must_take_from(&mut *tx, me, from, Level::Edit).await?;
+        // Many programs begin with an empty file. Nobody needs that one back.
+        let versions = versions::list(&mut *tx, new.id, days).await?;
+        let is_new = versions.iter().skip(1).all(|version| version.bytes == 0);
+        trash::add(&mut *tx, new.id, person).await?;
+        if is_new {
+            trash::end(&mut *tx, new.id).await?;
+        }
+        changes::left(&mut *tx, new.drive, new.id, from, Kind::Trashed).await?;
+    }
+    Ok(tx.commit().await?)
 }
 
 /// Makes these folders below this one, with all above them, if they are missing. Says how many are

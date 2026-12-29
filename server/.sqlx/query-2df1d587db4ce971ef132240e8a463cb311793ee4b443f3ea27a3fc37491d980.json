@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from locks where ends_at < now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "2df1d587db4ce971ef132240e8a463cb311793ee4b443f3ea27a3fc37491d980"
+}

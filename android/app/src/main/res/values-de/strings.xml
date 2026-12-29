@@ -117,6 +117,7 @@
     <string name="search_none">Nichts gefunden für „%1$s“</string>
     <string name="search_none_name">Kein Name mit „%1$s“</string>
     <string name="search_none_short">Kein Name beginnt mit „%1$s“</string>
+    <string name="search_no_quotes">Ohne Anführungszeichen suchen</string>
     <string name="search_short_text">Ab drei Buchstaben wird auch innerhalb von Namen gesucht.</string>
     <string name="search_clear">Leeren</string>
     <string name="search_in">In %1$s suchen</string>
@@ -612,7 +613,7 @@
     <string name="hue_brown">Braun</string>
     <string name="hue_grey">Grau</string>
     <string name="lock">Mit Fingerabdruck sperren</string>
-    <string name="lock_hint">Fragt beim Öffnen von Raff nach Fingerabdruck, Gesicht oder Displaysperre. Andere Apps können deine Dateien dann nicht mehr auflisten.</string>
+    <string name="lock_hint">Fragt beim Öffnen von Raff nach Fingerabdruck, Gesichtserkennung oder Displaysperre. Andere Apps können deine Dateien dann nicht mehr auflisten.</string>
     <string name="lock_none">Dieses Handy hat keine Displaysperre. Richte zuerst in den Handy-Einstellungen eine ein.</string>
     <string name="lock_title">Raff entsperren</string>
     <string name="locked">Raff ist gesperrt</string>
@@ -625,10 +626,14 @@
     <string name="log_out">Abmelden</string>
     <string name="log_out_others">Alle anderen Geräte abmelden</string>
     <string name="log_out_others_title">Alle anderen Geräte abmelden?</string>
+    <string name="log_out_others_text">Wer sie benutzt, muss sich neu anmelden. Netzlaufwerke funktionieren nicht mehr und brauchen ein neues Passwort.</string>
     <string name="log_out_device_title">%1$s abmelden?</string>
     <string name="log_out_device_text">Wer es benutzt, muss sich neu anmelden.</string>
+    <string name="program_remove_title">%1$s entfernen?</string>
+    <string name="program_remove_text">Das Passwort gilt dann nicht mehr. Die Dateien bleiben, wie sie sind.</string>
+    <string name="program_unused">Noch nicht verwendet</string>
     <string name="log_out_title">Auf diesem Gerät abmelden?</string>
-    <string name="log_out_text">Deine Dateien bleiben in Raff. Was du auf diesem Gerät behalten hast, wird vom Gerät entfernt.</string>
+    <string name="log_out_text">Deine Dateien bleiben in Raff. Was auf diesem Gerät gespeichert ist, wird entfernt.</string>
     <plurals name="log_out_uploads">
         <item quantity="one">%1$,d Datei ist noch nicht hochgeladen und wird es dann auch nicht mehr.</item>
         <item quantity="other">%1$,d Dateien sind noch nicht hochgeladen und werden es dann auch nicht mehr.</item>
@@ -738,7 +743,7 @@
     <string name="tasks_text">Sie gehen jede neue Datei durch, und niemand muss darauf warten.</string>
     <string name="task_scanning">Virenscanner</string>
     <string name="task_scanning_done">Alle Dateien sind geprüft</string>
-    <string name="task_scanning_off">Aus. Wer Raff installiert hat, kann ihn einschalten: Die Anleitung sagt, wie.</string>
+    <string name="task_scanning_off">Aus. Wer Raff installiert hat, kann es einschalten: In der Anleitung steht, wie.</string>
     <string name="task_looking">Suche und Vorschau</string>
     <string name="task_looking_done">Alle Dateien sind gelesen</string>
     <string name="task_looking_off">Das Programm raff-helper fehlt, deshalb sind Dateien nur über ihren Namen zu finden.</string>

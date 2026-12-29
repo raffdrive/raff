@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 use crate::device::LoggedIn;
 use crate::saving::free_name;
+use crate::trash::throw_in;
 
 /// The file or folder, if I may do so much with it.
 pub async fn need(
@@ -91,6 +92,7 @@ pub async fn hold_item(
     me: &LoggedIn,
     id: Uuid,
     to: Option<Uuid>,
+    over: Option<Uuid>,
     leaves: bool,
 ) -> ApiResult<(Tx, Node, Option<Node>)> {
     let look = async |db: &mut PgConnection| {
@@ -104,7 +106,7 @@ pub async fn hold_item(
         all.extend(target.as_ref().map(|target| target.drive));
         all.sort_unstable(); // two that need the same drives never wait for each other
         all.dedup();
-        let alone = leaves && (item.is_folder || all.len() > 1);
+        let alone = leaves && (item.is_folder || all.len() > 1) || is_folder(db, me, over).await?;
         Ok::<_, ApiError>((item, target, (all, alone)))
     };
     let mut before = look(&mut *db.acquire().await?).await?.2;
@@ -117,6 +119,33 @@ pub async fn hold_item(
         }
         before = now; // somebody else just moved it
     }
+}
+
+/// Whether a folder has to go to make place.
+async fn is_folder(db: &mut PgConnection, me: &LoggedIn, over: Option<Uuid>) -> ApiResult<bool> {
+    match over {
+        Some(over) => Ok(need(db, me, over, Level::Edit).await?.is_folder),
+        None => Ok(false),
+    }
+}
+
+/// What is in the way of `item` goes into the trash, in the same transaction: either both happen, or
+/// nothing does.
+async fn make_place(
+    tx: &mut PgConnection,
+    me: &LoggedIn,
+    item: &Node,
+    over: Option<Uuid>,
+) -> ApiResult<()> {
+    let Some(old) = over else { return Ok(()) };
+    files::lock(&mut *tx, old).await?;
+    let old = need(&mut *tx, me, old, Level::Edit).await?;
+    if files::is_inside(&mut *tx, item.id, old.id).await?
+        || files::is_inside(&mut *tx, old.id, item.id).await?
+    {
+        return Err(ApiError::conflict("Nothing can take the place of itself."));
+    }
+    throw_in(tx, me, &old).await
 }
 
 /// The top folder of the drive with this ID.
@@ -158,7 +187,7 @@ fn bad_name() -> ApiError {
     ApiError::bad_request("No file can have this name.")
 }
 
-fn taken() -> ApiError {
+pub fn taken() -> ApiError {
     ApiError::conflict("There is already something with this name.")
 }
 
@@ -284,8 +313,12 @@ async fn add_folder(
     Path(id): Path<Uuid>,
     Json(new): Json<NewFolder>,
 ) -> ApiResult<Json<Added>> {
-    let name = name::checked(&new.name).ok_or_else(bad_name)?;
-    let (mut tx, folder) = hold_folder(&db, &me, id).await?;
+    Ok(Json(Added { id: make_folder(&db, &me, id, &new.name).await? }))
+}
+
+pub async fn make_folder(db: &Db, me: &LoggedIn, id: Uuid, name: &str) -> ApiResult<Uuid> {
+    let name = name::checked(name).ok_or_else(bad_name)?;
+    let (mut tx, folder) = hold_folder(db, me, id).await?;
     if files::depth(&mut *tx, id).await? >= DEEPEST {
         return Err(ApiError::conflict(too_deep()));
     }
@@ -296,7 +329,7 @@ async fn add_folder(
     let detail = json!({ "name": name });
     actions::add_about(&mut *tx, me.who(), What::FolderAdded, &new, detail).await?;
     tx.commit().await?;
-    Ok(Json(Added { id }))
+    Ok(id)
 }
 
 /// Only what should change.
@@ -315,20 +348,32 @@ async fn move_item(
     Path(id): Path<Uuid>,
     Json(new): Json<NewPlace>,
 ) -> ApiResult<StatusCode> {
-    let leaves = new.folder.is_some();
-    let (mut tx, item, target) = hold_item(&db, &me, id, new.folder, leaves).await?;
+    put_item(&db, &me, id, (new.folder, new.name.as_deref()), None).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// If something has this name there already, it only gives its place away when it is `over`.
+pub async fn put_item(
+    db: &Db,
+    me: &LoggedIn,
+    id: Uuid,
+    (folder, name): (Option<Uuid>, Option<&str>),
+    over: Option<Uuid>,
+) -> ApiResult<()> {
+    let (mut tx, item, target) = hold_item(db, me, id, folder, over, folder.is_some()).await?;
     let from = item.parent.ok_or_else(top_stays)?;
     let to = target.as_ref().map_or(from, |target| target.id);
     let drive = target.as_ref().map_or(item.drive, |target| target.drive);
-    let name = match &new.name {
+    let name = match name {
         Some(name) => name::checked(name).ok_or_else(bad_name)?,
         None => item.name.clone(),
     };
     if to != from {
         let level = if drive == item.drive { Level::Edit } else { Level::Manage };
-        must_take_from(&mut *tx, &me, from, level).await?;
+        must_take_from(&mut *tx, me, from, level).await?;
         must_have_place(&mut tx, &item, from, to).await?;
     }
+    make_place(&mut tx, me, &item, over).await?;
     if !files::put(&mut *tx, id, to, &name).await? {
         return Err(taken());
     }
@@ -351,7 +396,7 @@ async fn move_item(
         actions::add_about(&mut *tx, me.who(), What::Renamed, &item, detail).await?;
     }
     tx.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(())
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -375,27 +420,47 @@ async fn copy_item(
     Path(id): Path<Uuid>,
     Json(into): Json<CopyInto>,
 ) -> ApiResult<Json<Copied>> {
+    let (id, name) = copy_into(&db, &me, id, (into.folder, None), None).await?;
+    Ok(Json(Copied { id, name }))
+}
+
+/// With a name, the copy gets exactly that one or none. Otherwise it keeps its own, with a number if
+/// that is taken.
+pub async fn copy_into(
+    db: &Db,
+    me: &LoggedIn,
+    id: Uuid,
+    (folder, exactly): (Uuid, Option<&str>),
+    over: Option<Uuid>,
+) -> ApiResult<(Uuid, String)> {
+    let exactly = exactly.map(|name| name::checked(name).ok_or_else(bad_name)).transpose()?;
     let look = async |db: &mut PgConnection| {
-        let item = need(&mut *db, &me, id, Level::View).await?;
+        let item = need(&mut *db, me, id, Level::View).await?;
         item.parent.ok_or_else(top_stays)?;
-        let folder = need_folder(&mut *db, &me, into.folder, Level::Edit).await?;
+        let folder = need_folder(&mut *db, me, folder, Level::Edit).await?;
         let mut both = vec![item.drive, folder.drive];
         both.sort_unstable(); // as everywhere, so nobody waits for each other
         both.dedup();
-        Ok::<_, ApiError>((item, folder, both))
+        let alone = is_folder(db, me, over).await?;
+        Ok::<_, ApiError>((item, folder, (both, alone)))
     };
-    let mut drives = look(&mut *db.acquire().await?).await?.2;
+    let mut before = look(&mut *db.acquire().await?).await?.2;
     for _ in 0..10 {
-        let mut tx = hold(&db, &drives, false).await?;
+        let mut tx = hold(db, &before.0, before.1).await?;
         let (item, folder, now) = look(&mut tx).await?;
-        if now != drives {
-            drives = now; // somebody just moved one of them to another drive
+        if now != before {
+            before = now; // somebody just moved one of them to another drive
             continue;
         }
         must_fit(&mut tx, &item, folder.id).await?;
-        let name = free_name(&mut tx, folder.id, &item.name, |_| false).await?;
+        make_place(&mut tx, me, &item, over).await?;
+        let name = match &exactly {
+            Some(name) => name.clone(),
+            None => free_name(&mut tx, folder.id, &item.name, |_| false).await?,
+        };
         let new = match moving::copy(&mut tx, me.session.person, &item, &folder, &name).await? {
             moving::Copied::As(new) => new,
+            moving::Copied::NameIsTaken if exactly.is_some() => return Err(taken()),
             // Another one with this name came at the same moment.
             moving::Copied::NameIsTaken => continue,
             moving::Copied::TooMany => {
@@ -413,7 +478,7 @@ async fn copy_item(
         let detail = json!({ "name": name, "from": item.id });
         actions::add_about(&mut *tx, me.who(), What::Copied, &node, detail).await?;
         tx.commit().await?;
-        return Ok(Json(Copied { id: new, name }));
+        return Ok((new, name));
     }
     Err(taken())
 }

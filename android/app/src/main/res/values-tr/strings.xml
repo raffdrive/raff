@@ -117,6 +117,7 @@
     <string name="search_none">“%1$s” için sonuç bulunamadı</string>
     <string name="search_none_name">Adında “%1$s” geçen bir şey yok</string>
     <string name="search_none_short">Adı “%1$s” ile başlayan bir şey yok</string>
+    <string name="search_no_quotes">Tırnak işaretleri olmadan ara</string>
     <string name="search_short_text">Üç veya daha fazla harf yazarsanız adların ortasında da aranır.</string>
     <string name="search_clear">Temizle</string>
     <string name="search_in">%1$s içinde ara</string>
@@ -276,7 +277,7 @@
     <string name="photos">Fotoğraf yükleme</string>
     <string name="photos_off">Kapalı</string>
     <string name="photos_upload">Fotoğrafları otomatik yükle</string>
-    <string name="photos_hint">Fotoğraf ve videolarınız, Raff kapalıyken de kendiliğinden bir klasörünüze yüklenir.</string>
+    <string name="photos_hint">Fotoğraf ve videolarınız, Raff kapalıyken de kendiliğinden klasörlerinizden birine yüklenir.</string>
     <string name="photos_folder">Klasör</string>
     <string name="photos_need_folder">Fotoğraflarınız için bir klasör seçin</string>
     <string name="photos_place">Fotoğraflarınız nereye yüklensin?</string>
@@ -308,7 +309,7 @@
     <string name="photos_choose">En az bir albüm seçin</string>
     <string name="photos_start">Yüklemeyi başlat</string>
     <string name="photos_all_done">Tüm fotoğraflar yüklendi</string>
-    <string name="photos_next">Yeni fotoğraflar, Raff kapalıyken de kendiliğinden yüklenir.</string>
+    <string name="photos_next">Yenileri, Raff kapalıyken de kendiliğinden yüklenir.</string>
     <string name="photos_stop_title">Fotoğraf yükleme durdurulsun mu?</string>
     <string name="photos_stop_text">Şimdiye kadar yüklenenler kalır. Yeni fotoğraflar artık kendiliğinden yüklenmez.</string>
     <string name="photos_stop">Yüklemeyi durdur</string>
@@ -318,7 +319,7 @@
     </plurals>
     <string name="photos_held_title">Telefonunuz Raff\'ı durdurdu</string>
     <string name="photos_held_long">İlk fotoğrafın bekleme süresi: %1$s. Hiçbiri kaybolmadı.</string>
-    <string name="photos_held_text">Bazı telefonlar bir uygulamayı kaydırıp kapattığınızda ya da birkaç gün sonra durdurur. Raff\'ı açık uygulamalarınız arasında bırakın ve arka planda çalışmasına izin verin.</string>
+    <string name="photos_held_text">Bazı telefonlar, kaydırıp kapattığınızda ya da birkaç gün sonra uygulamayı durdurur. Raff\'ı açık uygulamalarınız arasında bırakın ve arka planda çalışmasına izin verin.</string>
     <string name="photos_allow_background">Arka planda çalışmaya izin ver</string>
     <string name="phone_settings">Telefon ayarları</string>
     <string name="why">Neden?</string>
@@ -612,7 +613,7 @@
     <string name="hue_brown">Kahverengi</string>
     <string name="hue_grey">Gri</string>
     <string name="lock">Parmak iziyle kilitle</string>
-    <string name="lock_hint">Raff\'ı açarken parmak izinizi, yüzünüzü veya ekran kilidinizi ister. Dosyalarınız diğer uygulamalarda artık listelenmez.</string>
+    <string name="lock_hint">Raff\'ı açarken parmak izi, yüz tanıma veya ekran kilidi ister. Dosyalarınız diğer uygulamalarda artık listelenmez.</string>
     <string name="lock_none">Bu telefonda ekran kilidi yok. Önce telefonun ayarlarından bir ekran kilidi ayarlayın.</string>
     <string name="lock_title">Raff\'ın kilidini aç</string>
     <string name="locked">Raff kilitli</string>
@@ -625,8 +626,12 @@
     <string name="log_out">Çıkış yap</string>
     <string name="log_out_others">Diğer tüm cihazlardan çıkış yap</string>
     <string name="log_out_others_title">Diğer tüm cihazlardan çıkış yapılsın mı?</string>
+    <string name="log_out_others_text">Bu cihazları kullananların yeniden giriş yapması gerekir. Ağ sürücüleri artık çalışmaz ve yeni bir şifre gerektirir.</string>
     <string name="log_out_device_title">“%1$s” cihazından çıkış yapılsın mı?</string>
     <string name="log_out_device_text">Cihazı kullanan kişinin yeniden giriş yapması gerekir.</string>
+    <string name="program_remove_title">%1$s kaldırılsın mı?</string>
+    <string name="program_remove_text">Şifresi artık çalışmaz. Dosyalar olduğu gibi kalır.</string>
+    <string name="program_unused">Henüz kullanılmadı</string>
     <string name="log_out_title">Bu cihazdan çıkış yapılsın mı?</string>
     <string name="log_out_text">Dosyalarınız Raff\'ta kalır. Bu cihazda saklananlar cihazdan kaldırılır.</string>
     <plurals name="log_out_uploads">
@@ -727,7 +732,7 @@
     <string name="mail_security">Şifreleme</string>
     <string name="mail_unsafe">Yok</string>
     <string name="mail_user">Kullanıcı adı</string>
-    <string name="mail_remove_text">Artık kimse Raff\'tan e-posta almaz. Davetler, kendiniz ileteceğiniz bağlantılar olur.</string>
+    <string name="mail_remove_text">Artık kimse Raff\'tan e-posta almaz. Davetleri kendiniz bağlantı olarak iletirsiniz.</string>
     <string name="storage_disk">Sunucu diski</string>
     <string name="storage_limit">Sürücü başına sınır</string>
     <string name="storage_limit_none">Sınır yok</string>

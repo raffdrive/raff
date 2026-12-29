@@ -26,6 +26,7 @@ pub mod lists;
 pub mod login_steps;
 pub mod looking;
 pub mod moving;
+pub mod network;
 pub mod news;
 pub mod passkeys;
 pub mod people;
@@ -100,6 +101,7 @@ pub async fn keep_house(db: &Db) -> Result<(), Error> {
     changes::forget_old(db).await?;
     invitations::forget_old(db).await?;
     news::forget_old(db).await?;
+    network::forget_old(db).await?;
     sessions::forget_old(db).await
 }
 

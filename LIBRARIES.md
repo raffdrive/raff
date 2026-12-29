@@ -45,6 +45,10 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `icu_normalizer` | One way to write "é" in a file name, and none at all when searching | The rules of Unicode, from its own makers; already inside |
 | `walkdir` | Goes through all folders of an import | No limit in depth or number, and it knows what can go wrong; already inside |
 | `indicatif` | How far an import is: size, speed, time left | Every terminal is different, and a good guess of the time is hard |
+| `dav-server` | The network drive: speaks WebDAV with file managers and office programs. What the words mean, and who holds a lock, is our own code | A 20 year old protocol, and every program has its own idea of it. It passes the official tests (litmus) |
+| `xmltree` | Keeps what a program writes into its lock | `dav-server` hands it over like this |
+| `httpdate` | Says when a file was changed, in the way of HTTP | Already inside |
+| `bytes` | Takes the pieces of an upload from `dav-server` | Already inside |
 | `http-range-header` | Reads "only bytes 100 to 200, please" | Small, tested with random input; made for `tower-http` |
 | `mime_guess` | Tells the browser that a file is a picture or a video, by its ending | A long list; already inside |
 | `crc32fast` | The checksums in a zip | Uses what the processor has for it; already inside |

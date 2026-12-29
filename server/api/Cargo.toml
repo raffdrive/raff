@@ -17,9 +17,12 @@ axum-extra = { version = "0.12", default-features = false, features = ["cookie"]
 base64 = "0.22"
 raff-core = { version = "0.1.0", path = "../core" }
 raff-db = { version = "0.1.0", path = "../db" }
+bytes = "1"
+dav-server = { version = "0.12", default-features = false, features = ["proppatch"] }
 futures-util = { version = "0.3", default-features = false }
 governor = { version = "0.10", default-features = false, features = ["std", "dashmap"] }
 http-range-header = "1"
+httpdate = "1"
 indicatif = "0.18"
 lettre = { version = "0.11", default-features = false, features = ["builder", "pool", "ring", "rustls-native-certs", "smtp-transport", "tokio1", "tokio1-rustls"] }
 mime_guess = { version = "2", default-features = false }
@@ -38,6 +41,7 @@ walkdir = "2"
 web-push-native = { version = "0.6", default-features = false, features = ["vapid"] }
 webauthn-rs = { version = "0.6", default-features = false, features = ["conditional-ui", "danger-allow-state-serialisation"] }
 webauthn-rs-proto = "0.6"
+xmltree = "0.12"
 
 [dev-dependencies]
 axkit = { version = "0.2.3", features = ["check"] }

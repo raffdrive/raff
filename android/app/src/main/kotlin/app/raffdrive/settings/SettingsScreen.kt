@@ -278,15 +278,20 @@ private fun Devices() {
         ) { isEndingOthers = true }
     }
     val text = stringResource(R.string.log_out_device_text)
+    val othersText = stringResource(R.string.log_out_others_text)
     val yes = stringResource(R.string.log_out)
     ending?.let { one ->
-        Confirm(stringResource(R.string.log_out_device_title, one.name), text, yes, { ending = null }) {
+        // A program does not log in again, it is out for good.
+        val title = if (one.isProgram) R.string.program_remove_title else R.string.log_out_device_title
+        val more = if (one.isProgram) stringResource(R.string.program_remove_text) else text
+        val word = if (one.isProgram) stringResource(R.string.remove) else yes
+        Confirm(stringResource(title, one.name), more, word, { ending = null }) {
             raff.login.api.delete<Unit>("devices/${one.id}")
             answer.load()
         }
     }
     if (isEndingOthers) {
-        Confirm(stringResource(R.string.log_out_others_title), text, yes, { isEndingOthers = false }) {
+        Confirm(stringResource(R.string.log_out_others_title), othersText, yes, { isEndingOthers = false }) {
             raff.login.api.delete<Unit>("devices")
             answer.load()
         }
@@ -295,15 +300,33 @@ private fun Devices() {
 
 private const val FEW = 10
 
+/** Something that opens the files as a network drive. */
+private val Device.isProgram get() = kind == "webdav"
+
 @Composable
 private fun DeviceRow(one: Device, end: () -> Unit) {
     val isPhone = remember(one.name) { Regex("Android|iPhone|iPad").containsMatchIn(one.name) || one.kind == "android" }
     val words = LocalWords.current
     val used = words.short(Instant.parse(one.lastUsedAt).toEpochMilli())
-    val about = if (one.current) stringResource(R.string.this_device) else stringResource(R.string.used, used)
-    IconRow({ LineIcon(if (isPhone) Icons.kept else Icons.computer) }, one.name, hint = words.line(about, one.lastIp)) {
+    val about = when {
+        one.current -> words.line(stringResource(R.string.this_device), one.lastIp)
+
+        // Until then the address is the one of the browser that made the password.
+        one.isProgram && one.lastUsedAt == one.createdAt -> stringResource(R.string.program_unused)
+
+        else -> words.line(stringResource(R.string.used, used), one.lastIp)
+    }
+    val icon = if (one.isProgram) {
+        Icons.network
+    } else if (isPhone) {
+        Icons.kept
+    } else {
+        Icons.computer
+    }
+    IconRow({ LineIcon(icon) }, one.name, hint = about) {
         if (!one.current) {
-            Button(stringResource(R.string.log_out), look = ButtonLook.Plain, onClick = end)
+            val word = if (one.isProgram) R.string.remove else R.string.log_out
+            Button(stringResource(word), look = ButtonLook.Plain, onClick = end)
         }
     }
 }

@@ -8,7 +8,7 @@ use raff_db::files::{self, Node};
 use raff_db::saving::{self, Files};
 use raff_db::trash::{self, After, TrashItem};
 use raff_db::versions::{self, Version};
-use raff_db::{Db, keeps};
+use raff_db::{Db, PgConnection, keeps};
 use serde::Serialize;
 use serde_json::json;
 use uuid::Uuid;
@@ -32,16 +32,26 @@ async fn to_trash(
     me: LoggedIn,
     Path(id): Path<Uuid>,
 ) -> ApiResult<StatusCode> {
-    let (mut tx, node, _) = hold_item(&db, &me, id, None, true).await?;
-    let from = node.parent.ok_or_else(top_stays)?;
-    must_take_from(&mut *tx, &me, from, Level::Edit).await?;
-    if trash::add(&mut *tx, id, me.session.person).await? {
-        changes::left(&mut *tx, node.drive, id, from, Kind::Trashed).await?;
-        let detail = json!({ "name": node.name });
-        actions::add_about(&mut *tx, me.who(), What::Trashed, &node, detail).await?;
-        tx.commit().await?;
-    }
+    throw_away(&db, &me, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn throw_away(db: &Db, me: &LoggedIn, id: Uuid) -> ApiResult<()> {
+    let (mut tx, node, _) = hold_item(db, me, id, None, None, true).await?;
+    throw_in(&mut tx, me, &node).await?;
+    Ok(tx.commit().await?)
+}
+
+/// As a part of a bigger change. Whoever does that holds its drive already.
+pub async fn throw_in(tx: &mut PgConnection, me: &LoggedIn, node: &Node) -> ApiResult<()> {
+    let from = node.parent.ok_or_else(top_stays)?;
+    must_take_from(&mut *tx, me, from, Level::Edit).await?;
+    if trash::add(&mut *tx, node.id, me.session.person).await? {
+        changes::left(&mut *tx, node.drive, node.id, from, Kind::Trashed).await?;
+        let detail = json!({ "name": node.name });
+        actions::add_about(tx, me.who(), What::Trashed, node, detail).await?;
+    }
+    Ok(())
 }
 
 #[derive(Serialize, ToSchema)]
@@ -183,7 +193,7 @@ async fn restore_version(
     Path((id, version)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<StatusCode> {
     let person = me.session.person;
-    let (mut tx, file, _) = hold_item(&db, &me, id, None, false).await?;
+    let (mut tx, file, _) = hold_item(&db, &me, id, None, None, false).await?;
     let gone = || ApiError::not_found("This version is gone.");
     let old = versions::find_old(&mut *tx, id, version, days).await?.ok_or_else(gone)?;
     // The new version is from me, so it opens at once for me. That must not be a way around the scan.

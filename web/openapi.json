@@ -1915,6 +1915,18 @@
         },
         "type": "object"
       },
+      "NewProgram": {
+        "properties": {
+          "name": {
+            "description": "How its owner recognizes it in the list of devices.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "NewPush": {
         "description": "What the push service of a browser or phone gave to this device.",
         "properties": {
@@ -2557,6 +2569,18 @@
         "required": [
           "path",
           "why"
+        ],
+        "type": "object"
+      },
+      "Program": {
+        "properties": {
+          "password": {
+            "description": "Shown only now. Nobody can read it again.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "password"
         ],
         "type": "object"
       },
@@ -10676,6 +10700,62 @@
         "summary": "I saw this one, and everything before it.",
         "tags": [
           "news"
+        ]
+      }
+    },
+    "/api/programs": {
+      "post": {
+        "operationId": "add_program",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewProgram"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Program"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Makes a password for one program that opens the files as a network drive, at `/dav`. The program\nis a line in the list of devices. Cancel it there, and it is out.",
+        "tags": [
+          "programs"
         ]
       }
     },

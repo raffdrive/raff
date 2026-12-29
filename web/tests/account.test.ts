@@ -46,12 +46,12 @@ test("an authenticator app, and what happens without the phone", async ({ browse
   await dialog.getByLabel("Code from your authenticator app").fill("000000");
   await dialog.getByRole("button", { name: "Turn on" }).click();
   await expectTrouble(page, "Use the newest one");
-  const secret = (await dialog.getByLabel("key by hand").textContent())!.trim();
+  const secret = (await dialog.locator("code").textContent())!.trim();
   await dialog.getByLabel("Code from your authenticator app").fill(codeOf(secret));
   await dialog.getByRole("button", { name: "Turn on" }).click();
   await expect(dialog.getByRole("heading", { name: "Recovery codes" })).toBeVisible();
   await checkScreen(page);
-  const recovery = (await dialog.getByLabel("Recovery codes").last().textContent())!.trim();
+  const recovery = (await dialog.locator("code").textContent())!.trim();
   expect(recovery.split("\n")).toHaveLength(10);
   await dialog.getByRole("button", { name: "I saved them" }).click();
   await expect(page.getByText("On · 10 recovery codes left")).toBeVisible();

@@ -216,5 +216,15 @@
   "This filter does not exist.": "This filter does not exist.",
   "A saved search has a name of 1 to {most} characters.": "A saved search has a name of 1 to {most} characters.",
   "You can have {most} saved searches.": "You can have {most} saved searches.",
-  "You have no such search any more.": "You have no such search any more."
+  "You have no such search any more.": "You have no such search any more.",
+  "What is the name of the program?": "What is the name of the program?",
+  "This address is not for browsers.": "This address is not for browsers.",
+  "Make a password for this program in the settings of Raff.": "Make a password for this program in the settings of Raff.",
+  "A file has to come as a whole.": "A file has to come as a whole.",
+  "This condition is not complete.": "This condition is not complete.",
+  "These are lists of Raff. Open one of the folders in them.": "These are lists of Raff. Open one of the folders in them.",
+  "The folder is missing.": "The folder is missing.",
+  "There are too many locks on this file.": "There are too many locks on this file.",
+  "Another program is changing this file.": "Another program is changing this file.",
+  "Nothing can take the place of itself.": "Nothing can take the place of itself."
 }
