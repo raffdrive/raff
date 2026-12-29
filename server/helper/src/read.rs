@@ -8,7 +8,7 @@ use std::os::unix::fs::FileExt;
 use image::ImageFormat;
 
 use crate::Result;
-use crate::documents::{self, Found};
+use crate::documents::{self, Found, NEXT_PAGE};
 use crate::pictures::{self, LARGE, NoPicture, Picture};
 
 /// Enough to tell what kind of file it is.
@@ -141,7 +141,8 @@ impl<Out: Write> Answer<Out> {
             self.send(Part::Kind, name.as_bytes())?;
         }
         let text = found.text();
-        if !text.is_empty() {
+        // A scan has pages without a word.
+        if text.chars().any(|letter| letter != NEXT_PAGE) {
             self.send(Part::Text, text.as_bytes())?;
         }
         done

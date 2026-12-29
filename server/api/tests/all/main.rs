@@ -32,6 +32,7 @@ mod only_sso;
 mod passkeys;
 mod people;
 mod push;
+mod reading;
 mod scanning;
 mod search;
 mod sharing;

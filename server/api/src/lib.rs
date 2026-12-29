@@ -67,6 +67,7 @@ pub mod people;
 mod pictures;
 mod previews;
 pub mod push;
+pub mod reading;
 mod saved_searches;
 mod saving;
 pub mod scanning;
@@ -103,6 +104,7 @@ pub struct Env {
     pub sso: env::Sso,
     pub mail: MailServer,
     pub push: push::Rules,
+    pub search: env::Search,
 }
 
 /// Everything Raff answers to.
@@ -112,7 +114,7 @@ pub fn server(
     Storage { disk, keep, limit, scanning, looking }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
-    Env { sso, mail, push }: Env,
+    Env { sso, mail, push, search }: Env,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
     let (wake, turns) = (Wake::default(), Turns::default());
@@ -207,6 +209,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("reading", {
+            let (looking, db, disk) = (looking.clone(), db.clone(), disk.clone());
+            |stop| async move {
+                stop.run_until_cancelled(reading::run(looking, db, disk)).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
         .task("sso", {
             let (db, oidc, sso) = (db.clone(), oidc.clone(), sso.clone());
             |stop| async move {
@@ -220,6 +230,7 @@ pub fn server(
         .state(turns)
         .state(db)
         .state(sso)
+        .state(search)
         .state(post)
         .state(push)
         .state(proxies)

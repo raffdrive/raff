@@ -37,6 +37,7 @@ struct Config {
     sso: env::Sso,
     mail: MailServer,
     push: push::Rules,
+    search: env::Search,
     telemetry: telemetry::Config,
 }
 
@@ -52,6 +53,7 @@ impl Default for Config {
             sso: env::Sso::default(),
             mail: MailServer::default(),
             push: push::Rules::default(),
+            search: env::Search::default(),
             telemetry: telemetry::Config::default(),
         }
     }
@@ -69,8 +71,8 @@ impl Config {
     fn looking(&self) -> Looking {
         let folder = self.cache.clone().unwrap_or_else(|| self.data.join("cache"));
         let helper = Helper::find();
-        let model = helper.as_ref().and_then(Helper::model);
-        Looking::new(Cache::new(folder, self.keep_free()), helper, model)
+        let models = helper.as_ref().map(Helper::models).unwrap_or_default();
+        Looking::new(Cache::new(folder, self.keep_free()), helper, models)
     }
 }
 
@@ -184,6 +186,7 @@ async fn main() -> Result<(), String> {
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     config.sso.start(&db).await?;
+    config.search.start(&db).await?;
     let limit = config.storage.drive_limit_gb.map(|gb| i64::from(gb) * 1024 * 1024 * 1024);
     let limit = FixedLimit(limit);
     limit.start(&db).await?;
@@ -211,7 +214,7 @@ async fn main() -> Result<(), String> {
         looking,
     };
     let proxies = Proxies(config.http.proxies);
-    let env = Env { sso: config.sso, mail: config.mail, push: config.push };
+    let env = Env { sso: config.sso, mail: config.mail, push: config.push, search: config.search };
     let server = raff_api::server(db, vault, storage, proxies, code, env)?;
     server.serve(config.http.address).await
 }

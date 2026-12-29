@@ -135,7 +135,7 @@ pub struct Seen {
     pub kind: Option<FileKind>,
     pub has_small: bool,
     pub has_large: bool,
-    /// Without words, nobody can learn what it is about.
+    /// Without words, nobody can learn what it is about. There may be some in the picture.
     pub has_words: bool,
     /// What went wrong. Nobody tries it again by itself.
     pub note: Option<String>,
@@ -178,7 +178,9 @@ pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
              update contents c
              set looked = case when seen.note is null then 'done' else 'failed' end,
                look_note = seen.note, has_small = seen.small, has_large = seen.large,
-               file_kind = seen.kind, is_learned = not seen.words
+               file_kind = seen.kind, is_learned = not seen.words,
+               may_have_writing = seen.note is null and not seen.words
+                 and coalesce(seen.kind in ('picture', 'pdf'), false)
              from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[], $6::bool[])
                seen (id, small, large, note, kind, words)
              where c.id = seen.id

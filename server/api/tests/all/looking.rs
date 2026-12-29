@@ -13,7 +13,7 @@ use raff_api::learning;
 use raff_api::looking::Looking;
 use raff_api::scanning::Scanning;
 use raff_core::cache::Cache;
-use raff_core::helper::Helper;
+use raff_core::helper::{Helper, Models};
 use raff_core::key;
 use raff_core::search::{Wanted, key as key_of};
 use raff_db::{Db, testing};
@@ -38,13 +38,13 @@ pub struct Lit {
     pub db: Db,
     pub top: String,
     drive: String,
-    looking: Looking,
+    pub looking: Looking,
     cache: PathBuf,
     running: JoinHandle<()>,
 }
 
 fn open(cache: &Path) -> Looking {
-    Looking::new(Cache::new(cache.into(), 0), Some(Helper::find().unwrap()), None)
+    Looking::new(Cache::new(cache.into(), 0), Some(Helper::find().unwrap()), Models::default())
 }
 
 pub async fn lit() -> Lit {
@@ -56,8 +56,9 @@ pub async fn lit() -> Lit {
 pub async fn learned() -> (Lit, JoinHandle<()>) {
     let cache = std::env::temp_dir().join(key::new().unwrap());
     let helper = Helper::find().unwrap();
-    let model = helper.model().unwrap();
-    let looking = Looking::new(Cache::new(cache.clone(), 0), Some(helper), Some(model));
+    let models = helper.models();
+    assert!(models.meaning.is_some() && models.letters.is_some(), "run tests/models.sh first");
+    let looking = Looking::new(Cache::new(cache.clone(), 0), Some(helper), models);
     let lit = lit_with(cache, looking.clone()).await;
     let learning = tokio::spawn(learning::run(looking, lit.db.clone()));
     (lit, learning)
@@ -82,7 +83,7 @@ impl Drop for Lit {
 }
 
 impl Lit {
-    async fn until(&self, nothing: &'static str) {
+    pub async fn until(&self, nothing: &'static str) {
         let wait = async {
             while testing::count(&self.db, nothing).await > 0 {
                 sleep(Duration::from_millis(20)).await;
@@ -223,7 +224,8 @@ async fn one_bad_file_does_not_stop_the_others() {
     fs::write(&program, script).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
     let cache = Cache::new(folder.clone(), 0);
-    let mut lit = lit_with(folder, Looking::new(cache, Some(Helper::at(program)), None)).await;
+    let mut lit =
+        lit_with(folder, Looking::new(cache, Some(Helper::at(program)), Models::default())).await;
     let files =
         [("1.txt", "lighthouse 1"), ("bad.txt", "poison lighthouse"), ("3.txt", "lighthouse 3")];
     lit.ida.upload(&lit.top, &files).await;

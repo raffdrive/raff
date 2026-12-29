@@ -1,4 +1,4 @@
-//! Finds files by what they are about, as the server does. Needs the model: `tests/model.sh`.
+//! Finds files by what they are about, as the server does. Needs the model: `tests/models.sh`.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test may fail")]
 
 use std::io::{BufRead, BufReader, Write};
@@ -18,7 +18,7 @@ impl Helper {
     fn start(folder: &Path) -> Self {
         let model = Path::new(env!("CARGO_BIN_EXE_raff-helper")).ancestors().nth(2).unwrap();
         let model = model.join("share/raff/meaning");
-        assert!(model.exists(), "run tests/model.sh first");
+        assert!(model.exists(), "run tests/models.sh first");
         let mut program = Command::new(env!("CARGO_BIN_EXE_raff-helper"))
             .arg("mean")
             .args([&model, folder])

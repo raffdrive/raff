@@ -49,6 +49,11 @@ impl Write for Found {
 }
 
 impl Found {
+    /// For what has pages.
+    pub fn of_pages() -> Self {
+        Self { has_pages: true, ..Self::default() }
+    }
+
     pub const fn is_full(&self) -> bool {
         self.words.len() >= MOST_READ
     }

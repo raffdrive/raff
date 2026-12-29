@@ -1,19 +1,19 @@
 //! Looks inside every new file, in the background: its words for the search, and small pictures.
 //! Nobody ever waits for it. A helper does the work, and the server only passes on what it said.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 use raff_core::cache::{Cache, Size};
 use raff_core::disk::Disk;
-use raff_core::helper::{Helper, Inside};
+use raff_core::helper::{Helper, Inside, Models};
 use raff_core::meanings::Meanings;
 use raff_core::search::{self, Search};
 use raff_db::cleaning::{self, OnDisk};
 use raff_db::looking::{self, Seen};
-use raff_db::{Db, settings};
-use tokio::sync::RwLock;
+use raff_db::{Db, reading, settings};
+use tokio::sync::{Mutex, RwLock};
 use tokio::task::JoinSet;
 use tokio::time::{Instant, sleep, timeout};
 use uuid::Uuid;
@@ -39,6 +39,8 @@ pub struct Looking {
     pub progress: Progress,
     /// How far it knows what the files are about.
     pub learning: Progress,
+    /// How much it has read of what is written in pictures.
+    pub reading: Progress,
     helper: Option<Arc<Both>>,
 }
 
@@ -46,19 +48,24 @@ struct Both {
     helper: Helper,
     search: Search,
     meanings: Option<Meanings>,
+    letters: Option<PathBuf>,
+    /// Whoever has it may add words to the search, and nobody else ends it in the middle.
+    keeper: Mutex<()>,
     is_alone: RwLock<()>,
 }
 
 impl Looking {
-    /// Without a helper, there are no pictures, and only names can be found. Without the model, only
-    /// the words themselves.
-    pub fn new(cache: Cache, helper: Option<Helper>, model: Option<PathBuf>) -> Self {
+    /// Without a helper, there are no pictures, and only names can be found.
+    pub fn new(cache: Cache, helper: Option<Helper>, models: Models) -> Self {
         let helper = helper.map(|helper| {
             let search = Search::new(&helper, &cache.words());
-            let meanings = model.map(|model| Meanings::new(&helper, model, cache.meanings()));
-            Arc::new(Both { helper, search, meanings, is_alone: RwLock::default() })
+            let Models { meaning, letters } = models;
+            let meanings = meaning.map(|model| Meanings::new(&helper, model, cache.meanings()));
+            let (keeper, is_alone) = (Mutex::default(), RwLock::default());
+            Arc::new(Both { helper, search, meanings, letters, keeper, is_alone })
         });
-        Self { cache, progress: Progress::default(), learning: Progress::default(), helper }
+        let new = Progress::default;
+        Self { cache, progress: new(), learning: new(), reading: new(), helper }
     }
 
     pub fn meanings(&self) -> Option<&Meanings> {
@@ -71,6 +78,33 @@ impl Looking {
 
     pub fn helper(&self) -> Option<Helper> {
         self.helper.as_deref().map(|both| both.helper.clone())
+    }
+
+    /// The program that reads pictures, and its models.
+    pub fn letters(&self) -> Option<(&Helper, &Path)> {
+        let both = self.helper.as_deref()?;
+        Some((&both.helper, both.letters.as_deref()?))
+    }
+
+    /// Keeps what is written in a picture. Not if the file is gone since then, or the search: then
+    /// it begins again with all files.
+    pub async fn keep_writing(
+        &self,
+        db: &Db,
+        drive: Uuid,
+        content: &OnDisk,
+        text: &str,
+    ) -> Result<()> {
+        let Some(both) = &self.helper else { return Ok(()) };
+        let _keeper = both.keeper.lock().await;
+        if self.cache.has_words() && reading::is_waiting(db, content.id).await? {
+            if !text.is_empty() {
+                both.search.add(&drive.to_string(), &content.hash, text).await?;
+                both.search.save().await?;
+            }
+            reading::done(db, content.id, !text.is_empty()).await?;
+        }
+        Ok(())
     }
 
     /// Looks at everything that nobody has looked at yet, for ever.
@@ -120,6 +154,7 @@ struct Work {
 impl Work {
     /// Was that really everything, or only what it did in a while?
     async fn all(&self) -> Result<bool> {
+        let _keeper = self.both.keeper.lock().await;
         if !self.is_ready || !self.cache.has_words() {
             self.cache.prepare().await?;
             self.is_the_index_new().await?;

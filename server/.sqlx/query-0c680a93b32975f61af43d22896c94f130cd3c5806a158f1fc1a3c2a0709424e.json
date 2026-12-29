@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "update contents set may_have_writing = false, is_learned = is_learned and not $2\n         where id = $1 and looked = 'done'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0c680a93b32975f61af43d22896c94f130cd3c5806a158f1fc1a3c2a0709424e"
+}

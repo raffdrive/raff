@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with done as (\n             update contents c\n             set looked = case when seen.note is null then 'done' else 'failed' end,\n               look_note = seen.note, has_small = seen.small, has_large = seen.large,\n               file_kind = seen.kind, is_learned = not seen.words,\n               may_have_writing = seen.note is null and not seen.words\n                 and coalesce(seen.kind in ('picture', 'pdf'), false)\n             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[], $6::bool[])\n               seen (id, small, large, note, kind, words)\n             where c.id = seen.id\n             returning c.id, new.has_small and not old.has_small as has_picture,\n               new.file_kind is distinct from old.file_kind as has_kind\n           )\n           select n.drive_id, array_agg(n.id) as \"nodes!\"\n           from done join versions v on v.content_id = done.id join nodes n on n.version_id = v.id\n           where done.has_picture or done.has_kind and n.name not like '_%.%'\n           group by n.drive_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "drive_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "drive_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "nodes!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8Array",
+        "BoolArray",
+        "BoolArray",
+        "TextArray",
+        "TextArray",
+        "BoolArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "d77e4617c5d925f65f3531b0a118bd3ede408a9c1290e05c9fd82d9006cfa962"
+}

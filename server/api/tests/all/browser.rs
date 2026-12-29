@@ -15,7 +15,7 @@ use raff_api::oidc::Oidc;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
 use raff_api::{Env, Storage, push};
-use raff_core::{cache::Cache, disk::Disk, key, vault::Vault};
+use raff_core::{cache::Cache, disk::Disk, helper::Models, key, vault::Vault};
 use raff_db::{Db, sessions, testing};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -35,7 +35,7 @@ pub async fn start(db: &Db, sso: &Sso) -> Router {
 }
 
 pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
-    let looking = Looking::new(Cache::new("/no-cache".into(), 0), None, None);
+    let looking = Looking::new(Cache::new("/no-cache".into(), 0), None, Models::default());
     start_looking(db, sso, scanning, looking).await
 }
 

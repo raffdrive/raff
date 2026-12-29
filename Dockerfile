@@ -56,6 +56,16 @@ FROM scratch AS meaning
 ADD --chmod=444 --checksum=sha256:0048a14dfdc9adc105920810e4faa467ce66b5311f863ebb5e22cf4842e09c3b https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c/onnx/model_quint8_avx2_not_recommended.onnx /model.onnx
 ADD --chmod=444 --checksum=sha256:8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392 https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c/tokenizer.json /tokenizer.json
 
+# Finds and reads the writing in a picture: PP-OCR of PaddlePaddle, Apache 2.0.
+FROM scratch AS letters
+ADD --chmod=444 --checksum=sha256:193bab7a04fca699a6c82e6abb5b81bdb28177f0abd4062552b04908dafb19f8 https://huggingface.co/PaddlePaddle/PP-OCRv6_tiny_det_onnx/resolve/2ba1506c0380b8f0b03dd142459aac66d4421f6c/inference.onnx /lines.onnx
+ADD --chmod=444 --checksum=sha256:5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.onnx /latin.onnx
+ADD --chmod=444 --checksum=sha256:ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1 https://huggingface.co/PaddlePaddle/PP-OCRv6_small_rec_onnx/resolve/b8f84f0b80c529de40b4fbb3544b84fa7233a513/inference.yml /latin.yml
+ADD --chmod=444 --checksum=sha256:799113ebf267fbe742deb99eb36e8d42c9ddc5291ceacf92add41b4d52a59110 https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.onnx /arabic.onnx
+ADD --chmod=444 --checksum=sha256:21368419e6c016c31db55d316d59e11c128e1913e6e6fe10287084710043d3a6 https://huggingface.co/PaddlePaddle/arabic_PP-OCRv5_mobile_rec_onnx/resolve/14aaedcd75825982689ecf5cd64ab33ee083215a/inference.yml /arabic.yml
+ADD --chmod=444 --checksum=sha256:5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5 https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx /cyrillic.onnx
+ADD --chmod=444 --checksum=sha256:5c76cc91fa98410178a09f498db10050d0ec1634a660053d3005ab7be581f501 https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.yml /cyrillic.yml
+
 FROM rust:1.99.0-slim-trixie AS server
 WORKDIR /raff
 COPY server server
@@ -73,6 +83,7 @@ FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=ffmpeg /build/ffmpeg-8.1.4/ffmpeg /build/ffmpeg-8.1.4/ffprobe /usr/local/bin/
 COPY --from=fonts /all/ /
 COPY --from=meaning / /usr/local/share/raff/meaning/
+COPY --from=letters / /usr/local/share/raff/letters/
 COPY --from=server /usr/local/bin/raff /usr/local/bin/raff-helper /usr/local/bin/
 COPY --from=server --chown=nonroot:nonroot /data /data
 ENV RAFF__DATA=/data

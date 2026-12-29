@@ -3,6 +3,8 @@
 //!
 //! - `raff-helper read <megabytes> < file` says what is inside one file, and ends. It takes no more
 //!   memory than that.
+//! - `raff-helper scan <megabytes> <models> < file` says what is written in a picture, or in a PDF
+//!   that is nothing but pictures.
 //! - `raff-helper edit <megabytes> <changes> < picture` writes the changed picture.
 //! - `raff-helper about <megabytes> < picture` says when, where and with what it was taken.
 //! - `raff-helper film <megabytes> < film` says how a browser can play it.
@@ -31,7 +33,9 @@ mod edit;
 mod film;
 mod find;
 mod index;
+mod letters;
 mod limits;
+mod lines;
 mod mean;
 mod meaning;
 mod model;
@@ -39,6 +43,7 @@ mod office;
 mod pictures;
 mod pieces;
 mod read;
+mod scan;
 mod scenes;
 mod splitter;
 mod table;
@@ -50,6 +55,8 @@ type Result<T, E = Box<dyn Error>> = std::result::Result<T, E>;
 
 /// Of work, not of waiting. No good file needs longer.
 const SECONDS: u64 = 20;
+/// For reading a book from its pictures.
+const LONG: u64 = 300;
 
 fn input() -> io::Result<File> {
     Ok(File::from(io::stdin().as_fd().try_clone_to_owned()?))
@@ -62,6 +69,13 @@ fn main() -> Result<()> {
             limits::not_in_a_hurry()?;
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
             read::read(&input()?, io::stdout().lock())
+        }
+        ["scan", megabytes, models] => {
+            limits::not_in_a_hurry()?;
+            // The models are ours, and open before the file is.
+            let eyes = scan::Eyes::open(models.as_ref())?;
+            limits::only_what_is_open(megabytes.parse()?, Some(LONG))?;
+            eyes.scan(&input()?, io::stdout().lock())
         }
         // Somebody waits for these.
         ["edit", megabytes, how] => {

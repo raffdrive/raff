@@ -205,6 +205,7 @@ All of them are environment variables, and none is needed.
 | `RAFF__STORAGE__DRIVE_LIMIT_GB` | So much fits into every drive that has no limit of its own |
 | `RAFF__STORAGE__KEEP_FREE_MB` | So much stays free on the disk, 1024 if nothing is set. Before that, uploads stop |
 | `RAFF__SCANNER__CLAMAV` | See [Virus scanner](#virus-scanner) |
+| `RAFF__SEARCH__READ_PICTURES` | `true` reads what is written in scans and photos, `false` never does. If nothing is set, an admin decides on the website |
 | `RAFF__MAIL__...` | See [Mails](#mails) |
 | `RAFF__PUSH__LOCAL` | `true` lets devices use a push service in your own network, such as your own ntfy. Usually Raff sends messages only to the internet |
 | `RAFF__SSO__...` | See [Log in with your SSO](#log-in-with-your-sso) |

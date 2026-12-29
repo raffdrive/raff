@@ -66,6 +66,8 @@ pub enum What {
     KeepRemoved,
     MailChanged,
     MailRemoved,
+    ReadingOn,
+    ReadingOff,
 }
 
 /// Who did it, and from where.

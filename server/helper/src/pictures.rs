@@ -11,6 +11,7 @@ use std::sync::Arc;
 use fast_image_resize::{FilterType, ResizeAlg, ResizeOptions, Resizer};
 use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::Pdf;
+use hayro::hayro_syntax::page::Page;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::metadata::Orientation;
@@ -216,10 +217,14 @@ fn ffmpeg(file: &File, moment: &[&str], most: u32, colours: &str) -> Result<Pict
 /// The first page.
 pub fn page(pdf: &Arc<Vec<u8>>) -> Result<Picture> {
     let pdf = Pdf::new(Arc::clone(pdf)).map_err(|e| format!("{e:?}"))?;
-    let page = pdf.pages().first().ok_or("no pages")?;
+    draw(pdf.pages().first().ok_or("no pages")?, SMALL)
+}
+
+/// One page, so many pixels on its longer side.
+pub fn draw(page: &Page<'_>, side: u32) -> Result<Picture> {
     let (width, height) = page.render_dimensions();
     #[allow(clippy::cast_precision_loss, reason = "it is a small number")]
-    let by = SMALL as f32 / width.max(height).max(1.0);
+    let by = side as f32 / width.max(height).max(1.0);
     let size = PixmapSettings { x_scale: by, y_scale: by, bg_color: WHITE };
     let (cache, settings) = (RenderCache::new(), InterpreterSettings::default());
     let page = hayro::render(page, &cache, &settings, &RenderSettings::default(), &size);

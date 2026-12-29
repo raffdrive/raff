@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::io::{self, ErrorKind::NotConnected};
 use std::os::unix::process::ExitStatusExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::time::Duration;
 
@@ -26,6 +26,15 @@ const MOST: u64 = 64 * 1024 * 1024;
 /// The program, next to our own.
 #[derive(Debug, Clone)]
 pub struct Helper(PathBuf);
+
+/// The folders of what it needs for more than the words of a text. It also works without.
+#[derive(Debug, Clone, Default)]
+pub struct Models {
+    /// Without it, only the words themselves are found.
+    pub meaning: Option<PathBuf>,
+    /// Without it, nobody reads what is written in a picture.
+    pub letters: Option<PathBuf>,
+}
 
 /// What it saw in a file.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -75,10 +84,13 @@ impl Helper {
         folders.map(|folder| folder.join("raff-helper")).find(|path| path.is_file()).map(Self::at)
     }
 
-    /// Where the model for meanings is. Without it, only words are found.
-    pub fn model(&self) -> Option<PathBuf> {
-        let folder = self.0.parent()?.parent()?.join("share/raff/meaning");
-        folder.is_dir().then_some(folder)
+    /// Where the models are that came with it.
+    pub fn models(&self) -> Models {
+        let folder = |name| {
+            let folder = self.0.parent()?.parent()?.join("share/raff").join(name);
+            folder.is_dir().then_some(folder)
+        };
+        Models { meaning: folder("meaning"), letters: folder("letters") }
     }
 
     pub fn at(program: PathBuf) -> Self {
@@ -109,6 +121,18 @@ impl Helper {
             (inside.problem, inside.needs_more) = (Some("It takes too long.".into()), false);
         }
         Ok(inside)
+    }
+
+    /// The words that are written in a picture or a scan. Nothing if there are none.
+    pub async fn read_picture(
+        &self,
+        file: File,
+        megabytes: u32,
+        letters: &Path,
+    ) -> io::Result<Inside> {
+        let letters = letters.to_str().ok_or(io::ErrorKind::InvalidFilename)?;
+        let job = self.give("scan", file, megabytes, &[letters])?;
+        Ok(understand(&listen_for(job, PATIENCE * 5).await?.0))
     }
 
     /// Changes a picture, and says nothing but the new one. That only counts if it ends well.
@@ -211,13 +235,20 @@ impl Drop for Job {
 }
 
 /// All that it says, and how it ended. Nothing if it took too long.
-async fn listen(mut helper: Job) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
+async fn listen(helper: Job) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
+    listen_for(helper, PATIENCE).await
+}
+
+async fn listen_for(
+    mut helper: Job,
+    patience: Duration,
+) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
     let (mut out, mut answer) = (helper.out(), Vec::new());
     let read = async {
         let Some(out) = &mut out else { return Ok(0) };
         out.take(MOST).read_to_end(&mut answer).await
     };
-    let is_in_time = matches!(timeout(PATIENCE, read).await, Ok(Ok(_)));
+    let is_in_time = matches!(timeout(patience, read).await, Ok(Ok(_)));
     helper.stop(); // if it says too much
     let status = helper.wait().await?;
     Ok((answer, is_in_time.then_some(status)))
@@ -339,7 +370,6 @@ impl Talk {
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
-    use std::path::Path;
 
     use tokio::time::sleep;
 

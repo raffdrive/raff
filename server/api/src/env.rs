@@ -1,10 +1,10 @@
-//! Logging in as environment variables say it. At every start they are written into the database, so
+//! What environment variables say about logging in and the search. At every start they are written into the database, so
 //! everything else looks only there. While one is set, admins see it on the website but cannot
 //! change it.
 
 use std::time::Duration;
 
-use raff_db::{Db, sso};
+use raff_db::{Db, reading, sso};
 use serde::{Deserialize, Serialize};
 use tokio::time::sleep;
 
@@ -73,6 +73,21 @@ impl Sso {
     /// Does the SSO at this address come from here?
     pub fn is(&self, issuer: &str) -> bool {
         !self.address.is_empty() && tidy(&self.address) == tidy(issuer)
+    }
+}
+
+/// The variables that start with `RAFF__SEARCH__`.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Search {
+    /// Whether it reads what is written in scans and photos.
+    pub read_pictures: Option<bool>,
+}
+
+impl Search {
+    pub async fn start(&self, db: &Db) -> Result<(), String> {
+        let Some(is_on) = self.read_pictures else { return Ok(()) };
+        reading::turn(db, is_on).await.map_err(|e| e.to_string())
     }
 }
 

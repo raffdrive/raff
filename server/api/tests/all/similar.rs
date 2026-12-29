@@ -1,4 +1,4 @@
-//! Finding files by what they are about. Needs the model: `tests/model.sh`.
+//! Finding files by what they are about. Needs the model: `tests/models.sh`.
 
 use serde_json::Value;
 

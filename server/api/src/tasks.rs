@@ -6,14 +6,15 @@ use std::time::Instant;
 
 use axkit::prelude::*;
 use raff_db::looking::{self, Failed};
-use raff_db::{Db, learning, scanning};
+use raff_db::{Db, learning, reading, scanning};
 use serde::Serialize;
 use utoipa::ToSchema;
 
 use crate::device::Admin;
-use crate::languages;
 use crate::looking::Looking;
+use crate::reading::Reading;
 use crate::scanning::Scanning;
+use crate::{env, languages};
 
 /// How it goes since this Raff started. A task writes it down, and an admin reads it.
 #[derive(Clone, Default)]
@@ -52,7 +53,7 @@ impl Progress {
         mem::replace(&mut *self.now(), Now { trouble: Some(why), ..Now::default() }).done > 0
     }
 
-    fn show(&self, left: i64, failed: i64) -> Task {
+    pub fn show(&self, left: i64, failed: i64) -> Task {
         let now = self.now();
         let seconds = now.began.map_or(0.0, |began| began.elapsed().as_secs_f64());
         // After a few files, nobody knows how fast it is.
@@ -64,7 +65,7 @@ impl Progress {
 
 #[derive(Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
-struct Task {
+pub struct Task {
     /// So many files are waiting for it.
     left: i64,
     /// So many are done, since nothing was left the last time.
@@ -85,6 +86,8 @@ struct Tasks {
     looking: Option<Task>,
     /// Learns what they are about, for finding them with other words.
     learning: Option<Task>,
+    /// Reads what is written in scans and photos. Nothing if it cannot do that.
+    reading: Option<Reading>,
 }
 
 #[get("/api/admin/tasks")]
@@ -92,9 +95,10 @@ async fn tasks(
     State(db): State<Db>,
     State(scanner): State<Scanning>,
     State(looking): State<Looking>,
+    State(env): State<env::Search>,
     _: Admin,
 ) -> ApiResult<Json<Tasks>> {
-    let mut tasks = Tasks { scanning: None, looking: None, learning: None };
+    let mut tasks = Tasks { scanning: None, looking: None, learning: None, reading: None };
     if scanner.scanner.is_some() {
         tasks.scanning = Some(scanner.progress.show(scanning::left(&db).await?, 0));
     }
@@ -104,6 +108,13 @@ async fn tasks(
     }
     if looking.meanings().is_some() {
         tasks.learning = Some(looking.learning.show(learning::left(&db).await?, 0));
+    }
+    if looking.letters().is_some() {
+        tasks.reading = Some(Reading {
+            is_on: reading::is_on(&db).await?,
+            is_fixed: env.read_pictures.is_some(),
+            task: looking.reading.show(reading::left(&db).await?, 0),
+        });
     }
     Ok(Json(tasks))
 }
