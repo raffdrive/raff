@@ -1,18 +1,12 @@
 -- Every file says what it is, so the search can ask for all pictures or all tables. Its name decides,
 -- unless its bytes say something else. The website and the app decide in the same way.
 
+-- Not in plain SQL: Postgres would plan that anew for every file, and uploads would take twice as long.
 create function what_is(kind text, name text, seen text) returns text
-language sql immutable parallel safe as $$
-  select case
-    when kind = 'folder' then 'folder'
-    when seen is null or by_name = 'sheet' and seen in ('text', 'zip', 'doc')
-      or by_name = 'doc' and seen = 'zip' or ending in ('rtf', 'svg') and seen = 'text'
-      or by_name = 'sound' and seen = 'video' or by_name = 'video' and seen = 'sound'
-      then coalesce(by_name, seen, 'other')
-    else seen
-  end
-  from (select lower(substring(name from '^.+\.([^.]{1,9})$'))) e (ending)
-  cross join lateral (select case
+language plpgsql immutable parallel safe as $$
+declare
+  ending text := lower(substring(name from '.\.([^.]{1,9})$'));
+  by_name text := case
     when ending = 'pdf' then 'pdf'
     when ending = any('{doc,docx,docm,odt,rtf,pages,ppt,pptx,pptm,odp,key,epub}') then 'doc'
     when ending = any('{xls,xlsx,xlsm,xlsb,ods,csv,tsv,numbers}') then 'sheet'
@@ -25,30 +19,50 @@ language sql immutable parallel safe as $$
     when ending = any('{txt,md,markdown,log,json,xml,yml,yaml,toml,ini,conf,env,sh,bat,ps1,sql,html,htm,css,js,mjs,ts,tsx,jsx,svelte,vue,py,rb,rs,go,java,kt,swift,c,h,cpp,hpp,cs,php,lua,srt,vtt}')
       then 'text'
     when ending = any('{zip,cbz,tar,gz,tgz,bz2,xz,zst,7z,rar,iso,dmg,apk,jar,deb,rpm}') then 'zip'
-  end) n (by_name)
-$$;
+  end;
+begin
+  return case
+    when kind = 'folder' then 'folder'
+    when seen is null or by_name = 'sheet' and seen in ('text', 'zip', 'doc')
+      or by_name = 'doc' and seen = 'zip' or ending in ('rtf', 'svg') and seen = 'text'
+      or by_name = 'sound' and seen = 'video' or by_name = 'video' and seen = 'sound'
+      then coalesce(by_name, seen, 'other')
+    else seen
+  end;
+end $$;
 
 alter table nodes add column what text not null default 'other';  -- folder, other, or see file_kind
 update nodes n set what = what_is(n.kind, n.name, c.file_kind)
   from nodes i left join versions v on v.id = i.version_id left join contents c on c.id = v.content_id
   where i.id = n.id;
 
+-- A new file has no line in versions yet, so only its name is known.
 create function says_what_it_is() returns trigger language plpgsql as $$
 begin
-  new.what = what_is(new.kind, new.name, (select c.file_kind
-    from versions v join contents c on c.id = v.content_id where v.id = new.version_id));
+  if tg_op = 'INSERT' then
+    new.what = what_is(new.kind, new.name, null);
+  else
+    new.what = what_is(new.kind, new.name, (select c.file_kind
+      from versions v join contents c on c.id = v.content_id where v.id = new.version_id));
+  end if;
   return new;
 end $$;
 create trigger nodes_what before insert or update of name, version_id on nodes
   for each row execute function says_what_it_is();
 
--- A new file gets its line in versions last. With bytes that are here already, they are known.
+-- That line comes last. With bytes that are here already, it is known what they are. One by one,
+-- because Postgres would read all files at once for this while a server is new and grows fast.
 create function knows_what_it_is() returns trigger language plpgsql as $$
+declare one record;
 begin
-  update nodes n set what = what_is(n.kind, n.name, c.file_kind)
-    from saved v join contents c on c.id = v.content_id
-    where c.file_kind is not null and n.version_id = v.id
-      and n.what <> what_is(n.kind, n.name, c.file_kind);
+  for one in select v.id, v.node_id,
+    (select c.file_kind from contents c where c.id = v.content_id) as seen from saved v
+  loop
+    continue when one.seen is null;
+    update nodes n set what = what_is(n.kind, n.name, one.seen)
+      where n.id = one.node_id and n.version_id = one.id
+        and n.what <> what_is(n.kind, n.name, one.seen);
+  end loop;
   return null;
 end $$;
 create trigger versions_what after insert on versions
