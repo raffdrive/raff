@@ -970,6 +970,9 @@
   "task_looking_off": "Le programme raff-helper est absent : les fichiers ne peuvent être trouvés que par leur nom.",
   "task_learning": "Recherche par le sens",
   "task_learning_done": "Trouve aussi d’autres mots et d’autres langues",
+  "task_reading": "Texte dans les scans et les photos",
+  "task_reading_off": "Désactivé : ils ne sont trouvés que par leur nom",
+  "task_reading_done": "Trouvés aussi par le texte qu’ils contiennent",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

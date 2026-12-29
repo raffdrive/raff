@@ -1,9 +1,16 @@
 <script lang="ts">
   import FileQuestion from "@lucide/svelte/icons/file-question-mark";
   import FileSearch from "@lucide/svelte/icons/file-search";
+  import ScanText from "@lucide/svelte/icons/scan-text";
   import ShieldCheck from "@lucide/svelte/icons/shield-check";
   import TextSearch from "@lucide/svelte/icons/text-search";
-  import { createFailed, createTasks, createTryAgain, type Task } from "#lib/api/index.ts";
+  import {
+    createFailed,
+    createTasks,
+    createTryAgain,
+    createTurnReading,
+    type Task,
+  } from "#lib/api/index.ts";
   import { line, m } from "#lib/texts.ts";
   import { count, size } from "#lib/size.ts";
   import Button from "#lib/ui/Button.svelte";
@@ -18,6 +25,7 @@
   let showsFailed = $state(false);
   const failed = createFailed(() => ({ query: { enabled: showsFailed } }));
   const again = createTryAgain();
+  const turn = createTurnReading();
 
   /** How many are left, how fast it is, and when it will be done. */
   function about({ left, perMinute, trouble }: Task, over: string) {
@@ -55,7 +63,7 @@
 
 <Section title={m.tasks()} text={m.tasks_text()}>
   <Loaded name="tasks" query={tasks} rows={2}>
-    {#snippet children({ scanning, looking, learning })}
+    {#snippet children({ scanning, looking, learning, reading })}
       <ul>
         <Row
           icon={ShieldCheck}
@@ -79,6 +87,31 @@
             trouble={learning.trouble}
           />
           {@render bar(learning, m.task_learning())}
+        {/if}
+        {#if reading}
+          {const { isOn, isFixed, task } = $derived(reading)}
+          <Row
+            icon={ScanText}
+            name={m.task_reading()}
+            text={line([
+              isOn ? about(task, m.task_reading_done()) : m.task_reading_off(),
+              isFixed && m.sso_fixed(),
+            ])}
+            trouble={isOn ? task.trouble : null}
+            error={turn.error}
+          >
+            {#if !isFixed}
+              <Button
+                look="plain"
+                aria-label="{isOn ? m.turn_off() : m.turn_on()}: {m.task_reading()}"
+                busy={turn.isPending}
+                onclick={() => turn.mutate({ data: { isOn: !isOn } })}
+              >
+                {isOn ? m.turn_off() : m.turn_on()}
+              </Button>
+            {/if}
+          </Row>
+          {#if isOn}{@render bar(task, m.task_reading())}{/if}
         {/if}
         {#if looking?.failed}
           <Row

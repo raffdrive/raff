@@ -1057,6 +1057,9 @@
   "task_looking_off": "برنامج raff-helper غير موجود، لذا لا يمكن العثور على الملفات إلا بأسمائها.",
   "task_learning": "البحث بالمعنى",
   "task_learning_done": "يجد أيضًا كلمات أخرى ولغات أخرى",
+  "task_reading": "النص في المستندات الممسوحة والصور",
+  "task_reading_off": "متوقف: لا يمكن العثور عليها إلا بأسمائها",
+  "task_reading_done": "يمكن العثور عليها أيضًا بما هو مكتوب فيها",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

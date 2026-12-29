@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, expectTrouble, newBrowser, newPerson } from "./screens.ts";
+import { checkScreen, expectTrouble, line, newBrowser, newPerson, putFiles } from "./screens.ts";
+
+// One after the other.
+test.describe.configure({ mode: "default" });
 
 /** At the SSO, which is a real Dex. */
 async function atTheSso(page: Page, email: string) {
@@ -51,4 +55,27 @@ test("SSO only: one button, and no other way in", async ({ page, browser }) => {
   await page.goto("/admin/server");
   await page.getByRole("button", { name: "Turn off: SSO only" }).click();
   await expect(page.getByText("Passwords and passkeys work too")).toBeVisible();
+});
+
+test("what is written in a scan can be found", async ({ page, browser }) => {
+  const { page: ida } = await newPerson(browser);
+  await putFiles(ida, {
+    "IMG_0412.png": readFileSync("../server/helper/tests/files/note.png"),
+  });
+  await page.goto("/admin/server");
+  const row = page.getByRole("listitem").filter({ hasText: "Text in scans and photos" });
+  await expect(row).toContainText("only found by their name");
+  await checkScreen(page);
+  await row.getByRole("button", { name: "Turn on" }).click();
+  await expect(row.getByRole("button", { name: "Turn off" })).toBeVisible();
+  await ida.goto("/search?text=lighthouse+lamp");
+  await expect(async () => {
+    await ida.reload();
+    await expect(line(ida, "IMG_0412.png")).toContainText("Repair of the lighthouse lamp", {
+      timeout: 1000,
+    });
+  }).toPass({ timeout: 30_000 });
+  await checkScreen(ida);
+  await row.getByRole("button", { name: "Turn off" }).click();
+  await expect(row).toContainText("only found by their name");
 });

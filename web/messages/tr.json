@@ -941,6 +941,9 @@
   "task_looking_off": "raff-helper programı eksik olduğu için dosyalar yalnızca adlarıyla bulunabilir.",
   "task_learning": "Anlama göre arama",
   "task_learning_done": "Başka sözcükleri ve başka dilleri de bulur",
+  "task_reading": "Taramalar ve fotoğraflardaki yazılar",
+  "task_reading_off": "Kapalı: yalnızca adlarıyla bulunurlar",
+  "task_reading_done": "İçlerindeki yazılarla da bulunurlar",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],

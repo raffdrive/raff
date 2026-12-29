@@ -970,6 +970,9 @@
   "task_looking_off": "Falta el programa raff-helper, así que los archivos solo se pueden buscar por su nombre.",
   "task_learning": "Búsqueda por significado",
   "task_learning_done": "También encuentra otras palabras y otros idiomas",
+  "task_reading": "Texto en escaneos y fotos",
+  "task_reading_off": "Desactivado: solo se encuentran por su nombre",
+  "task_reading_done": "También se encuentran por el texto que contienen",
   "task_left": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
