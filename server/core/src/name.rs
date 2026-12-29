@@ -1,11 +1,25 @@
 //! Names of files and folders. Everything is allowed that a Linux disk can store.
 
-use icu_normalizer::ComposingNormalizer;
+use icu_normalizer::properties::CanonicalCombiningClassMap;
+use icu_normalizer::{ComposingNormalizer, DecomposingNormalizer};
 
 /// An "é" can be written in two ways that look the same, and Apple uses the other one. We always use
 /// one way, so nobody gets two files that seem to have the same name.
 pub fn normal(text: &str) -> String {
     ComposingNormalizer::new_nfc().normalize(text).into_owned()
+}
+
+/// To compare words as people do: without capitals, accents and the small signs of Arabic.
+pub fn plain(text: &str) -> String {
+    let marks = CanonicalCombiningClassMap::new();
+    let letters = DecomposingNormalizer::new_nfkd().normalize(text).into_owned();
+    let letters = letters.chars().filter(|letter| marks.get_u8(*letter) == 0 && *letter != 'ـ');
+    let same = |letter| match letter {
+        'ى' => 'ي',
+        'ة' => 'ه',
+        letter => letter,
+    };
+    letters.flat_map(char::to_lowercase).map(same).collect()
 }
 
 /// The name as we save it, or nothing if no file can have it.
@@ -41,7 +55,13 @@ pub fn with_end(first: &str, end: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{checked, numbered};
+    use super::{checked, numbered, plain};
+
+    #[test]
+    fn the_same_word_in_another_way() {
+        assert_eq!(plain("Größe ÉTÉ cafe\u{301}"), "große ete cafe");
+        assert_eq!(plain("الأُسبوع الماضى"), plain("الاسبوع الماضي"));
+    }
 
     #[test]
     fn names() {

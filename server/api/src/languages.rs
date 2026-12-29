@@ -63,6 +63,11 @@ impl Language {
             .unwrap_or(Self::ENGLISH)
     }
 
+    /// Whoever is asking right now.
+    pub fn asked() -> Self {
+        ASKED_IN.try_with(|language| *language).unwrap_or(Self::ENGLISH)
+    }
+
     pub fn name(self) -> &'static str {
         self.0
     }
@@ -163,7 +168,7 @@ pub async fn speak(request: Request, next: Next) -> Response {
 
 /// For work that goes on by itself after the answer has begun.
 pub fn kept_for<W: Future>(work: W) -> impl Future<Output = W::Output> {
-    ASKED_IN.scope(ASKED_IN.try_with(|language| *language).unwrap_or(Language::ENGLISH), work)
+    ASKED_IN.scope(Language::asked(), work)
 }
 
 /// For a sentence in an answer that is no error, such as why a mail was not sent:
@@ -177,8 +182,7 @@ pub fn said<S: Serializer, T: Clone + Into<Option<String>>>(
 
 /// In the language of whoever is asking right now.
 pub fn translated(sentence: String) -> String {
-    let language = ASKED_IN.try_with(|language| *language).unwrap_or(Language::ENGLISH);
-    language.translate(&sentence).unwrap_or(sentence)
+    Language::asked().translate(&sentence).unwrap_or(sentence)
 }
 
 fn said_in(language: Language, error: &[u8]) -> Option<String> {

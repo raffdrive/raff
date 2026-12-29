@@ -1,0 +1,36 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select tag_id, count(*) as \"count!\" from node_tags\n           where person_id = $1 and node_id = any($2) group by tag_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "tag_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "node_tags",
+            "name": "tag_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "b0315aa0aa4a9ab1d083436c3151b9fbbbbf87d99f975927660a3e43a2dd3567"
+}

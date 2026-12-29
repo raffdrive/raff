@@ -50,9 +50,10 @@ pub enum Opened {
 }
 
 /// Something that fits.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Match {
     pub id: Uuid,
+    pub drive: Uuid,
     pub what: String,
     pub bytes: i64,
     pub changed_at: OffsetDateTime,
@@ -221,12 +222,14 @@ async fn best(
     let found = query!(
         r#"with recursive found as materialized (
              select n.* from unnest($3::uuid[]) d (id) cross join lateral (
-               select id, parent_id, name, what, bytes, changed_at, changed_by from nodes n
+               select id, drive_id, parent_id, name, what, bytes, changed_at, changed_by
+             from nodes n
                where n.drive_id = d.id and fits(n, $5, $6, $7, $8, $9, $10, $11)
                order by n.name ilike $12 desc, n.changed_at desc limit $13
              ) n
              union
-             select id, parent_id, name, what, bytes, changed_at, changed_by from nodes n
+             select id, drive_id, parent_id, name, what, bytes, changed_at, changed_by
+             from nodes n
              where n.id = any($4) and fits(n, $5, $6, $7, $8, $9, $10, $11)
            ), above as (
              select distinct parent_id as id from found
@@ -248,7 +251,7 @@ async fn best(
            )
            select looked.at as "looked_at!", best.* from (select count(*) as at from found) looked
            left join (
-             select f.id, f.what, f.bytes, f.changed_at, f.changed_by, mine.opened_at,
+             select f.id, f.drive_id, f.what, f.bytes, f.changed_at, f.changed_by, mine.opened_at,
                mine.starred_at is not null as is_starred, f.name ilike $12 as begins
              from found f join open on open.id = f.parent_id
              left join person_nodes mine on mine.person_id = $1 and mine.node_id = f.id
@@ -278,6 +281,7 @@ async fn best(
     let items = found.into_iter().filter_map(|it| {
         Some(Match {
             id: it.id?,
+            drive: it.drive_id?,
             what: it.what?,
             bytes: it.bytes?,
             changed_at: it.changed_at?,
@@ -287,6 +291,74 @@ async fn best(
         })
     });
     Ok(Matches { items: items.collect(), is_all })
+}
+
+/// Somebody that a search can ask for.
+#[derive(Debug)]
+pub struct Known {
+    pub id: Uuid,
+    pub name: String,
+}
+
+pub async fn people(db: impl PgExecutor<'_>, ids: &[Uuid]) -> Result<Vec<Known>> {
+    query_as!(Known, "select id, name from people where id = any($1)", ids).fetch_all(db).await
+}
+
+/// Whoever shared something with this person, by name.
+pub async fn sharing_with(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Known>> {
+    query_as!(
+        Known,
+        "select p.id, p.name from people p where p.id <> $1 and p.id in (
+           select created_by from access where person_id = $1
+           union all
+           select a.created_by from group_members m join access a using (group_id)
+           where m.person_id = $1
+         ) order by p.name collate by_name, p.id limit 100",
+        person
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Whoever changed something in these drives and has one of these parts in the name, at most 5.
+pub async fn changing(
+    db: impl PgExecutor<'_>,
+    drives: &[Uuid],
+    parts: &[String],
+) -> Result<Vec<Known>> {
+    let parts: Vec<_> = parts.iter().map(|part| format!("%{}%", as_typed(part))).collect();
+    query_as!(
+        Known,
+        "select id, name from (
+           select id, name from people p
+           where name || ' ' || email ilike any($2) and name ilike any($2) limit 1000
+         ) p
+         where exists (
+           select from unnest($1::uuid[]) d (id) cross join lateral (
+             select from nodes n
+             where n.drive_id = d.id and n.changed_by = p.id and n.trashed_at is null limit 1
+           ) something
+         ) order by name limit 5",
+        drives,
+        &parts
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// How many of these files and folders have each tag of this person.
+pub async fn tagged(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    ids: &[Uuid],
+) -> Result<HashMap<Uuid, i64>> {
+    let tagged = query!(
+        r#"select tag_id, count(*) as "count!" from node_tags
+           where person_id = $1 and node_id = any($2) group by tag_id"#,
+        person,
+        ids
+    );
+    Ok(tagged.fetch_all(db).await?.into_iter().map(|it| (it.tag_id, it.count)).collect())
 }
 
 /// What day it is there. A place that nobody knows is at the time of London.

@@ -6,6 +6,7 @@ mod apps;
 mod browser;
 mod bundles;
 mod changes;
+mod choices;
 mod cleaning;
 mod codes;
 mod compare;

@@ -77,6 +77,32 @@
         ],
         "type": "object"
       },
+      "Active": {
+        "description": "A filter that is on.",
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/Filter"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          },
+          "without": {
+            "description": "So much would be found without it.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filter",
+          "label",
+          "value",
+          "without"
+        ],
+        "type": "object"
+      },
       "Activity": {
         "properties": {
           "done": {
@@ -329,6 +355,28 @@
           "next",
           "startAgain",
           "unseen"
+        ],
+        "type": "object"
+      },
+      "Choice": {
+        "properties": {
+          "count": {
+            "description": "So much is left after choosing it.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "description": "What to write into the address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "label",
+          "value"
         ],
         "type": "object"
       },
@@ -844,6 +892,21 @@
           "sound",
           "text",
           "zip"
+        ],
+        "type": "string"
+      },
+      "Filter": {
+        "description": "One of them, with the name that it has in the address.",
+        "enum": [
+          "in",
+          "type",
+          "date",
+          "opened",
+          "by",
+          "from",
+          "tag",
+          "size",
+          "starred"
         ],
         "type": "string"
       },
@@ -1580,6 +1643,24 @@
         ],
         "type": "object"
       },
+      "Menu": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array"
+          },
+          "filter": {
+            "$ref": "#/components/schemas/Filter"
+          }
+        },
+        "required": [
+          "choices",
+          "filter"
+        ],
+        "type": "object"
+      },
       "MyLink": {
         "properties": {
           "expiresAt": {
@@ -1622,6 +1703,39 @@
         "required": [
           "endpoint",
           "key"
+        ],
+        "type": "object"
+      },
+      "Narrow": {
+        "properties": {
+          "active": {
+            "items": {
+              "$ref": "#/components/schemas/Active"
+            },
+            "type": "array"
+          },
+          "count": {
+            "description": "So much is found, by name or by what is inside.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "isMore": {
+            "description": "There is so much that nobody counted to the end: every number is the least that there is.",
+            "type": "boolean"
+          },
+          "menus": {
+            "description": "Only those with something to choose from.",
+            "items": {
+              "$ref": "#/components/schemas/Menu"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "active",
+          "count",
+          "isMore",
+          "menus"
         ],
         "type": "object"
       },
@@ -1946,6 +2060,55 @@
         "required": [
           "at",
           "why"
+        ],
+        "type": "object"
+      },
+      "Offer": {
+        "description": "Often one filter. If several words could be one, the first offer is all of them together.",
+        "properties": {
+          "count": {
+            "description": "So much is found then.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/Offered"
+            },
+            "type": "array"
+          },
+          "isMore": {
+            "type": "boolean"
+          },
+          "text": {
+            "description": "What is left of the text when somebody takes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "filters",
+          "isMore",
+          "text"
+        ],
+        "type": "object"
+      },
+      "Offered": {
+        "properties": {
+          "filter": {
+            "$ref": "#/components/schemas/Filter"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "filter",
+          "label",
+          "value"
         ],
         "type": "object"
       },
@@ -10413,6 +10576,157 @@
         ]
       }
     },
+    "/api/search/filters": {
+      "get": {
+        "operationId": "search_filters",
+        "parameters": [
+          {
+            "description": "Any words, in any order.",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only below this folder. The top folder of a drive means the whole drive.",
+            "in": "query",
+            "name": "in",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`folder`, `pdf`, `doc`, `sheet`, `picture`, `video`, `sound`, `text`, `zip`, `other`, or the\nend of a name, such as `.docx`.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When it was changed: `today`, `yesterday`, `last-7-days`, `last-30-days`, `this-week`,\n`last-week`, `this-month`, `last-month`, `this-year`, `last-year`, a day such as `2026-03-14`,\na month `2026-03`, a year `2026`, or from one until the other `2026-03-14..2026-04`.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When I opened it, in the same words, or `never`.",
+            "in": "query",
+            "name": "opened",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who changed it last.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who shared it with me.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of my tags.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "From so many bytes to so many: `1000000-5000000`, `1000000-` or `-5000000`.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what I starred.",
+            "in": "query",
+            "name": "starred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Where I am, such as `Europe/Berlin`, to know when a day begins.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Narrow"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "The filters that are on, and what else this search can be narrowed down to. What would find\nnothing is not offered.",
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/search/inside": {
       "get": {
         "operationId": "search_inside",
@@ -10559,6 +10873,160 @@
           }
         ],
         "summary": "Files with all these words in their text that pass the filters, the best ones first, at most 50.\nThe last letters of a word may be missing, and words in quotes stand side by side.",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/offers": {
+      "get": {
+        "operationId": "search_offers",
+        "parameters": [
+          {
+            "description": "Any words, in any order.",
+            "in": "query",
+            "name": "text",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only below this folder. The top folder of a drive means the whole drive.",
+            "in": "query",
+            "name": "in",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`folder`, `pdf`, `doc`, `sheet`, `picture`, `video`, `sound`, `text`, `zip`, `other`, or the\nend of a name, such as `.docx`.",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When it was changed: `today`, `yesterday`, `last-7-days`, `last-30-days`, `this-week`,\n`last-week`, `this-month`, `last-month`, `this-year`, `last-year`, a day such as `2026-03-14`,\na month `2026-03`, a year `2026`, or from one until the other `2026-03-14..2026-04`.",
+            "in": "query",
+            "name": "date",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "When I opened it, in the same words, or `never`.",
+            "in": "query",
+            "name": "opened",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who changed it last.",
+            "in": "query",
+            "name": "by",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person who shared it with me.",
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "One of my tags.",
+            "in": "query",
+            "name": "tag",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "From so many bytes to so many: `1000000-5000000`, `1000000-` or `-5000000`.",
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only what I starred.",
+            "in": "query",
+            "name": "starred",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Where I am, such as `Europe/Berlin`, to know when a day begins.",
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Offer"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Which of these words could be a filter, and how much it would find. One that finds nothing is not\noffered.",
         "tags": [
           "search"
         ]

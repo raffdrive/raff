@@ -5,7 +5,7 @@ use axkit::prelude::*;
 use raff_db::Db;
 use raff_db::access::Level;
 use raff_db::search::{self, Opened, Span, Wanted};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use time::{Date, Duration, Month};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -47,7 +47,22 @@ pub struct Filters {
     pub zone: Option<String>,
 }
 
-const KINDS: [&str; 10] =
+/// One of them, with the name that it has in the address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ToSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Filter {
+    In,
+    Type,
+    Date,
+    Opened,
+    By,
+    From,
+    Tag,
+    Size,
+    Starred,
+}
+
+pub const KINDS: [&str; 10] =
     ["folder", "pdf", "doc", "sheet", "picture", "video", "sound", "text", "zip", "other"];
 
 impl Filters {
@@ -58,11 +73,45 @@ impl Filters {
         raff_core::name::normal(&text).replace('\0', " ").trim().to_owned()
     }
 
+    /// Each filter that says something, with what it says.
+    pub fn active(&self) -> Vec<(Filter, String)> {
+        let id = |id: &Option<Uuid>| id.as_ref().map(Uuid::to_string);
+        let all = [
+            (Filter::In, id(&self.folder)),
+            (Filter::Type, self.kind.clone()),
+            (Filter::Date, self.date.clone()),
+            (Filter::Opened, self.opened.clone()),
+            (Filter::By, id(&self.by)),
+            (Filter::From, id(&self.from)),
+            (Filter::Tag, id(&self.tag)),
+            (Filter::Size, self.size.clone()),
+            (Filter::Starred, self.starred.then(|| "true".to_owned())),
+        ];
+        all.into_iter().filter_map(|(filter, value)| Some((filter, value?))).collect()
+    }
+
+    /// The same with another value for one of them. Nothing takes it away.
+    pub fn with(&self, filter: Filter, value: Option<&str>) -> Self {
+        let mut new = self.clone();
+        let text = value.map(str::to_owned);
+        let id = value.and_then(|value| value.parse().ok());
+        match filter {
+            Filter::In => new.folder = id,
+            Filter::Type => new.kind = text,
+            Filter::Date => new.date = text,
+            Filter::Opened => new.opened = text,
+            Filter::By => new.by = id,
+            Filter::From => new.from = id,
+            Filter::Tag => new.tag = id,
+            Filter::Size => new.size = text,
+            Filter::Starred => new.starred = value.is_some(),
+        }
+        new
+    }
+
     /// Is there anything besides the text and the folder?
     pub fn is_narrow(&self) -> bool {
-        let Self { kind, date, opened, by, from, tag, size, starred, .. } = self;
-        let texts = [kind, date, opened, size].into_iter().any(Option::is_some);
-        texts || [by, from, tag].into_iter().any(Option::is_some) || *starred
+        self.active().iter().any(|(filter, _)| *filter != Filter::In)
     }
 
     /// With all of it looked up. Nobody can ask for a folder that is closed for them.
@@ -131,7 +180,7 @@ fn unknown() -> ApiError {
 }
 
 /// "1000-5000" is from 1,000 to 5,000.
-fn sizes(text: &str) -> Option<(Option<i64>, Option<i64>)> {
+pub fn sizes(text: &str) -> Option<(Option<i64>, Option<i64>)> {
     let (least, most) = text.split_once('-')?;
     let bytes = |text: &str| match text {
         "" => Some(None),

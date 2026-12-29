@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use axkit::prelude::*;
 use raff_core::search::{Search, Wanted as Words};
 use raff_db::lists::{self, Found};
-use raff_db::search::{self, Wanted};
+use raff_db::search::{self, Match, Matches, Wanted};
 use raff_db::{Db, files, looking};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
@@ -85,7 +85,8 @@ async fn search_inside(
     inside.unread = looking::unread(&db, &search::drives_with(&db, person).await?).await?;
 
     let is_narrow = wanted.folder.is_some() || filters.is_narrow();
-    let mut mine = with_words(&db, search, person, &wanted, is_narrow, &text, MOST).await?;
+    let mine = with_words(&db, search, person, &wanted, is_narrow, &text, MOST).await?;
+    let mut mine: Vec<_> = mine.into_iter().map(|(it, key)| (it.id, key)).collect();
     let ids: Vec<_> = mine.iter().map(|(id, _)| *id).collect();
     let mut stored = files::contents(&db, person, &ids).await?;
     stored.retain(|_, stored| scanning.may_open(stored).is_ok());
@@ -109,7 +110,7 @@ async fn with_words(
     is_narrow: bool,
     text: &str,
     most: usize,
-) -> ApiResult<Vec<(Uuid, String)>> {
+) -> ApiResult<Vec<(Match, String)>> {
     // One letter is in every file, but in Chinese it is a whole word.
     if text.chars().count() < 2 && text.is_ascii() {
         return Ok(vec![]);
@@ -142,9 +143,9 @@ async fn with_words(
             let found = search.find(&words).await?;
             let files = search::with_contents(db, &found).await?;
             let ids = files.iter().map(|(id, _)| *id).collect();
-            let fit = search::among(db, person, wanted, ids).await?;
-            let fit: HashSet<_> = fit.into_iter().map(|it| it.id).collect();
-            mine.extend(files.into_iter().filter(|(id, _)| fit.contains(id)));
+            let mut keys: HashMap<_, _> = files.into_iter().collect();
+            let fit = search::among(db, person, wanted, ids).await?.into_iter();
+            mine.extend(fit.filter_map(|it| keys.remove(&it.id).map(|key| (it, key))));
             if found.len() < some {
                 break;
             }
@@ -158,4 +159,29 @@ async fn with_words(
     }
     mine.truncate(most);
     Ok(mine)
+}
+
+/// What has these words in its name or in its text and passes the filters, each once. At most so
+/// many of both.
+pub(crate) async fn fitting(
+    db: &Db,
+    looking: &Looking,
+    me: &LoggedIn,
+    filters: &Filters,
+    most: usize,
+) -> ApiResult<Matches> {
+    let person = me.session.person;
+    let mut wanted = filters.wanted(db, me).await?;
+    if wanted.text.is_empty() && !filters.is_narrow() {
+        return Ok(Matches { is_all: true, ..Matches::default() });
+    }
+    let mut all = search::find(db, person, &wanted, most).await?;
+    let text = std::mem::take(&mut wanted.text);
+    let Some(search) = looking.search().filter(|_| !text.is_empty()) else { return Ok(all) };
+    let is_narrow = wanted.folder.is_some() || filters.is_narrow();
+    let inside = with_words(db, search, person, &wanted, is_narrow, &text, most).await?;
+    all.is_all &= inside.len() < most;
+    let named: HashSet<_> = all.items.iter().map(|it| it.id).collect();
+    all.items.extend(inside.into_iter().map(|(it, _)| it).filter(|it| !named.contains(&it.id)));
+    Ok(all)
 }
