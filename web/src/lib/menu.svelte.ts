@@ -2,7 +2,8 @@ import type { Component } from "svelte";
 import type { Shortcut } from "./keys.ts";
 
 export interface Entry {
-  icon: Component;
+  /** Choices from a list have none. */
+  icon?: Component;
   text: string;
   /** Where it leads, or what it does. */
   href?: string;

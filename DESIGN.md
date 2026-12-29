@@ -226,6 +226,9 @@ Shown in the row as icon plus words: checking for viruses, shared with a count, 
 ### Buttons
 Filled blue for the main one, soft blue for others, only words in the lines of a list. Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
 
+### Nothing from the browser
+Lists to choose from, calendars, hints, warnings and questions are drawn by Raff, in its own look and language. What a browser or a system draws by itself looks different on every device. Only what nobody else can do stays with the system: choosing files, and sending something to another app.
+
 ### Panel and window
 What somebody asks for decides how it looks, never the place where they asked.
 - **Reading about something**, like the details of a file: the panel at the end of the screen, beside the list or the open file. Without room it lies over them. If it is there already, its edge lights up for a moment. A menu never moves the list behind it.

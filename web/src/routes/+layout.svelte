@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { keepChoices } from "#lib/choices.svelte.ts";
   import { client } from "#lib/client.ts";
+  import Hints from "#lib/ui/Hints.svelte";
 
   let { children } = $props();
 
@@ -18,3 +19,4 @@
 <QueryClientProvider {client}>
   {@render children()}
 </QueryClientProvider>
+<Hints />

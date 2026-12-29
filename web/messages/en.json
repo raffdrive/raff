@@ -1042,5 +1042,12 @@
   "push_failed": "The browser could not turn on notifications. Try again in a moment.",
   "push_offer": "Turn on notifications on this device, also when Raff is closed?",
   "switch_on": "Switch on",
-  "not_now": "Not now"
+  "not_now": "Not now",
+  "month_before": "Previous month",
+  "month_after": "Next month",
+  "field_missing": "Please fill this in",
+  "field_short": "At least {count} characters",
+  "field_email": "This is not an email address",
+  "field_address": "This is not an address. It begins with https://",
+  "field_number": "This number does not work here"
 }

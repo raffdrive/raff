@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { createHmac } from "node:crypto";
-import { type Browser, expect, type Page } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page } from "@playwright/test";
 import { sam } from "../playwright.config.ts";
 
 /** Checks the open page in light, dark, right-to-left and with large letters: usable by everyone. */
@@ -178,11 +178,19 @@ export async function choose(page: Page, name: string, what: string) {
   await pick(page, what);
 }
 
+/** Chooses this one from the list behind the button `label`. */
+export async function select(where: Page | Locator, label: string, name: string) {
+  const page = "page" in where ? where.page() : where;
+  await where.getByRole("button", { name: `${label}: ` }).click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+
 /** Shares this file or folder with somebody, or with a group. */
 export async function share(page: Page, name: string, who: string, level?: string) {
   await choose(page, name, "Share");
   const dialog = page.getByRole("dialog");
-  if (level) await dialog.getByLabel("What they can do", { exact: true }).selectOption(level);
+  if (level) await select(dialog, "What they can do", level);
   await dialog.getByLabel("Add people or groups").fill(who);
   await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
   await expect(dialog.getByLabel("Add people or groups")).toHaveValue("");

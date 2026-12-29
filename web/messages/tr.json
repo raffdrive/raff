@@ -1042,5 +1042,12 @@
   "push_failed": "Tarayıcı bildirimleri açamadı. Birazdan tekrar deneyin.",
   "push_offer": "Bu cihazda, Raff kapalıyken de bildirim almak ister misiniz?",
   "switch_on": "Aç",
-  "not_now": "Şimdi değil"
+  "not_now": "Şimdi değil",
+  "month_before": "Önceki ay",
+  "month_after": "Sonraki ay",
+  "field_missing": "Lütfen burayı doldurun",
+  "field_short": "En az {count} karakter",
+  "field_email": "Bu bir e-posta adresi değil",
+  "field_address": "Bu bir adres değil. https:// ile başlar",
+  "field_number": "Bu sayı burada olmaz"
 }

@@ -99,6 +99,8 @@ One more program is in the image, built by us with only what we need (39 MB, wit
 | `topojson-client` | Reads it | By the same person |
 | `@types/topojson-client` | Its types | |
 | `@videojs/html` | The buttons of a film: time, sound, speed, full screen, keys, fingers. Loaded only when somebody opens one | Video.js, made since 2010. `media-chrome` is as small, but has no double tap and tells screen readers less |
+| `bits-ui` | The calendar for choosing a day: keys, screen readers, first day of the week. Loaded only when somebody needs it | The most used parts without a look for Svelte. The browser's own calendar looks different everywhere |
+| `@internationalized/date` | Days without a time, for that calendar | Made by Adobe, `bits-ui` is built on it |
 | `uqr` | Draws the QR code for an authenticator app | The rules of QR codes; without any library of its own |
 | `tailwindcss` | Styles, only with the colours of DESIGN.md | Less CSS to write and read |
 | `@tailwindcss/vite` | Lets Vite read it | Part of Tailwind |

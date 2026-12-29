@@ -15,6 +15,24 @@
 
   const id = $props.id();
   let visible = $state(false);
+  let wrong = $state<string>();
+
+  /** The same as the browser would say, but in Raff's language and look. */
+  function oninvalid(event: Event & { currentTarget: HTMLInputElement }) {
+    event.preventDefault();
+    const { currentTarget: field } = event;
+    const { valueMissing, tooShort, typeMismatch } = field.validity;
+    wrong = valueMissing
+      ? m.field_missing()
+      : tooShort
+        ? m.field_short({ count: field.minLength })
+        : typeMismatch && type === "email"
+          ? m.field_email()
+          : typeMismatch
+            ? m.field_address()
+            : m.field_number();
+    if (field.form?.querySelector("input:invalid") === field) field.focus();
+  }
 </script>
 
 <div>
@@ -32,7 +50,10 @@
       {id}
       type={visible ? "text" : type}
       bind:value
-      aria-describedby={hint ? `${id}-hint` : undefined}
+      aria-invalid={!!wrong}
+      aria-describedby={wrong || hint ? `${id}-hint` : undefined}
+      {oninvalid}
+      oninputcapture={() => (wrong = undefined)}
       class={[
         "h-11.5 w-full rounded-control border border-field bg-paper px-3 text-name caret-accent max-tablet:text-[1rem]",
         type === "password" && "pe-12",
@@ -55,5 +76,9 @@
       </button>
     {/if}
   </div>
-  {#if hint}<p id="{id}-hint" class="mt-1.5 text-small text-mute">{hint}</p>{/if}
+  {#if wrong || hint}
+    <p id="{id}-hint" class={["mt-1.5 text-small", wrong ? "text-danger" : "text-mute"]}>
+      {wrong ?? hint}
+    </p>
+  {/if}
 </div>

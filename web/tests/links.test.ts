@@ -51,9 +51,14 @@ test("a public link to a folder, with a password and an end", async ({ browser }
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("button", { name: "Change: Password" })).toBeVisible();
   await dialog.getByRole("button", { name: "Choose: Expires" }).click();
-  await dialog.getByLabel("Expires", { exact: true }).fill("2040-01-31");
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "Next month" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save" })).toBeInViewport({ ratio: 1 });
+  await checkScreen(page);
+  await dialog.getByRole("button", { name: "Next month" }).click();
+  await dialog.getByRole("button", { name: / 15, / }).click();
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText(/2040/)).toBeVisible();
+  await expect(dialog.getByText(/^\w+ 15, \d{4}$/)).toBeVisible();
 
   await visitor.reload();
   await expect(visitor.getByText("This link has a password")).toBeVisible();
@@ -96,13 +101,14 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await expect(save).toHaveAttribute("aria-busy", "true");
   late.resolve();
   await expect(save).toHaveAttribute("aria-busy", "false");
-  await dialogOf(page).getByLabel("Expires", { exact: true }).fill("2040-01-31");
+  await dialogOf(page).getByRole("button", { name: "Next month" }).click();
+  await dialogOf(page).getByRole("button", { name: / 15, / }).click();
   await save.click();
   const shown = dialogOf(page).getByLabel("Public link", { exact: true });
   const link = (await shown.textContent())!.trim();
   await dialogOf(page).getByRole("button", { name: "Done" }).click();
   await goTo(page, "Links");
-  await expect(line(page, "Letter.txt")).toContainText("Until Jan 31, 2040");
+  await expect(line(page, "Letter.txt")).toContainText(/Until \w+ 15, \d{4}/);
   await checkScreen(page);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await choose(page, "Letter.txt", "Copy link");

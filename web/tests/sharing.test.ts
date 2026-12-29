@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { checkScreen, choose, goTo, line, newPerson, putFiles, share } from "./screens.ts";
+import { checkScreen, choose, goTo, line, newPerson, putFiles, select, share } from "./screens.ts";
 
 const dialogOf = (page: Page) => page.getByRole("dialog");
 const done = (page: Page) => dialogOf(page).getByRole("button", { name: "Done" }).click();
@@ -41,7 +41,7 @@ test("two people and one folder, both looking at it", async ({ browser }) => {
 
   await ida.goto("/");
   await choose(ida, "Trip", "Share");
-  await dialogOf(ida).getByLabel("What Ida can do").selectOption("Can edit");
+  await select(dialogOf(ida), "What Ida can do", "Can edit");
   await done(ida);
   await expect(async () => {
     await leo.reload();

@@ -88,3 +88,16 @@ test("somebody else logs in, in another tab", async ({ browser }) => {
   await expect(page.getByText("sam@example.com")).toBeVisible();
   await expect(page.getByText(email)).toBeHidden();
 });
+
+test("a field says itself what is wrong with it", async ({ page }) => {
+  await page.goto("/login");
+  const email = page.getByLabel("Email");
+  await page.getByRole("button", { name: "Log in" }).click();
+  await expect(email).toHaveAccessibleDescription("Please fill this in");
+  await expect(email).toBeFocused();
+  await checkScreen(page);
+  await email.fill("sam");
+  await expect(email).toHaveAccessibleDescription("");
+  await page.keyboard.press("Enter");
+  await expect(email).toHaveAccessibleDescription("This is not an email address");
+});

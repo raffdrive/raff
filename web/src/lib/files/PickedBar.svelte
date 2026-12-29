@@ -64,7 +64,7 @@
             isDanger && "text-danger",
           ]}
         >
-          <Icon size={19} strokeWidth={1.75} aria-hidden="true" />
+          {#if Icon}<Icon size={19} strokeWidth={1.75} aria-hidden="true" />{/if}
           {text}
         </button>
       {/each}
@@ -78,7 +78,7 @@
     <IconButton icon={X} label={m.unselect()} class={onBar} onclick={() => picked.clear()} />
     <p role="status" class="min-w-0 flex-1 truncate font-semibold">{text}</p>
     {#each quick as { icon, text, run } (text)}
-      <IconButton {icon} label={text} class={onBar} onclick={run} />
+      <IconButton icon={icon!} label={text} class={onBar} onclick={run} />
     {/each}
     <IconButton
       icon={EllipsisVertical}

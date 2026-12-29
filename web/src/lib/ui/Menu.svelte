@@ -20,7 +20,7 @@
     const y = under + height > innerHeight - 8 ? near.top - height - 4 : under;
     box.style.setProperty("--x", `${Math.max(8, Math.min(start, innerWidth - width - 8))}px`);
     box.style.setProperty("--y", `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`);
-    const first = list.querySelector<HTMLElement>("a, button");
+    const first = list.querySelector<HTMLElement>("[aria-checked=true], a, button");
     first?.focus({ focusVisible: false, preventScroll: true } as FocusOptions);
   }
 
@@ -34,9 +34,14 @@
       End: all.length - 1,
     }[event.key];
     if (event.key === "Tab") onclose();
-    if (next === undefined) return;
+    // A letter goes to the next one that begins with it.
+    const letter = event.key.length === 1 && event.key !== " " && !event.ctrlKey && event.key;
+    const begins = (one: HTMLElement) =>
+      letter && one.innerText.trim().toLocaleLowerCase().startsWith(letter.toLocaleLowerCase());
+    const goal = next === undefined ? [...all.slice(now + 1), ...all].find(begins) : all[next];
+    if (!goal) return;
     event.preventDefault();
-    all[next]?.focus();
+    goal.focus();
   }
 
   // While this one slides away, the next one can be there already.
@@ -72,8 +77,10 @@
                 isDanger && "text-danger",
               ]}
             >
-              <Icon size={19} strokeWidth={1.75} class="shrink-0" aria-hidden="true" />
-              <span class="flex-1">{text}</span>
+              {#if Icon}
+                <Icon size={19} strokeWidth={1.75} class="shrink-0" aria-hidden="true" />
+              {/if}
+              <span class="min-w-0 flex-1 wrap-anywhere"><bdi>{text}</bdi></span>
               {#if keys}
                 <span class="ps-4 text-small text-mute max-tablet:hidden" aria-hidden="true">
                   {keysOf(keys).join("+")}

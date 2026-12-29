@@ -9,6 +9,7 @@ import {
   newPerson,
   person,
   putFiles,
+  select,
 } from "./screens.ts";
 
 test("an admin invites somebody and later switches them off", async ({ page, browser }) => {
@@ -174,7 +175,7 @@ test("groups and shared drives", async ({ page, browser }) => {
   const drive = page.getByRole("listitem").filter({ hasText: `Studio ${id}` });
   await expect(drive).toBeVisible();
   await checkScreen(page);
-  await dialog.getByLabel("What they can do", { exact: true }).selectOption("Can edit");
+  await select(dialog, "What they can do", "Can edit");
   await dialog.getByLabel("Add people or groups").fill(`Family ${id}`);
   await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
   await expect(dialog.getByText(`Family ${id}`)).toBeVisible();

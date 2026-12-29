@@ -253,6 +253,7 @@
       <button
         class="hidden tap place-items-center rounded-control bg-soft text-soft-ink hover:bg-selected desktop:grid"
         aria-label={wide ? m.side_bar_slim() : m.side_bar_wide()}
+        title={wide ? m.side_bar_slim() : m.side_bar_wide()}
         aria-expanded={wide}
         onclick={() => (choices.sideBar = wide ? "slim" : "wide")}
       >

@@ -1075,5 +1075,12 @@
   "push_failed": "Le navigateur n’a pas pu activer les notifications. Réessayez dans un instant.",
   "push_offer": "Activer les notifications sur cet appareil, même quand Raff est fermé ?",
   "switch_on": "Activer",
-  "not_now": "Pas maintenant"
+  "not_now": "Pas maintenant",
+  "month_before": "Mois précédent",
+  "month_after": "Mois suivant",
+  "field_missing": "Veuillez remplir ce champ",
+  "field_short": "Au moins {count} caractères",
+  "field_email": "Ce n’est pas une adresse e-mail",
+  "field_address": "Ce n’est pas une adresse. Elle commence par https://",
+  "field_number": "Ce nombre ne convient pas ici"
 }

@@ -155,6 +155,13 @@
     background: var(--color-selected);
     color: var(--color-ink);
   }
+  /* Its little arrows look different in every browser. */
+  input[type="number"] {
+    appearance: textfield;
+  }
+  ::-webkit-inner-spin-button {
+    display: none;
+  }
   ::placeholder {
     color: var(--color-mute);
     opacity: 1;

@@ -5,6 +5,7 @@
     createSetLink,
     type PublicLink,
   } from "#lib/api/index.ts";
+  import { part } from "#lib/part.ts";
   import { m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
@@ -36,7 +37,6 @@
 
   /** The whole day still counts, where this person is. */
   const endOf = (date: string) => (date ? new Date(`${date}T23:59:59`).toISOString() : null);
-  const today = new Date().toLocaleDateString("sv");
   const isOver = (it: PublicLink) => !!it.expiresAt && Date.parse(it.expiresAt) < Date.now();
 
   function ask(what: "password" | "end", it: PublicLink) {
@@ -98,11 +98,22 @@
                     bind:value={password}
                   />
                 {:else}
-                  <Field label={m.link_end()} type="date" required min={today} bind:value={end} />
+                  {#await part(() => import("#lib/ui/Calendar.svelte"))}
+                    <div class="bone mx-auto h-87 max-w-80 rounded-control"></div>
+                  {:then { default: Calendar }}
+                    <!-- So the button below it can be seen too. -->
+                    <div
+                      {@attach (days) => days.closest("form")!.scrollIntoView({ block: "nearest" })}
+                    >
+                      <Calendar label={m.link_end()} bind:value={end} />
+                    </div>
+                  {/await}
                 {/if}
               </div>
               <div class="flex flex-wrap gap-2">
-                <Button busy={set.isPending}>{m.save()}</Button>
+                <Button busy={set.isPending} disabled={asking === "end" && !end}>
+                  {m.save()}
+                </Button>
                 <Button type="button" look="plain" onclick={close}>
                   {m.cancel()}
                 </Button>

@@ -186,7 +186,7 @@
       scale = Math.min(1, Math.max(1, wanted) / value);
       event.currentTarget.value = String(pixels(value));
     }}
-    class="h-11.5 w-19 [appearance:textfield] rounded-control border border-field bg-paper px-2 text-center max-tablet:text-[1rem] [&::-webkit-inner-spin-button]:hidden"
+    class="h-11.5 w-19 rounded-control border border-field bg-paper px-2 text-center max-tablet:text-[1rem]"
   />
 {/snippet}
 

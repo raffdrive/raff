@@ -1042,5 +1042,12 @@
   "push_failed": "Der Browser konnte Benachrichtigungen nicht einschalten. Versuch es gleich noch einmal.",
   "push_offer": "Benachrichtigungen auf diesem Gerät einschalten, auch wenn Raff geschlossen ist?",
   "switch_on": "Einschalten",
-  "not_now": "Nicht jetzt"
+  "not_now": "Nicht jetzt",
+  "month_before": "Vorheriger Monat",
+  "month_after": "Nächster Monat",
+  "field_missing": "Bitte ausfüllen",
+  "field_short": "Mindestens {count} Zeichen",
+  "field_email": "Das ist keine E-Mail-Adresse",
+  "field_address": "Das ist keine Adresse. Sie beginnt mit https://",
+  "field_number": "Diese Zahl geht hier nicht"
 }

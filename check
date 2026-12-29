@@ -37,6 +37,10 @@ update() (
 
 web() (
   cd web
+  if grep -rnE '<select|<datalist|type="(date|time|month|week|datetime-local|color)"|[^.a-zA-Z](alert|confirm|prompt)\(["m]' src --include=*.svelte; then
+    echo "error: Raff draws this itself, see DESIGN.md: Select, Calendar, Confirm"
+    exit 1
+  fi
   bun install --frozen-lockfile
   bun run format --check
   bun themes.ts --check
