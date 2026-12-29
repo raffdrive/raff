@@ -34,6 +34,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
 | `ooxmlsdk-pdf` | Makes a PDF of a letter or slides, and a picture of their first page | 29 of 31 pages like LibreOffice, which is 600 MB. Very young, so the version is fixed and it runs in the locked helper |
 | `tantivy` | Finds words in all files | Years of work, as fast as the big ones, and it is a library, not one more server to run |
+| `rten` | Works out what a text is about, with the model below | All in Rust. The one that most use, `ort`, brings a big C++ library of Microsoft with it |
+| `rten-tensor` | Hands it the numbers | Same project |
 | `quick-xml` | Reads the XML of LibreOffice and books | Already inside |
 | `chardetng` | In which alphabet an old text file is written | Firefox asks it too |
 | `encoding_rs` | Reads that alphabet | Part of Firefox, already inside |
@@ -68,6 +70,8 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `rust-embed` | The website inside the program | 50 fiddly lines of build script |
 
 One more program is in the image, built by us with only what we need (39 MB, with `ffprobe`): `ffmpeg`, for photos of iPhones, a moment of a film, and films that a browser cannot play as they are. Every one of these formats took its makers years. In it is `x264`, still the best at making films that play everywhere. That makes this one program GPL, and Raff only starts it.
+
+So is a model, 160 MB: [`bekko-embedding-v1-a25m`](https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m), MIT. It turns a text into 384 numbers that are near to those of a text about the same, also in another language. Nothing leaves the server. In our test with short questions in six languages the right file was among the first five for 95 of 100, better than with four others of its size. The program that cuts a text into its pieces is ours: the library for it needs nine times the memory for the same answer.
 
 ## Web
 

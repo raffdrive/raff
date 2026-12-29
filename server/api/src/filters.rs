@@ -43,6 +43,8 @@ pub struct Filters {
     pub size: Option<String>,
     /// Only what I starred.
     pub starred: bool,
+    /// Only what is about the same as this file, whatever the words are.
+    pub like: Option<Uuid>,
     /// Where I am, such as `Europe/Berlin`, to know when a day begins.
     pub zone: Option<String>,
 }
@@ -60,6 +62,7 @@ pub enum Filter {
     Tag,
     Size,
     Starred,
+    Like,
 }
 
 pub const KINDS: [&str; 10] =
@@ -86,6 +89,7 @@ impl Filters {
             (Filter::Tag, id(&self.tag)),
             (Filter::Size, self.size.clone()),
             (Filter::Starred, self.starred.then(|| "true".to_owned())),
+            (Filter::Like, id(&self.like)),
         ];
         all.into_iter().filter_map(|(filter, value)| Some((filter, value?))).collect()
     }
@@ -105,13 +109,14 @@ impl Filters {
             Filter::Tag => new.tag = id,
             Filter::Size => new.size = text,
             Filter::Starred => new.starred = value.is_some(),
+            Filter::Like => new.like = id,
         }
         new
     }
 
-    /// Is there anything besides the text and the folder?
+    /// Is there anything besides the text, the folder and the file that others are like?
     pub fn is_narrow(&self) -> bool {
-        self.active().iter().any(|(filter, _)| *filter != Filter::In)
+        self.active().iter().any(|(filter, _)| !matches!(filter, Filter::In | Filter::Like))
     }
 
     /// With all of it looked up. Nobody can ask for a folder that is closed for them.

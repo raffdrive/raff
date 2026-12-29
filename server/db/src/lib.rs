@@ -20,6 +20,7 @@ pub mod files;
 pub mod groups;
 pub mod invitations;
 pub mod keeps;
+pub mod learning;
 pub mod links;
 pub mod lists;
 pub mod login_steps;

@@ -6,7 +6,7 @@ use std::time::Instant;
 
 use axkit::prelude::*;
 use raff_db::looking::{self, Failed};
-use raff_db::{Db, scanning};
+use raff_db::{Db, learning, scanning};
 use serde::Serialize;
 use utoipa::ToSchema;
 
@@ -83,6 +83,8 @@ struct Tasks {
     scanning: Option<Task>,
     /// Reads all files for the search, and makes small pictures.
     looking: Option<Task>,
+    /// Learns what they are about, for finding them with other words.
+    learning: Option<Task>,
 }
 
 #[get("/api/admin/tasks")]
@@ -92,13 +94,16 @@ async fn tasks(
     State(looking): State<Looking>,
     _: Admin,
 ) -> ApiResult<Json<Tasks>> {
-    let mut tasks = Tasks { scanning: None, looking: None };
+    let mut tasks = Tasks { scanning: None, looking: None, learning: None };
     if scanner.scanner.is_some() {
         tasks.scanning = Some(scanner.progress.show(scanning::left(&db).await?, 0));
     }
     if looking.search().is_some() {
         let (left, failed) = looking::left(&db).await?;
         tasks.looking = Some(looking.progress.show(left, failed));
+    }
+    if looking.meanings().is_some() {
+        tasks.learning = Some(looking.learning.show(learning::left(&db).await?, 0));
     }
     Ok(Json(tasks))
 }

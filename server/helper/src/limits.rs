@@ -5,7 +5,7 @@ use std::fs;
 use std::path::Path;
 
 use landlock::{
-    ABI, Access, AccessFs, AccessNet, BitFlags, Ruleset, RulesetAttr, RulesetCreatedAttr, Scope,
+    ABI, Access, AccessFs, AccessNet, Ruleset, RulesetAttr, RulesetCreatedAttr, Scope,
     path_beneath_rules,
 };
 use rustix::process::{Resource, Rlimit, setpriority_process, setrlimit};
@@ -25,13 +25,18 @@ pub fn only_what_is_open(megabytes: u64, seconds: Option<u64>) -> Result<()> {
     // Letters are drawn with the fonts of the system.
     let system =
         ["/usr", "/lib", "/lib64", "/etc/ld.so.cache", "/etc/fonts", "/var/cache/fontconfig"];
-    lock(&system.map(Path::new), AccessFs::from_read(ABI::V6))
+    lock(&system.map(Path::new), &[])
 }
 
 /// For searching, which goes on for months.
 pub fn only_this_folder(folder: &Path, megabytes: u64) -> Result<()> {
+    only_these_folders(&[], folder, megabytes)
+}
+
+/// It reads some, and writes in one.
+pub fn only_these_folders(reads: &[&Path], writes: &Path, megabytes: u64) -> Result<()> {
     set(&[(Resource::Data, megabytes * MEGABYTE)])?;
-    lock(&[folder], AccessFs::from_all(ABI::V6) & !AccessFs::Execute)
+    lock(reads, &[writes])
 }
 
 fn set(limits: &[(Resource, u64)]) -> Result<()> {
@@ -48,19 +53,22 @@ fn set(limits: &[(Resource, u64)]) -> Result<()> {
 
 /// No other files, no connections (only UDP is left), no signals to others, as far as this Linux
 /// knows how to forbid it.
-fn lock(folders: &[&Path], may: BitFlags<AccessFs>) -> Result<()> {
+fn lock(reads: &[&Path], writes: &[&Path]) -> Result<()> {
+    let all = AccessFs::from_all(ABI::V6) & !AccessFs::Execute;
     Ruleset::default()
         .handle_access(AccessFs::from_all(ABI::V6))?
         .handle_access(AccessNet::from_all(ABI::V6))?
         .scope(Scope::from_all(ABI::V6))?
         .create()?
-        .add_rules(path_beneath_rules(folders, may))?
+        .add_rules(path_beneath_rules(reads, AccessFs::from_read(ABI::V6)))?
+        .add_rules(path_beneath_rules(writes, all))?
         .restrict_self()?;
     Ok(())
 }
 
 /// Whoever opens a folder goes first. But not every other program too: with 19, the last place, a
-/// server that is busy with something else read half as many files.
+/// server that is busy with something else read half as many files. It counts for this thread and all
+/// that it starts.
 pub fn not_in_a_hurry() -> Result<()> {
     Ok(setpriority_process(None, 10)?)
 }

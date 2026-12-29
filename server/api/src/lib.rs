@@ -50,6 +50,7 @@ mod inside;
 mod keeps;
 mod labels;
 mod languages;
+pub mod learning;
 mod letters;
 mod limits;
 mod links;
@@ -70,6 +71,7 @@ mod saved_searches;
 mod saving;
 pub mod scanning;
 mod search;
+mod similar;
 mod sso;
 mod step;
 mod storage;
@@ -193,6 +195,14 @@ pub fn server(
             let (looking, db, disk) = (looking.clone(), db.clone(), disk.clone());
             |stop| async move {
                 stop.run_until_cancelled(looking.run(db, disk)).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
+        .task("learning", {
+            let (looking, db) = (looking.clone(), db.clone());
+            |stop| async move {
+                stop.run_until_cancelled(learning::run(looking, db)).await;
                 stop.cancelled().await;
                 Ok::<_, String>(())
             }

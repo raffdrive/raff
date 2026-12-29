@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"count!\" from (\n             select from contents\n             where looked = 'done' and not is_learned and drive_id = any($1) limit 10000\n           ) waiting",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "519e4787ef01f1683d1e4b3a0e517f8a733ef5c3af18715a4ba3efa432978f8e"
+}

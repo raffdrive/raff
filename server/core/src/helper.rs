@@ -75,6 +75,12 @@ impl Helper {
         folders.map(|folder| folder.join("raff-helper")).find(|path| path.is_file()).map(Self::at)
     }
 
+    /// Where the model for meanings is. Without it, only words are found.
+    pub fn model(&self) -> Option<PathBuf> {
+        let folder = self.0.parent()?.parent()?.join("share/raff/meaning");
+        folder.is_dir().then_some(folder)
+    }
+
     pub fn at(program: PathBuf) -> Self {
         Self(program)
     }
@@ -170,9 +176,9 @@ impl Helper {
         self.give("zip", file, megabytes, words)
     }
 
-    /// One that stays, and answers every line with one line.
-    pub fn talk(&self, job: &'static str, folder: PathBuf, patience: Duration) -> Talk {
-        Talk { helper: self.clone(), job, folder, patience, with: Mutex::default() }
+    /// One that stays, and answers every line with one line. It gets nothing but these folders.
+    pub fn talk(&self, job: &'static str, folders: Vec<PathBuf>, patience: Duration) -> Talk {
+        Talk { helper: self.clone(), job, folders, patience, with: Mutex::default() }
     }
 }
 
@@ -258,7 +264,7 @@ fn understand(mut answer: &[u8]) -> Inside {
 pub struct Talk {
     helper: Helper,
     job: &'static str,
-    folder: PathBuf,
+    folders: Vec<PathBuf>,
     patience: Duration,
     with: Mutex<With>,
 }
@@ -322,7 +328,7 @@ impl Talk {
     fn start(&self) -> io::Result<Box<Running>> {
         let mut program = self.helper.command(self.job);
         let mut program =
-            program.arg(&self.folder).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
+            program.args(&self.folders).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()?;
         let (Some(to), Some(from)) = (program.stdin.take(), program.stdout.take()) else {
             return Err(io::Error::other("no way to talk to the helper"));
         };
@@ -362,7 +368,7 @@ mod tests {
 
     /// Any program that says what it hears is enough to try it.
     fn echo(program: &str) -> Talk {
-        Helper(Path::new(program).into()).talk("-", "-".into(), PATIENCE)
+        Helper(Path::new(program).into()).talk("-", vec!["-".into()], PATIENCE)
     }
 
     /// So many seconds of sleep nobody else asks for.

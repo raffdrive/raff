@@ -135,6 +135,8 @@ pub struct Seen {
     pub kind: Option<FileKind>,
     pub has_small: bool,
     pub has_large: bool,
+    /// Without words, nobody can learn what it is about.
+    pub has_words: bool,
     /// What went wrong. Nobody tries it again by itself.
     pub note: Option<String>,
 }
@@ -167,6 +169,7 @@ pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
     let ids: Vec<_> = seen.iter().map(|seen| seen.id).collect();
     let small: Vec<_> = seen.iter().map(|seen| seen.has_small).collect();
     let large: Vec<_> = seen.iter().map(|seen| seen.has_large).collect();
+    let words: Vec<_> = seen.iter().map(|seen| seen.has_words).collect();
     let notes: Vec<_> = seen.iter().map(|seen| seen.note.clone()).collect();
     let kinds: Vec<_> = seen.iter().map(|seen| seen.kind).collect();
     cleaning::hold(&mut *db, &ids).await?;
@@ -175,9 +178,9 @@ pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
              update contents c
              set looked = case when seen.note is null then 'done' else 'failed' end,
                look_note = seen.note, has_small = seen.small, has_large = seen.large,
-               file_kind = seen.kind
-             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[])
-               seen (id, small, large, note, kind)
+               file_kind = seen.kind, is_learned = not seen.words
+             from unnest($1::bigint[], $2::bool[], $3::bool[], $4::text[], $5::text[], $6::bool[])
+               seen (id, small, large, note, kind, words)
              where c.id = seen.id
              returning c.id, new.has_small and not old.has_small as has_picture,
                new.file_kind is distinct from old.file_kind as has_kind
@@ -190,7 +193,8 @@ pub async fn done(db: &mut PgConnection, seen: &[Seen]) -> Result<()> {
         &small,
         &large,
         &notes as _,
-        &kinds as _
+        &kinds as _,
+        &words
     );
     for drive in drives.fetch_all(&mut *db).await? {
         changes::add(&mut *db, drive.drive_id, &drive.nodes, Kind::Saved).await?;

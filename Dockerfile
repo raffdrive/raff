@@ -51,6 +51,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends fontconfig \
         /etc/fonts /usr/share/fontconfig /usr/share/fonts /var/cache/fontconfig | \
       (mkdir /all && tar xf - -C /all)
 
+# What a text is about, in any language: bekko-embedding-v1-a25m, MIT.
+FROM scratch AS meaning
+ADD --chmod=444 --checksum=sha256:0048a14dfdc9adc105920810e4faa467ce66b5311f863ebb5e22cf4842e09c3b https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c/onnx/model_quint8_avx2_not_recommended.onnx /model.onnx
+ADD --chmod=444 --checksum=sha256:8bd47075711f75a143d1b78e01a41cc65c1c591b00d3cfeffc23db07adce1392 https://huggingface.co/hotchpotch/bekko-embedding-v1-a25m/resolve/44f0b8af0f487acd0ccf1a7cb7ae7a29a6dfc09c/tokenizer.json /tokenizer.json
+
 FROM rust:1.99.0-slim-trixie AS server
 WORKDIR /raff
 COPY server server
@@ -67,6 +72,7 @@ RUN mkdir /data
 FROM gcr.io/distroless/cc-debian13:nonroot
 COPY --from=ffmpeg /build/ffmpeg-8.1.4/ffmpeg /build/ffmpeg-8.1.4/ffprobe /usr/local/bin/
 COPY --from=fonts /all/ /
+COPY --from=meaning / /usr/local/share/raff/meaning/
 COPY --from=server /usr/local/bin/raff /usr/local/bin/raff-helper /usr/local/bin/
 COPY --from=server --chown=nonroot:nonroot /data /data
 ENV RAFF__DATA=/data

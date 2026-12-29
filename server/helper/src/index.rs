@@ -81,7 +81,7 @@ impl Fields {
 
 pub fn run(folder: &Path, tasks: impl BufRead, mut out: impl Write) -> Result<()> {
     let _alone = alone(folder)?;
-    let (mut writer, name) = open(folder)?;
+    let (mut writer, name) = open(folder, Fields::schema())?;
     let fields = Fields::of(writer.index())?;
     let mut waiting = 0;
     for task in tasks.lines() {
@@ -117,7 +117,7 @@ pub fn run(folder: &Path, tasks: impl BufRead, mut out: impl Write) -> Result<()
 
 /// After a crash of the server, the one before can still be busy with its last task. Until it ends,
 /// nobody else even looks into the folder.
-fn alone(folder: &Path) -> Result<File> {
+pub fn alone(folder: &Path) -> Result<File> {
     let lock = File::create(folder.join(LOCK))?;
     for _ in 0..200 {
         match lock.try_lock() {
@@ -130,9 +130,9 @@ fn alone(folder: &Path) -> Result<File> {
 
 /// If there is none, or if this program cannot read it, a new and empty one is made. Everything in
 /// it can be read again from the files.
-fn open(folder: &Path) -> Result<(IndexWriter, String)> {
+pub fn open(folder: &Path, schema: Schema) -> Result<(IndexWriter, String)> {
     if let Ok(index) = Index::open_in_dir(folder)
-        && index.schema() == Fields::schema()
+        && index.schema() == schema
         && let Some(name) = index.load_metas()?.payload
         && index.reader().is_ok()
     // all its files are there
@@ -145,7 +145,7 @@ fn open(folder: &Path) -> Result<(IndexWriter, String)> {
             std::fs::remove_file(old.path())?;
         }
     }
-    let index = Index::create_in_dir(folder, Fields::schema())?;
+    let index = Index::create_in_dir(folder, schema)?;
     let mut writer = writer(&index)?;
     let mut name = [0; 16];
     getrandom::fill(&mut name)?;
@@ -169,7 +169,7 @@ fn writer(index: &Index) -> Result<IndexWriter> {
     Ok(writer)
 }
 
-fn save(writer: &mut IndexWriter, name: &str) -> Result<()> {
+pub fn save(writer: &mut IndexWriter, name: &str) -> Result<()> {
     let mut commit = writer.prepare_commit()?;
     commit.set_payload(name);
     commit.commit()?;

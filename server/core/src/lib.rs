@@ -6,6 +6,7 @@ pub mod device;
 pub mod disk;
 pub mod helper;
 pub mod key;
+pub mod meanings;
 pub mod name;
 pub mod password;
 pub mod scanner;

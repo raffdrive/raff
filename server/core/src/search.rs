@@ -44,6 +44,15 @@ struct Kept {
 enum Answer {
     Found(Vec<String>),
     Shown(Vec<Place>),
+    Cut(Vec<Piece>),
+}
+
+/// A part of a long text that is about one thing, as far as that is possible.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Piece {
+    /// Where it begins, in bytes.
+    pub at: usize,
+    pub text: String,
 }
 
 /// Where the words are in a file.
@@ -58,8 +67,8 @@ pub struct Place {
 impl Search {
     pub fn new(helper: &Helper, folder: &Path) -> Self {
         Self {
-            keeps: helper.talk("index", folder.into(), PATIENCE),
-            finds: helper.talk("find", folder.into(), Duration::from_secs(10)),
+            keeps: helper.talk("index", vec![folder.into()], PATIENCE),
+            finds: helper.talk("find", vec![folder.into()], Duration::from_secs(10)),
         }
     }
 
@@ -97,7 +106,7 @@ impl Search {
     pub async fn find(&self, wanted: &Wanted<'_>) -> io::Result<Vec<String>> {
         match self.question(json!({ "find": wanted })).await? {
             Answer::Found(keys) => Ok(keys),
-            Answer::Shown(_) => Err(io::Error::other("an answer to another question")),
+            _ => Err(other()),
         }
     }
 
@@ -105,7 +114,23 @@ impl Search {
     pub async fn show(&self, words: &str, keys: &[String]) -> io::Result<Vec<Place>> {
         match self.question(json!({ "show": { "words": words, "keys": keys } })).await? {
             Answer::Shown(texts) if texts.len() == keys.len() => Ok(texts),
-            _ => Err(io::Error::other("an answer to another question")),
+            _ => Err(other()),
+        }
+    }
+
+    /// What is written at these places: the key of a file, and where in its text.
+    pub async fn begin(&self, places: &[(String, usize)]) -> io::Result<Vec<Place>> {
+        match self.question(json!({ "begin": places })).await? {
+            Answer::Shown(texts) if texts.len() == places.len() => Ok(texts),
+            _ => Err(other()),
+        }
+    }
+
+    /// All the text of a file, in pieces.
+    pub async fn cut(&self, key: &str) -> io::Result<Vec<Piece>> {
+        match self.question(json!({ "cut": key })).await? {
+            Answer::Cut(pieces) => Ok(pieces),
+            _ => Err(other()),
         }
     }
 
@@ -119,4 +144,8 @@ impl Search {
             answer => answer,
         }
     }
+}
+
+pub(crate) fn other() -> io::Error {
+    io::Error::other("an answer to another question")
 }

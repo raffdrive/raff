@@ -280,3 +280,23 @@ fn it_never_takes_more_than_it_can_carry() {
     (0..25).for_each(|n| index.add(&n.to_string(), "mine", &long));
     index.end();
 }
+
+#[test]
+fn a_text_can_be_read_in_pieces() {
+    let (_folder, mut index, mut find) = some_files();
+    let pages = ["The first page is short.", &"Boats sail out. ".repeat(80)].join("\u{c}");
+    index.add("pages", "mine", &pages);
+    index.ask(&json!("save"));
+    let cut = find.ask(&json!({ "cut": "pages" }))["cut"].take();
+    assert_eq!(cut.as_array().unwrap().len(), 2, "{cut}");
+    let at = cut[1]["at"].as_u64().unwrap();
+    let begin = json!([["pages", 25], ["pages", at], ["lease", 4], ["gone", 9]]);
+    let shown = find.ask(&json!({ "begin": begin }))["shown"].take();
+    assert_eq!(shown[0]["page"], 2);
+    assert!(shown[0]["text"][0].as_str().unwrap().starts_with("Boats sail out. Boats"), "{shown}");
+    assert!(shown[0]["text"][0].as_str().unwrap().ends_with('…'));
+    let lease = "lease of the garden house ends in March. Rent is due monthly.";
+    assert_eq!(shown[2], json!({ "page": null, "text": [lease] }));
+    assert_eq!(shown[3], json!({ "page": null, "text": [] }));
+    assert_eq!(find.ask(&json!({ "cut": "gone" })), json!({ "cut": [] }));
+}

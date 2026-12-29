@@ -33,6 +33,7 @@ pub async fn name(db: &Db, me: Uuid, filter: Filter, value: &str) -> Result<Stri
         Filter::Date | Filter::Opened => when(value),
         Filter::Size => size(value),
         Filter::Starred => say("Starred"),
+        Filter::Like => files::find(db, me, id).await?.map(|it| it.name).unwrap_or_default(),
     })
 }
 
@@ -42,6 +43,7 @@ pub fn alone(filter: Filter, value: &str, name: String) -> String {
     match filter {
         Filter::By => language.say("Modified by {name}", &[("name", &name)]),
         Filter::From => language.say("Shared by {name}", &[("name", &name)]),
+        Filter::Like => language.say("Similar to {name}", &[("name", &name)]),
         Filter::Opened if value != "never" => language.say("Opened: {when}", &[("when", &name)]),
         _ => name,
     }

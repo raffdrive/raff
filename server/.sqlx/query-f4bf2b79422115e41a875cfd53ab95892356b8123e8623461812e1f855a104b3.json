@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with part as (select id from contents where id > $1 order by id limit 5000), held as (\n               select id from contents where id = any(array(select id from part)) and is_learned\n               order by drive_id, hash\n               for update\n             ), again as (\n               update contents set is_learned = false where id = any(array(select id from held))\n             )\n             select max(id) from part",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "max",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "f4bf2b79422115e41a875cfd53ab95892356b8123e8623461812e1f855a104b3"
+}

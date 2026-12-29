@@ -18,6 +18,7 @@ use tantivy::{DocAddress, Index, IndexReader, ReloadPolicy, Searcher, TantivyDoc
 use crate::Result;
 use crate::documents::NEXT_PAGE;
 use crate::index::{Fields, KEY};
+use crate::pieces::{Piece, pieces};
 use crate::words::{Word, words};
 
 /// So many letters of the text are shown around the words.
@@ -37,6 +38,10 @@ enum Question {
         words: String,
         keys: Vec<String>,
     },
+    /// All the text of a file, in pieces.
+    Cut(String),
+    /// What is written at these places of files.
+    Begin(Vec<(String, usize)>),
 }
 
 /// Files in these drives with all these words, the best ones first.
@@ -59,6 +64,7 @@ struct Wanted {
 enum Answer {
     Found(Vec<String>),
     Shown(Vec<Place>),
+    Cut(Vec<Piece>),
 }
 
 /// Where the words of a question are in a file.
@@ -88,6 +94,10 @@ pub fn run(folder: &Path, questions: impl BufRead, mut out: impl Write) -> Resul
                 Question::Show { keys, .. } => {
                     Answer::Shown(keys.iter().map(|_| Place::default()).collect())
                 }
+                Question::Begin(places) => {
+                    Answer::Shown(places.iter().map(|_| Place::default()).collect())
+                }
+                Question::Cut(_) => Answer::Cut(vec![]),
             },
         };
         serde_json::to_writer(&mut out, &answer)?;
@@ -117,9 +127,16 @@ impl Find {
         Ok(match question {
             Question::Find(wanted) => Answer::Found(self.find(&searcher, &wanted)?),
             Question::Show { words, keys } => {
-                let show = |key: &String| self.show(&searcher, &words, key);
+                let parts = parts(&words);
+                let show = |key: &String| Ok(place(&self.text(&searcher, key)?, &parts));
                 Answer::Shown(keys.iter().map(show).collect::<Result<_>>()?)
             }
+            Question::Begin(places) => {
+                let begin =
+                    |(key, at): &(String, usize)| Ok(there(&self.text(&searcher, key)?, *at));
+                Answer::Shown(places.iter().map(begin).collect::<Result<_>>()?)
+            }
+            Question::Cut(key) => Answer::Cut(pieces(&self.text(&searcher, &key)?)),
         })
     }
 
@@ -161,15 +178,15 @@ impl Find {
         }
     }
 
-    /// The place in the text with the most words of the question.
-    fn show(&self, searcher: &Searcher, question: &str, key: &str) -> Result<Place> {
+    /// Nothing if it is not there.
+    fn text(&self, searcher: &Searcher, key: &str) -> Result<String> {
         let key =
             TermQuery::new(Term::from_field_text(self.fields.key, key), IndexRecordOption::Basic);
         let found = searcher.search(&key, &TopDocs::with_limit(1).order_by_score())?;
-        let Some((_, at)) = found.first() else { return Ok(Place::default()) };
+        let Some((_, at)) = found.first() else { return Ok(String::new()) };
         let file: TantivyDocument = searcher.doc(*at)?;
-        let text = file.get_first(self.fields.text).and_then(|text| text.as_str()).unwrap_or("");
-        Ok(place(text, &parts(question)))
+        let text = file.get_first(self.fields.text).and_then(|text| text.as_str());
+        Ok(text.unwrap_or_default().into())
     }
 }
 
@@ -206,8 +223,11 @@ fn parts(question: &str) -> Vec<Part> {
     parts
 }
 
-/// A piece of the text with as many different words of the question as possible.
+/// The piece of the text with as many different words of the question as possible.
 fn place(text: &str, parts: &[Part]) -> Place {
+    if text.is_empty() {
+        return Place::default();
+    }
     let wanted: Vec<(&String, bool)> =
         parts.iter().flat_map(|part| part.words.iter().map(|word| (word, part.is_exact))).collect();
     // Which word of the question it is, if it is one.
@@ -252,11 +272,28 @@ fn place(text: &str, parts: &[Part]) -> Place {
     {
         last.push('…');
     }
-    let pages = || text.bytes().take(first).filter(|byte| *byte == NEXT_PAGE as u8).count();
-    Place {
-        page: text.contains(NEXT_PAGE).then(|| pages() + 1),
-        text: pieces.into_iter().map(|piece| piece.replace(NEXT_PAGE, " ")).collect(),
+    let clean = |piece: String| piece.replace(NEXT_PAGE, " ");
+    Place { page: page(text, first), text: pieces.into_iter().map(clean).collect() }
+}
+
+/// Nothing if there is only one.
+fn page(text: &str, at: usize) -> Option<usize> {
+    let before = || text.bytes().take(at).filter(|byte| *byte == NEXT_PAGE as u8).count();
+    text.contains(NEXT_PAGE).then(|| before() + 1)
+}
+
+/// What is written at this place.
+fn there(text: &str, at: usize) -> Place {
+    if text.is_empty() {
+        return Place::default();
     }
+    let at = text.floor_char_boundary(at);
+    let to = around(text.get(at..).unwrap_or_default(), 0).end;
+    let mut piece = text.get(at..at + to).unwrap_or_default().replace(NEXT_PAGE, " ");
+    if at + to < text.len() {
+        piece.push('…');
+    }
+    Place { page: page(text, at), text: vec![piece] }
 }
 
 /// From a little before this place, so the words also show in a narrow line. Only whole words.

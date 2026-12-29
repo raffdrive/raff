@@ -68,7 +68,9 @@ impl Config {
 
     fn looking(&self) -> Looking {
         let folder = self.cache.clone().unwrap_or_else(|| self.data.join("cache"));
-        Looking::new(Cache::new(folder, self.keep_free()), Helper::find())
+        let helper = Helper::find();
+        let model = helper.as_ref().and_then(Helper::model);
+        Looking::new(Cache::new(folder, self.keep_free()), helper, model)
     }
 }
 

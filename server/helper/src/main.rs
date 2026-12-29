@@ -18,6 +18,7 @@
 //!   everything, one after the other.
 //! - `raff-helper index <folder>` keeps the words of all files in this folder.
 //! - `raff-helper find <folder>` looks for words in it.
+//! - `raff-helper mean <model> <folder>` keeps what they are about, and finds them by that.
 
 use std::error::Error;
 use std::fs::{self, File};
@@ -31,10 +32,15 @@ mod film;
 mod find;
 mod index;
 mod limits;
+mod mean;
+mod meaning;
+mod model;
 mod office;
 mod pictures;
+mod pieces;
 mod read;
 mod scenes;
+mod splitter;
 mod table;
 mod words;
 mod xml;
@@ -116,6 +122,12 @@ fn main() -> Result<()> {
             fs::create_dir_all(folder)?;
             limits::only_this_folder(folder.as_ref(), 200)?;
             find::run(folder.as_ref(), io::stdin().lock(), io::stdout().lock())
+        }
+        ["mean", model, folder] => {
+            fs::create_dir_all(folder)?;
+            let (model, folder) = (model.as_ref(), folder.as_ref());
+            limits::only_these_folders(&[model], folder, 300)?;
+            mean::run(model, folder, io::stdin().lock(), io::stdout().lock())
         }
         _ => Err("use: raff-helper read <megabytes> < file".into()),
     }

@@ -16,6 +16,7 @@ use crate::filters::Filters;
 use crate::lists::all;
 use crate::looking::Looking;
 use crate::scanning::Scanning;
+use crate::similar;
 
 #[derive(Deserialize, IntoParams)]
 #[into_params(parameter_in = Query)]
@@ -38,7 +39,7 @@ async fn search(
     Query(page): Query<Page>,
 ) -> ApiResult<Json<Vec<Found>>> {
     let wanted = filters.wanted(&db, &me).await?;
-    if wanted.text.is_empty() && !filters.is_narrow() {
+    if filters.like.is_some() || wanted.text.is_empty() && !filters.is_narrow() {
         return Ok(Json(vec![]));
     }
     let person = me.session.person;
@@ -53,20 +54,55 @@ const MOST: usize = 50;
 const MOST_LOOKED_AT: usize = 10_000;
 
 #[derive(Serialize, ToSchema)]
-struct FoundInside {
+pub(crate) struct FoundInside {
     #[serde(flatten)]
-    found: Found,
+    pub found: Found,
     /// The first page with the words, if it has more than one.
-    page: Option<u32>,
+    pub page: Option<u32>,
     /// What is written around the words. Every second piece is one of them.
-    text: Vec<String>,
+    pub text: Vec<String>,
 }
 
-#[derive(Serialize, ToSchema)]
-struct Inside {
-    files: Vec<FoundInside>,
+#[derive(Default, Serialize, ToSchema)]
+pub(crate) struct Inside {
+    pub files: Vec<FoundInside>,
     /// So many files in the same drives are not read yet, and can be missing here.
-    unread: i64,
+    pub unread: i64,
+}
+
+impl Inside {
+    /// Shows each of these files with the place that belongs to it.
+    pub async fn show(
+        &mut self,
+        db: &Db,
+        me: Uuid,
+        ids: &[Uuid],
+        places: Vec<Place>,
+    ) -> ApiResult<()> {
+        let mut places: HashMap<_, _> = ids.iter().zip(places).collect();
+        let files = lists::some(db, me, ids).await?.into_iter();
+        self.files = files
+            .map(|found| {
+                let Place { page, text } = places.remove(&found.item.id).unwrap_or_default();
+                FoundInside { found, page, text }
+            })
+            .collect();
+        Ok(())
+    }
+}
+
+/// Without those that nobody may open because of the virus scanner.
+pub(crate) async fn may_open<T>(
+    db: &Db,
+    scanning: &Scanning,
+    person: Uuid,
+    mut files: Vec<(Match, T)>,
+) -> ApiResult<(Vec<Uuid>, Vec<T>)> {
+    let ids: Vec<_> = files.iter().map(|(it, _)| it.id).collect();
+    let mut stored = files::contents(db, person, &ids).await?;
+    stored.retain(|_, stored| scanning.may_open(stored).is_ok());
+    files.retain(|(it, _)| stored.contains_key(&it.id));
+    Ok(files.into_iter().map(|(it, more)| (it.id, more)).unzip())
 }
 
 /// Files with all these words in their text that pass the filters, the best ones first, at most 50.
@@ -81,29 +117,55 @@ async fn search_inside(
 ) -> ApiResult<Json<Inside>> {
     let mut wanted = filters.wanted(&db, &me).await?;
     let text = std::mem::take(&mut wanted.text);
-    let mut inside = Inside { files: vec![], unread: 0 };
-    let Some(search) = looking.search() else { return Ok(Json(inside)) };
+    let mut inside = Inside::default();
+    let Some(search) = looking.search().filter(|_| filters.like.is_none()) else {
+        return Ok(Json(inside));
+    };
     let person = me.session.person;
     inside.unread = looking::unread(&db, &search::drives_with(&db, person).await?).await?;
 
     let is_narrow = wanted.folder.is_some() || filters.is_narrow();
     let mine = with_words(&db, search, person, &wanted, is_narrow, &text, MOST).await?;
-    let mut mine: Vec<_> = mine.into_iter().map(|(it, key)| (it.id, key)).collect();
-    let ids: Vec<_> = mine.iter().map(|(id, _)| *id).collect();
-    let mut stored = files::contents(&db, person, &ids).await?;
-    stored.retain(|_, stored| scanning.may_open(stored).is_ok());
-    mine.retain(|(id, _)| stored.contains_key(id));
-
-    let (ids, keys): (Vec<_>, Vec<_>) = mine.into_iter().unzip();
-    let mut places: HashMap<_, _> = ids.iter().zip(search.show(&text, &keys).await?).collect();
-    let files = lists::some(&db, person, &ids).await?.into_iter();
-    inside.files = files
-        .map(|found| {
-            let Place { page, text } = places.remove(&found.item.id).unwrap_or_default();
-            FoundInside { found, page, text }
-        })
-        .collect();
+    let (ids, keys) = may_open(&db, &scanning, person, mine).await?;
+    let places = search.show(&text, &keys).await?;
+    inside.show(&db, person, &ids, places).await?;
     Ok(Json(inside))
+}
+
+/// Where a search has to look: in all files of some drives, or only at some files.
+#[derive(Debug)]
+pub(crate) struct Here {
+    pub drives: Vec<String>,
+    pub only: Option<Vec<String>>,
+}
+
+impl Here {
+    pub async fn of(db: &Db, person: Uuid, wanted: &Wanted, is_narrow: bool) -> ApiResult<Self> {
+        // A few files in a big drive: the search looks only at these, so none of them can be missed.
+        if is_narrow {
+            let few = search::find(db, person, wanted, MOST_LOOKED_AT).await?;
+            if few.is_all {
+                let ids: Vec<_> = few.items.iter().map(|it| it.id).collect();
+                return Ok(Self { drives: vec![], only: Some(search::keys(db, &ids).await?) });
+            }
+        }
+        let drives = search::drives_with(db, person).await?;
+        Ok(Self { drives: drives.iter().map(Uuid::to_string).collect(), only: None })
+    }
+}
+
+/// Those files with these keys that pass the filters and that this person may open, in this order.
+pub(crate) async fn mine(
+    db: &Db,
+    person: Uuid,
+    wanted: &Wanted,
+    keys: &[String],
+) -> ApiResult<Vec<(Match, String)>> {
+    let files = search::with_contents(db, keys).await?;
+    let ids = files.iter().map(|(id, _)| *id).collect();
+    let mut keys: HashMap<_, _> = files.into_iter().collect();
+    let fit = search::among(db, person, wanted, ids).await?.into_iter();
+    Ok(fit.filter_map(|it| keys.remove(&it.id).map(|key| (it, key))).collect())
 }
 
 /// The files with these words in their text, each with its key in the search.
@@ -120,37 +182,21 @@ async fn with_words(
     if text.chars().count() < 2 && text.is_ascii() {
         return Ok(vec![]);
     }
-    // A few files in a big drive: the search looks only at these, so none of them can be missed.
-    let mut only = None;
-    if is_narrow {
-        let few = search::find(db, person, wanted, MOST_LOOKED_AT).await?;
-        if few.is_all {
-            let ids: Vec<_> = few.items.iter().map(|it| it.id).collect();
-            only = Some(search::keys(db, &ids).await?);
-        }
-    }
-    let drives: Vec<_> = match only {
-        Some(_) => vec![],
-        None => search::drives_with(db, person).await?.iter().map(Uuid::to_string).collect(),
-    };
-    let mut mine = Vec::new();
+    let here = Here::of(db, person, wanted, is_narrow).await?;
+    let mut all = Vec::new();
     for typos in [false, true] {
         let (mut skip, mut some) = (0, most.max(100));
-        while mine.len() < most && some > 0 {
+        while all.len() < most && some > 0 {
             let words = Words {
                 words: text,
-                drives: &drives,
-                only: only.as_deref(),
+                drives: &here.drives,
+                only: here.only.as_deref(),
                 skip,
                 most: some,
                 typos,
             };
             let found = search.find(&words).await?;
-            let files = search::with_contents(db, &found).await?;
-            let ids = files.iter().map(|(id, _)| *id).collect();
-            let mut keys: HashMap<_, _> = files.into_iter().collect();
-            let fit = search::among(db, person, wanted, ids).await?.into_iter();
-            mine.extend(fit.filter_map(|it| keys.remove(&it.id).map(|key| (it, key))));
+            all.extend(mine(db, person, wanted, &found).await?);
             if found.len() < some {
                 break;
             }
@@ -158,12 +204,12 @@ async fn with_words(
             skip += some;
             some = (some * 4).min(MOST_LOOKED_AT.saturating_sub(skip));
         }
-        if !mine.is_empty() {
+        if !all.is_empty() {
             break;
         }
     }
-    mine.truncate(most);
-    Ok(mine)
+    all.truncate(most);
+    Ok(all)
 }
 
 /// What has these words in its name or in its text and passes the filters, each once. At most so
@@ -176,6 +222,9 @@ pub(crate) async fn fitting(
     most: usize,
 ) -> ApiResult<Matches> {
     let person = me.session.person;
+    if filters.like.is_some() {
+        return similar::fitting(db, looking, me, filters).await;
+    }
     let mut wanted = filters.wanted(db, me).await?;
     let mut all = search::find(db, person, &wanted, most).await?;
     let text = std::mem::take(&mut wanted.text);

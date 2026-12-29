@@ -76,6 +76,11 @@ impl Cache {
         self.root.join("words")
     }
 
+    /// The folder of what the files are about.
+    pub fn meanings(&self) -> PathBuf {
+        self.root.join("meanings")
+    }
+
     /// Somebody deleted it while we were running.
     pub fn has_words(&self) -> bool {
         fs::read_dir(self.words()).is_ok_and(|mut files| files.next().is_some())

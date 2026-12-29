@@ -35,6 +35,7 @@ mod push;
 mod scanning;
 mod search;
 mod sharing;
+mod similar;
 mod sso;
 mod storage;
 mod tags;

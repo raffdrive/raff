@@ -9,6 +9,7 @@ use axkit::axum::Router;
 use axkit::axum::body::{Body, Bytes};
 use axkit::axum::http::{HeaderMap, StatusCode, header};
 use raff_api::env::Sso;
+use raff_api::learning;
 use raff_api::looking::Looking;
 use raff_api::scanning::Scanning;
 use raff_core::cache::Cache;
@@ -43,12 +44,23 @@ pub struct Lit {
 }
 
 fn open(cache: &Path) -> Looking {
-    Looking::new(Cache::new(cache.into(), 0), Some(Helper::find().unwrap()))
+    Looking::new(Cache::new(cache.into(), 0), Some(Helper::find().unwrap()), None)
 }
 
 pub async fn lit() -> Lit {
     let cache = std::env::temp_dir().join(key::new().unwrap());
     lit_with(cache.clone(), open(&cache)).await
+}
+
+/// The same, and it also learns what the files are about.
+pub async fn learned() -> (Lit, JoinHandle<()>) {
+    let cache = std::env::temp_dir().join(key::new().unwrap());
+    let helper = Helper::find().unwrap();
+    let model = helper.model().unwrap();
+    let looking = Looking::new(Cache::new(cache.clone(), 0), Some(helper), Some(model));
+    let lit = lit_with(cache, looking.clone()).await;
+    let learning = tokio::spawn(learning::run(looking, lit.db.clone()));
+    (lit, learning)
 }
 
 async fn lit_with(cache: PathBuf, looking: Looking) -> Lit {
@@ -81,6 +93,10 @@ impl Lit {
 
     pub async fn looked(&self) {
         self.until("select count(*) from contents where looked is null").await;
+    }
+
+    pub async fn learned(&self) {
+        self.until("select count(*) from contents where looked is null or not is_learned").await;
     }
 
     async fn found(&self, words: &str) -> usize {
@@ -207,7 +223,7 @@ async fn one_bad_file_does_not_stop_the_others() {
     fs::write(&program, script).unwrap();
     fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
     let cache = Cache::new(folder.clone(), 0);
-    let mut lit = lit_with(folder, Looking::new(cache, Some(Helper::at(program)))).await;
+    let mut lit = lit_with(folder, Looking::new(cache, Some(Helper::at(program)), None)).await;
     let files =
         [("1.txt", "lighthouse 1"), ("bad.txt", "poison lighthouse"), ("3.txt", "lighthouse 3")];
     lit.ida.upload(&lit.top, &files).await;

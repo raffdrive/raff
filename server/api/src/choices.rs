@@ -114,6 +114,8 @@ async fn search_filters(
                 let count = found.iter().filter(|it| it.is_starred).count();
                 vec![choice("true", labels::say("Starred"), count)]
             }
+            // This one begins at a file, not here.
+            Filter::Like => vec![],
         };
         let choices: Vec<_> = choices.into_iter().filter(|choice| choice.count > 0).collect();
         // Those that change nothing are no choice.

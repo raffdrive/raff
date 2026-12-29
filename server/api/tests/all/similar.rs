@@ -1,0 +1,95 @@
+//! Finding files by what they are about. Needs the model: `tests/model.sh`.
+
+use serde_json::Value;
+
+use crate::browser::{Browser, person};
+use crate::folders::allow;
+use crate::looking::learned;
+
+const RENT: &str = "Lease agreement. The landlord lets to the tenant the flat at 14 Park Road for \
+    twelve months. The rent of 950 pounds is due on the first day of each month.";
+const MIETE: &str = "Mietvertrag. Zwischen dem Vermieter und der Mieterin wird folgender Vertrag \
+    geschlossen. Vermietet wird die Wohnung im zweiten Stock. Die monatliche Miete beträgt 780 Euro.";
+const BREAD: &str = "Banana bread. Mash three ripe bananas. Mix with melted butter, sugar and an \
+    egg. Add flour and baking soda. Bake for one hour at 175 degrees.";
+const DOG: &str = "Pet passport. Name Balu, Labrador, male, born in February. The rabies shot is \
+    valid for three years. Microchip on the left side of the neck.";
+
+impl Browser {
+    async fn similar(&mut self, filters: &str) -> Vec<String> {
+        let (_, similar) = self.get(&format!("/api/search/similar?{filters}")).await;
+        assert_eq!(similar["unread"], 0, "{similar}");
+        names(&similar["files"])
+    }
+}
+
+fn names(files: &Value) -> Vec<String> {
+    let files = files.as_array().unwrap().iter();
+    files.map(|it| it["name"].as_str().unwrap().to_owned()).collect()
+}
+
+#[tokio::test]
+async fn other_words_and_other_languages() {
+    let (mut lit, learning) = learned().await;
+    let (top, ida) = (lit.top.clone(), &mut lit.ida);
+    let home = ida.add_folder(&top, "Home").await;
+    let files = [("Home/a.txt", RENT), ("b.txt", MIETE), ("c.txt", BREAD), ("Home/d.txt", DOG)];
+    ida.upload(&top, &files).await;
+    let leo = person(&lit.db, "leo").await;
+    let mut leo = Browser::logged_in(&lit.raff, &lit.db, leo).await;
+    lit.learned().await;
+    let ida = &mut lit.ida;
+
+    let mut both = ida.similar("text=apartment+contract").await;
+    both.sort();
+    assert_eq!(both, ["a.txt", "b.txt"], "neither has one of these words");
+    assert_eq!(
+        ida.similar("text=%D8%B9%D9%82%D8%AF+%D8%A5%D9%8A%D8%AC%D8%A7%D8%B1").await.len(),
+        2
+    );
+    assert_eq!(ida.similar("text=Kuchen+backen").await, ["c.txt"]);
+    assert_eq!(ida.similar(&format!("text=apartment+contract&in={home}")).await, ["a.txt"]);
+    assert_eq!(ida.similar("text=apartment+contract&type=picture").await, [""; 0]);
+    for nothing in ["text=quantum+physics", "text=%22Kuchen+backen%22", "text=12", "text="] {
+        assert_eq!(ida.similar(nothing).await, [""; 0], "{nothing}");
+    }
+
+    // What is written there, for the row in the list.
+    let (_, similar) = ida.get("/api/search/similar?text=Kuchen+backen").await;
+    assert!(similar["files"][0]["text"][0].as_str().unwrap().starts_with("Banana bread."));
+
+    // Only what somebody may open, and at once.
+    assert_eq!(leo.similar("text=apartment+contract").await, [""; 0]);
+    allow(&lit.db, "leo", &home, 10).await;
+    assert_eq!(leo.similar("text=apartment+contract").await, ["a.txt"]);
+    ida.delete(&home).await;
+    assert_eq!(leo.similar("text=apartment+contract").await, [""; 0]);
+    learning.abort();
+}
+
+#[tokio::test]
+async fn more_like_this() {
+    let (mut lit, learning) = learned().await;
+    let top = lit.top.clone();
+    lit.ida.upload(&top, &[("a.txt", RENT), ("b.txt", MIETE), ("c.txt", BREAD)]).await;
+    lit.learned().await;
+    let rent = lit.item("a.txt").await["id"].as_str().unwrap().to_owned();
+    let leo = person(&lit.db, "leo").await;
+    let mut leo = Browser::logged_in(&lit.raff, &lit.db, leo).await;
+    let ida = &mut lit.ida;
+    let like = format!("like={rent}");
+    assert_eq!(ida.similar(&like).await, ["b.txt"], "not the file itself");
+    let (_, narrow) = ida.get(&format!("/api/search/filters?{like}")).await;
+    assert_eq!(
+        (narrow["count"].as_i64(), &narrow["active"][0]["label"]),
+        (Some(1), &"Similar to a.txt".into())
+    );
+    assert_eq!(ida.list(&format!("search?{like}")).await, [""; 0], "that is another list");
+    assert_eq!(leo.get(&format!("/api/search/similar?{like}")).await.0, 404);
+
+    // A new version is about something else.
+    ida.upload(&top, &[("b.txt", DOG)]).await;
+    lit.learned().await;
+    assert_eq!(lit.ida.similar(&like).await, [""; 0]);
+    learning.abort();
+}

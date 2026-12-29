@@ -24,6 +24,7 @@ server() (
   source ../tests/database.sh
   cargo sqlx prepare --workspace --check -- --all-targets --locked
   export SQLX_OFFLINE=true
+  ../tests/model.sh
   cargo clippy --workspace --all-targets --locked -- --deny warnings
   cargo nextest run --workspace --locked
 )

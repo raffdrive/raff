@@ -35,7 +35,7 @@ pub async fn start(db: &Db, sso: &Sso) -> Router {
 }
 
 pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
-    let looking = Looking::new(Cache::new("/no-cache".into(), 0), None);
+    let looking = Looking::new(Cache::new("/no-cache".into(), 0), None, None);
     start_looking(db, sso, scanning, looking).await
 }
 

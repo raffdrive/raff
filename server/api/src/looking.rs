@@ -1,12 +1,14 @@
 //! Looks inside every new file, in the background: its words for the search, and small pictures.
 //! Nobody ever waits for it. A helper does the work, and the server only passes on what it said.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
 use raff_core::cache::{Cache, Size};
 use raff_core::disk::Disk;
 use raff_core::helper::{Helper, Inside};
+use raff_core::meanings::Meanings;
 use raff_core::search::{self, Search};
 use raff_db::cleaning::{self, OnDisk};
 use raff_db::looking::{self, Seen};
@@ -35,23 +37,32 @@ const A_WHILE: Duration = Duration::from_mins(10);
 pub struct Looking {
     pub cache: Cache,
     pub progress: Progress,
+    /// How far it knows what the files are about.
+    pub learning: Progress,
     helper: Option<Arc<Both>>,
 }
 
 struct Both {
     helper: Helper,
     search: Search,
+    meanings: Option<Meanings>,
     is_alone: RwLock<()>,
 }
 
 impl Looking {
-    /// Without a helper, there are no pictures, and only names can be found.
-    pub fn new(cache: Cache, helper: Option<Helper>) -> Self {
+    /// Without a helper, there are no pictures, and only names can be found. Without the model, only
+    /// the words themselves.
+    pub fn new(cache: Cache, helper: Option<Helper>, model: Option<PathBuf>) -> Self {
         let helper = helper.map(|helper| {
             let search = Search::new(&helper, &cache.words());
-            Arc::new(Both { helper, search, is_alone: RwLock::default() })
+            let meanings = model.map(|model| Meanings::new(&helper, model, cache.meanings()));
+            Arc::new(Both { helper, search, meanings, is_alone: RwLock::default() })
         });
-        Self { cache, progress: Progress::default(), helper }
+        Self { cache, progress: Progress::default(), learning: Progress::default(), helper }
+    }
+
+    pub fn meanings(&self) -> Option<&Meanings> {
+        self.helper.as_deref()?.meanings.as_ref()
     }
 
     pub fn search(&self) -> Option<&Search> {
@@ -188,6 +199,9 @@ impl Work {
                 .collect();
             self.both.search.remove(&keys).await?;
             self.both.search.save().await?;
+            if let Some(meanings) = &self.both.meanings {
+                meanings.remove(&keys).await?;
+            }
             let ids: Vec<_> = gone.iter().map(|content| content.id).collect();
             looking::cleaned(&self.db, &ids).await?;
         }
@@ -230,11 +244,12 @@ impl Work {
             let file = self.disk.alone(&content.path, place.0, place.1).await?;
             small = self.both.helper.cover(file, COVER).await?;
         }
-        if let Some(text) = text {
-            self.keep(drive, &content, &text).await?;
+        if let Some(text) = &text {
+            self.keep(drive, &content, text).await?;
         }
         let seen = Seen {
             id: content.id,
+            has_words: text.is_some_and(|text| !text.is_empty()),
             kind: kind.and_then(|kind| serde_json::from_value(kind.into()).ok()),
             has_small: small.is_some(),
             has_large: large.is_some(),
