@@ -26,7 +26,7 @@ struct SharePage: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity).background(Look.ground)
-            .navigationTitle(t("share_title")).navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(t("given_title")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(t("cancel")) { given.forget(); close() } } }
             .navigationDestination(for: Above.self) { ShareFolder(folder: $0, way: $way) { (folder, way) = ($0, []); send() } }
         }

@@ -620,7 +620,7 @@
 "link_lasting_text" = "El enlace funcionará hasta que lo quites.";
 "link_lasting_yes" = "Quitar fecha";
 "upload" = "Subir";
-"share_title" = "Subir a Raff";
+"given_title" = "Subir a Raff";
 "share_folder" = "Carpeta";
 "share_logged_out" = "Primero abre Raff e inicia sesión.";
 "share_lost" = "No se pudo leer este archivo.";

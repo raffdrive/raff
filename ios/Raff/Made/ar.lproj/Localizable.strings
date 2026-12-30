@@ -620,7 +620,7 @@
 "link_lasting_text" = "عندها يبقى الرابط صالحًا حتى تزيله.";
 "link_lasting_yes" = "إزالة تاريخ الانتهاء";
 "upload" = "رفع";
-"share_title" = "الرفع إلى Raff";
+"given_title" = "الرفع إلى Raff";
 "share_folder" = "المجلد";
 "share_logged_out" = "افتح Raff وسجّل الدخول أولاً.";
 "share_lost" = "تعذّرت قراءة هذا الملف.";

@@ -105,12 +105,20 @@ const xml = (text: string) =>
 for (const language of ["en", "de", "es", "fr", "tr", "ar"]) {
   const strings = [];
   const plurals = [];
+  const names = new Set<string>();
+  const name = (key: string) => {
+    if (names.has(key)) throw new Error(`Android and the iPhone both have a word "${key}", and one would replace the other`);
+    names.add(key);
+    known.add(key);
+  };
   for (const folder of ["android/app/src/main/res", "ios/words"]) {
     const file = read(`${folder}/values${language === "en" ? "" : `-${language}`}/strings.xml`);
-    for (const [, key, , text] of file.matchAll(/<string name="(\w+)"([^>]*)>(.*?)<\/string>/gs))
-      known.add(key!) && strings.push(`"${key}" = "${quoted(text!)}";`);
+    for (const [, key, , text] of file.matchAll(/<string name="(\w+)"([^>]*)>(.*?)<\/string>/gs)) {
+      name(key!);
+      strings.push(`"${key}" = "${quoted(text!)}";`);
+    }
     for (const [, key, items] of file.matchAll(/<plurals name="(\w+)">(.*?)<\/plurals>/gs)) {
-      known.add(key!);
+      name(key!);
       const each = [...items!.matchAll(/<item quantity="(\w+)">(.*?)<\/item>/gs)];
       // Which of the numbers decides? The one that is written as a number.
       const at = Number(each.map(([, , text]) => text!.match(/%(\d)\$[^a-z]*d/)?.[1]).find(Boolean) ?? 1);

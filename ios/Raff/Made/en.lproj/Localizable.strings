@@ -622,7 +622,7 @@
 "link_lasting_text" = "Then the link works until you remove it.";
 "link_lasting_yes" = "Remove end date";
 "upload" = "Upload";
-"share_title" = "Upload to Raff";
+"given_title" = "Upload to Raff";
 "share_folder" = "Folder";
 "share_logged_out" = "Open Raff and log in first.";
 "share_lost" = "This file could not be read.";

@@ -20,7 +20,7 @@
     <string name="link_lasting_text">Dann funktioniert der Link, bis du ihn entfernst.</string>
     <string name="link_lasting_yes">Ablaufdatum entfernen</string>
     <string name="upload">Hochladen</string>
-    <string name="share_title">In Raff hochladen</string>
+    <string name="given_title">In Raff hochladen</string>
     <string name="share_folder">Ordner</string>
     <string name="share_logged_out">Öffne zuerst Raff und melde dich an.</string>
     <string name="share_lost">Diese Datei konnte nicht gelesen werden.</string>

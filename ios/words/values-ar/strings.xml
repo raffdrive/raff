@@ -24,7 +24,7 @@
     <string name="link_lasting_text">عندها يبقى الرابط صالحًا حتى تزيله.</string>
     <string name="link_lasting_yes">إزالة تاريخ الانتهاء</string>
     <string name="upload">رفع</string>
-    <string name="share_title">الرفع إلى Raff</string>
+    <string name="given_title">الرفع إلى Raff</string>
     <string name="share_folder">المجلد</string>
     <string name="share_logged_out">افتح Raff وسجّل الدخول أولاً.</string>
     <string name="share_lost">تعذّرت قراءة هذا الملف.</string>

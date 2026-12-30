@@ -620,7 +620,7 @@
 "link_lasting_text" = "Dann funktioniert der Link, bis du ihn entfernst.";
 "link_lasting_yes" = "Ablaufdatum entfernen";
 "upload" = "Hochladen";
-"share_title" = "In Raff hochladen";
+"given_title" = "In Raff hochladen";
 "share_folder" = "Ordner";
 "share_logged_out" = "Öffne zuerst Raff und melde dich an.";
 "share_lost" = "Diese Datei konnte nicht gelesen werden.";

@@ -620,7 +620,7 @@
 "link_lasting_text" = "Le lien fonctionnera alors jusqu’à ce que vous le supprimiez.";
 "link_lasting_yes" = "Supprimer la date";
 "upload" = "Importer";
-"share_title" = "Importer dans Raff";
+"given_title" = "Importer dans Raff";
 "share_folder" = "Dossier";
 "share_logged_out" = "Ouvrez d’abord Raff et connectez-vous.";
 "share_lost" = "Ce fichier n’a pas pu être lu.";

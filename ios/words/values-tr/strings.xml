@@ -20,7 +20,7 @@
     <string name="link_lasting_text">Bu durumda bağlantı, siz kaldırana kadar çalışır.</string>
     <string name="link_lasting_yes">Bitiş tarihini kaldır</string>
     <string name="upload">Yükle</string>
-    <string name="share_title">Raff’a yükle</string>
+    <string name="given_title">Raff’a yükle</string>
     <string name="share_folder">Klasör</string>
     <string name="share_logged_out">Önce Raff’ı açıp giriş yapın.</string>
     <string name="share_lost">Bu dosya okunamadı.</string>

@@ -20,7 +20,7 @@
     <string name="link_lasting_text">Le lien fonctionnera alors jusqu’à ce que vous le supprimiez.</string>
     <string name="link_lasting_yes">Supprimer la date</string>
     <string name="upload">Importer</string>
-    <string name="share_title">Importer dans Raff</string>
+    <string name="given_title">Importer dans Raff</string>
     <string name="share_folder">Dossier</string>
     <string name="share_logged_out">Ouvrez d’abord Raff et connectez-vous.</string>
     <string name="share_lost">Ce fichier n’a pas pu être lu.</string>

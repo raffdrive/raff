@@ -620,7 +620,7 @@
 "link_lasting_text" = "Bu durumda bağlantı, siz kaldırana kadar çalışır.";
 "link_lasting_yes" = "Bitiş tarihini kaldır";
 "upload" = "Yükle";
-"share_title" = "Raff’a yükle";
+"given_title" = "Raff’a yükle";
 "share_folder" = "Klasör";
 "share_logged_out" = "Önce Raff’ı açıp giriş yapın.";
 "share_lost" = "Bu dosya okunamadı.";
