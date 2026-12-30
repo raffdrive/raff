@@ -15,16 +15,32 @@ pub struct Place {
 }
 
 /// From now on this device gets messages there. A browser has only one such place, so whoever was
-/// logged in there before gets none any more.
-pub async fn set(tx: &mut PgTransaction<'_>, session: Uuid, place: &Place) -> Result<()> {
+/// logged in there before gets none any more. False if it is the place of another device: the same one
+/// also has the same key.
+pub async fn set(tx: &mut PgTransaction<'_>, session: Uuid, place: &Place) -> Result<bool> {
     query!(
         "delete from pushes
-         where md5(endpoint) = md5($1) and endpoint = $1 and session_id <> $2",
+         where md5(endpoint) = md5($1) and endpoint = $1 and session_id <> $2 and key = $3 and auth = $4",
         place.endpoint,
-        session
+        session,
+        place.key,
+        place.auth
     )
     .execute(&mut **tx)
     .await?;
+    let is_taken = query_scalar!(
+        r#"select exists (
+             select from pushes
+             where md5(endpoint) = md5($1) and endpoint = $1 and session_id <> $2
+           ) as "is_taken!""#,
+        place.endpoint,
+        session
+    )
+    .fetch_one(&mut **tx)
+    .await?;
+    if is_taken {
+        return Ok(false);
+    }
     query!(
         "insert into pushes (session_id, endpoint, key, auth) values ($1, $2, $3, $4)
          on conflict (session_id) do update
@@ -36,7 +52,7 @@ pub async fn set(tx: &mut PgTransaction<'_>, session: Uuid, place: &Place) -> Re
     )
     .execute(&mut **tx)
     .await
-    .map(drop)
+    .map(|_| true)
 }
 
 /// Where this device gets its messages. Nothing if it gets none.
@@ -76,31 +92,34 @@ pub struct ToPush {
     pub count: Option<i64>,
 }
 
-/// What nobody saw for a few seconds, for one device after the other, the oldest first. After an hour
+/// What nobody saw for a few seconds, for one device after the other, the oldest first. Who waits
+/// longest is first, so that nobody can take all the places. After an hour
 /// it is too late, then it is only in the list.
 pub async fn waiting(db: impl PgExecutor<'_>) -> Result<Vec<ToPush>> {
     query_as!(
         ToPush,
         r#"select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as "kind: NewsKind", w.at,
-             (select name from people where id = w.by_id) as by, n.id as "item?",
-             coalesce(n.kind = 'folder', false) as "is_folder!",
-             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,
+             (select name from people where id = w.by_id) as by, w.item as "item?",
+             coalesce(w.item_kind = 'folder', false) as "is_folder!",
+             coalesce(w.item_name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,
              (w.detail ->> 'count')::bigint as count
            from pushes p
            join sessions s on s.id = p.session_id and s.ends_at > now()
            join people q on q.id = s.person_id and q.disabled_at is null
            cross join lateral (
-             select * from news
-             where person_id = q.id and id > p.last_news and seen_at is null
-               and session_id is distinct from s.id
-               and at between now() - interval '1 hour' and now() - interval '5 seconds'
-             order by id limit 100
+             select e.*, n.id as item, n.kind as item_kind, n.name as item_name
+             from news e
+             left join lateral (
+               select id, kind, name, access_of(q.id, id) as level from nodes where id = e.node_id
+             ) n on n.level is not null
+             where e.person_id = q.id and e.id > p.last_news and e.seen_at is null
+               and e.session_id is distinct from s.id
+               and e.at between now() - interval '1 hour' and now() - interval '5 seconds'
+               and (e.kind <> 'shared' or n.id is not null)
+             order by e.id limit 100
            ) w
-           left join lateral (
-             select id, kind, name, access_of(q.id, id) as level from nodes where id = w.node_id
-           ) n on n.level is not null
-           where p.paused_until <= now() and (w.kind <> 'shared' or n.id is not null)
-           order by p.session_id, w.id limit 500"#
+           where p.paused_until <= now()
+           order by p.paused_until, p.session_id, w.id limit 500"#
     )
     .fetch_all(db)
     .await

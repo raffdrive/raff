@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as \"kind: NewsKind\", w.at,\n             (select name from people where id = w.by_id) as by, n.id as \"item?\",\n             coalesce(n.kind = 'folder', false) as \"is_folder!\",\n             coalesce(n.name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from pushes p\n           join sessions s on s.id = p.session_id and s.ends_at > now()\n           join people q on q.id = s.person_id and q.disabled_at is null\n           cross join lateral (\n             select * from news\n             where person_id = q.id and id > p.last_news and seen_at is null\n               and session_id is distinct from s.id\n               and at between now() - interval '1 hour' and now() - interval '5 seconds'\n             order by id limit 100\n           ) w\n           left join lateral (\n             select id, kind, name, access_of(q.id, id) as level from nodes where id = w.node_id\n           ) n on n.level is not null\n           where p.paused_until <= now() and (w.kind <> 'shared' or n.id is not null)\n           order by p.session_id, w.id limit 500",
+  "query": "select p.session_id as session, p.endpoint, p.key, p.auth, w.id, w.kind as \"kind: NewsKind\", w.at,\n             (select name from people where id = w.by_id) as by, w.item as \"item?\",\n             coalesce(w.item_kind = 'folder', false) as \"is_folder!\",\n             coalesce(w.item_name, w.detail ->> 'name') as name, w.detail ->> 'ip' as ip,\n             (w.detail ->> 'count')::bigint as count\n           from pushes p\n           join sessions s on s.id = p.session_id and s.ends_at > now()\n           join people q on q.id = s.person_id and q.disabled_at is null\n           cross join lateral (\n             select e.*, n.id as item, n.kind as item_kind, n.name as item_name\n             from news e\n             left join lateral (\n               select id, kind, name, access_of(q.id, id) as level from nodes where id = e.node_id\n             ) n on n.level is not null\n             where e.person_id = q.id and e.id > p.last_news and e.seen_at is null\n               and e.session_id is distinct from s.id\n               and e.at between now() - interval '1 hour' and now() - interval '5 seconds'\n               and (e.kind <> 'shared' or n.id is not null)\n             order by e.id limit 100\n           ) w\n           where p.paused_until <= now()\n           order by p.paused_until, p.session_id, w.id limit 500",
   "describe": {
     "columns": [
       {
@@ -141,5 +141,5 @@
       null
     ]
   },
-  "hash": "2889f3840b5a75af1e3c1e99d913d3d3685d1a72626369bb30618600f5c5a2b9"
+  "hash": "c7f43f4bff2edfaee9e62b5590add8f35ea613a4bd4796ef3d75a3478411f76f"
 }

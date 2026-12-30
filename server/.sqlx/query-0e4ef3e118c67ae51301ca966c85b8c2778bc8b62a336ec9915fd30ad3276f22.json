@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "delete from pushes\n         where md5(endpoint) = md5($1) and endpoint = $1 and session_id <> $2 and key = $3 and auth = $4",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Bytea",
+        "Bytea"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0e4ef3e118c67ae51301ca966c85b8c2778bc8b62a336ec9915fd30ad3276f22"
+}

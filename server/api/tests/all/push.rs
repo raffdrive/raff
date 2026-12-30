@@ -98,7 +98,16 @@ async fn a_device_hears_what_is_new() {
     let top = ida.top().await;
     ida.upload(
         &top,
-        &[("a", "a"), ("b", "b"), ("c", "c"), ("d", "d"), ("e", "e"), ("f", "f"), ("g", "g")],
+        &[
+            ("a", "a"),
+            ("b", "b"),
+            ("c", "c"),
+            ("d", "d"),
+            ("e", "e"),
+            ("f", "f"),
+            ("g", "g"),
+            ("h", "h"),
+        ],
     )
     .await;
     let share = async |ida: &mut Browser, name: &str| {
@@ -116,11 +125,26 @@ async fn a_device_hears_what_is_new() {
     assert!(signed.ends_with(&format!("k={}", before["key"].as_str().unwrap())), "{signed}");
     assert_eq!(headers["ttl"], "86400");
     assert_eq!(headers["urgency"], "high");
+    let about = BASE64_URL_SAFE_NO_PAD.decode(signed.split('.').nth(1).unwrap()).unwrap();
+    let about: Value = serde_json::from_slice(&about).unwrap();
+    assert_eq!(about["sub"], "https://push.raffdrive.app", "not which Raff it is");
+    assert_eq!(fake.came.lock().unwrap()[0].2.len(), 1024 + 103, "all have the same length");
     let [(to, message)] = &fake.take()[..] else { panic!("not one message") };
     assert_eq!((&**to, &message["kind"], &message["by"]), ("leo", &json!("shared"), &json!("ida")));
     assert_eq!((&message["item"], &message["others"]), (&json!(a), &json!(1)));
     send(&db).await;
     assert_eq!(fake.take(), []);
+
+    // What they may not see any more does not hold up the rest.
+    testing::run(
+        &db,
+        "insert into news (person_id, kind, at)
+         select id, 'shared', now() - interval '1 minute' from people, generate_series(1, 150) where name = 'leo'",
+    )
+    .await;
+    share(&mut ida, "h").await;
+    send(&db).await;
+    assert_eq!(fake.take()[0].1["name"], json!("h"));
 
     // Not if they saw it already.
     share(&mut ida, "c").await;
@@ -166,6 +190,15 @@ async fn only_who_is_logged_in_there_hears_it() {
     // Leo logs in with the same browser later.
     leo.must("PUT", path, fake.place("same")).await;
     assert_eq!(ida.get(path).await.1["endpoint"], Value::Null);
+    // But whoever only knows the place cannot take it over.
+    let another = Fake::start().await.place("")["key"].clone();
+    for (what, wrong) in [("key", another), ("auth", json!(BASE64_URL_SAFE_NO_PAD.encode([8; 16])))]
+    {
+        let mut other = fake.place("same");
+        other[what] = wrong;
+        assert_eq!(ida.send("PUT", path, other).await.0, StatusCode::BAD_REQUEST, "{what}");
+    }
+    assert_eq!(leo.get(path).await.1["endpoint"], fake.place("same")["endpoint"]);
     let id_leo = testing::id_of(&db, "leo").await.to_string();
     let top = ida.top().await;
     ida.upload(&top, &[("a", "a"), ("b", "b")]).await;

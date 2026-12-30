@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select exists (\n             select from pushes\n             where md5(endpoint) = md5($1) and endpoint = $1 and session_id <> $2\n           ) as \"is_taken!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_taken!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "1e9bb18d463801abbc0b67cd96b4d33dd4dec89459a4f7b25e020d79352fa8bd"
+}

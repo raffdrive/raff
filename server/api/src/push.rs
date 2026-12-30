@@ -25,7 +25,6 @@ use web_push_native::{Auth, WebPushBuilder, p256::PublicKey};
 
 use crate::cleaning;
 use crate::device::LoggedIn;
-use crate::login;
 
 const NAME: &str = "push";
 const PAUSE: Duration = Duration::from_secs(5);
@@ -35,6 +34,12 @@ const DAY: HeaderValue = HeaderValue::from_static("86400");
 /// The signature is only for now. Some push services refuse one that is good for a whole day.
 const SIGNED: Duration = Duration::from_hours(12);
 const AT_ONCE: usize = 50;
+/// Push services want to know whom they can ask about a message. Which Raff it is, is not their
+/// business.
+const CONTACT: &str = "https://push.raffdrive.app";
+/// All messages are this long, or twice if there is a very long name. Otherwise their length would
+/// say something about what is in them.
+const LENGTH: usize = 1024;
 
 /// The variables that start with `RAFF__PUSH__`.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize)]
@@ -121,10 +126,8 @@ impl Push {
             return Ok(());
         }
         let key = self.key(db).await?;
-        let address = login::address(db).await.map_err(|error| error.message)?;
         let devices = waiting.chunk_by(|a, b| a.session == b.session);
-        let (key, address) = (&key, &*address);
-        let sends: Vec<_> = devices.map(|news| self.to_device(db, key, address, news)).collect();
+        let sends: Vec<_> = devices.map(|news| self.to_device(db, &key, news)).collect();
         let mut all = stream::iter(sends).buffer_unordered(AT_ONCE);
         let mut result = Ok(());
         while let Some(done) = all.next().await {
@@ -137,7 +140,6 @@ impl Push {
         &self,
         db: &Db,
         key: &ES256KeyPair,
-        address: &str,
         news: &[ToPush],
     ) -> cleaning::Result<()> {
         // Everybody chooses the place for their own messages. A slow one must not hold up the others.
@@ -145,7 +147,7 @@ impl Push {
         // One message about all that belongs together.
         for some in news.chunk_by(belong_together) {
             let Some(last) = some.last() else { continue };
-            let sent = timeout_at(until, self.send(key, address, some)).await;
+            let sent = timeout_at(until, self.send(key, some)).await;
             match sent.unwrap_or_else(|_| Sent::Later("it is too slow".into())) {
                 Sent::Yes => pushes::sent(db, last.session, last.id).await?,
                 Sent::Gone => return Ok(pushes::gone(db, last.session, &last.endpoint).await?),
@@ -158,9 +160,9 @@ impl Push {
         Ok(())
     }
 
-    async fn send(&self, key: &ES256KeyPair, address: &str, news: &[ToPush]) -> Sent {
+    async fn send(&self, key: &ES256KeyPair, news: &[ToPush]) -> Sent {
         let Some(first) = news.first() else { return Sent::Yes };
-        let Some(request) = request(key, address, first, news.len() - 1) else {
+        let Some(request) = request(key, first, news.len() - 1) else {
             return Sent::Gone; // the place is broken, nothing will ever arrive there
         };
         if !self.rules.take(&first.endpoint) {
@@ -204,7 +206,7 @@ struct Message {
 
 type Request = axkit::axum::http::Request<Vec<u8>>;
 
-fn request(key: &ES256KeyPair, address: &str, news: &ToPush, others: usize) -> Option<Request> {
+fn request(key: &ES256KeyPair, news: &ToPush, others: usize) -> Option<Request> {
     let news_itself = News {
         id: news.id,
         kind: news.kind,
@@ -223,12 +225,18 @@ fn request(key: &ES256KeyPair, address: &str, news: &ToPush, others: usize) -> O
     let auth = Auth::try_from(&*news.auth).ok()?;
     let builder = WebPushBuilder::new(news.endpoint.parse().ok()?, to, auth)
         .with_valid_duration(SIGNED)
-        .with_vapid(key, address);
-    let mut request = builder.build(serde_json::to_vec(&message).ok()?).ok()?;
+        .with_vapid(key, CONTACT);
+    let mut request = builder.build(filled(serde_json::to_vec(&message).ok()?)).ok()?;
     request.headers_mut().insert("ttl", DAY);
     // Phones that sleep wake up for it. Without this it can take hours.
     request.headers_mut().insert("urgency", HeaderValue::from_static("high"));
     Some(request)
+}
+
+fn filled(mut json: Vec<u8>) -> Vec<u8> {
+    let length = if json.len() <= LENGTH { LENGTH } else { json.len().max(2 * LENGTH) };
+    json.resize(length, b' '); // spaces after JSON mean nothing
+    json
 }
 
 /// Finds only computers on the internet. Otherwise somebody could make Raff knock at doors inside
@@ -311,7 +319,9 @@ async fn push_here(
     PublicKey::from_sec1_bytes(&key).map_err(|_| wrong())?;
     Auth::try_from(&*auth).map_err(|_| wrong())?;
     let mut tx = db.begin().await?;
-    pushes::set(&mut tx, me.session.id, &Place { endpoint, key, auth }).await?;
+    if !pushes::set(&mut tx, me.session.id, &Place { endpoint, key, auth }).await? {
+        return Err(wrong());
+    }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -325,7 +335,14 @@ async fn no_push(State(db): State<Db>, me: LoggedIn) -> ApiResult<StatusCode> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Rules, is_outside};
+    use super::{Rules, filled, is_outside};
+
+    #[test]
+    fn the_length_says_nothing() {
+        for (before, after) in [(2, 1024), (1024, 1024), (1025, 2048), (2048, 2048), (3000, 3000)] {
+            assert_eq!(filled(vec![b'x'; before]).len(), after);
+        }
+    }
 
     #[test]
     fn sends_only_to_the_internet() {
