@@ -18,6 +18,8 @@ You only changed one part? `./check web`, `server`, `android`, `ios` or `relay`.
 
 You may work with an AI, if you have read and understood every line yourself.
 
+Your contributions are licensed under Raff's [licence](LICENSE), including the permission for app stores in the README. You keep your copyright.
+
 ## Languages
 
 A language is three files, each a list of short texts beside the English ones:

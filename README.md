@@ -41,3 +41,9 @@ The apps: [Android](android/README.md) and [iPhone](ios/README.md).
 ## Help
 
 Something does not work, or could be better? [Open an issue](https://github.com/raffdrive/raff/issues). To change it yourself, or to add your language, see [CONTRIBUTING.md](CONTRIBUTING.md). Found a security hole? Please tell us [in private](SECURITY.md).
+
+## Licence
+
+[AGPL-3.0](LICENSE). You may use Raff for anything, including in a company. If you pass it on, or change it and let others use it over a network, you must give them the full source code under the same licence.
+
+Additional permission under section 7: you may distribute the mobile apps through app stores, such as Google Play and the App Store, even where their terms add restrictions that the AGPL would forbid. Everything else in the AGPL still applies, including the source code.
