@@ -195,7 +195,14 @@ New files are scanned right after they are saved, and older ones one after the o
 
 ## Update
 
-Get the new version, then `docker compose up --build --wait`. If an update fails, it changes nothing: start the version before again, it still works.
+The settings say whether there is a newer version. To get it:
+
+```sh
+docker compose pull
+docker compose up --wait
+```
+
+If an update fails, it changes nothing: put the version before into `.env`, such as `RAFF_VERSION=0.1.0`, and it still works. The same line keeps Raff at one version until you change it.
 
 ## The only admin cannot log in any more
 
@@ -237,5 +244,7 @@ The website and the app use the language of the browser and the phone, and every
 For a new one, also add it to `web/project.inlang/settings.json` and `web/src/app.html`. `bun tests/languages.ts` says what is missing.
 
 ## Working on it
+
+`docker build -t ghcr.io/raffdrive/raff .` builds the image from what is in this folder, and `docker compose up --wait` starts it.
 
 `./check` runs the tests for every change, and `./check release` all there are. It needs Docker, Rust and Bun. The licence is chosen before the first public release.

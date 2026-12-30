@@ -1,0 +1,140 @@
+name: release
+# A new version for everybody. First change the version in server/Cargo.toml, then:
+#   git tag v0.1.0 && git push origin v0.1.0
+# If one part fails, nobody gets anything: `latest` and the release on GitHub come last.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/raff
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: version
+        name: The tag and the code have the same version
+        run: |
+          version=$(grep -m1 -oP '^version = "\K[^"]+' server/Cargo.toml)
+          [[ $GITHUB_REF_NAME == "v$version" ]] || { echo "::error::The code is version $version"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  image:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { kind: amd64, runner: ubuntu-24.04 }
+          - { kind: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          # It has no name yet, so nobody gets it by accident.
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.kind }}
+          cache-to: type=gha,scope=${{ matrix.kind }},mode=max
+      - name: It starts
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          RAFF_VERSION: try
+        run: |
+          docker pull "$IMAGE@$DIGEST"
+          docker tag "$IMAGE@$DIGEST" "ghcr.io/raffdrive/raff:$RAFF_VERSION"
+          docker compose up --wait || { docker compose logs; exit 1; }
+          curl --fail --silent http://localhost:8480 | grep --quiet '<!doctype html>'
+          mkdir digests && touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.kind }}
+          path: digests/
+          retention-days: 1
+
+  android:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Build and sign the app
+        working-directory: android
+        env:
+          RAFF_BUILD: ${{ github.run_number }}
+          RAFF_KEYSTORE: ${{ runner.temp }}/raff.keystore
+          RAFF_KEYSTORE_BASE64: ${{ secrets.RAFF_KEYSTORE_BASE64 }}
+          RAFF_KEYSTORE_PASSWORD: ${{ secrets.RAFF_KEYSTORE_PASSWORD }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          base64 --decode <<< "$RAFF_KEYSTORE_BASE64" > "$RAFF_KEYSTORE"
+          ./gradlew --quiet --no-configuration-cache assembleRelease
+          rm "$RAFF_KEYSTORE"
+          mv app/build/outputs/apk/release/app-release.apk "../Raff-$VERSION.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk
+          path: Raff-*.apk
+          retention-days: 1
+
+  release:
+    needs: [version, image, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: One image for both kinds of computers
+        run: |
+          both=(digests/*)
+          docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
+            "${both[@]/#digests\//$IMAGE@sha256:}"
+      - name: The release on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Raff $VERSION" --generate-notes \
+            compose.yaml "Raff-$VERSION.apk"

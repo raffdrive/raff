@@ -1,6 +1,7 @@
 # Used by the tests: a free port, so nothing gets in the way of a Raff that is really in use.
 services:
   raff:
+    build: .
     image: raff-test
     ports: !override ["127.0.0.1::8480"]
     environment: { RAFF__SCANNER__CLAMAV: "${RAFF__SCANNER__CLAMAV:-}" }
