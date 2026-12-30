@@ -51,7 +51,7 @@ echo 'alter table people drop column name;' >server/db/migrations/9999_remove.sq
 stopped "An update without a way back" 'removes something' "cd server && cargo nextest run no_step"
 sed -i 's/where person_id = \$1$/where session_id = $1/' server/db/src/actions.rs
 stopped "A query that reads a whole table" "is read completely by" "source tests/database.sh && cd server &&
-  cargo sqlx prepare --workspace && cargo nextest run every_query"
+  cargo sqlx prepare --workspace && cargo nextest run --ignore-default-filter every_query"
 
 add api sqlx
 stopped "SQL outside db/" "sqlx" "cd server && cargo deny check bans"

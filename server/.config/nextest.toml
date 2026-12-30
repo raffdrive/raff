@@ -1,5 +1,7 @@
 [profile.default]
 fail-fast = false
+# The others take most of the time and rarely break: `./check heavy`, before a release or after a change there.
+default-filter = 'not (test(/^(films|similar)::/) | binary(speed) | (package(raff-helper) & kind(test)) | test(what_is_written_in_a_scan))'
 slow-timeout = { period = "20s", terminate-after = 2 } # a test that hangs has failed
 
 # These read films, photos and long texts, and one of them alone keeps several cores busy.

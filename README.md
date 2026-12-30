@@ -237,4 +237,4 @@ For a new one, also add it to `web/project.inlang/settings.json` and `web/src/ap
 
 ## Working on it
 
-`./check` runs every test, the same as on GitHub. It needs Docker, Rust and Bun. The licence is chosen before the first public release.
+`./check` runs the tests for every change, and `./check release` all there are. It needs Docker, Rust and Bun. The licence is chosen before the first public release.

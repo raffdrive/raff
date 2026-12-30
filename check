@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Every automatic check. GitHub runs this same file.
-#   ./check           everything
-#   ./check server    one part: web, server, android, ios, relay, libraries, secrets, rules, start, backup, browser
-#   ./check speed     not part of everything: run these two alone, before a phase is reviewed
+# Every automatic check. GitHub runs only the small ones, from this same file.
+#   ./check           every change: web, server, android, ios, relay
+#   ./check server    one part, also: heavy, browser, start, backup, libraries, secrets, rules
+#   ./check release   all of them, before a new version
+#   ./check speed     not part of the release: run these two alone, after big changes
 #   ./check safety
 #   ./check phone     needs an Android emulator: the app on it, with a real Raff
 #   ./check update    not a check: run it after you changed a query or an address of the API
@@ -27,6 +28,15 @@ server() (
   ../tests/models.sh
   cargo clippy --workspace --all-targets --locked -- --deny warnings
   cargo nextest run --workspace --locked
+)
+
+# Films, scans, long texts and a million rows. What counts as heavy stands in server/.config/nextest.toml.
+heavy() (
+  source tests/database.sh
+  cd server
+  export SQLX_OFFLINE=true
+  ../tests/models.sh
+  cargo nextest run --workspace --locked --ignore-default-filter -E 'not default()'
 )
 
 update() (
@@ -139,10 +149,10 @@ rules() (
   tests/rules.sh
 )
 
-for part in "${@:-web server android ios relay libraries secrets rules start backup browser}"; do
-  for name in $part; do
-    echo "== $name"
-    "$name"
-  done
+everyday=(web server android ios relay)
+[[ $* == release ]] && set -- "${everyday[@]}" heavy browser start backup libraries secrets rules
+for name in "${@:-${everyday[@]}}"; do
+  echo "== $name"
+  "$name"
 done
 echo "All good."
