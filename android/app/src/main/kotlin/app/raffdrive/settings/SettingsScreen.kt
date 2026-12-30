@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,7 +30,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import app.raffdrive.BuildConfig
 import app.raffdrive.Place
 import app.raffdrive.R
 import app.raffdrive.files.Confirm
@@ -100,12 +98,8 @@ fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
             Section(stringResource(R.string.news), inset)
             PushRow()
 
-            Text(
-                "Raff ${BuildConfig.VERSION_NAME}",
-                Modifier.padding(16.dp, 24.dp),
-                Look.colours.mute,
-                style = Look.small
-            )
+            Section(stringResource(R.string.version), inset)
+            VersionRows()
         }
     }
     if (isLeaving) {

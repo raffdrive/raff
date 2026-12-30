@@ -603,6 +603,11 @@
     <string name="used_of">%1$s of %2$s used</string>
     <string name="on_the_website">Password and login methods</string>
     <string name="this_app">This app</string>
+    <string name="version">Version</string>
+    <string name="version_app">App</string>
+    <string name="version_newest">%1$s, the newest</string>
+    <string name="version_newer">%1$s. Version %2$s is out.</string>
+    <string name="whats_new">What\'s new</string>
     <string name="languages">Language</string>
     <string name="theme">Theme</string>
     <string name="theme_system">System</string>

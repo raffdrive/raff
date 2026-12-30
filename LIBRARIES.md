@@ -17,6 +17,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `axum-extra` | Reads and writes cookies | Part of axum |
 | `utoipa` | Describes the API, so the website's code for it is made by a program | axkit is built on it |
 | `getrandom` | Random keys from the system | Never write this yourself |
+| `semver` | Says which of two versions is newer | The rules are longer than they look |
 | `sha2` | Fingerprints of keys | Never write this yourself |
 | `pdf_oxide` | The words in a PDF | Thousands of ways to write a PDF. In our test of 1,134 files it found the most words, and it is small |
 | `office_oxide` | The words in Word, Excel and PowerPoint, also from before 2007 | The same people; the old formats have no other good reader |
@@ -60,7 +61,7 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `password-auth` | Stores and checks passwords (argon2) | Never write this yourself |
 | `openidconnect` | Logging in with any SSO | Checking the answers of an SSO is easy to get wrong |
 | `lettre` | Sends mails with the mail server of an admin | Letters, encryption and logins at a mail server have many rules. The one that everybody uses in Rust |
-| `reqwest` | Asks the SSO and the push services; trusts the certificates of the system | openidconnect is built on it |
+| `reqwest` | Asks the SSO, the push services and GitHub for the newest version; trusts the certificates of the system | openidconnect is built on it |
 | `web-push-native` | Locks and signs a message for a device | Never write this yourself. All in Rust, no OpenSSL |
 | `webauthn-rs` | Passkeys: finger, face or security key | Never write this yourself; made by Kanidm |
 | `webauthn-rs-proto` | The words of `webauthn-rs`, to change one wish of ours | Same project |

@@ -420,6 +420,11 @@
 "used_of" = "%1$@ of %2$@ used";
 "on_the_website" = "Password and login methods";
 "this_app" = "This app";
+"version" = "Version";
+"version_app" = "App";
+"version_newest" = "%1$@, the newest";
+"version_newer" = "%1$@. Version %2$@ is out.";
+"whats_new" = "What's new";
 "languages" = "Language";
 "theme" = "Theme";
 "theme_system" = "System";

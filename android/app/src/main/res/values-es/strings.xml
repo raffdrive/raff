@@ -641,6 +641,11 @@
     <string name="used_of">%1$s de %2$s en uso</string>
     <string name="on_the_website">Contraseña y métodos de acceso</string>
     <string name="this_app">Esta app</string>
+    <string name="version">Versión</string>
+    <string name="version_app">App</string>
+    <string name="version_newest">%1$s, la más reciente</string>
+    <string name="version_newer">%1$s. Ya está disponible la versión %2$s.</string>
+    <string name="whats_new">Novedades</string>
     <string name="languages">Idioma</string>
     <string name="theme">Tema</string>
     <string name="theme_system">Sistema</string>

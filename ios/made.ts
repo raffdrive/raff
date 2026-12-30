@@ -79,6 +79,12 @@ const models = Object.entries(schemas).flatMap(([key, it]) => {
 });
 files["ios/Raff/Made/Models.swift"] = `// ${note}\n\nimport Foundation\n\n${models.join("\n")}`;
 
+// ---- The version, the same as of the server
+
+const version = read("server/Cargo.toml").match(/^version = "(.+)"$/m)![1];
+const project = read("ios/project.yml");
+files["ios/project.yml"] = project.replace(/(MARKETING_VERSION: ").+"/, `$1${version}"`);
+
 // ---- Words
 
 const swift = (text: string) =>

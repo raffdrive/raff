@@ -65,6 +65,7 @@ struct SettingsScreen: View {
                 PushSwitch()
                 LockSwitch()
             }
+            VersionRows()
             Section {
                 Button(role: .destructive) {
                     Task {
@@ -72,7 +73,7 @@ struct SettingsScreen: View {
                         isLeaving = true
                     }
                 } label: { Label(t("log_out"), systemImage: Icon.logOut).foregroundStyle(Look.danger) }
-            } footer: { Text("Raff \(Api.version)").frame(maxWidth: .infinity).padding(.top, 16) }
+            }
         }
         .navigationTitle(t("settings")).navigationBarTitleDisplayMode(.inline)
         .confirmationDialog(t("log_out_title"), isPresented: $isLeaving, titleVisibility: .visible) {
@@ -82,6 +83,30 @@ struct SettingsScreen: View {
             let waiting = now.all - now.finished + now.failed + outside
             Text(t("log_out_text") + (waiting > 0 ? " " + t("log_out_uploads", waiting) : ""))
         }
+    }
+}
+
+/// Which version this app and the server have, and whether there is a newer one.
+private struct VersionRows: View {
+    var body: some View {
+        let answer = raff.answers.versions()
+        let newest = answer.now?.newest
+        Section(t("version")) {
+            row(Icon.kept, t("version_app"), Api.version, newest, newest?.forApp == true).task { await answer.load() }
+            row("server.rack", t("server"), answer.now?.server ?? " ", newest, newest?.forServer == true)
+        }
+    }
+
+    @ViewBuilder private func row(_ icon: String, _ name: String, _ now: String, _ newest: NewestVersion?, _ isOld: Bool) -> some View {
+        if isOld, let newest, let link = URL(string: newest.link) {
+            Link(destination: link) {
+                HStack {
+                    RowLabel(icon, name, t("version_newer", now, newest.version))
+                    Spacer()
+                    Text(t("whats_new"))
+                }
+            }
+        } else { RowLabel(icon, name, newest == nil ? now : t("version_newest", now)) }
     }
 }
 

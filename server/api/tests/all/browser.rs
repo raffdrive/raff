@@ -40,13 +40,18 @@ pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
 }
 
 pub async fn start_looking(db: &Db, sso: &Sso, scanning: Scanning, looking: Looking) -> Router {
+    let env = Env { sso: sso.clone(), push: push::Rules { local: true }, ..Env::default() };
+    start_env(db, env, scanning, looking).await
+}
+
+pub async fn start_env(db: &Db, env: Env, scanning: Scanning, looking: Looking) -> Router {
+    let sso = &env.sso;
     let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
     sso.start(db).await.unwrap();
     sso.keep_trying(db, &Oidc::new(vault.clone()).unwrap()).await;
     let code = SetupCode(CODE.into());
     let limit = FixedLimit(None);
     let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning, looking };
-    let env = Env { sso: sso.clone(), push: push::Rules { local: true }, ..Env::default() };
     let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, env);
     raff.unwrap().check_responses().into_router()
 }

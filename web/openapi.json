@@ -1992,6 +1992,32 @@
         ],
         "type": "object"
       },
+      "NewestVersion": {
+        "properties": {
+          "forApp": {
+            "description": "The app that asks is older than that.",
+            "type": "boolean"
+          },
+          "forServer": {
+            "description": "The server is older than that.",
+            "type": "boolean"
+          },
+          "link": {
+            "description": "What is new in it.",
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "forApp",
+          "forServer",
+          "link",
+          "version"
+        ],
+        "type": "object"
+      },
       "News": {
         "properties": {
           "at": {
@@ -3591,6 +3617,30 @@
           "createdBy",
           "id",
           "isNewest"
+        ],
+        "type": "object"
+      },
+      "Versions": {
+        "properties": {
+          "newest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NewestVersion",
+                "description": "Nothing if this server cannot or must not ask for it."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server": {
+            "description": "The one of this server.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "newest",
+          "server"
         ],
         "type": "object"
       },
@@ -12881,6 +12931,66 @@
         "summary": "Sends more bytes of it. If all are here, it becomes a file.",
         "tags": [
           "uploads"
+        ]
+      }
+    },
+    "/api/version": {
+      "get": {
+        "operationId": "versions",
+        "parameters": [
+          {
+            "description": "The version of the app that asks.",
+            "in": "query",
+            "name": "app",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Versions"
+                }
+              }
+            },
+            "description": "Success"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Request rejected"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "device": []
+          }
+        ],
+        "summary": "Which version this server has, and the newest one there is.",
+        "tags": [
+          "version"
         ]
       }
     },

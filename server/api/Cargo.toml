@@ -3,6 +3,7 @@ name = "raff-api"
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+repository.workspace = true
 
 [[bin]]
 name = "raff"
@@ -30,6 +31,7 @@ openidconnect = { version = "4", default-features = false, features = ["reqwest"
 percent-encoding = "2"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 rust-embed = { version = "8", features = ["mime-guess"] }
+semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 time = "0.3"

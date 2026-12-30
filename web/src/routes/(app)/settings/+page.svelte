@@ -23,6 +23,7 @@
   import Devices from "./Devices.svelte";
   import Mails from "./Mails.svelte";
   import Programs from "./Programs.svelte";
+  import Version from "./Version.svelte";
   import Ways from "./Ways.svelte";
 
   let { data } = $props();
@@ -153,3 +154,7 @@
     </ul>
   </Section>
 </div>
+
+<Section title={m.version()}>
+  <Version />
+</Section>

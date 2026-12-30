@@ -10,6 +10,7 @@ use raff_api::import::{Done, Import};
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::looking::Looking;
 use raff_api::mail::MailServer;
+use raff_api::newest::Newest;
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
@@ -38,6 +39,8 @@ struct Config {
     mail: MailServer,
     push: push::Rules,
     search: env::Search,
+    /// Look for a newer version once a day, so the settings can say it.
+    updates: bool,
     telemetry: telemetry::Config,
 }
 
@@ -54,6 +57,7 @@ impl Default for Config {
             mail: MailServer::default(),
             push: push::Rules::default(),
             search: env::Search::default(),
+            updates: true,
             telemetry: telemetry::Config::default(),
         }
     }
@@ -214,7 +218,13 @@ async fn main() -> Result<(), String> {
         looking,
     };
     let proxies = Proxies(config.http.proxies);
-    let env = Env { sso: config.sso, mail: config.mail, push: config.push, search: config.search };
+    let env = Env {
+        sso: config.sso,
+        mail: config.mail,
+        push: config.push,
+        search: config.search,
+        newest: if config.updates { Newest::at_home() } else { Newest::default() },
+    };
     let server = raff_api::server(db, vault, storage, proxies, code, env)?;
     server.serve(config.http.address).await
 }

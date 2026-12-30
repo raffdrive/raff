@@ -761,6 +761,11 @@
     <string name="used_of">تم استخدام \u2068%1$s\u2069 من \u2068%2$s\u2069</string>
     <string name="on_the_website">كلمة المرور وطرق تسجيل الدخول</string>
     <string name="this_app">هذا التطبيق</string>
+    <string name="version">الإصدار</string>
+    <string name="version_app">التطبيق</string>
+    <string name="version_newest">\u2068%1$s\u2069، وهو الأحدث</string>
+    <string name="version_newer">\u2068%1$s\u2069. صدر الإصدار \u2068%2$s\u2069.</string>
+    <string name="whats_new">ما الجديد</string>
     <string name="languages">اللغة</string>
     <string name="theme">السمة</string>
     <string name="theme_system">النظام</string>

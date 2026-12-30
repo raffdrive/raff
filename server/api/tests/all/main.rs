@@ -28,6 +28,7 @@ mod looking;
 mod mail;
 mod moving;
 mod network;
+mod newest;
 mod news;
 mod only_sso;
 mod passkeys;

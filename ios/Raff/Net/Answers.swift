@@ -95,6 +95,9 @@ final class Answers {
         try await api().get("news", ["after": after, "most": "50"])
     }
 
+    /// Which version the server and this app have, and the newest one there is.
+    func versions() -> Answer<Versions> { of("versions") { try await $0.get("version", ["app": Api.version]) } }
+
     func devices() -> Answer<[Device]> { of("devices") { try await $0.get("devices") } }
 
     func forgetAll() { known = [:] }

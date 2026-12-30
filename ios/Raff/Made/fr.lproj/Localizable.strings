@@ -418,6 +418,11 @@
 "used_of" = "%1$@ utilisés sur %2$@";
 "on_the_website" = "Mot de passe et méthodes de connexion";
 "this_app" = "Cette application";
+"version" = "Version";
+"version_app" = "Application";
+"version_newest" = "%1$@, la plus récente";
+"version_newer" = "%1$@. La version %2$@ est sortie.";
+"whats_new" = "Nouveautés";
 "languages" = "Langue";
 "theme" = "Thème";
 "theme_system" = "Système";

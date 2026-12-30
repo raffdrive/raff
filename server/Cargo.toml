@@ -6,6 +6,8 @@ members = ["api", "core", "db", "helper"]
 version = "0.1.0"
 edition = "2024"
 publish = false
+# Raff looks there for newer versions of itself.
+repository = "https://github.com/raffdrive/raff"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

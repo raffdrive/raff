@@ -16,6 +16,7 @@ use crate::limits::Limits;
 use crate::login::SetupCode;
 use crate::looking::Looking;
 use crate::mail::{MailServer, Post};
+use crate::newest::Newest;
 use crate::oidc::Oidc;
 use crate::push::Push;
 use crate::scanning::Scanning;
@@ -60,6 +61,7 @@ pub mod looking;
 mod made;
 pub mod mail;
 mod network;
+pub mod newest;
 mod news;
 mod offers;
 pub mod oidc;
@@ -106,6 +108,7 @@ pub struct Env {
     pub mail: MailServer,
     pub push: push::Rules,
     pub search: env::Search,
+    pub newest: Newest,
 }
 
 /// Everything Raff answers to.
@@ -115,7 +118,7 @@ pub fn server(
     Storage { disk, keep, limit, scanning, looking }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
-    Env { sso, mail, push, search }: Env,
+    Env { sso, mail, push, search, newest }: Env,
 ) -> Result<axkit::Server, String> {
     let limits = Limits::default();
     let (wake, turns) = (Wake::default(), Turns::default());
@@ -218,6 +221,14 @@ pub fn server(
                 Ok::<_, String>(())
             }
         })
+        .task("newest", {
+            let newest = newest.clone();
+            |stop| async move {
+                stop.run_until_cancelled(newest.run()).await;
+                stop.cancelled().await;
+                Ok::<_, String>(())
+            }
+        })
         .task("sso", {
             let (db, oidc, sso) = (db.clone(), oidc.clone(), sso.clone());
             |stop| async move {
@@ -234,6 +245,7 @@ pub fn server(
         .state(db)
         .state(sso)
         .state(search)
+        .state(newest)
         .state(post)
         .state(push)
         .state(proxies)

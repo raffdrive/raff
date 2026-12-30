@@ -66,6 +66,7 @@ object Icons {
     val unpack = R.drawable.lucide_ic_package_open
     val download = R.drawable.lucide_ic_download
     val kept = R.drawable.lucide_ic_smartphone
+    val server = R.drawable.lucide_ic_server
     val keptNot = R.drawable.lucide_ic_circle_minus
     val settings = R.drawable.lucide_ic_settings
     val website = R.drawable.lucide_ic_globe

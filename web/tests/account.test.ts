@@ -150,3 +150,15 @@ test("before something important, Raff asks again who it is", async ({ browser }
     dialog.getByRole("heading", { name: "Set up your authenticator app" }),
   ).toBeVisible();
 });
+
+test("the version, and whether there is a newer one", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  const link = "https://github.com/raffdrive/raff/releases/tag/v9.0.0";
+  const newest = { version: "9.0.0", link, forServer: true, forApp: false };
+  await page.route("/api/version", (route) => route.fulfill({ json: { server: "8.1.0", newest } }));
+  await page.goto("/settings");
+  await expect(page.getByText("Raff 8.1.0")).toBeVisible();
+  await expect(page.getByText("Version 9.0.0 is out")).toBeVisible();
+  await expect(page.getByRole("link", { name: "What's new" })).toHaveAttribute("href", link);
+  await checkScreen(page);
+});

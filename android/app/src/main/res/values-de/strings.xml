@@ -601,6 +601,11 @@
     <string name="used_of">%1$s von %2$s belegt</string>
     <string name="on_the_website">Passwort und Anmeldemethoden</string>
     <string name="this_app">Diese App</string>
+    <string name="version">Version</string>
+    <string name="version_app">App</string>
+    <string name="version_newest">%1$s, die neueste</string>
+    <string name="version_newer">%1$s. Version %2$s ist erschienen.</string>
+    <string name="whats_new">Neuerungen</string>
     <string name="languages">Sprache</string>
     <string name="theme">Design</string>
     <string name="theme_system">System</string>

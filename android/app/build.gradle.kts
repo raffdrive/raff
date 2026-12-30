@@ -20,8 +20,11 @@ android {
         applicationId = "app.raffdrive"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "0.7.0"
+        // Every upload to a store needs a higher number, so the release workflow counts them.
+        versionCode = System.getenv("RAFF_BUILD")?.toInt() ?: 1
+        // The server and all apps have the same version.
+        versionName = Regex("""(?m)^version = "(.+)"$""")
+            .find(rootDir.resolve("../server/Cargo.toml").readText())!!.groupValues[1]
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

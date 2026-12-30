@@ -418,6 +418,11 @@
 "used_of" = "%1$@ / %2$@ kullanılıyor";
 "on_the_website" = "Şifre ve giriş yöntemleri";
 "this_app" = "Bu uygulama";
+"version" = "Sürüm";
+"version_app" = "Uygulama";
+"version_newest" = "%1$@, en yeni sürüm";
+"version_newer" = "%1$@. %2$@ sürümü çıktı.";
+"whats_new" = "Yenilikler";
 "languages" = "Dil";
 "theme" = "Tema";
 "theme_system" = "Sistem";

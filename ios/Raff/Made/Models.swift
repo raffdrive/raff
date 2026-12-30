@@ -743,6 +743,16 @@ nonisolated struct NewTag: Codable, Hashable, Sendable {
     var id: String
 }
 
+nonisolated struct NewestVersion: Codable, Hashable, Sendable {
+    /// The app that asks is older than that.
+    var forApp: Bool
+    /// The server is older than that.
+    var forServer: Bool
+    /// What is new in it.
+    var link: String
+    var version: String
+}
+
 nonisolated struct News: Codable, Hashable, Sendable {
     var at: String
     /// The name of who did it.
@@ -1244,6 +1254,13 @@ nonisolated struct Version: Codable, Hashable, Sendable {
     var createdBy: String?
     var id: String
     var isNewest: Bool
+}
+
+nonisolated struct Versions: Codable, Hashable, Sendable {
+    /// Nothing if this server cannot or must not ask for it.
+    var newest: NewestVersion?
+    /// The one of this server.
+    var server: String
 }
 
 nonisolated struct Ways: Codable, Hashable, Sendable {

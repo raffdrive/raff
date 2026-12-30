@@ -5,6 +5,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.raffdrive.BuildConfig
 import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Activity
 import app.raffdrive.api.models.Address
@@ -28,6 +29,7 @@ import app.raffdrive.api.models.Table
 import app.raffdrive.api.models.Tasks
 import app.raffdrive.api.models.Trash
 import app.raffdrive.api.models.Version
+import app.raffdrive.api.models.Versions
 import app.raffdrive.api.models.ZipFolder
 import app.raffdrive.files.LinkNow
 import java.io.IOException
@@ -120,6 +122,9 @@ class Answers(private val api: () -> Api) {
         val known = some.news.mapNotNull { runCatching { json.decodeFromJsonElement<News>(it) }.getOrNull() }
         return NewsList(next = some.next, news = known)
     }
+
+    /** Which version the server and this app have, and the newest one there is. */
+    fun versions() = of<Versions>("versions") { api().ask("GET", "version", null, "app" to BuildConfig.VERSION_NAME) }
 
     /** Where this person is logged in. */
     fun devices() = of<List<Device>>("devices") { api().get("devices") }
