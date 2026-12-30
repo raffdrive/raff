@@ -8,7 +8,7 @@ adaptive
 
 ## Stack
 
-Web: Svelte, drawn in the browser, no server rendering. Phone: native Kotlin with Jetpack Compose, Android first. iPhone comes later as its own Swift app. Server: Rust and Postgres.
+Web: Svelte, drawn in the browser, no server rendering. Phone: native Kotlin with Jetpack Compose, and native Swift with SwiftUI on the iPhone. Server: Rust and Postgres.
 
 ## Users
 
@@ -34,11 +34,10 @@ Web on a desktop at work or home, and an Android phone anywhere. Login once per 
 - Your own files open at once; sharing waits for the virus scan.
 - Most files are small, under 1 MB, so lists are long and dense.
 - Office editing comes after the public release.
-- Undecided: the final name. "Raff" is a working name only.
 
 ## Brand Commitments
 
-None yet. The name must not be drawn into the look, because it will change.
+Raff (رفّ) is Arabic for shelf. In the stores and on GitHub it is called Raff Drive, inside the app just Raff. No letters in the logo.
 
 ## Evidence on Hand
 
