@@ -28,7 +28,8 @@ import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.ImageRequest
-import coil3.request.crossfade
+import coil3.request.transitionFactory
+import coil3.transition.CrossfadeTransition
 import java.io.File
 import okhttp3.OkHttpClient
 
@@ -50,7 +51,8 @@ fun pictureLoader(context: Context, http: OkHttpClient): ImageLoader = ImageLoad
     .diskCache {
         DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).maxSizeBytes(250_000_000).build()
     }
-    .crossfade(120)
+    // With its exact size, a page also shows its top while it fades in, and not its middle.
+    .transitionFactory(CrossfadeTransition.Factory(120, preferExactIntrinsicSize = true))
     .build()
 
 /** Others wait until the virus scanner is done, and nobody sees a virus. */
