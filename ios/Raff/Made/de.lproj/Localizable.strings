@@ -430,7 +430,7 @@
 "hue_brown" = "Braun";
 "hue_grey" = "Grau";
 "lock" = "Mit Fingerabdruck sperren";
-"lock_hint" = "Fragt beim Öffnen von Raff und nach mehr als einer Minute Pause nach Fingerabdruck, Gesichtserkennung oder Displaysperre. Andere Apps können deine Dateien dann nicht mehr auflisten.";
+"lock_hint" = "Fragt nach Fingerabdruck, Gesichtserkennung oder Displaysperre, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Andere Apps können deine Dateien dann nicht mehr auflisten.";
 "lock_none" = "Dieses Handy hat keine Displaysperre. Richte zuerst in den Handy-Einstellungen eine ein.";
 "lock_title" = "Raff entsperren";
 "locked" = "Raff ist gesperrt";

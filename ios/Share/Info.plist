@@ -16,10 +16,17 @@
 	<key>NSExtension</key><dict>
 		<key>NSExtensionPointIdentifier</key><string>com.apple.share-services</string>
 		<key>NSExtensionPrincipalClass</key><string>ShareController</string>
-		<key>NSExtensionAttributes</key><dict><key>NSExtensionActivationRule</key><dict>
-			<key>NSExtensionActivationSupportsFileWithMaxCount</key><integer>1000</integer>
-			<key>NSExtensionActivationSupportsImageWithMaxCount</key><integer>1000</integer>
-			<key>NSExtensionActivationSupportsMovieWithMaxCount</key><integer>1000</integer>
-		</dict></dict>
+		<!-- Whenever there is a file in it. With Apple's own short list, a text beside a photo is enough to hide Raff, and
+		     some apps always add one. A text or a link alone is nothing for us. -->
+		<key>NSExtensionAttributes</key><dict><key>NSExtensionActivationRule</key><string>
+			SUBQUERY(extensionItems, $item, SUBQUERY($item.attachments, $one,
+				ANY $one.registeredTypeIdentifiers UTI-CONFORMS-TO "public.file-url" OR
+				SUBQUERY($one.registeredTypeIdentifiers, $type,
+					$type UTI-CONFORMS-TO "public.data" AND
+					NOT ($type UTI-CONFORMS-TO "public.url" OR $type UTI-CONFORMS-TO "public.plain-text" OR
+						$type UTI-CONFORMS-TO "public.html" OR $type UTI-CONFORMS-TO "public.rtf")
+				).@count &gt; 0
+			).@count &gt; 0).@count &gt; 0
+		</string></dict>
 	</dict>
 </dict></plist>

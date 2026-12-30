@@ -613,7 +613,7 @@
     <string name="hue_brown">Braun</string>
     <string name="hue_grey">Grau</string>
     <string name="lock">Mit Fingerabdruck sperren</string>
-    <string name="lock_hint">Fragt beim Öffnen von Raff und nach mehr als einer Minute Pause nach Fingerabdruck, Gesichtserkennung oder Displaysperre. Andere Apps können deine Dateien dann nicht mehr auflisten.</string>
+    <string name="lock_hint">Fragt nach Fingerabdruck, Gesichtserkennung oder Displaysperre, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Andere Apps können deine Dateien dann nicht mehr auflisten.</string>
     <string name="lock_none">Dieses Handy hat keine Displaysperre. Richte zuerst in den Handy-Einstellungen eine ein.</string>
     <string name="lock_title">Raff entsperren</string>
     <string name="locked">Raff ist gesperrt</string>

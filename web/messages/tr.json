@@ -85,7 +85,7 @@
   "program_mac": "Finder’da “Git”i, ardından “Sunucuya Bağlan”ı seçin. Adresi oraya girin.",
   "program_gnome": "Dosyalar uygulamasında “Ağ”ı veya “Diğer Konumlar”ı açın ve adresi girin.",
   "program_kde": "Dolphin’de Ctrl+L tuşlarına basın ve adresi girin. “Ağ” altında kalması için orada “Ağ Klasörü Ekle”yi ve “Web Klasörü”nü seçin, ardından sunucuyu, bağlantı noktasını ve klasörü girin.",
-  "program_kde_https": "Önce “Şifreleme kullan” kutusunu işaretleyin, bu bağlantı noktasını değiştirir.",
+  "program_kde_https": "Önce “Şifreleme kullan” kutusunu işaretleyin; bu, bağlantı noktasını değiştirir.",
   "program_other_text": "WebDAV destekleyen her program bu üç bilgiyle bağlanabilir.",
   "program_address": "Adres",
   "program_login": "Sorulduğunda, kullanıcı adı olarak e-postanızı ve her zamanki şifreniz yerine bu şifreyi girin.",

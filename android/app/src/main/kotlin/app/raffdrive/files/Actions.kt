@@ -19,7 +19,6 @@ import app.raffdrive.api.models.Version
 import app.raffdrive.downloads.Downloads
 import app.raffdrive.downloads.Outside
 import app.raffdrive.net.Api
-import app.raffdrive.raff
 import app.raffdrive.store.Entry
 import app.raffdrive.ui.Notices
 import app.raffdrive.ui.explain

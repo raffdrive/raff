@@ -48,7 +48,7 @@ struct SharePage: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 8) {
-                if given.isEmpty { Text(t("share_only_files")).font(.footnote).foregroundStyle(Look.mute) }
+                if given.isEmpty { Text(t(given.all.isEmpty ? "share_only_files" : "share_lost")).font(.footnote).foregroundStyle(Look.mute) }
                 if given.lost > 0, !given.isEmpty { Text(t("share_lost_some", given.lost)).font(.footnote).foregroundStyle(Look.danger) }
                 if let trouble { Text(explain(trouble)).font(.footnote).foregroundStyle(Look.danger) }
                 MainButton(t("upload"), isBusy: isBusy, action: send).disabled(isBusy || given.isEmpty)

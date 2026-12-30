@@ -16,7 +16,6 @@ import app.raffdrive.api.models.TagName
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
 import app.raffdrive.net.json
-import app.raffdrive.raff
 import app.raffdrive.store.Entries
 import app.raffdrive.store.Entry
 import app.raffdrive.store.Known

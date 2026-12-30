@@ -16,7 +16,7 @@
     <string name="network_not_allowed">لا يمكن لـ Raff الوصول إلى شبكتك. اسمح بذلك من إعدادات جهاز iPhone هذا: Raff، ثم الشبكة المحلية.</string>
     <string name="photos_some">يمكن لتطبيق Raff رؤية بعض صورك فقط</string>
     <string name="photos_pick">اختيار الصور</string>
-    <string name="photos_all">السماح بجميع الصور</string>
+    <string name="photos_all">السماح بالوصول إلى جميع الصور</string>
     <string name="link_open_title">هل تريد إزالة كلمة المرور؟</string>
     <string name="link_open_text">عندها يمكن لأي شخص لديه الرابط فتحه.</string>
     <string name="link_open_yes">إزالة كلمة المرور</string>
@@ -37,7 +37,7 @@
         <item quantity="other">تعذّرت قراءة %1$d ملف. هل تريد رفع الملفات الأخرى؟</item>
     </plurals>
     <string name="push_settings">فتح إعدادات جهاز iPhone هذا</string>
-    <string name="news_came">لديك جديد.</string>
+    <string name="news_came">لديك شيء جديد.</string>
     <string name="NSLocalNetworkUsageDescription">ليتمكن Raff من الوصول إلى خادم في منزلك.</string>
     <string name="NSPhotoLibraryUsageDescription">ليتمكن Raff من رفع الصور ومقاطع الفيديو التي تختارها.</string>
     <string name="NSPhotoLibraryAddUsageDescription">لتتمكن من حفظ صورة أو مقطع فيديو من Raff على جهاز iPhone هذا.</string>
