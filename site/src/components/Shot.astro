@@ -1,0 +1,18 @@
+---
+import type { ImageMetadata } from "astro";
+import { Image } from "astro:assets";
+
+/** A picture of Raff. With `dark`, the page shows the one that fits its colours, and only loads that one. */
+export interface Props {
+  light: ImageMetadata;
+  dark?: ImageMetadata | undefined;
+  alt: string;
+  widths: number[];
+  sizes: string;
+}
+
+const { light, dark, ...rest } = Astro.props;
+---
+
+<Image src={light} class={dark && "only-light"} {...rest} />
+{dark && <Image src={dark} class="only-dark" {...rest} />}

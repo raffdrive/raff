@@ -1,0 +1,27 @@
+---
+const lines = [
+  "mkdir raff && cd raff",
+  "curl -LO https://raffdrive.app/compose.yaml",
+  "docker compose up --wait",
+  "docker compose logs raff",
+];
+---
+
+<div class="code">
+  <button type="button" data-copy hidden>Copy</button>
+  <pre tabindex="0">{lines.join("\n")}</pre>
+</div>
+
+<script>
+  // Without this script the lines can still be selected.
+  const button = document.querySelector<HTMLButtonElement>("[data-copy]");
+  const lines = button?.nextElementSibling?.textContent;
+  if (button && lines) {
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      await navigator.clipboard.writeText(lines);
+      button.textContent = "Copied";
+      setTimeout(() => (button.textContent = "Copy"), 2000);
+    });
+  }
+</script>

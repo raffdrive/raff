@@ -134,6 +134,15 @@ The towns of the world, so a photo can say where it was taken without asking any
 | `vitest` | Runs its tests | The next one needs it |
 | `@cloudflare/vitest-plugin` | In the same runtime as at Cloudflare | Made by Cloudflare |
 
+## raffdrive.app
+
+| Library | What for | Why not our own |
+| --- | --- | --- |
+| `astro` | Makes the pages: one frame around all, texts in Markdown, pictures in every size | It sends no program of its own to the browser |
+| `@astrojs/sitemap` | The list of pages for search engines | Part of Astro |
+| `@astrojs/check` | Types inside its files | Part of Astro |
+| `@lucide/astro` | Icons, the same as in Raff | Same project as `@lucide/svelte` |
+
 ## Android
 
 What Google makes for Android counts as a part of the phone. Everything else has to be worth it.

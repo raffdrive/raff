@@ -1,0 +1,11 @@
+{
+  // The website, raffdrive.app: only files, made by astro build, no program.
+  "name": "raff-site",
+  "compatibility_date": "2026-12-01",
+  "routes": [{ "pattern": "raffdrive.app", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  // It counts nobody.
+  "observability": { "enabled": false },
+}

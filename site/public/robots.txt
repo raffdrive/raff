@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://raffdrive.app/sitemap-index.xml

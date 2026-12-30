@@ -1,0 +1,16 @@
+---
+import { Moon, Sun } from "@lucide/astro";
+---
+
+<button type="button" class="theme-switch" data-theme-switch aria-label="Light or dark">
+  <Moon size={18} class="only-light" aria-hidden="true" />
+  <Sun size={18} class="only-dark" aria-hidden="true" />
+</button>
+
+<script>
+  document.querySelector("[data-theme-switch]")?.addEventListener("click", () => {
+    const { dataset } = document.documentElement;
+    dataset["theme"] = dataset["theme"] === "dark" ? "light" : "dark";
+    localStorage.setItem("theme", dataset["theme"]);
+  });
+</script>

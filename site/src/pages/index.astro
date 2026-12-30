@@ -1,0 +1,187 @@
+---
+import browserDark from "@/assets/pictures/web-dark.webp";
+import browserLight from "@/assets/pictures/web-light.webp";
+import filesDark from "@/assets/pictures/iphone-files-dark.webp";
+import filesLight from "@/assets/pictures/iphone-files.webp";
+import photo from "@/assets/pictures/iphone-photo.webp";
+import photosDark from "@/assets/pictures/iphone-photos-dark.webp";
+import photosLight from "@/assets/pictures/iphone-photos.webp";
+import shareDark from "@/assets/pictures/android-share-dark.webp";
+import shareLight from "@/assets/pictures/android-share.webp";
+import Commands from "@/components/Commands.astro";
+import GitHubIcon from "@/components/GitHubIcon.astro";
+import Phone from "@/components/Phone.astro";
+import RaffShelf from "@/components/RaffShelf.astro";
+import SearchShelf from "@/components/SearchShelf.astro";
+import Shot from "@/components/Shot.astro";
+import Tile from "@/components/Tile.astro";
+import Layout from "@/layouts/Layout.astro";
+import { doc, GITHUB } from "@/lib/links";
+---
+
+<Layout
+  title="Raff Drive: your files on your own server"
+  description="A file server for a family or a company, in the browser and with apps for Android and iPhone. Free and open source."
+>
+  <section class="hero wrap">
+    <div class="say">
+      <h1>Your files on your own server</h1>
+      <div>
+        <p class="lede">
+          Raff Drive is a file server you run yourself, for a family or a company. Use it in any browser, or with the
+          apps for Android and iPhone.
+        </p>
+        <div class="mt-7 flex flex-wrap items-center gap-3">
+          <a href="#install" class="button">Install it</a>
+          <a href={GITHUB} class="button quiet"><GitHubIcon /> See the code</a>
+        </div>
+      </div>
+    </div>
+    <RaffShelf>
+      <div class="thing pile">
+        <Tile kind="picture" />
+        <Tile kind="pdf" />
+        <Tile kind="doc" />
+      </div>
+      <div class="thing browser">
+        <Shot
+          light={browserLight}
+          dark={browserDark}
+          alt="Raff in the browser: a list of folders and files, with the photos and documents of a family"
+          widths={[640, 1100, 2000]}
+          sizes="(max-width: 767px) 70vw, 620px"
+        />
+      </div>
+      <div class="thing front"><Phone light={filesLight} dark={filesDark} alt="The same files in the app on an iPhone" /></div>
+      <div class="thing leaning"><Tile kind="sheet" /></div>
+    </RaffShelf>
+    <p class="name"><span lang="ar">رفّ</span>, pronounced “raff”, is Arabic for shelf.</p>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="head">
+        <h2>Finds the words inside your files</h2>
+        <p class="body">In PDFs and Office files, and in scans and photos too.</p>
+      </div>
+      <SearchShelf />
+    </div>
+  </section>
+
+  <section class="wrap">
+    <div class="head">
+      <h2>Always with you, on your phone</h2>
+      <p class="body">Keep a folder on the phone, and it opens without internet too.</p>
+    </div>
+    <div class="shelf rising">
+      <Phone light={photosLight} dark={photosDark} alt="A folder with photos of a journey, on an iPhone" />
+      <Phone
+        kind="android"
+        light={shareLight}
+        dark={shareDark}
+        alt="The folder Photos is shared with the family, one person and a link with a password, on an Android phone"
+      />
+      <Phone light={photo} alt="A photo of trees in autumn fills the screen of an iPhone" />
+    </div>
+    <dl class="under">
+      <div>
+        <dt>Uploads your photos</dt>
+        <dd>Automatically, from the albums you choose.</dd>
+      </div>
+      <div>
+        <dt>Shares with anyone</dt>
+        <dd>With people on your server, or by a link with a password and an expiry date.</dd>
+      </div>
+      <div>
+        <dt>Opens files right there</dt>
+        <dd>Photos, films, music, PDFs and Office files.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="blue">
+    <div class="wrap split">
+      <h2>Everything stays with you</h2>
+      <dl class="facts">
+        <div>
+          <dt>No account with us</dt>
+          <dd>No ads and no tracking either, and we cannot see your files.</dd>
+        </div>
+        <div>
+          <dt>Get things back</dt>
+          <dd>Older versions of a file, and what was deleted, for 30 days.</dd>
+        </div>
+        <div>
+          <dt>Log in your way</dt>
+          <dd>With a password, with an authenticator app on top if you like, with a passkey, or with your own SSO over OpenID Connect.</dd>
+        </div>
+        <div>
+          <dt>A drive on your computer</dt>
+          <dd>Windows, Mac and Linux can open Raff as a network drive.</dd>
+        </div>
+        <div>
+          <dt>Six languages</dt>
+          <dd>English, Arabic, French, German, Spanish and Turkish.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="wrap split" id="questions">
+    <h2>Questions</h2>
+    <div class="questions">
+      <details>
+        <summary>What do I need for it?</summary>
+        <p>
+          Docker, and a computer that is always on, best with Linux: an old laptop, a small one at home, or a rented server. 2 GB of memory
+          is enough.
+        </p>
+      </details>
+      <details>
+        <summary>Can I move from Nextcloud or OpenCloud?</summary>
+        <p>
+          Yes. One command for each person copies all files with their dates, and changes nothing there. Shares and older versions stay behind.
+          <a href={doc("files.md")}>How to move</a>
+        </p>
+      </details>
+      <details>
+        <summary>What if I want to leave later?</summary>
+        <p>One command writes all your files out as normal files and folders.</p>
+      </details>
+      <details>
+        <summary>Can I open my files when I am not at home?</summary>
+        <p>
+          Yes, once your server has an address on the internet, with https.
+          <a href={doc("install.md#with-https")}>How to set it up</a>
+        </p>
+      </details>
+      <details>
+        <summary>Is it free for a company too?</summary>
+        <p>
+          Yes. If you change Raff and let others use it, its licence, the
+          <a href={`${GITHUB}/blob/main/LICENSE`}>AGPL-3.0</a>, says you must give them the full source code too.
+        </p>
+      </details>
+    </div>
+  </section>
+
+  <section class="band" id="install">
+    <div class="wrap split wide-right">
+      <div>
+        <h2>Install it with Docker</h2>
+        <p class="body">You need no settings file to start.</p>
+        <p class="body">
+          After the last line, open <strong>localhost:8480</strong> and type the code from the log. Is it a rented server, or do you want to
+          reach Raff from anywhere? Then <a href={doc("install.md#with-https")}>set up https</a> first and open it there.
+        </p>
+      </div>
+      <div class="min-w-0">
+        <Commands />
+        <p class="mt-5 text-(--mute)">
+          <a href={`${GITHUB}/blob/main/compose.yaml`}>Read compose.yaml first</a>, or see how to add
+          <a href={doc("backup.md")}>a backup</a> and <a href={doc("login.md")}>your SSO</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+</Layout>

@@ -1,0 +1,15 @@
+---
+import { type Kind, shapes } from "@/lib/shelf";
+
+/** The sign of a file or a folder, the same as in Raff. */
+interface Props {
+  kind: Kind | "folder";
+  class?: string;
+}
+
+const { kind, class: className } = Astro.props;
+---
+
+<svg viewBox="0 0 24 24" class:list={["tile", kind, className]} aria-hidden="true">
+  <path d={shapes[kind]} fill-rule="evenodd"></path>
+</svg>

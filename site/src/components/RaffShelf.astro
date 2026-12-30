@@ -1,0 +1,24 @@
+---
+/**
+ * Raff, رفّ, is Arabic for shelf, and in the letters of Raff its last one has a long, flat bowl.
+ * Here that bowl is as long as the page, and what is inside this component stands on it.
+ * So its two ends are drawn apart, and a bar as long as there is room lies between them.
+ * The shapes are ر, ف and ّ of Readex Pro at weight 500, measured in its units: the bar is 120 high.
+ */
+const bowl = "M294 0Q162 0 94 -54Q26 -108 26 -204Q26 -248 41 -302Q56 -357 93 -422L186 -380Q165 -331 157 -297Q149 -263 149 -235Q149 -190 171 -165Q193 -140 232 -130Q271 -120 321 -120H689L697 0Z";
+const head = "M527 0V-120H910Q912 -142 913 -158Q914 -174 914 -192Q915 -209 915 -233Q915 -270 909 -307Q903 -344 890 -375Q877 -406 856 -425Q836 -444 807 -444Q781 -444 761 -429Q741 -414 730 -392Q720 -370 720 -347Q720 -328 730 -314Q740 -300 761 -292Q783 -285 819 -285Q845 -285 870 -288Q895 -292 920 -299L985 -222Q945 -198 896 -185Q848 -173 799 -173Q750 -173 713 -184Q676 -196 652 -216Q627 -236 615 -264Q603 -292 603 -327Q603 -379 620 -422Q638 -465 668 -497Q698 -529 736 -546Q774 -564 814 -564Q877 -564 925 -529Q973 -493 1001 -428Q1028 -363 1028 -272Q1028 -233 1024 -183Q1020 -133 1013 -85Q1007 -36 999 0Z";
+---
+
+<div class="raff">
+  <div class="things"><slot /></div>
+  <div class="written" aria-hidden="true">
+    <svg class="end" viewBox="26 -1080 474 1320"><path d={bowl} /></svg>
+    <svg class="bar" viewBox="0 -1080 1 1320" preserveAspectRatio="none"><path d="M0 0V-120H1V0Z" /></svg>
+    <svg class="letters" viewBox="560 -1080 940 1320">
+      <path d={head} />
+      <path d="M1199 239Q1156 239 1106 223Q1056 207 1010 170L1052 89Q1084 102 1118 110Q1152 118 1178 118Q1237 118 1281 94Q1325 69 1349 25Q1374 -19 1374 -77Q1374 -104 1362 -134Q1351 -163 1322 -205Q1294 -247 1244 -308L1336 -422Q1389 -350 1421 -293Q1453 -236 1468 -185Q1484 -134 1484 -81Q1484 -41 1474 4Q1464 48 1442 89Q1421 131 1387 165Q1353 199 1306 219Q1260 239 1199 239Z" />
+      <path class="dot" d="M819 -663 730 -753 815 -844 904 -753Z" />
+      <path class="dot late" d="M880 -897Q838 -897 813 -924Q787 -952 787 -996V-1033H844V-996Q844 -953 880 -953Q898 -953 908 -966Q918 -978 918 -1001V-1058H975V-1001Q975 -954 949 -926Q924 -897 880 -897ZM750 -897Q708 -897 682 -925Q656 -953 656 -1001V-1058H713V-1001Q713 -979 723 -966Q733 -953 750 -953Q787 -953 787 -996V-1033H844V-996Q844 -952 818 -924Q793 -897 750 -897Z" />
+    </svg>
+  </div>
+</div>

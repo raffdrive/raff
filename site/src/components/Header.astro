@@ -1,0 +1,19 @@
+---
+import { DOCS, GITHUB } from "@/lib/links";
+import GitHubIcon from "./GitHubIcon.astro";
+import ThemeSwitch from "./ThemeSwitch.astro";
+---
+
+<header class="wrap flex items-center justify-between gap-4 py-5">
+  <a href="/" class="flex items-center gap-2.5 rounded-md text-lg font-semibold">
+    <img src="/icon.svg" width="32" height="32" alt="" />
+    Raff Drive
+  </a>
+  <nav aria-label="Main" class="flex items-center gap-5 md:gap-8">
+    <a href="/#questions" class="link hidden md:inline">Questions</a>
+    <a href={DOCS} class="link hidden sm:inline">Docs</a>
+    <a href={GITHUB} class="link" aria-label="The code on GitHub"><GitHubIcon /></a>
+    <ThemeSwitch />
+    <a href="/#install" class="button small">Install</a>
+  </nav>
+</header>

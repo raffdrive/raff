@@ -30,6 +30,7 @@ Read this first, then [DESIGN.md](DESIGN.md) before you touch a screen. Keep bot
 | `android` | The app for Android phones and tablets | The same as the website, and words that are not in it too |
 | `ios` | The app for iPhones | The same as the app for Android |
 | `relay` | Hands messages for iPhones over to Apple. It runs at Cloudflare | Keeping or writing down who gets what |
+| `site` | raffdrive.app: a page about Raff, privacy, terms and support. Astro makes it, and Cloudflare only hands out the files | Cookies, counting people, anything from another server |
 | `tests` | Tests of the whole thing | |
 
 ## Before you say it is done

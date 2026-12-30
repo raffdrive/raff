@@ -4,6 +4,8 @@ target/
 node_modules/
 .svelte-kit/
 web/build/
+site/dist/
+site/.astro/
 web/src/lib/paraglide/
 web/src/lib/api/
 web/static/pdf/

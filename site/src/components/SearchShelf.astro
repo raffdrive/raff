@@ -1,0 +1,113 @@
+---
+import { Search } from "@lucide/astro";
+import { books, find } from "@/lib/shelf";
+import Tile from "./Tile.astro";
+
+const first = "kitchen window";
+const hits = find(first);
+const found = new Set(hits.map((hit) => hit.book));
+---
+
+<search-shelf>
+  <form role="search" class="ask">
+    <label for="ask"><Search stroke-width={2.5} aria-hidden="true" /><span class="sr-only">Search on this shelf</span></label>
+    <input id="ask" type="text" value={first} maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+  </form>
+  <p class="tries">
+    Try it: {["kitchen window", "olive oil", "lake"].map((words) => <button type="button" data-words={words}>{words}</button>)}
+  </p>
+
+  <ul class="books" aria-hidden="true">
+    {
+      books.map((book) => (
+        <li class={book.kind} data-found={found.has(book)}>
+          <Tile kind={book.kind} />
+          <span>{book.name.replace(/\.\w+$/, "")}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <div class="plank"></div>
+
+  <div class="found" aria-live="polite">
+    <ul class="hits">
+      {
+        hits.map(({ book, before, word, after }) => (
+          <li>
+            <strong>{book.name}</strong>
+            <span>{before}<mark>{word}</mark>{after}</span>
+          </li>
+        ))
+      }
+    </ul>
+    <template><li><strong></strong><span></span></li></template>
+    <p class="none" hidden>Nothing on this shelf has these words.</p>
+  </div>
+</search-shelf>
+
+<script>
+  import { books, find } from "@/lib/shelf";
+
+  class SearchShelf extends HTMLElement {
+    #typing = 0;
+
+    connectedCallback() {
+      const input = this.querySelector("input")!;
+      input.addEventListener("input", () => (this.#stop(), this.#show(input.value)));
+      input.addEventListener("focus", () => this.#stop());
+      this.querySelector("form")!.addEventListener("submit", (event) => event.preventDefault());
+      for (const button of this.querySelectorAll<HTMLButtonElement>("[data-words]"))
+        button.addEventListener("click", () => this.#type(button.dataset["words"]!));
+
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      // The first time somebody sees it, it types by itself.
+      const seen = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry?.isIntersecting) return;
+          seen.disconnect();
+          if (document.activeElement !== input) this.#type(input.value);
+        },
+        { threshold: 0.6 },
+      );
+      seen.observe(this.querySelector(".books")!);
+    }
+
+    #stop() {
+      clearInterval(this.#typing);
+      this.querySelector(".found")!.ariaBusy = "false";
+    }
+
+    #type(words: string) {
+      const input = this.querySelector("input")!;
+      this.#stop();
+      let length = 0;
+      this.querySelector(".found")!.ariaBusy = "true";
+      const next = () => {
+        input.value = words.slice(0, ++length);
+        this.#show(input.value);
+        if (length >= words.length) this.#stop();
+      };
+      next();
+      this.#typing = window.setInterval(next, 75);
+    }
+
+    #show(words: string) {
+      const hits = find(words);
+      const found = new Set(hits.map((hit) => hit.book));
+      this.querySelectorAll<HTMLElement>(".books li").forEach((book, at) => {
+        book.dataset["found"] = String(found.has(books[at]!));
+      });
+      const row = this.querySelector("template")!;
+      this.querySelector(".hits")!.replaceChildren(
+        ...hits.slice(0, 4).map(({ book, before, word, after }) => {
+          const one = row.content.firstElementChild!.cloneNode(true) as HTMLElement;
+          one.querySelector("strong")!.textContent = book.name;
+          one.querySelector("span")!.replaceChildren(before, Object.assign(document.createElement("mark"), { textContent: word }), after);
+          return one;
+        }),
+      );
+      this.querySelector<HTMLElement>(".none")!.hidden = !words.trim() || hits.length > 0;
+    }
+  }
+  customElements.define("search-shelf", SearchShelf);
+</script>

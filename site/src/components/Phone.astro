@@ -1,0 +1,17 @@
+---
+import Shot, { type Props as ShotProps } from "./Shot.astro";
+
+/** A drawn phone around a picture of its whole screen. How wide it is, the page decides. */
+interface Props extends Omit<ShotProps, "widths" | "sizes"> {
+  kind?: "iphone" | "android";
+  class?: string;
+}
+
+const { kind = "iphone", class: className, ...shot } = Astro.props;
+---
+
+<div class:list={["phone", kind, className]}>
+  <div class="frame">
+    <Shot {...shot} widths={[360, 540, 786]} sizes="(max-width: 640px) 60vw, 300px" />
+  </div>
+</div>
