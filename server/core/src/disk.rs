@@ -454,7 +454,7 @@ impl Fingerprint {
 pub fn cannot_use(folder: &Path, error: &io::Error) -> String {
     let why = match error.kind() {
         io::ErrorKind::PermissionDenied => {
-            ". It has to belong to the user RAFF_USER, see the README"
+            ". It has to belong to the user RAFF_USER, see docs/install.md"
         }
         _ => "",
     };

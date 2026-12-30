@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The backup from the README, with restic, while eight people work. Then everything is gone, comes
+# The backup from docs/backup.md, with restic, while eight people work. Then everything is gone, comes
 # back somewhere else, and is exactly what it was in the moment of the backup.
 set -euo pipefail
 source "$(dirname "$0")/stack.sh"

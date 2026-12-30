@@ -1,19 +1,19 @@
 # Everything Raff needs: docker compose up --wait
 # Then open http://localhost:8480
+# More about all of it: https://github.com/raffdrive/raff/tree/main/docs
 name: raff
 
 services:
   raff:
     image: ghcr.io/raffdrive/raff:${RAFF_VERSION:-latest}
-    # Only for this computer, where the proxy is. See "At home without https" in the README.
+    # Only for this computer, where the proxy is. See "At home without https" in install.md.
     ports: ["${RAFF_PORT:-127.0.0.1:8480}:8480"]
-    # Your settings, see "Settings" in the README. Raff works without any.
+    # Your settings, see settings.md. Raff works without any.
     env_file: [{ path: .env, required: false }]
     environment:
-      RAFF__DATABASE__URL: postgres://raff:raff@postgres/raff
-      RAFF__HTTP__PROXIES: ${RAFF_PROXIES:-1}
+      RAFF__DATABASE__URL: ${RAFF__DATABASE__URL:-postgres://raff:raff@postgres/raff}
       RAFF__CACHE: /fast/cache
-    # All files, and the key for the secrets in the database. See "Backup" in the README.
+    # All files, and the key for the secrets in the database. See backup.md.
     volumes:
       - ${RAFF_DATA:-data}:/data
       # Can be deleted at any time, Raff makes it again. The same place, if it has none of its own.
@@ -42,7 +42,7 @@ services:
     mem_limit: 512m
     shm_size: 128m
 
-  # Only if you want it, see "Virus scanner" in the README.
+  # Only if you want it, see "Virus scanner" in settings.md.
   clamav:
     image: clamav/clamav:stable
     profiles: [clamav]
