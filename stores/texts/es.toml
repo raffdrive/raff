@@ -1,0 +1,51 @@
+# App Store
+name = "Raff Drive"
+subtitle = "Archivos en tu servidor"
+keywords = "nube,almacenamiento,nas,autoalojado,fotos,compartir,documentos,pdf,offline,privado,código,abierto"
+promotion = "Tus archivos, fotos y documentos en tu propio servidor. Código abierto y sin anuncios."
+
+# Google Play
+title = "Raff Drive: tu servidor"
+short = "Tus archivos, fotos y documentos en tu propio servidor. Código abierto."
+
+news = "Primera versión."
+
+description = """
+Raff Drive es la app de tu propio servidor Raff. Tus archivos se quedan en un servidor que es tuyo o de tu empresa, y accedes a ellos desde tu teléfono.
+
+Necesitas un servidor Raff
+La app no funciona sin él. El servidor es gratis y de código abierto, y funciona en un equipo pequeño en casa o en un servidor de empresa: consulta raffdrive.app. Si alguien ya lo instaló para ti, solo necesitas su dirección.
+
+Tus archivos
+• Sube, descarga, mueve, renombra y comparte archivos y carpetas enteras
+• Encuentra archivos por su nombre o por el texto que contienen: PDF, archivos de Office, escaneos y fotos
+• Abre fotos, películas, música, PDF y documentos sin otra app
+• Guarda archivos en el teléfono para usarlos sin conexión
+• {files}
+• Recupera versiones anteriores y restaura archivos eliminados de la papelera
+
+Subida automática de fotos
+Actívala y elige tus álbumes. Las fotos y los videos nuevos se suben a tu servidor, solo por Wi-Fi si lo prefieres.
+
+Compartir
+• Con personas y grupos de tu servidor: solo ver, o también editar
+• Con cualquier otra persona por enlace, con contraseña y fecha de vencimiento opcionales
+
+Para familias y empresas
+Cada persona tiene su propia unidad, y los equipos pueden compartir unidades. Inicia sesión con contraseña, llave de acceso o la cuenta de tu empresa (SSO).
+
+Privacidad
+Sin anuncios, sin seguimiento y sin cuenta con nosotros. Aparte de las notificaciones, que son opcionales, la app solo se comunica con tu servidor. {push} {lock}
+
+Disponible en alemán, árabe, español, francés, inglés y turco.
+"""
+
+[android]
+files = "Abre y guarda archivos en Raff directamente desde otras apps"
+push = "Las notificaciones van directamente de tu servidor al servicio push de tu teléfono, cifradas para que solo tu teléfono pueda leerlas."
+lock = "También puedes bloquear la app con tu huella digital."
+
+[ios]
+files = "Usa tus archivos en la app Archivos, desde otras apps y en el menú Compartir"
+push = "Las notificaciones pasan por un pequeño servidor intermedio nuestro y por el servicio push de Apple, cifradas para que solo tu teléfono pueda leerlas."
+lock = "También puedes bloquear la app con Face ID o Touch ID."

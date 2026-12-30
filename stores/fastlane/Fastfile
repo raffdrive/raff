@@ -1,0 +1,90 @@
+# Everything that talks to the stores. Call it through `./ship`, which brings the keys.
+# Nothing here reaches people by itself: what it sends waits as a draft, or goes to testers.
+opt_out_usage
+skip_docs
+
+APP = "app.raffdrive"
+HERE = File.expand_path("..", __dir__)
+OUT = "#{HERE}/out"
+
+def version
+  File.read("#{HERE}/../server/Cargo.toml")[/^version = "(.+)"$/, 1]
+end
+
+def google
+  { json_key_data: ENV.fetch("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON"), package_name: APP }
+end
+
+def apple
+  app_store_connect_api_key(
+    key_id: ENV.fetch("APPSTORE_KEY_ID"),
+    issuer_id: ENV.fetch("APPSTORE_ISSUER_ID"),
+    key_content: ENV.fetch("APPSTORE_KEY")
+  )
+end
+
+platform :android do
+  desc "Texts and pictures. With `try:true` Google only looks whether it would take them"
+  lane :page do |options|
+    supply(
+      **google,
+      metadata_path: "#{OUT}/android",
+      skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true,
+      sync_image_upload: true,
+      validate_only: options[:try] == true
+    )
+  end
+
+  desc "A finished app (aab) for the testers in our own team. It waits there as a draft until somebody starts it"
+  lane :app do |options|
+    supply(
+      **google,
+      aab: options[:aab], track: "internal", release_status: "draft", version_name: version,
+      metadata_path: "#{OUT}/android",
+      skip_upload_metadata: true, skip_upload_images: true, skip_upload_screenshots: true
+    )
+  end
+end
+
+platform :ios do
+  desc "Texts and pictures of the next version. Nobody sends it to Apple for review but a person, on their website"
+  lane :page do |options|
+    deliver(
+      api_key: apple, app_identifier: APP, app_version: version,
+      metadata_path: "#{OUT}/ios", screenshots_path: "#{OUT}/screenshots",
+      app_rating_config_path: "#{HERE}/rating.json",
+      app_review_information: {
+        demo_user: ENV["REVIEW_USER"], demo_password: ENV["REVIEW_PASSWORD"],
+        notes: "Raff Drive needs a Raff server. For your review there is one: #{ENV['REVIEW_SERVER']}\n" \
+               "Every server is private: a family or a company runs it for its own people. There is no public network, " \
+               "and nobody can find or see the files of others, only what somebody shares with them."
+      },
+      sync_screenshots: true, skip_binary_upload: true, submit_for_review: false,
+      run_precheck_before_submit: false, verify_only: options[:try] == true, force: true
+    )
+  end
+
+  desc "Builds the app and gives it to TestFlight. Needs a Mac"
+  lane :app do
+    key = apple
+    file = "#{Dir.tmpdir}/raff-#{Process.pid}.p8"
+    File.write(file, key[:key], perm: 0o600)
+    Dir.chdir("#{HERE}/../ios") { sh("xcodegen", "generate", "--quiet") }
+    # Xcode makes the certificate and the profiles by itself, with this key.
+    signing = "-allowProvisioningUpdates -authenticationKeyPath #{file} " \
+              "-authenticationKeyID #{key[:key_id]} -authenticationKeyIssuerID #{key[:issuer_id]}"
+    build_app(
+      project: "#{HERE}/../ios/Raff.xcodeproj", scheme: "Raff", clean: true,
+      output_directory: OUT, output_name: "Raff.ipa",
+      xcargs: "#{signing} DEVELOPMENT_TEAM=#{ENV.fetch('APPLE_TEAM_ID')} CURRENT_PROJECT_VERSION=#{ENV.fetch('RAFF_BUILD')}",
+      export_xcargs: signing, export_method: "app-store",
+      export_options: { signingStyle: "automatic", teamID: ENV.fetch("APPLE_TEAM_ID") }
+    )
+    upload_to_testflight(
+      api_key: key, app_identifier: APP, ipa: "#{OUT}/Raff.ipa",
+      skip_waiting_for_build_processing: true
+    )
+  ensure
+    File.delete(file) if file && File.exist?(file)
+  end
+end

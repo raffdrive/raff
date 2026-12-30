@@ -25,6 +25,7 @@ targetTemplates:
     type: app-extension
     platform: iOS
     sources:
+      - &privacy { path: PrivacyInfo.xcprivacy, buildPhase: resources }
       - path: Raff/Made
         excludes: [Hue.swift]
       - { path: Raff/Net, includes: [Api.swift, Bring.swift, Disk.swift, Explain.swift, Known.swift, Sending.swift] }
@@ -39,7 +40,7 @@ targets:
   Raff:
     type: application
     platform: iOS
-    sources: [Raff]
+    sources: [Raff, *privacy]
     settings:
       PRODUCT_BUNDLE_IDENTIFIER: app.raffdrive
       INFOPLIST_FILE: Raff/Info.plist

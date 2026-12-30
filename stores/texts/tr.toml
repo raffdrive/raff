@@ -1,0 +1,51 @@
+# App Store
+name = "Raff Drive"
+subtitle = "Dosyalar kendi sunucunuzda"
+keywords = "bulut,depolama,nas,sunucu,dosya,fotoğraf,yükleme,paylaşım,belge,pdf,çevrimdışı,özel,açık,kaynak"
+promotion = "Dosyalarınız, fotoğraflarınız ve belgeleriniz kendi sunucunuzda. Açık kaynak ve reklamsız."
+
+# Google Play
+title = "Raff Drive: kendi sunucunuz"
+short = "Dosyalarınız, fotoğraflarınız ve belgeleriniz kendi sunucunuzda. Açık kaynak."
+
+news = "İlk sürüm."
+
+description = """
+Raff Drive, kendi Raff sunucunuzun uygulamasıdır. Dosyalarınız size veya şirketinize ait bir sunucuda kalır, onlara telefonunuzdan ulaşabilirsiniz.
+
+Bir Raff sunucusu gerekir
+Uygulama sunucu olmadan çalışmaz. Sunucu ücretsiz ve açık kaynaktır, evdeki küçük bir bilgisayarda veya şirket sunucusunda çalışır: raffdrive.app adresine bakın. Sizin için kuran biri varsa yalnızca adresini bilmeniz yeterlidir.
+
+Dosyalarınız
+• Dosyaları ve klasörleri yükleyin, indirin, taşıyın, yeniden adlandırın ve paylaşın
+• Dosyaları adına veya içindeki metne göre bulun: PDF'ler, Office dosyaları, taramalar ve fotoğraflar
+• Fotoğrafları, filmleri, müzikleri, PDF'leri ve belgeleri başka bir uygulama olmadan açın
+• Dosyaları telefonunuzda saklayıp çevrimdışı kullanın
+• {files}
+• Eski sürümleri geri getirin, silinen dosyaları çöp kutusundan geri yükleyin
+
+Otomatik fotoğraf yükleme
+Özelliği açın ve albümlerinizi seçin. Yeni fotoğraf ve videolar, isterseniz yalnızca Wi-Fi üzerinden sunucunuza yüklenir.
+
+Paylaşım
+• Sunucunuzdaki kişi ve gruplarla: yalnızca görüntüleme ya da görüntüleme ve düzenleme
+• Diğer herkesle bağlantı üzerinden: isteğe bağlı şifre ve son geçerlilik tarihiyle
+
+Aileler ve şirketler için
+Herkesin kendi alanı vardır, ekipler ortak alanlar kullanabilir. Şifre, geçiş anahtarı veya şirket hesabınızla (SSO) giriş yapın.
+
+Gizlilik
+Reklam yok, izleme yok, bizde hesap yok. İsteğe bağlı bildirimler dışında uygulama yalnızca sizin sunucunuzla iletişim kurar. {push} {lock}
+
+Almanca, Arapça, Fransızca, İngilizce, İspanyolca ve Türkçe dillerinde kullanılabilir.
+"""
+
+[android]
+files = "Diğer uygulamalardan doğrudan Raff'taki dosyaları açın ve Raff'a dosya kaydedin"
+push = "Bildirimler sunucunuzdan doğrudan telefonunuzun anlık bildirim hizmetine, yalnızca telefonunuzun okuyabileceği şekilde şifrelenerek gider."
+lock = "Uygulamayı parmak izinizle de kilitleyebilirsiniz."
+
+[ios]
+files = "Dosyalarınızı Dosyalar adlı uygulamada, diğer uygulamalarda ve paylaşım menüsünde kullanın"
+push = "Bildirimler işlettiğimiz küçük bir aktarıcı sunucu ve Apple'ın anlık bildirim hizmeti üzerinden, yalnızca telefonunuzun okuyabileceği şekilde şifrelenerek gider."
+lock = "Uygulamayı Face ID veya Touch ID ile de kilitleyebilirsiniz."

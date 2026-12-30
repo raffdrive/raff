@@ -1,0 +1,63 @@
+# Everything that people read about the apps in the stores. How long each may be stands in stores/texts.ts.
+
+# App Store
+name = "Raff Drive"
+subtitle = "Files on your own server"
+keywords = "cloud,storage,nas,self-hosted,home,photo,upload,share,documents,pdf,offline,private,open,source"
+promotion = "Your files, photos and documents on your own server. Open source, with no ads."
+
+# Google Play
+title = "Raff Drive: your own server"
+short = "Your files, photos and documents on your own server. Open source."
+
+news = "First release."
+
+# {files}, {lock} and {push} are different on each phone, see below.
+description = """
+Raff Drive is the app for your own Raff server. Your files stay on a server that belongs to you or your company, and you can get to them from your phone.
+
+You need a Raff server
+This app does not work without one. The server is free and open source, and runs on a small computer at home or on a company server: see raffdrive.app. If somebody has set one up for you, you only need its address.
+
+Your files
+• Upload, download, move, rename and share files and whole folders
+• Find files by name or by the text inside them: PDFs, Office files, scans and photos
+• Open photos, films, music, PDFs and documents without another app
+• Keep files on your phone to use them offline
+• {files}
+• Go back to older versions, and restore deleted files from the bin
+
+Automatic photo upload
+Switch it on and choose your albums. New photos and videos then upload to your server, over Wi-Fi only if you prefer.
+
+Sharing
+• With people and groups on your server: view only, or view and edit
+• With anyone else by link, with an optional password and end date
+
+For families and companies
+Everyone has their own drive, and teams can share drives. Log in with a password, a passkey or your company account (SSO).
+
+Privacy
+No ads, no tracking and no account with us. Apart from optional notifications, the app only talks to your server. {push} {lock}
+
+Available in English, Arabic, French, German, Spanish and Turkish.
+"""
+
+[android]
+files = "Open and save files in Raff directly from other apps"
+push = "Notifications go straight from your server to your phone's push service, encrypted so that only your phone can read them."
+lock = "You can also lock the app with your fingerprint."
+
+[ios]
+files = "Use your files in the Files app, from other apps and in the share menu"
+push = "Notifications go through a small relay that we run and Apple's push service, encrypted so that only your phone can read them."
+lock = "You can also lock the app with Face ID or Touch ID."
+
+# On the pictures, which both stores show to everybody in English.
+[pictures]
+files = "Your files on your own server"
+search = "Find the words inside your files"
+photos = "Photos upload automatically"
+share = "Share with people or by link"
+open = "Open files without another app"
+dark = "Light and dark"

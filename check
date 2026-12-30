@@ -58,6 +58,7 @@ web() (
   bun run lint
   bun ../tests/languages.ts
   bun ../tests/kinds.ts
+  ../ship check
   bun run build # makes the texts that the types need
   bun run types
 )

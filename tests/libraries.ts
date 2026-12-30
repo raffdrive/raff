@@ -21,12 +21,14 @@ const server: { packages: Crate[] } =
   await $`cargo metadata --no-deps --format-version 1 --manifest-path ${root}/server/Cargo.toml`.json();
 const scripts = await Promise.all(["web", "relay", "site"].map((part) => Bun.file(`${root}/${part}/package.json`).json()));
 const iphone = Bun.YAML.parse(await Bun.file(`${root}/ios/project.yml`).text()) as { packages: Record<string, object> };
+const gems = await Bun.file(`${root}/stores/Gemfile`).text();
 const used = new Set([
   ...server.packages.flatMap((p) => p.dependencies.filter((d) => !d.path).map((d) => d.name)),
   ...Object.values(android.libraries).map(({ module }) => module),
   ...Object.values(android.plugins).map(({ id }) => id),
   ...scripts.flatMap((it) => Object.keys({ ...it.dependencies, ...it.devDependencies })),
   ...Object.keys(iphone.packages),
+  ...[...gems.matchAll(/^gem "([^"]+)"/gm)].map((m) => m[1]!),
 ]);
 const list = await Bun.file(`${root}/LIBRARIES.md`).text();
 const listed = new Set([...list.matchAll(/^\| `([^`]+)`/gm)].map((m) => m[1]!));

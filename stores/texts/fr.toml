@@ -1,0 +1,51 @@
+# App Store
+name = "Raff Drive"
+subtitle = "Vos fichiers, votre serveur"
+keywords = "cloud,stockage,nas,auto-hébergé,sauvegarde,photo,partage,documents,pdf,hors ligne,privé,open,source"
+promotion = "Vos fichiers, photos et documents sur votre propre serveur. Open source et sans publicité."
+
+# Google Play
+title = "Raff Drive : votre serveur"
+short = "Vos fichiers, photos et documents sur votre propre serveur. Open source."
+
+news = "Première version."
+
+description = """
+Raff Drive est l’application de votre propre serveur Raff. Vos fichiers restent sur un serveur qui vous appartient, à vous ou à votre entreprise, et vous y accédez depuis votre téléphone.
+
+Il vous faut un serveur Raff
+L’application ne fonctionne pas sans serveur. Le serveur est gratuit et open source. Il tourne sur un petit ordinateur à la maison ou sur un serveur d’entreprise : voir raffdrive.app. Si quelqu’un l’a déjà installé pour vous, son adresse suffit.
+
+Vos fichiers
+• Importez, téléchargez, déplacez, renommez et partagez des fichiers et des dossiers entiers
+• Trouvez un fichier par son nom ou par le texte qu’il contient : PDF, fichiers Office, scans et photos
+• Ouvrez photos, films, musique, PDF et documents sans autre application
+• Gardez des fichiers sur votre téléphone pour les utiliser hors ligne
+• {files}
+• Restaurez les anciennes versions et les fichiers mis à la corbeille
+
+Importation automatique des photos
+Activez-la et choisissez vos albums. Les nouvelles photos et vidéos arrivent alors sur votre serveur, uniquement en Wi-Fi si vous préférez.
+
+Partage
+• Avec des personnes et des groupes de votre serveur : lecture seule, ou lecture et modification
+• Avec toute autre personne par lien, avec mot de passe et date d’expiration facultatifs
+
+Pour les familles et les entreprises
+Chacun a son propre espace, et les équipes peuvent en partager. Connectez-vous avec un mot de passe, une clé d’accès ou le compte de votre entreprise (SSO).
+
+Confidentialité
+Pas de publicité, pas de suivi et pas de compte chez nous. En dehors des notifications, qui sont facultatives, l’application ne communique qu’avec votre serveur. {push} {lock}
+
+Disponible en allemand, anglais, arabe, espagnol, français et turc.
+"""
+
+[android]
+files = "Ouvrez et enregistrez des fichiers dans Raff directement depuis d’autres applications"
+push = "Les notifications sont transmises directement de votre serveur au service push de votre téléphone, chiffrées pour que seul votre téléphone puisse les lire."
+lock = "Vous pouvez aussi verrouiller l’application avec votre empreinte digitale."
+
+[ios]
+files = "Utilisez vos fichiers dans l’application Fichiers, depuis d’autres applications et dans le menu de partage"
+push = "Les notifications passent par un petit relais que nous gérons et par le service push d’Apple, chiffrées pour que seul votre téléphone puisse les lire."
+lock = "Vous pouvez aussi verrouiller l’application avec Face ID ou Touch ID."

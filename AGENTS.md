@@ -31,6 +31,7 @@ Read this first, then [DESIGN.md](DESIGN.md) before you touch a screen. Keep bot
 | `ios` | The app for iPhones | The same as the app for Android |
 | `relay` | Hands messages for iPhones over to Apple. It runs at Cloudflare | Keeping or writing down who gets what |
 | `site` | raffdrive.app: a page about Raff, privacy, terms and support. Astro makes it, and Cloudflare only hands out the files | Cookies, counting people, anything from another server |
+| `stores` | The pages in Google Play and the App Store: words, pictures, and what sends them | Names, files or photos of real people |
 | `tests` | Tests of the whole thing | |
 
 ## Before you say it is done

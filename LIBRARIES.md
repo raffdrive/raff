@@ -200,3 +200,11 @@ What Apple makes counts as a part of the phone. Only two others were worth it.
 | --- | --- | --- |
 | `GRDB` | The copy of the list on the phone, and lists that change by themselves | The usual one for SQLite in Swift. Apple's own SwiftData hides its SQL |
 | `Nuke` | Loads, shrinks and keeps pictures | The usual one, with a cache that survives a restart |
+
+## The stores
+
+Ruby is only needed by whoever sends something to Google Play or the App Store.
+
+| Library | What for | Why not our own |
+| --- | --- | --- |
+| `fastlane` | Sends the apps, words and pictures to both stores | The one everybody uses. It knows the rules of both, which change often |

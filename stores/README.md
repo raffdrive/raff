@@ -1,0 +1,68 @@
+# The stores
+
+Everything that Google Play and the App Store show about Raff is in this folder, and `../ship` sends it there.
+
+| What | Where |
+| --- | --- |
+| The words, one file for each language | `texts/*.toml` |
+| The pictures | `pictures/android`, `iphone`, `ipad`, `play` |
+| The screens in those pictures | `pictures/raw`. Every name and photo in them is made up or free |
+| How the pictures look | `pictures.ts` |
+| What is sent, and how | `fastlane/Fastfile` |
+
+## Change something
+
+```sh
+./ship check          # does everything fit? Sends nothing
+./ship pictures       # after a new screen or caption
+./ship stores --try   # the stores say whether they would take it
+./ship stores         # sends words and pictures
+```
+
+It needs [Bun](https://bun.sh), Ruby (`cd stores && bundle install`) and the [Infisical](https://infisical.com/docs/cli/overview) program. The first time: `infisical login && infisical init`.
+
+## Release a version
+
+1. Write the new version into `server/Cargo.toml` and what is new into `news` of every language. Merge that.
+2. `git tag v0.2.0 && git push origin v0.2.0`. GitHub builds the image, the release page and both apps. Testers get the apps in Google Play and TestFlight.
+3. Try them. Then press the button in each store: Google Play Console, "Promote release"; App Store Connect, "Submit for Review".
+
+Nothing gets to people without that button.
+
+## The keys
+
+They are in Infisical, and nowhere in this project. `./ship secrets` copies those that a release needs to GitHub, into an environment called `release`.
+
+| Name | What it is |
+| --- | --- |
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Lets fastlane into Google Play |
+| `RAFF_KEYSTORE_BASE64`, `RAFF_KEYSTORE_PASSWORD` | Signs the app for Android. Never lose it |
+| `APPSTORE_KEY`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPLE_TEAM_ID` | Lets fastlane into App Store Connect, and signs the app for the iPhone |
+| `REVIEW_SERVER`, `REVIEW_USER`, `REVIEW_PASSWORD` | A Raff for the people at Apple who try the app. Only for `./ship stores` |
+
+## Only by hand, once
+
+The stores ask some things only on their websites. These answers fit what the apps do today.
+
+**Google Play Console**
+
+| Question | Answer |
+| --- | --- |
+| App access | Needs a login: the address, name and password of the review server |
+| Ads | No |
+| Content rating | Utility. No to everything, but yes to "users share content", which here means their own files |
+| Target audience | 18 and over |
+| Data safety, collects data? | Yes: Google also counts what goes to the server of the user. Name, email, photos, videos, audio files, files and documents. Needed for the app to work, not for anything else |
+| Data safety, shares data? | No |
+| Data safety, encrypted on the way? | No. In a home without https it is not |
+| Data safety, can people have it deleted? | Yes, by whoever runs their server |
+| Photo and video permission | Main feature: uploads all new photos of the chosen albums automatically, also while the app is closed |
+| Foreground service, data sync | Shows the progress of uploads and downloads that the person started |
+
+**App Store Connect**
+
+| Question | Answer |
+| --- | --- |
+| App privacy | Data not collected. Apple only counts what we, or those we work with, can read and keep |
+| Encryption | Only what is exempt. The app already says so |
+| Price | Free, in every country |

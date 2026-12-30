@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       version: ${{ steps.version.outputs.version }}
+      build: ${{ steps.version.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: version
@@ -24,6 +25,7 @@ jobs:
           version=$(grep -m1 -oP '^version = "\K[^"]+' server/Cargo.toml)
           [[ $GITHUB_REF_NAME == "v$version" ]] || { echo "::error::The code is version $version"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          ./ship number >> "$GITHUB_OUTPUT"
 
   image:
     needs: version
@@ -87,7 +89,7 @@ jobs:
       - name: Build and sign the app
         working-directory: android
         env:
-          RAFF_BUILD: ${{ github.run_number }}
+          RAFF_BUILD: ${{ needs.version.outputs.build }}
           RAFF_KEYSTORE: ${{ runner.temp }}/raff.keystore
           RAFF_KEYSTORE_BASE64: ${{ secrets.RAFF_KEYSTORE_BASE64 }}
           RAFF_KEYSTORE_PASSWORD: ${{ secrets.RAFF_KEYSTORE_PASSWORD }}
@@ -138,3 +140,52 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Raff $VERSION" --generate-notes \
             compose.yaml "Raff-$VERSION.apk"
+
+  # The stores come after everybody can have the server that belongs to the app. Nothing is public there by itself:
+  # a person starts it, see stores/README.md.
+  play:
+    needs: [version, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.0
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: stores
+      - run: ./ship android
+        env:
+          RAFF_BUILD: ${{ needs.version.outputs.build }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          RAFF_KEYSTORE_BASE64: ${{ secrets.RAFF_KEYSTORE_BASE64 }}
+          RAFF_KEYSTORE_PASSWORD: ${{ secrets.RAFF_KEYSTORE_PASSWORD }}
+
+  testflight:
+    needs: [version, release]
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ruby/setup-ruby@34b365e1e32b15356c6b9ac5c747c8bcfc9ffd5b # v1.353.0
+        with:
+          ruby-version: "3.4"
+          bundler-cache: true
+          working-directory: stores
+      - run: brew install --quiet xcodegen
+      - run: ./ship ios
+        env:
+          RAFF_BUILD: ${{ needs.version.outputs.build }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY: ${{ secrets.APPSTORE_KEY }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
