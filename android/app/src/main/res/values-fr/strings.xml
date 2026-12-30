@@ -660,7 +660,6 @@
     <string name="unlock">Déverrouiller</string>
     <string name="devices">Appareils</string>
     <string name="devices_text">Les appareils connectés à votre compte. Si vous en avez perdu un, déconnectez-le ici.</string>
-    <string name="show_all">Afficher les %1$,d</string>
     <string name="this_device">Cet appareil</string>
     <string name="used">Dernière utilisation : %1$s</string>
     <string name="log_out">Déconnexion</string>

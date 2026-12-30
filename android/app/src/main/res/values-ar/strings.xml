@@ -780,7 +780,6 @@
     <string name="unlock">فتح القفل</string>
     <string name="devices">الأجهزة</string>
     <string name="devices_text">الأجهزة المتصلة بحسابك. إذا فقدت جهازًا، فسجّل خروجه من هنا.</string>
-    <string name="show_all">عرض الكل (%1$,d)</string>
     <string name="this_device">هذا الجهاز</string>
     <string name="used">آخر استخدام: \u2068%1$s\u2069</string>
     <string name="log_out">تسجيل الخروج</string>

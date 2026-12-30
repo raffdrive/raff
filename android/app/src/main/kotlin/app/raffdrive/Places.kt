@@ -81,6 +81,7 @@ import app.raffdrive.photos.ChoosePlace
 import app.raffdrive.photos.PhotoDrawer
 import app.raffdrive.photos.PhotoScreen
 import app.raffdrive.photos.SayHeldBack
+import app.raffdrive.settings.DevicesScreen
 import app.raffdrive.settings.SettingsScreen
 import app.raffdrive.ui.BottomBar
 import app.raffdrive.ui.FitLine
@@ -146,7 +147,10 @@ sealed interface Place : NavKey {
     data object News : Place
 
     @Serializable
-    data class Settings(val showsDevices: Boolean = false) : Place
+    data object Settings : Place
+
+    @Serializable
+    data object Devices : Place
 
     /** Of the whole server, and only for admins. */
     @Serializable
@@ -373,7 +377,8 @@ private fun screens(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit):
         entry<Place.Kept> { KeptScreen(open, back) }
         entry<Place.Photos> { PhotoScreen(back) }
         entry<Place.News> { NewsScreen(back) }
-        entry<Place.Settings> { SettingsScreen(who, it.showsDevices, open, back) }
+        entry<Place.Settings> { SettingsScreen(who, open, back) }
+        entry<Place.Devices> { DevicesScreen(back) }
         entry<Place.Admin> { AdminScreen(it.showsServer, open, back) }
         entry<Place.Group> { GroupScreen(it.id, it.name, back) }
         entry<Place.DrivePeople> { Share(it.folder, it.name, isDrive = true, back) }

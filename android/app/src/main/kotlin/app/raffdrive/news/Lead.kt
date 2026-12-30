@@ -28,7 +28,7 @@ fun Raff.lead(news: News) {
         // Its page says what happened, and can delete it.
         NewsKind.virus -> if (id != null) life.launch { openIn(news.folder ?: return@launch, id) }
 
-        NewsKind.newDevice -> actions.toOpen.value = Place.Settings(showsDevices = true)
+        NewsKind.newDevice -> actions.toOpen.value = Place.Devices
 
         NewsKind.shared -> when {
             id == null -> Unit

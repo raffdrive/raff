@@ -93,6 +93,8 @@ class FilesAppTest {
         lateinit var small: ByteArray
         soon("its small picture is made") {
             runCatching {
+                // Whoever looks at the folder asks again, and hears that there is one now.
+                names(folder)
                 small = resolver.openTypedAssetFileDescriptor(
                     uri(red),
                     "image/*",

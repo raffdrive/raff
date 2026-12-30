@@ -226,7 +226,7 @@ fun PickBar(picked: Picked, lines: List<Line>, below: (@Composable () -> Unit)?,
 fun Me(who: Who.Somebody, open: (Place) -> Unit) {
     val settings = stringResource(R.string.settings)
     val press = Modifier.clip(Look.control).clickable(role = Role.Button, onClickLabel = settings) {
-        open(Place.Settings())
+        open(Place.Settings)
     }
     Box(Modifier.padding(end = 12.dp).then(press).semantics { contentDescription = settings }) {
         Badge(who.account.name)
@@ -319,7 +319,7 @@ fun MoreScreen(who: Who.Somebody, open: (Place) -> Unit) {
             MoreRow(Icons.tag, stringResource(R.string.tags)) { open(Place.Tags) }
             MoreRow(Icons.link, stringResource(R.string.links)) { open(Place.Files(Lists.Links)) }
             MoreRow(Icons.bin, stringResource(R.string.trash)) { open(Place.Bin()) }
-            MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings()) }
+            MoreRow(Icons.settings, stringResource(R.string.settings)) { open(Place.Settings) }
             if (who.account.isAdmin) MoreRow(Icons.admin, stringResource(R.string.admin)) { open(Place.Admin()) }
         }
     }

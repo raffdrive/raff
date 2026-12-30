@@ -620,7 +620,6 @@
     <string name="unlock">Entsperren</string>
     <string name="devices">Geräte</string>
     <string name="devices_text">Hier bist du angemeldet. Hast du ein Gerät verloren? Dann melde es hier ab.</string>
-    <string name="show_all">Alle %1$,d anzeigen</string>
     <string name="this_device">Dieses Gerät</string>
     <string name="used">Zuletzt verwendet: %1$s</string>
     <string name="log_out">Abmelden</string>

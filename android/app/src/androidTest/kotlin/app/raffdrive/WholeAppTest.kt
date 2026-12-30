@@ -822,8 +822,9 @@ class WholeAppTest {
         } finally {
             phone.executeShellCommand("locksettings clear --old 1234")
         }
-        phone.swipe(phone.displayWidth / 2, phone.displayHeight * 3 / 4, phone.displayWidth / 2, 300, 20)
+        press("Devices")
         says("This device")
+        phone.pressBack()
         phone.pressBack()
         press(By.desc("Settings"))
         press("Log out")

@@ -620,7 +620,6 @@
     <string name="unlock">Kilidi aç</string>
     <string name="devices">Cihazlar</string>
     <string name="devices_text">Giriş yaptığınız cihazlar. Bir cihazı kaybettiyseniz oturumunu buradan kapatın.</string>
-    <string name="show_all">Tümünü göster (%1$,d)</string>
     <string name="this_device">Bu cihaz</string>
     <string name="used">Son kullanım: %1$s</string>
     <string name="log_out">Çıkış yap</string>

@@ -14,14 +14,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,38 +34,30 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.BuildConfig
 import app.raffdrive.Place
 import app.raffdrive.R
-import app.raffdrive.api.models.Device
-import app.raffdrive.files.Again
 import app.raffdrive.files.Confirm
-import app.raffdrive.files.RowBones
 import app.raffdrive.files.Section
 import app.raffdrive.login.Who
 import app.raffdrive.news.PushRow
 import app.raffdrive.raff
 import app.raffdrive.ui.Badge
-import app.raffdrive.ui.Button
-import app.raffdrive.ui.ButtonLook
 import app.raffdrive.ui.Choices
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.Hue
 import app.raffdrive.ui.IconRow
 import app.raffdrive.ui.Icons
-import app.raffdrive.ui.LineIcon
 import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
-import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Theme
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.readable
-import java.time.Instant
 import java.util.Locale
 import kotlinx.coroutines.launch
 
 /** Who is logged in and where, and how this app looks. Everything else about an account is on the website. */
 @Composable
-fun SettingsScreen(who: Who.Somebody, showsDevices: Boolean, open: (Place) -> Unit, back: () -> Unit) {
+fun SettingsScreen(who: Who.Somebody, open: (Place) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val raff = context.raff
     val drives by raff.files.drives.collectAsStateWithLifecycle()
@@ -87,6 +76,9 @@ fun SettingsScreen(who: Who.Somebody, showsDevices: Boolean, open: (Place) -> Un
                 MoreRow(Icons.drive, stringResource(R.string.storage), text, does = stringResource(R.string.show)) {
                     open(Place.Storage)
                 }
+            }
+            MoreRow(Icons.computer, stringResource(R.string.devices), does = stringResource(R.string.show)) {
+                open(Place.Devices)
             }
             val server = account.address.removePrefix("https://").trimEnd('/')
             MoreRow(
@@ -107,23 +99,6 @@ fun SettingsScreen(who: Who.Somebody, showsDevices: Boolean, open: (Place) -> Un
 
             Section(stringResource(R.string.news), inset)
             PushRow()
-
-            // A new login leads here, to the list where they can end it.
-            val devices = remember { BringIntoViewRequester() }
-            if (showsDevices) {
-                val list = raff.answers.devices()
-                LaunchedEffect(list.now == null) { devices.bringIntoView() }
-            }
-            Column(Modifier.bringIntoViewRequester(devices)) {
-                Section(stringResource(R.string.devices), inset)
-                Text(
-                    stringResource(R.string.devices_text),
-                    Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp),
-                    Look.colours.mute,
-                    style = Look.small
-                )
-                Devices()
-            }
 
             Text(
                 "Raff ${BuildConfig.VERSION_NAME}",
@@ -243,90 +218,6 @@ private fun LockRow() {
             question != null -> ask.launch(question)
             isOn -> raff.choices.change { it.copy(isLocked = false) }
             else -> raff.notices.tell(none)
-        }
-    }
-}
-
-@Composable
-private fun Devices() {
-    val raff = LocalContext.current.raff
-    val answer = remember { raff.answers.devices() }
-    var ending by remember { mutableStateOf<Device?>(null) }
-    var isEndingOthers by remember { mutableStateOf(false) }
-    LaunchedEffect(answer) { answer.load() }
-    val devices = answer.now ?: return if (answer.trouble != null) {
-        Again(answer)
-    } else {
-        Skeleton { Column { repeat(2) { RowBones(it) } } }
-    }
-    // Every login of a test is one, for example. So many lines would keep the screen busy for seconds.
-    var showsAll by rememberSaveable { mutableStateOf(false) }
-    val sorted = devices.sortedByDescending { it.current }
-    for (one in if (showsAll) sorted else sorted.take(FEW)) DeviceRow(one) { ending = one }
-    if (!showsAll && sorted.size > FEW) {
-        Button(
-            stringResource(R.string.show_all, sorted.size),
-            Modifier.padding(horizontal = 8.dp),
-            ButtonLook.Plain
-        ) { showsAll = true }
-    }
-    if (devices.size > 2) {
-        Button(
-            stringResource(R.string.log_out_others),
-            Modifier.padding(horizontal = 8.dp),
-            ButtonLook.PlainDanger
-        ) { isEndingOthers = true }
-    }
-    val text = stringResource(R.string.log_out_device_text)
-    val othersText = stringResource(R.string.log_out_others_text)
-    val yes = stringResource(R.string.log_out)
-    ending?.let { one ->
-        // A program does not log in again, it is out for good.
-        val title = if (one.isProgram) R.string.program_remove_title else R.string.log_out_device_title
-        val more = if (one.isProgram) stringResource(R.string.program_remove_text) else text
-        val word = if (one.isProgram) stringResource(R.string.remove) else yes
-        Confirm(stringResource(title, one.name), more, word, { ending = null }) {
-            raff.login.api.delete<Unit>("devices/${one.id}")
-            answer.load()
-        }
-    }
-    if (isEndingOthers) {
-        Confirm(stringResource(R.string.log_out_others_title), othersText, yes, { isEndingOthers = false }) {
-            raff.login.api.delete<Unit>("devices")
-            answer.load()
-        }
-    }
-}
-
-private const val FEW = 10
-
-/** Something that opens the files as a network drive. */
-private val Device.isProgram get() = kind == "webdav"
-
-@Composable
-private fun DeviceRow(one: Device, end: () -> Unit) {
-    val isPhone = remember(one.name) { Regex("Android|iPhone|iPad").containsMatchIn(one.name) || one.kind == "android" }
-    val words = LocalWords.current
-    val used = words.short(Instant.parse(one.lastUsedAt).toEpochMilli())
-    val about = when {
-        one.current -> words.line(stringResource(R.string.this_device), one.lastIp)
-
-        // Until then the address is the one of the browser that made the password.
-        one.isProgram && one.lastUsedAt == one.createdAt -> stringResource(R.string.program_unused)
-
-        else -> words.line(stringResource(R.string.used, used), one.lastIp)
-    }
-    val icon = if (one.isProgram) {
-        Icons.network
-    } else if (isPhone) {
-        Icons.kept
-    } else {
-        Icons.computer
-    }
-    IconRow({ LineIcon(icon) }, one.name, hint = about) {
-        if (!one.current) {
-            val word = if (one.isProgram) R.string.remove else R.string.log_out
-            Button(stringResource(word), look = ButtonLook.Plain, onClick = end)
         }
     }
 }

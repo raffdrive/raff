@@ -622,7 +622,6 @@
     <string name="unlock">Unlock</string>
     <string name="devices">Devices</string>
     <string name="devices_text">Where you are logged in. If you lost a device, log it out here.</string>
-    <string name="show_all">Show all %1$,d</string>
     <string name="this_device">This device</string>
     <string name="used">Last used %1$s</string>
     <string name="log_out">Log out</string>

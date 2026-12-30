@@ -21,7 +21,7 @@ try() { # <phone> <class or notClass> <which>
   local phone=("$adb" -s "$1") output version
   version="$1, Android $("${phone[@]}" shell getprop ro.build.version.release)"
   # Empty first: that also takes back what the app may do, and only putting it on again gives that.
-  "${phone[@]}" shell pm clear app.raffdrive >/dev/null
+  "${phone[@]}" shell pm clear app.raffdrive >/dev/null || true # it may be new there
   for apk in debug/app-debug androidTest/debug/app-debug-androidTest; do
     "${phone[@]}" install -r -g -t "android/app/build/outputs/apk/$apk.apk" >/dev/null
   done

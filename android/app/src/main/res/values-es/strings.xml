@@ -660,7 +660,6 @@
     <string name="unlock">Desbloquear</string>
     <string name="devices">Dispositivos</string>
     <string name="devices_text">Dónde tienes la sesión abierta. Si perdiste un dispositivo, cierra su sesión aquí.</string>
-    <string name="show_all">Mostrar todos (%1$,d)</string>
     <string name="this_device">Este dispositivo</string>
     <string name="used">Último uso: %1$s</string>
     <string name="log_out">Cerrar sesión</string>
