@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<!-- A server at home has no certificate sometimes. The app itself only allows that at home, see Door.swift. -->
+	<key>NSAppTransportSecurity</key><dict>
+		<key>NSAllowsLocalNetworking</key><true/>
+		<key>NSExceptionDomains</key><dict>
+			<key>lan</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>home</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>internal</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>home.arpa</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+		</dict>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key><string>So Raff can reach a server in your home.</string>
+	<key>NSExtension</key><dict>
+		<key>NSExtensionPointIdentifier</key><string>com.apple.fileprovider-nonui</string>
+		<key>NSExtensionPrincipalClass</key><string>$(PRODUCT_MODULE_NAME).FilesApp</string>
+		<key>NSExtensionFileProviderDocumentGroup</key><string>group.app.raffdrive</string>
+		<key>NSExtensionFileProviderSupportsEnumeration</key><true/>
+	</dict>
+</dict></plist>

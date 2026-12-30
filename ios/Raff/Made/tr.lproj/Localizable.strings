@@ -602,7 +602,7 @@
 "task_reading_stop_text" = "Okunanlar aramada bulunmaya devam eder. Henüz okunmayan dosyalar: %1$@.";
 "pick" = "Seç";
 "lock_here" = "Face ID ile kilitle";
-"lock_here_hint" = "Raff’ı açtığınızda ya da bir dakikadan uzun süre sonra geri döndüğünüzde yüz tanıma, parmak izi veya parola ister.";
+"lock_here_hint" = "Raff’ı açtığınızda ya da bir dakikadan uzun süre sonra geri döndüğünüzde yüz tanıma, parmak izi veya parola ister. Bu açıkken Raff, Dosyalar uygulamasında görünmez.";
 "lock_here_none" = "Bu iPhone’da parola ayarlı değil. Önce ayarlardan bir parola belirleyin.";
 "network_not_allowed" = "Raff’ın ağınıza erişim izni yok. Bu iPhone’da Ayarlar’dan izin verin: Raff, Yerel Ağ.";
 "photos_some" = "Raff fotoğraflarınızın yalnızca bir kısmını görebiliyor";
@@ -614,3 +614,10 @@
 "link_lasting_title" = "Bitiş tarihi kaldırılsın mı?";
 "link_lasting_text" = "Bu durumda bağlantı, siz kaldırana kadar çalışır.";
 "link_lasting_yes" = "Bitiş tarihini kaldır";
+"upload" = "Yükle";
+"share_title" = "Raff’a yükle";
+"share_folder" = "Klasör";
+"share_logged_out" = "Önce Raff’ı açıp giriş yapın.";
+"share_lost" = "Bu dosya okunamadı.";
+"push_settings" = "Bu iPhone’da Ayarlar’ı aç";
+"news_came" = "Sizin için yeni bir şey var.";

@@ -11,7 +11,7 @@ It is being built. What works in the browser, on a computer and on a phone:
 - In English, Arabic, German, French, Spanish and Turkish, see [Languages](#languages)
 - Accounts with a password, an authenticator app, a passkey or your SSO, and shared drives for teams
 
-The [app for Android](android/README.md) does all of this too. It also uploads new photos by itself, keeps files for times without a network, and shows Raff wherever another app opens or saves a file. The [app for iPhones](ios/README.md) is new: it can do most of this, and is still being tested.
+The [app for Android](android/README.md) does all of this too. It also uploads new photos by itself, keeps files for times without a network, and shows Raff wherever another app opens or saves a file. The [app for iPhones](ios/README.md) can do nearly all of that, and is still being tested.
 
 - [PRODUCT.md](PRODUCT.md): who it is for
 - [DESIGN.md](DESIGN.md): how it looks

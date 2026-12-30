@@ -7,7 +7,7 @@
         <item quantity="other">%1$d dosya hâlâ indiriliyor</item>
     </plurals>
     <string name="lock_here">Face ID ile kilitle</string>
-    <string name="lock_here_hint">Raff’ı açtığınızda ya da bir dakikadan uzun süre sonra geri döndüğünüzde yüz tanıma, parmak izi veya parola ister.</string>
+    <string name="lock_here_hint">Raff’ı açtığınızda ya da bir dakikadan uzun süre sonra geri döndüğünüzde yüz tanıma, parmak izi veya parola ister. Bu açıkken Raff, Dosyalar uygulamasında görünmez.</string>
     <string name="lock_here_none">Bu iPhone’da parola ayarlı değil. Önce ayarlardan bir parola belirleyin.</string>
     <string name="network_not_allowed">Raff’ın ağınıza erişim izni yok. Bu iPhone’da Ayarlar’dan izin verin: Raff, Yerel Ağ.</string>
     <string name="photos_some">Raff fotoğraflarınızın yalnızca bir kısmını görebiliyor</string>
@@ -19,6 +19,17 @@
     <string name="link_lasting_title">Bitiş tarihi kaldırılsın mı?</string>
     <string name="link_lasting_text">Bu durumda bağlantı, siz kaldırana kadar çalışır.</string>
     <string name="link_lasting_yes">Bitiş tarihini kaldır</string>
+    <string name="upload">Yükle</string>
+    <string name="share_title">Raff’a yükle</string>
+    <string name="share_folder">Klasör</string>
+    <string name="share_logged_out">Önce Raff’ı açıp giriş yapın.</string>
+    <string name="share_lost">Bu dosya okunamadı.</string>
+    <plurals name="share_lost_some">
+        <item quantity="one">%1$d dosya okunamadı. Diğerleri yüklensin mi?</item>
+        <item quantity="other">%1$d dosya okunamadı. Diğerleri yüklensin mi?</item>
+    </plurals>
+    <string name="push_settings">Bu iPhone’da Ayarlar’ı aç</string>
+    <string name="news_came">Sizin için yeni bir şey var.</string>
     <string name="NSLocalNetworkUsageDescription">Raff’ın evinizdeki bir sunucuya ulaşabilmesi için.</string>
     <string name="NSPhotoLibraryUsageDescription">Raff’ın seçtiğiniz fotoğraf ve videoları yükleyebilmesi için.</string>
     <string name="NSPhotoLibraryAddUsageDescription">Raff’taki bir fotoğrafı veya videoyu bu iPhone’a kaydedebilmeniz için.</string>

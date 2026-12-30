@@ -604,7 +604,7 @@
 "task_reading_stop_text" = "What was read can still be found. Files not read yet: %1$@.";
 "pick" = "Select";
 "lock_here" = "Lock with Face ID";
-"lock_here_hint" = "Asks for your face, finger or code when you open Raff, and again after more than a minute away.";
+"lock_here_hint" = "Asks for your face, finger or code when you open Raff, and again after more than a minute away. While this is on, Raff is not in the Files app.";
 "lock_here_none" = "This iPhone has no code. Set one up in its settings first.";
 "network_not_allowed" = "Raff may not look into your network. Allow it in the Settings of this iPhone: Raff, Local Network.";
 "photos_some" = "Raff may only see some of your photos";
@@ -616,3 +616,10 @@
 "link_lasting_title" = "Remove the end date?";
 "link_lasting_text" = "Then the link works until you remove it.";
 "link_lasting_yes" = "Remove end date";
+"upload" = "Upload";
+"share_title" = "Upload to Raff";
+"share_folder" = "Folder";
+"share_logged_out" = "Open Raff and log in first.";
+"share_lost" = "This file could not be read.";
+"push_settings" = "Open the Settings of this iPhone";
+"news_came" = "There is something new for you.";

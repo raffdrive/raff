@@ -3,18 +3,6 @@ import CryptoKit
 import Foundation
 import Observation
 
-/// Who is logged in, and where.
-nonisolated struct Account: Codable, Hashable, Sendable {
-    var address: URL
-    var id: String
-    var name: String
-    var email: String
-    /// The top folder of their own drive.
-    var folder: String
-    var scansFiles: Bool
-    var isAdmin: Bool
-}
-
 /// Logging in, once per device. It happens in the browser, on our own website, so every way to log in works
 /// there: SSO, passkeys, passwords. See `server/api/src/apps.rs` for the other half.
 @Observable final class Login: NSObject {
@@ -24,15 +12,13 @@ nonisolated struct Account: Codable, Hashable, Sendable {
     var isTooOld: Trouble?
     /// Somebody else must not see what this device knows.
     @ObservationIgnored var forgetAll: () async -> Void = {}
-    private let store: Store
     private var visit: ASWebAuthenticationSession?
     private var waiting: CheckedContinuation<URL?, any Error>?
     private var visited: URL?
     private var proving: Task<Bool, Never>?
 
-    init(_ store: Store) {
-        self.store = store
-        account = store.setting(Account.self, "account")
+    override init() {
+        account = Common.account
         key = Keychain.read("key")
         super.init()
         // The keychain stays when somebody deletes the app.
@@ -124,7 +110,7 @@ nonisolated struct Account: Codable, Hashable, Sendable {
             scansFiles: start.scansFiles, isAdmin: me.isAdmin)
         guard new != account else { return }
         account = new
-        store.set("account", new)
+        Common.set("account", new)
     }
 
     /// Their name and what they may do can change while they are logged in.
@@ -147,7 +133,7 @@ nonisolated struct Account: Codable, Hashable, Sendable {
         let api = try? api
         wasLoggedOut()
         account = nil
-        store.set("account", nil as Account?)
+        Common.set("account", nil as Account?)
         await forgetAll()
         try? await api?.tell("POST", "logout")
     }

@@ -1,2 +1,4 @@
+// Who hands messages over to Apple, see relay/README.md. Without it the app has no switch for them.
+RAFF_RELAY = https:/$()/push.raffdrive.app
 // What only counts on one computer, such as DEVELOPMENT_TEAM. Without that file it is still fine.
 #include? "local.xcconfig"

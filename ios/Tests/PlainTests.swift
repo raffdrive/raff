@@ -35,6 +35,28 @@ struct PlainTests {
         #expect(Wanted.around(day).filters[.date] == "2026-02-26..2026-03-04")
     }
 
+    /// The example of the standard itself, RFC 8291.
+    @Test func onlyTheRightKeyOpensAMessage() throws {
+        func data(_ text: String) -> Data {
+            let plain = text.replacing("-", with: "+").replacing("_", with: "/")
+            return Data(base64Encoded: plain + String(repeating: "=", count: (4 - plain.count % 4) % 4))!
+        }
+        let key = PushKey(secret: data("q1dXpw3UpT5VOmu_cf_v6ih07Aems3njxI-JWgLcM94"), auth: data("BTBZMqHH6r4Tts7J_aSIgg"))
+        let message = data(
+            "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")
+        #expect(try key.unlock(message) == Data("When I grow up, I want to be a watermelon".utf8))
+        #expect(throws: (any Error).self) { try PushKey.new().unlock(message) }
+        for count in [0, 20, 21, 86, message.count - 1] { #expect(throws: (any Error).self) { try key.unlock(message.prefix(count)) } }
+    }
+
+    @Test func aMessageSaysWhatHappened() throws {
+        let text = #"{"id":"1","kind":"shared","at":"2026-12-30T01:02:03Z","by":"Sam","item":"2","isFolder":false,"name":"Taxes.pdf","isSeen":false,"others":2}"#
+        let told = try #require(Told(Data(text.utf8)))
+        #expect(told.others == 2 && told.title.contains("Sam") && told.title.contains("3"))
+        #expect(Told(told.info)?.news == told.news)
+        #expect(Told(Data(text.replacing("shared", with: "somethingNew").utf8)) == nil)
+    }
+
     /// Screens only stay up to date because the database says what changed.
     @Test func everyTableTellsWhenItChanges() async throws {
         let store = try Store(at: .temporaryDirectory.appending(path: UUID().uuidString))

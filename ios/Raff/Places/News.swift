@@ -1,34 +1,6 @@
 import SwiftUI
 
 extension News {
-    /// The same words as on the website.
-    var title: String {
-        let name = name ?? ""
-        return switch kind {
-        case .shared: t("news_shared", by ?? t("news_somebody"), name)
-        case .newDevice: t("news_device", name)
-        case .virus: t("news_virus", name)
-        case .diskLow: t("news_disk_low")
-        case .diskFull: t("news_disk_full")
-        case .damaged: t("news_damaged", count ?? 1)
-        case .scannerGone: t("news_scanner")
-        case .unknown: name
-        }
-    }
-
-    /// What it means, and what somebody can do.
-    var text: String? {
-        switch kind {
-        case .shared, .unknown: nil
-        case .newDevice: t("news_device_text")
-        case .virus: t(item == nil ? "news_virus_other" : "news_virus_text")
-        case .diskLow: t("news_disk_low_text")
-        case .diskFull: t("news_disk_full_text")
-        case .damaged: t("news_damaged_text")
-        case .scannerGone: t("news_scanner_text")
-        }
-    }
-
     var icon: String {
         switch kind {
         case .shared: Icon.shared
@@ -63,11 +35,12 @@ struct NewsScreen: View {
     var body: some View {
         let answer = raff.answers.news()
         List {
+            PushOffer()
             if let first = answer.now {
                 let all = ([first] + older).flatMap(\.news)
                 if all.isEmpty { Nothing(t("news_none"), t("news_none_text")).listRowSeparator(.hidden) }
                 ForEach(all, id: \.id) { one in
-                    if one.leads { Button { open(one) } label: { row(one) }.buttonStyle(.plain) } else { row(one) }
+                    if one.leads { Button { raff.open(one) } label: { row(one) }.buttonStyle(.plain) } else { row(one) }
                 }
                 if let next = (older.last ?? first).next {
                     Button(t("show_more")) { work { older.append(try await raff.answers.newsAfter(next)) } }
@@ -101,6 +74,7 @@ struct NewsScreen: View {
     private func saw(_ answer: Answer<NewsList>) async {
         guard var list = answer.now, let first = list.news.first else { return }
         let new = list.news.filter { !$0.isSeen }
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
         if new.isEmpty { return }
         fresh.formUnion(new.map(\.id))
         guard (try? await raff.login.api.tell("POST", "news/seen", Seen(last: first.id))) != nil else { return }
@@ -109,31 +83,34 @@ struct NewsScreen: View {
         if answer.now?.news.first?.id == first.id { answer.set(list) }
     }
 
+}
+
+extension Raff {
     /// Opens what it is about.
-    private func open(_ one: News) {
+    func open(_ one: News) {
         switch one.kind {
-        case .newDevice: raff.open(.devices)
+        case .newDevice: open(.devices)
         // Its page says what happened, and can delete it.
         case .virus: if let id = one.item, let folder = one.folder { find(id, in: folder) }
         case .shared:
             guard let id = one.item, let name = one.name else { return }
-            if one.isFolder { raff.open(.folder(id: id, name: name)) } else { find(id, in: "shared") }
+            if one.isFolder { open(.folder(id: id, name: name)) } else { find(id, in: "shared") }
         case .unknown: break
         case .diskLow, .diskFull, .damaged, .scannerGone:
-            if let account = raff.login.account { UIApplication.shared.open(account.address.appending(path: "admin/server")) }
+            if let account = login.account { UIApplication.shared.open(account.address.appending(path: "admin/server")) }
         }
     }
 
     /// A file that this device may not know yet: the folder or list has it.
     private func find(_ id: String, in place: String) {
         work {
-            var file = await raff.files.these([id]).first
+            var file = await self.files.these([id]).first
             if file == nil {
-                try await raff.files.load(place)
-                file = await raff.files.these([id]).first
+                try await self.files.load(place)
+                file = await self.files.these([id]).first
             }
-            guard let file else { return raff.notices.tell(t("file_gone")) }
-            if file.isZip, file.scan != .infected { raff.open(.zip(id: id, name: file.name, folder: "")) } else { raff.view(file, among: [file]) }
+            guard let file else { return self.notices.tell(t("file_gone")) }
+            if file.isZip, file.scan != .infected { self.open(.zip(id: id, name: file.name, folder: "")) } else { self.view(file, among: [file]) }
         }
     }
 }

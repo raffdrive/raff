@@ -45,32 +45,3 @@ nonisolated func kindOf(_ name: String, _ fileKind: FileKind?) -> Kind {
     if let inside, better[inside]?.contains(ending) != true { return inside }
     return kinds[ending] ?? inside ?? .other
 }
-
-nonisolated extension Entry {
-    var what: Kind { kindOf(name, kind) }
-
-    /// As small as an icon, a page is only white.
-    var isPage: Bool { [.pdf, .doc, .sheet].contains(what) }
-
-    /// Something that can be read, and so be about the same as another one.
-    var hasWords: Bool { !isFolder && (isPage || what == .text) }
-
-    /// What can be opened like a folder. The other kinds of archives cannot.
-    var isZip: Bool {
-        let closed: Set = ["tar", "gz", "tgz", "bz2", "xz", "zst", "7z", "rar", "iso", "dmg", "deb", "rpm"]
-        return !isFolder && what == .zip && !closed.contains(endingOf(name))
-    }
-
-    var isMarkdown: Bool { ["md", "markdown", "mdx"].contains(endingOf(name)) }
-
-    /// What the iPhone can draw itself, so the file is as good as a picture of it.
-    var isDrawn: Bool {
-        what == .picture && ["jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff", "avif"].contains(endingOf(name))
-    }
-
-    /// What the iPhone can play itself.
-    var isPlayed: Bool {
-        ["mp4", "m4v", "mov", "3gp", "3g2", "mp3", "m4a", "aac", "wav", "flac", "aif", "aiff", "caf", "ac3", "amr"]
-            .contains(endingOf(name))
-    }
-}

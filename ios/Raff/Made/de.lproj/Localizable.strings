@@ -602,7 +602,7 @@
 "task_reading_stop_text" = "Was gelesen wurde, wird weiterhin gefunden. Noch nicht gelesene Dateien: %1$@.";
 "pick" = "Auswählen";
 "lock_here" = "Mit Face ID sperren";
-"lock_here_hint" = "Erfordert Gesichtserkennung, Fingerabdruck oder Code, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst.";
+"lock_here_hint" = "Erfordert Gesichtserkennung, Fingerabdruck oder Code, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Solange dies aktiviert ist, erscheint Raff nicht in der App „Dateien“.";
 "lock_here_none" = "Dieses iPhone hat keinen Code. Richte zuerst einen in den Einstellungen ein.";
 "network_not_allowed" = "Raff darf nicht auf dein Netzwerk zugreifen. Erlaube es in den Einstellungen dieses iPhones: Raff, Lokales Netzwerk.";
 "photos_some" = "Raff darf nur einige deiner Fotos sehen";
@@ -614,3 +614,10 @@
 "link_lasting_title" = "Ablaufdatum entfernen?";
 "link_lasting_text" = "Dann funktioniert der Link, bis du ihn entfernst.";
 "link_lasting_yes" = "Ablaufdatum entfernen";
+"upload" = "Hochladen";
+"share_title" = "In Raff hochladen";
+"share_folder" = "Ordner";
+"share_logged_out" = "Öffne zuerst Raff und melde dich an.";
+"share_lost" = "Diese Datei konnte nicht gelesen werden.";
+"push_settings" = "Einstellungen dieses iPhones öffnen";
+"news_came" = "Es gibt etwas Neues für dich.";

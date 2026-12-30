@@ -170,17 +170,3 @@ import Observation
         for home in [opened, kept] { try? FileManager.default.removeItem(at: home) }
     }
 }
-
-/// A name from another system can have letters in it that are no part of a name here.
-nonisolated func safe(_ name: String) -> String {
-    let good = name.replacing("/", with: "_").replacing(":", with: "_")
-    return good == "." || good == ".." ? "_" : good
-}
-
-nonisolated extension FileManager {
-    func first(in folder: URL) -> URL? { try? contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first }
-}
-
-nonisolated extension URL {
-    var size: Int? { try? resourceValues(forKeys: [.fileSizeKey]).fileSize }
-}

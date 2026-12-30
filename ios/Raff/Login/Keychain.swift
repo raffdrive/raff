@@ -20,6 +20,7 @@ nonisolated enum Keychain {
         // Uploads go on while the iPhone is locked. Then it still has to be readable.
         let new = place(name).merging([
             kSecValueData: Data(value.utf8), kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecAttrAccessGroup: Common.group,
         ]) { $1 }
         SecItemAdd(new as CFDictionary, nil)
     }

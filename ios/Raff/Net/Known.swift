@@ -11,3 +11,11 @@ nonisolated extension Known {
         self = Self(rawValue: word) ?? .unknown
     }
 }
+
+nonisolated extension Level {
+    /// Everything that a lower one may.
+    func may(_ least: Level) -> Bool {
+        let order: [Level] = [.unknown, .view, .edit, .manage, .owner]
+        return order.firstIndex(of: self) ?? 0 >= order.firstIndex(of: least) ?? 0
+    }
+}

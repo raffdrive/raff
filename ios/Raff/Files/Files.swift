@@ -35,6 +35,8 @@ private nonisolated func isList(_ id: String) -> Bool { isTag(id) || Lists(rawVa
     /// My own words for files, by name. Nothing as long as this device never asked.
     private(set) var tags: [Tag]?
 
+    /// Something changed on the server.
+    @ObservationIgnored var onNew: () -> Void = {}
     @ObservationIgnored let store: Store
     @ObservationIgnored private let api: () throws -> Api
     @ObservationIgnored private let wasLoggedOut: () -> Void
@@ -269,6 +271,7 @@ private nonisolated func isList(_ id: String) -> Bool { isTag(id) || Lists(rawVa
         // What only the server can say: which files belong to a list, and how full a drive is.
         for (id, count) in onScreen where count > 0 && (isList(id) || news.startAgain) { Task { try? await load(id) } }
         Task { try? await loadDrives() }
+        onNew()
     }
 
     func loadDrives() async throws {
@@ -507,19 +510,7 @@ private nonisolated func makeAllOld(_ db: Database) throws { try db.execute(sql:
 
 nonisolated extension Level: DatabaseValueConvertible {}
 
-/// How a list is sorted. Folders come first, always.
-nonisolated enum Sort: String, Codable, CaseIterable, Sendable {
-    case name, newest, oldest, largest
-
-    var order: String {
-        switch self {
-        case .name: "place"
-        case .newest: "changedAt desc, place"
-        case .oldest: "changedAt, place"
-        case .largest: "bytes desc, place"
-        }
-    }
-
+nonisolated extension Sort {
     func isBefore(_ one: Entry, _ other: Entry) -> Bool {
         if one.isFolder != other.isFolder { return one.isFolder }
         switch self {

@@ -64,8 +64,7 @@ nonisolated struct Store: Sendable {
     func forgetAll() async {
         try? await base.write { db in
             for table in ["items", "known", "lists", "uploads", "photos", "kept"] { try db.execute(sql: "delete from \(table)") }
-            // How the app looks belongs to the device.
-            try db.execute(sql: "delete from settings where key not in ('account', 'choices')")
+            try db.execute(sql: "delete from settings")
         }
     }
 }

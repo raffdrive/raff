@@ -122,14 +122,18 @@ nonisolated final class SendLine: NSObject, URLSessionDataDelegate, @unchecked S
         Task { @MainActor in self.onDone?(parcel, result) }
     }
 
+    /// What came of it is written down first, and the next ones are on their way. After that iOS stops us, and
+    /// half a minute is all it gives.
+    @MainActor func settle() async {
+        for _ in 0..<40 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if !isBusy() { break }
+        }
+    }
+
     func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {
         Task { @MainActor in
-            // What came of it is written down first, and the next ones are on their way. After that iOS stops
-            // us, and half a minute is all it gives.
-            for _ in 0..<40 {
-                try? await Task.sleep(for: .milliseconds(500))
-                if !self.isBusy() { break }
-            }
+            await self.settle()
             self.whenSeen?()
             self.whenSeen = nil
         }
@@ -161,27 +165,6 @@ nonisolated struct LostFile: Error { var id: Int64? }
     }
 }
 
-/// A part of a big file, as a file of its own.
-@concurrent nonisolated func writePart(of upload: Upload, from: Int, count: Int, to file: URL) async throws {
-    guard let source = try? FileHandle(forReadingFrom: upload.url) else { throw Trouble.unreadable }
-    defer { try? source.close() }
-    try source.seek(toOffset: UInt64(from))
-    FileManager.default.createFile(atPath: file.path(percentEncoded: false), contents: nil)
-    let out = try FileHandle(forWritingTo: file)
-    defer { try? out.close() }
-    var left = count
-    do {
-        while left > 0 {
-            guard let some = try? source.read(upToCount: min(left, 4 << 20)), !some.isEmpty else { throw Trouble.unreadable }
-            try out.write(contentsOf: some)
-            left -= some.count
-        }
-    } catch {
-        try? FileManager.default.removeItem(at: file)
-        throw error
-    }
-}
-
 /// Whoever leaves the app a moment later still gets their files up: iOS lets it go on for about half a minute.
 final class Grace {
     private var id = UIBackgroundTaskIdentifier.invalid
@@ -190,27 +173,4 @@ final class Grace {
         if id != .invalid { UIApplication.shared.endBackgroundTask(id) }
         id = .invalid
     }
-}
-
-nonisolated extension FileManager {
-    /// A folder for copies of what is on the server, or soon will be. They would only fill somebody's iCloud.
-    func makeOwn(_ folder: URL) throws {
-        try createDirectory(at: folder, withIntermediateDirectories: true)
-        var folder = folder
-        var how = URLResourceValues()
-        how.isExcludedFromBackup = true
-        try? folder.setResourceValues(how)
-    }
-
-    /// Some apps lock their files together with the iPhone, but uploads go on in a pocket.
-    func staysReadable(_ file: URL) {
-        try? setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: file.path(percentEncoded: false))
-    }
-}
-
-nonisolated func isFull(_ error: any Error) -> Bool {
-    let error = error as NSError
-    if case Trouble.full? = error as? Trouble { return true }
-    return (error.domain == NSCocoaErrorDomain && error.code == NSFileWriteOutOfSpaceError) || (error.domain == NSPOSIXErrorDomain && error.code == Int(ENOSPC))
-        || (error.userInfo[NSUnderlyingErrorKey] as? NSError).map(isFull) == true
 }

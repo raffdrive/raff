@@ -9,7 +9,7 @@ let raff = Raff()
 @Observable final class Raff {
     let store: Store
     let login: Login
-    let choices: Choices
+    let choices = Choices.one
     let files: Files
     let answers: Answers
     let copies: Copies
@@ -18,6 +18,7 @@ let raff = Raff()
     let notices = Notices()
     let actions: Actions
     let search: Searches
+    let push: Push
 
     /// Where somebody is in every main place. Each keeps its own way, so nobody loses where they were.
     var tab = Tab.files
@@ -29,10 +30,9 @@ let raff = Raff()
 
     init() {
         store = Raff.openStore()
-        let login = Login(store)
+        let login = Login()
         let api = { try login.api }
         self.login = login
-        choices = Choices(store)
         files = Files(store, api) { login.wasLoggedOut() }
         answers = Answers(api)
         copies = Copies(files, api)
@@ -40,6 +40,8 @@ let raff = Raff()
         photos = PhotoUpload(store, uploads)
         actions = Actions(files, answers, notices, api)
         search = Searches(store, api)
+        push = Push(api)
+        files.onNew = FilesDoor.tellNew
         login.forgetAll = { [weak self] in await self?.forgetAll() }
         ImagePipeline.shared = ImagePipeline(configuration: .withDataCache(name: "pictures", sizeLimit: 250_000_000))
     }
@@ -83,6 +85,8 @@ let raff = Raff()
         await files.forgetAll()
         answers.forgetAll()
         search.forgetAll()
+        push.forgetAll()
+        Common.set("handed to", nil as Above?)
         ImagePipeline.shared.cache.removeAll()
         await store.forgetAll()
     }
@@ -95,12 +99,18 @@ let raff = Raff()
     var body: some Scene {
         WindowGroup {
             Root()
-                .themed()
+                .themed().environment(\.isOffline, raff.files.isOffline)
                 .onChange(of: raff.choices.now.theme, initial: true) { dress() }
+                .onChange(of: raff.login.account, initial: true) { FilesDoor.set() }
+                .onChange(of: raff.choices.now.isLocked) { FilesDoor.set() }
                 .task(id: [phase == .active, raff.login.key != nil]) {
                     guard phase == .active, raff.login.key != nil else { return }
                     // Also when somebody has just logged in again.
+                    Task { await raff.uploads.takeHanded() }
                     raff.uploads.wakeUp()
+                    FilesDoor.set()
+                    FilesDoor.tryAgain()
+                    raff.push.follow()
                     raff.photos.look(afresh: true)
                     raff.copies.catchUp()
                     Task { try? await raff.login.lookAgain() }
@@ -127,6 +137,7 @@ func dress() {
 final class Delegate: NSObject, UIApplicationDelegate {
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         raff.photos.register()
+        UNUserNotificationCenter.current().delegate = self
         // The circle of iOS while a list looks for something new. Ours are tiles, see `pulls`.
         UIRefreshControl.appearance().tintColor = .clear
         return true
@@ -134,7 +145,28 @@ final class Delegate: NSObject, UIApplicationDelegate {
 
     /// Uploads went on while the app was closed, and iOS wants to know when we have seen it.
     func application(_ app: UIApplication, handleEventsForBackgroundURLSession id: String, completionHandler: @escaping () -> Void) {
-        raff.uploads.line.whenSeen = completionHandler
+        guard id.hasPrefix(Handed.name) else { return raff.uploads.line.whenSeen = completionHandler }
+        // What came through the share menu is there, or did not work.
+        Task {
+            await raff.uploads.takeHanded()
+            await raff.uploads.line.settle()
+            completionHandler()
+        }
+    }
+
+    func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { raff.push.take(token) }
+    func application(_ app: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) { raff.push.fail(error) }
+}
+
+extension Delegate: UNUserNotificationCenterDelegate {
+    /// Whoever has the app open sees it there.
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent note: UNNotification) async -> UNNotificationPresentationOptions {
+        Task { try? await raff.files.askNow() }
+        return []
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive answer: UNNotificationResponse) async {
+        raff.push.open(Told(answer.notification.request.content.userInfo))
     }
 }
 

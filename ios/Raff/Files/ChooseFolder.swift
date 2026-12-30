@@ -102,16 +102,6 @@ struct ChooseFolder: View {
     }
 }
 
-struct FolderLabel: View {
-    let name: String
-    var body: some View {
-        HStack(spacing: 12) {
-            FileIcon(isFolder: true, kind: .other, size: 32)
-            Text(name).foregroundStyle(Look.ink).lineLimit(1)
-        }
-    }
-}
-
 extension Actions {
     func addFolder(_ name: String, in folder: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)

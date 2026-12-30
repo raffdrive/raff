@@ -42,6 +42,10 @@ async fn what_others_share_with_me() {
     assert_eq!(seen, [&json!("edit"), &json!(null), &json!("ida"), &json!(1)], "not where it is");
     assert_eq!((&plan["sharedBy"], &plan["link"]), (&json!("ida"), &json!(null)));
     assert_eq!(leo.list("shared").await.len(), 2);
+    assert_eq!(leo.get(&format!("/api/items/{file}")).await.1, *plan, "one alone");
+    assert_eq!(leo.get(&format!("/api/items/{secret}")).await.0, StatusCode::NOT_FOUND);
+    let no_line = ida.get(&format!("/api/items/{top}")).await.0;
+    assert_eq!(no_line, StatusCode::NOT_FOUND, "the top folder has no name");
 
     // What came with a group too, but only once.
     let group = sam.must("POST", "/api/admin/groups", json!({ "name": "Friends" })).await;

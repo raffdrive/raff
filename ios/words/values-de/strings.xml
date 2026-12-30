@@ -7,7 +7,7 @@
         <item quantity="other">%1$d Dateien sind noch unterwegs</item>
     </plurals>
     <string name="lock_here">Mit Face ID sperren</string>
-    <string name="lock_here_hint">Erfordert Gesichtserkennung, Fingerabdruck oder Code, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst.</string>
+    <string name="lock_here_hint">Erfordert Gesichtserkennung, Fingerabdruck oder Code, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Solange dies aktiviert ist, erscheint Raff nicht in der App „Dateien“.</string>
     <string name="lock_here_none">Dieses iPhone hat keinen Code. Richte zuerst einen in den Einstellungen ein.</string>
     <string name="network_not_allowed">Raff darf nicht auf dein Netzwerk zugreifen. Erlaube es in den Einstellungen dieses iPhones: Raff, Lokales Netzwerk.</string>
     <string name="photos_some">Raff darf nur einige deiner Fotos sehen</string>
@@ -19,6 +19,17 @@
     <string name="link_lasting_title">Ablaufdatum entfernen?</string>
     <string name="link_lasting_text">Dann funktioniert der Link, bis du ihn entfernst.</string>
     <string name="link_lasting_yes">Ablaufdatum entfernen</string>
+    <string name="upload">Hochladen</string>
+    <string name="share_title">In Raff hochladen</string>
+    <string name="share_folder">Ordner</string>
+    <string name="share_logged_out">Öffne zuerst Raff und melde dich an.</string>
+    <string name="share_lost">Diese Datei konnte nicht gelesen werden.</string>
+    <plurals name="share_lost_some">
+        <item quantity="one">%1$d Datei konnte nicht gelesen werden. Die anderen hochladen?</item>
+        <item quantity="other">%1$d Dateien konnten nicht gelesen werden. Die anderen hochladen?</item>
+    </plurals>
+    <string name="push_settings">Einstellungen dieses iPhones öffnen</string>
+    <string name="news_came">Es gibt etwas Neues für dich.</string>
     <string name="NSLocalNetworkUsageDescription">Damit Raff einen Server bei dir zu Hause erreicht.</string>
     <string name="NSPhotoLibraryUsageDescription">Damit Raff die Fotos und Videos hochladen kann, die du auswählst.</string>
     <string name="NSPhotoLibraryAddUsageDescription">Damit du ein Foto oder Video aus Raff auf diesem iPhone sichern kannst.</string>

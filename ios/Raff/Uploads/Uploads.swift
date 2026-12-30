@@ -28,6 +28,8 @@ import UIKit
     @ObservationIgnored private var landed: Set<Int64> = []
     @ObservationIgnored private var adding: Task<Void, Never>?
     @ObservationIgnored private var isReady = false
+    /// What came through the share menu is being looked at.
+    @ObservationIgnored var isTaking = false
     @ObservationIgnored private var misses = 0
     @ObservationIgnored private var later: Task<Void, Never>?
     @ObservationIgnored private var clock: Task<Void, Never>?
@@ -328,15 +330,8 @@ import UIKit
                 } catch Trouble.refused(let status, _) where status == 404 || status == 410 { upload.address = nil }
             }
             if upload.address == nil {
-                let about = [("path", upload.path), ("ifExists", upload.ifExists.rawValue), ("changedAt", upload.changedAt?.formatted(.iso8601) ?? "")]
-                var request = api.request(api.at("folders/\(upload.folder)/uploads"), "POST")
-                request.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
-                request.setValue("\(upload.bytes)", forHTTPHeaderField: "Upload-Length")
-                request.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
-                request.setValue(about.filter { !$1.isEmpty }.map { "\($0) \(Data($1.utf8).base64EncodedString())" }.joined(separator: ","), forHTTPHeaderField: "Upload-Metadata")
-                let place = try await api.send(request).1.value(forHTTPHeaderField: "Location")
-                guard let address = place?.split(separator: "/").last else { throw Trouble.strange }
-                (upload.address, upload.arrived) = (String(address), 0)
+                let coming = Coming(path: upload.path, bytes: upload.bytes, changedAt: upload.changedAt, ifExists: upload.ifExists)
+                (upload.address, upload.arrived) = (try await api.begin(coming, in: upload.folder), 0)
             }
             await self.save(upload)
             guard let address = upload.address else { return }
@@ -349,18 +344,14 @@ import UIKit
             if count < upload.bytes {
                 let name = "\(UUID().uuidString).part"
                 file = Upload.outbox.appending(path: name)
-                do { try await writePart(of: upload, from: upload.arrived, count: count, to: file) } catch where isFull(error) && count > Self.small {
+                do { try await writePart(of: upload.url, from: upload.arrived, count: count, to: file) } catch where isFull(error) && count > Self.small {
                     count = Self.small
-                    try await writePart(of: upload, from: upload.arrived, count: count, to: file)
+                    try await writePart(of: upload.url, from: upload.arrived, count: count, to: file)
                 }
                 made = name
             }
             let parcel = Parcel(batch: upload.batch, ids: [id], isBig: true, made: made, bytes: count)
-            var request = api.patient(minutes: 5).request(api.at("uploads/\(address)"), "PATCH")
-            request.setValue("1.0.0", forHTTPHeaderField: "Tus-Resumable")
-            request.setValue("\(upload.arrived)", forHTTPHeaderField: "Upload-Offset")
-            request.setValue("application/offset+octet-stream", forHTTPHeaderField: "Content-Type")
-            await self.start(request, file, parcel, [upload])
+            await self.start(api.patient(minutes: 5).piece(of: address, from: upload.arrived), file, parcel, [upload])
         }
     }
 
@@ -551,6 +542,7 @@ import UIKit
         clock?.cancel()
         clock = nil
         try? FileManager.default.removeItem(at: Upload.outbox)
+        Handed.forgetAll()
     }
 
     // MARK: Writing it down

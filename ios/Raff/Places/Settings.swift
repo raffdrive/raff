@@ -3,6 +3,8 @@ import SwiftUI
 /// Who is logged in and where, and how this app looks. Everything else about an account is on the website.
 struct SettingsScreen: View {
     @State private var isLeaving = false
+    /// Files that other apps gave us, and that are not on the server yet.
+    @State private var outside = 0
 
     var body: some View {
         @Bindable var choices = raff.choices
@@ -60,10 +62,16 @@ struct SettingsScreen: View {
                         LabeledContent { Text(Locale.current.localizedString(forLanguageCode: code)?.capitalized ?? code) } label: { RowLabel("globe", t("languages")) }
                     }
                 }
+                PushSwitch()
                 LockSwitch()
             }
             Section {
-                Button(role: .destructive) { isLeaving = true } label: { Label(t("log_out"), systemImage: Icon.logOut).foregroundStyle(Look.danger) }
+                Button(role: .destructive) {
+                    Task {
+                        outside = await FilesDoor.waiting() + Handed.waiting
+                        isLeaving = true
+                    }
+                } label: { Label(t("log_out"), systemImage: Icon.logOut).foregroundStyle(Look.danger) }
             } footer: { Text("Raff \(Api.version)").frame(maxWidth: .infinity).padding(.top, 16) }
         }
         .navigationTitle(t("settings")).navigationBarTitleDisplayMode(.inline)
@@ -71,7 +79,7 @@ struct SettingsScreen: View {
             Button(t("log_out"), role: .destructive) { Task { await raff.login.logOut() } }
         } message: {
             let now = raff.uploads.now
-            let waiting = now.all - now.finished + now.failed
+            let waiting = now.all - now.finished + now.failed + outside
             Text(t("log_out_text") + (waiting > 0 ? " " + t("log_out_uploads", waiting) : ""))
         }
     }

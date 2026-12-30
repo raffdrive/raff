@@ -16,3 +16,4 @@ android/.kotlin/
 android/local.properties
 /AGENTS.local.md
 android/settings-gradle.lockfile
+.wrangler/

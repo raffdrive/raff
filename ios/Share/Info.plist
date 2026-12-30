@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<!-- A server at home has no certificate sometimes. The app itself only allows that at home, see Door.swift. -->
+	<key>NSAppTransportSecurity</key><dict>
+		<key>NSAllowsLocalNetworking</key><true/>
+		<key>NSExceptionDomains</key><dict>
+			<key>lan</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>home</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>internal</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>home.arpa</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+		</dict>
+	</dict>
+	<key>NSFaceIDUsageDescription</key><string>So only you can open Raff.</string>
+	<key>NSLocalNetworkUsageDescription</key><string>So Raff can reach a server in your home.</string>
+	<key>NSExtension</key><dict>
+		<key>NSExtensionPointIdentifier</key><string>com.apple.share-services</string>
+		<key>NSExtensionPrincipalClass</key><string>ShareController</string>
+		<key>NSExtensionAttributes</key><dict><key>NSExtensionActivationRule</key><dict>
+			<key>NSExtensionActivationSupportsFileWithMaxCount</key><integer>1000</integer>
+			<key>NSExtensionActivationSupportsImageWithMaxCount</key><integer>1000</integer>
+			<key>NSExtensionActivationSupportsMovieWithMaxCount</key><integer>1000</integer>
+		</dict></dict>
+	</dict>
+</dict></plist>

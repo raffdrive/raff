@@ -19,6 +19,22 @@ settings:
   CODE_SIGN_STYLE: Automatic
   # Who signs it is nobody else's business: `ios/local.xcconfig` is not in git.
 configFiles: { Debug: project.xcconfig, Release: project.xcconfig }
+# What the small programs beside the app share with it. iOS starts each of them alone.
+targetTemplates:
+  Beside:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Raff/Made
+        excludes: [Hue.swift]
+      - { path: Raff/Net, includes: [Api.swift, Bring.swift, Disk.swift, Explain.swift, Known.swift, Sending.swift] }
+      - Raff/Login/Common.swift
+      - Raff/Login/Keychain.swift
+      - Raff/UI/Words.swift
+      - Raff/Files/Kinds.swift
+    settings:
+      GENERATE_INFOPLIST_FILE: YES
+      INFOPLIST_KEY_CFBundleDisplayName: Raff
 targets:
   Raff:
     type: application
@@ -29,10 +45,56 @@ targets:
       INFOPLIST_FILE: Raff/Info.plist
       GENERATE_INFOPLIST_FILE: NO
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+      CODE_SIGN_ENTITLEMENTS: Raff/Raff.entitlements
     dependencies:
+      - target: RaffShare
+      - target: RaffFiles
+      - target: RaffNews
       - package: GRDB
       - { package: Nuke, product: Nuke }
       - { package: Nuke, product: NukeUI }
+  # Raff in the share menu of other apps.
+  RaffShare:
+    templates: [Beside]
+    sources:
+      - path: Share
+        excludes: [Info.plist]
+      - Raff/Made/Hue.swift
+      - Raff/Net/Handed.swift
+      - Raff/Net/Answers.swift
+      - Raff/UI/Look.swift
+      - Raff/UI/Parts.swift
+      - Raff/UI/Svg.swift
+      - Raff/Files/FileIcon.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.raffdrive.share
+      INFOPLIST_FILE: Share/Info.plist
+      CODE_SIGN_ENTITLEMENTS: Beside.entitlements
+  # Raff as a place in the Files app.
+  RaffFiles:
+    templates: [Beside]
+    sources:
+      - path: FilesApp
+        excludes: [Info.plist]
+      - Raff/Files/AllOf.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.raffdrive.files
+      INFOPLIST_FILE: FilesApp/Info.plist
+      CODE_SIGN_ENTITLEMENTS: Beside.entitlements
+      SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
+  # Opens the messages that come while Raff is closed.
+  RaffNews:
+    templates: [Beside]
+    sources:
+      - path: Message
+        excludes: [Info.plist]
+      - Raff/Net/Told.swift
+      - Raff/Places/NewsWords.swift
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: app.raffdrive.news
+      INFOPLIST_FILE: Message/Info.plist
+      CODE_SIGN_ENTITLEMENTS: Beside.entitlements
+      SWIFT_DEFAULT_ACTOR_ISOLATION: nonisolated
   RaffTests:
     type: bundle.unit-test
     platform: iOS

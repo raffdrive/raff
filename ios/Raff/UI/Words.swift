@@ -38,3 +38,9 @@ nonisolated enum Words {
         return Duration.seconds(rounded).formatted(.units(allowed: [unit], width: .abbreviated))
     }
 }
+
+/// The server writes a date with or without parts of a second.
+nonisolated func date(_ text: String) -> Date {
+    (try? Date(text, strategy: .iso8601.year().month().day().time(includingFractionalSeconds: true).timeZone(separator: .omitted)))
+        ?? (try? Date(text, strategy: .iso8601)) ?? .distantPast
+}

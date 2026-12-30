@@ -109,14 +109,6 @@ struct FileList<Above: View, Empty: View>: View {
     }
 }
 
-extension Level {
-    /// Everything that a lower one may.
-    func may(_ least: Level) -> Bool {
-        let order: [Level] = [.unknown, .view, .edit, .manage, .owner]
-        return order.firstIndex(of: self) ?? 0 >= order.firstIndex(of: least) ?? 0
-    }
-}
-
 /// One press between a list and tiles, and a menu with everything else about this screen.
 struct ListButtons: View {
     /// The folder that is open, if there is something to do with it.

@@ -127,7 +127,7 @@ for (const language of ["en", "de", "es", "fr", "tr", "ar"]) {
 }
 
 // A word that is written wrong would only show on a screen that nobody looks at.
-for (const path of new Glob("Raff/**/*.swift").scanSync(import.meta.dir)) {
+for (const path of new Glob("{Raff,Share,FilesApp,Message}/**/*.swift").scanSync(import.meta.dir)) {
   for (const [, key] of read(`ios/${path}`).matchAll(/\bt\(\s*"(\w+)"/g))
     if (!known.has(key!)) throw new Error(`${path}: there is no word "${key}"`);
 }

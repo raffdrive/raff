@@ -58,7 +58,7 @@ enum Theme: String, Codable, CaseIterable {
 
 /// The colours that somebody chose. A screen that uses them changes with them.
 @dynamicMemberLookup enum Look {
-    static subscript(dynamicMember path: KeyPath<Colours, Color>) -> Color { raff.choices.now.hue.colours[keyPath: path] }
+    static subscript(dynamicMember path: KeyPath<Colours, Color>) -> Color { Choices.one.now.hue.colours[keyPath: path] }
     /// Behind groups of rows, and the rows themselves. In the light the rows are lighter, and in the dark too.
     static var ground: Color { mix(self.panel, self.paper) }
     static var card: Color { mix(self.paper, self.panel) }
@@ -82,13 +82,24 @@ enum Theme: String, Codable, CaseIterable {
         var theme = Theme.system
         var hue = Hue.blue
         var isLocked = false
+        /// Whether to ask above the news if they should come also when Raff is closed.
+        var offersPush = true
     }
-    var now: Now { didSet { if now != oldValue { store.set("choices", now) } } }
-    @ObservationIgnored private let store: Store
+    static let one = Choices()
+    var now = Common.get(Now.self, "choices") ?? Now() { didSet { if now != oldValue { Common.set("choices", now) } } }
+}
 
-    init(_ store: Store) {
-        self.store = store
-        now = store.setting(Now.self, "choices") ?? Now()
+/// How a list is sorted. Folders come first, always.
+nonisolated enum Sort: String, Codable, CaseIterable, Sendable {
+    case name, newest, oldest, largest
+
+    var order: String {
+        switch self {
+        case .name: "place"
+        case .newest: "changedAt desc, place"
+        case .oldest: "changedAt, place"
+        case .largest: "bytes desc, place"
+        }
     }
 }
 

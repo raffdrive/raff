@@ -144,10 +144,13 @@ class Push(
         val open = Intent(context, MainActivity::class.java).setAction(SHOW)
         // More than one thing: the whole list.
         if (others == 0) open.putExtra(NEWS, message)
-        val text = context.resources.text(news)
+        val title = context.resources.title(news, others)
+        // Android cuts a title after one line, so a sentence without anything below it stands there itself.
+        val below = context.resources.text(news)
+        val text = below ?: title
         val channel = CHANNEL to R.string.news
         val note = context.note(channel, open, NotificationManager.IMPORTANCE_DEFAULT, news.id.hashCode())
-            .setContentTitle(context.resources.title(news, others))
+            .setContentTitle(title.takeIf { below != null })
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setWhen(Instant.parse(news.at).toEpochMilli())

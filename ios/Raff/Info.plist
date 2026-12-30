@@ -47,6 +47,8 @@
 	<key>UIBackgroundModes</key><array><string>fetch</string><string>processing</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array><string>app.raffdrive.photos</string><string>app.raffdrive.photos.look</string></array>
+	<!-- Who hands messages over to Apple, see relay/README.md. -->
+	<key>RaffRelay</key><string>$(RAFF_RELAY)</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<!-- The page of the photos has a button for it. Otherwise iOS asks again and again. -->
 	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key><true/>

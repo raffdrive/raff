@@ -7,7 +7,7 @@ use raff_db::{Db, Error};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
-use crate::files::need;
+use crate::files::{gone, need};
 
 pub(crate) async fn all(
     db: &Db,
@@ -39,6 +39,14 @@ async fn recent(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<Found>
 #[get("/api/links")]
 async fn linked(State(db): State<Db>, me: LoggedIn) -> ApiResult<Json<Vec<Found>>> {
     all(&db, &me, lists::linked(&db, me.session.person).await).await
+}
+
+/// One file or folder, like a list shows it.
+#[get("/api/items/{id}")]
+async fn one(State(db): State<Db>, me: LoggedIn, Path(id): Path<Uuid>) -> ApiResult<Json<Found>> {
+    let found = lists::some(&db, me.session.person, &[id]).await?.pop();
+    // The top folder of a drive has no name, and stands in no list.
+    found.filter(|it| !it.item.name.is_empty()).map(Json).ok_or_else(gone)
 }
 
 #[put("/api/items/{id}/star")]

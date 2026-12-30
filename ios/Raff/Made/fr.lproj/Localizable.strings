@@ -602,7 +602,7 @@
 "task_reading_stop_text" = "Ce qui a été lu peut toujours être trouvé. Fichiers non encore lus : %1$@.";
 "pick" = "Sélectionner";
 "lock_here" = "Verrouiller avec Face ID";
-"lock_here_hint" = "Demande votre visage, votre empreinte ou votre code quand vous ouvrez Raff ou y revenez après plus d’une minute.";
+"lock_here_hint" = "Demande votre visage, votre empreinte ou votre code quand vous ouvrez Raff ou y revenez après plus d’une minute. Tant que cette option est activée, Raff n’apparaît pas dans l’app Fichiers.";
 "lock_here_none" = "Cet iPhone n’a pas de code. Définissez-en d’abord un dans les réglages.";
 "network_not_allowed" = "Raff n’a pas accès à votre réseau. Autorisez-le dans les Réglages de cet iPhone : Raff, Réseau local.";
 "photos_some" = "Raff ne peut voir que certaines de vos photos";
@@ -614,3 +614,10 @@
 "link_lasting_title" = "Supprimer la date d’expiration ?";
 "link_lasting_text" = "Le lien fonctionnera alors jusqu’à ce que vous le supprimiez.";
 "link_lasting_yes" = "Supprimer la date";
+"upload" = "Importer";
+"share_title" = "Importer dans Raff";
+"share_folder" = "Dossier";
+"share_logged_out" = "Ouvrez d’abord Raff et connectez-vous.";
+"share_lost" = "Ce fichier n’a pas pu être lu.";
+"push_settings" = "Ouvrir les Réglages de cet iPhone";
+"news_came" = "Il y a du nouveau pour vous.";

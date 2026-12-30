@@ -5,7 +5,7 @@ func download(_ request: URLRequest, _ tell: @escaping @MainActor @Sendable (Dou
     var resume: Data?
     var tries = 0
     while true {
-        let listener = Listener { part in Task { @MainActor in tell(part) } }
+        let listener = Listener(tell)
         do {
             let (file, answer) = if let resume {
                 try await Api.session.download(resumeFrom: resume, delegate: listener)
@@ -26,12 +26,16 @@ func download(_ request: URLRequest, _ tell: @escaping @MainActor @Sendable (Dou
     }
 }
 
-private nonisolated final class Listener: NSObject, URLSessionTaskDelegate {
-    private let tell: @Sendable (Double) -> Void
-    init(_ tell: @escaping @Sendable (Double) -> Void) { self.tell = tell }
+/// Hears how much of something arrived, or left.
+nonisolated final class Listener: NSObject, URLSessionTaskDelegate {
+    private let tell: @MainActor @Sendable (Double) -> Void
+    init(_ tell: @escaping @MainActor @Sendable (Double) -> Void) { self.tell = tell }
 
     func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
-        let watch = task.progress.observe(\.fractionCompleted) { [tell] progress, _ in tell(progress.fractionCompleted) }
+        let watch = task.progress.observe(\.fractionCompleted) { [tell] progress, _ in
+            let part = progress.fractionCompleted
+            Task { @MainActor in tell(part) }
+        }
         objc_setAssociatedObject(task, &key, watch, .OBJC_ASSOCIATION_RETAIN)
     }
 }
