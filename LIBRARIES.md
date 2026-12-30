@@ -171,3 +171,12 @@ What Google makes for Android counts as a part of the phone. Everything else has
 | `androidx.compose.ui:ui-test-junit4` | Uses the screens like a person | |
 | `androidx.compose.ui:ui-test-manifest` | An empty window for those tests | |
 | `androidx.test.uiautomator:uiautomator` | Presses what is outside the app | |
+
+## The app for iPhones
+
+What Apple makes counts as a part of the phone. Only two others were worth it.
+
+| Library | What for | Why not our own |
+| --- | --- | --- |
+| `GRDB` | The copy of the list on the phone, and lists that change by themselves | The usual one for SQLite in Swift. Apple's own SwiftData hides its SQL |
+| `Nuke` | Loads, shrinks and keeps pictures | The usual one, with a cache that survives a restart |

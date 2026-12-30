@@ -171,7 +171,23 @@ ${inKotlin.join(",\n")}
 }
 `;
 
+const inSwift = [{ name: "blue", colours: blue }, ...made].map(({ name, colours }) => {
+  const all = inApp.map((key) => {
+    const swift = key.replaceAll(/-(\w)/g, (_, letter: string) => letter.toUpperCase());
+    return `        ${swift}: Color(${colours[key]!.map((hex) => `0x${hex.slice(1)}`).join(", ")})`;
+  });
+  return `    static let ${name} = Colours(\n${all.join(",\n")}\n    )`;
+});
+const swift = `import SwiftUI
+
+/// ${note}
+extension Colours {
+${inSwift.join("\n\n")}
+}
+`;
+
 const files = {
+  "../ios/Raff/Made/Hue.swift": swift,
   "src/themes.css": `/* ${note} */\n@layer components {\n${sheet.join("\n")}\n}\n`,
   "../android/app/src/main/kotlin/app/raffdrive/ui/Hue.kt": kotlin,
 };

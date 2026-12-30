@@ -200,7 +200,8 @@ test("without a connection it waits, and goes on by itself", async ({ browser },
   await upload(page, "Upload files", join(device, "Film.bin"));
   await expect.poll(progress(page)).toBeGreaterThan(30);
   network.breaks();
-  await expect(page.getByText("Offline", { exact: true })).toBeVisible();
+  // Only after it asked twice, a few seconds apart.
+  await expect(page.getByText("Offline", { exact: true })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Raff goes on by itself")).toBeVisible();
   expect(await progress(page)(), "what is there still counts").toBeGreaterThan(30);
   await checkScreen(page);

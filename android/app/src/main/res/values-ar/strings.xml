@@ -773,7 +773,7 @@
     <string name="hue_brown">بنّي</string>
     <string name="hue_grey">رمادي</string>
     <string name="lock">القفل ببصمة الإصبع</string>
-    <string name="lock_hint">يطلب بصمة إصبعك أو وجهك أو قفل الشاشة عند فتح Raff. ولن تعرض التطبيقات الأخرى ملفاتك بعد ذلك.</string>
+    <string name="lock_hint">يطلب البصمة أو التعرف على الوجه أو قفل الشاشة عند فتح Raff، أو عند العودة إليه بعد أكثر من دقيقة. ولن تعرض التطبيقات الأخرى ملفاتك بعد ذلك.</string>
     <string name="lock_none">لا يوجد قفل شاشة على هذا الهاتف. أعدّ قفلًا من إعدادات الهاتف أولًا.</string>
     <string name="lock_title">فتح قفل Raff</string>
     <string name="locked">تطبيق Raff مقفل</string>

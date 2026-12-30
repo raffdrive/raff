@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the iPhone says. All other words are those of the Android app. -->
+<resources>
+    <string name="pick">تحديد</string>
+    <plurals name="kept_coming">
+        <item quantity="zero">لا توجد ملفات قيد التنزيل</item>
+        <item quantity="one">ملف واحد ما زال قيد التنزيل</item>
+        <item quantity="two">ملفان ما زالا قيد التنزيل</item>
+        <item quantity="few">%1$d ملفات ما زالت قيد التنزيل</item>
+        <item quantity="many">%1$d ملفًا ما زالت قيد التنزيل</item>
+        <item quantity="other">%1$d ملف ما زالت قيد التنزيل</item>
+    </plurals>
+    <string name="lock_here">القفل باستخدام Face ID</string>
+    <string name="lock_here_hint">يطلب التعرف على الوجه أو البصمة أو رمز الدخول عند فتح Raff، أو عند العودة إليه بعد أكثر من دقيقة.</string>
+    <string name="lock_here_none">لا يوجد رمز دخول على جهاز iPhone هذا. عيّن رمزًا من الإعدادات أولًا.</string>
+    <string name="network_not_allowed">لا يمكن لـ Raff الوصول إلى شبكتك. اسمح بذلك من إعدادات جهاز iPhone هذا: Raff، ثم الشبكة المحلية.</string>
+    <string name="photos_some">يمكن لتطبيق Raff رؤية بعض صورك فقط</string>
+    <string name="photos_pick">اختيار الصور</string>
+    <string name="photos_all">السماح بجميع الصور</string>
+    <string name="link_open_title">هل تريد إزالة كلمة المرور؟</string>
+    <string name="link_open_text">عندها يمكن لأي شخص لديه الرابط فتحه.</string>
+    <string name="link_open_yes">إزالة كلمة المرور</string>
+    <string name="link_lasting_title">هل تريد إزالة تاريخ الانتهاء؟</string>
+    <string name="link_lasting_text">عندها يبقى الرابط صالحًا حتى تزيله.</string>
+    <string name="link_lasting_yes">إزالة تاريخ الانتهاء</string>
+    <string name="NSLocalNetworkUsageDescription">ليتمكن Raff من الوصول إلى خادم في منزلك.</string>
+    <string name="NSPhotoLibraryUsageDescription">ليتمكن Raff من رفع الصور ومقاطع الفيديو التي تختارها.</string>
+    <string name="NSPhotoLibraryAddUsageDescription">لتتمكن من حفظ صورة أو مقطع فيديو من Raff على جهاز iPhone هذا.</string>
+    <string name="NSCameraUsageDescription">لتتمكن من التقاط صورة أو تصوير مقطع فيديو وحفظه مباشرة في مجلد.</string>
+    <string name="NSMicrophoneUsageDescription">ليكون لمقاطع الفيديو التي تصورها صوت.</string>
+    <string name="NSFaceIDUsageDescription">لكي لا يتمكن أحد سواك من فتح Raff.</string>
+</resources>

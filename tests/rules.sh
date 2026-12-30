@@ -85,4 +85,7 @@ stopped "A warning in Kotlin" "warnings found" "cd android && ./gradlew -q compi
 sed -i 's/guava:33[^=]*/guava:33.3.1-android/' android/app/gradle.lockfile
 stopped "An app library with a known hole" "GHSA-xxph-c9ww-hj94" "./check libraries"
 
+echo 'let a = ProgressView()' >ios/Raff/Circle.swift
+stopped "A loading circle on the iPhone" "never a circle" "./check ios"
+
 exit $missed

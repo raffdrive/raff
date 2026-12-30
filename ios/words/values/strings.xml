@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the iPhone says. All other words are those of the Android app. -->
+<resources>
+    <string name="pick">Select</string>
+    <plurals name="kept_coming">
+        <item quantity="one">%1$d file is still on its way</item>
+        <item quantity="other">%1$d files are still on their way</item>
+    </plurals>
+    <string name="lock_here">Lock with Face ID</string>
+    <string name="lock_here_hint">Asks for your face, finger or code when you open Raff, and again after more than a minute away.</string>
+    <string name="lock_here_none">This iPhone has no code. Set one up in its settings first.</string>
+    <string name="network_not_allowed">Raff may not look into your network. Allow it in the Settings of this iPhone: Raff, Local Network.</string>
+    <string name="photos_some">Raff may only see some of your photos</string>
+    <string name="photos_pick">Choose photos</string>
+    <string name="photos_all">Allow all photos</string>
+    <string name="link_open_title">Remove the password?</string>
+    <string name="link_open_text">Then anyone with the link can open it.</string>
+    <string name="link_open_yes">Remove password</string>
+    <string name="link_lasting_title">Remove the end date?</string>
+    <string name="link_lasting_text">Then the link works until you remove it.</string>
+    <string name="link_lasting_yes">Remove end date</string>
+    <string name="NSLocalNetworkUsageDescription">So Raff can reach a server in your home.</string>
+    <string name="NSPhotoLibraryUsageDescription">So Raff can upload the photos and videos that you choose.</string>
+    <string name="NSPhotoLibraryAddUsageDescription">So you can save a photo or video from Raff on this iPhone.</string>
+    <string name="NSCameraUsageDescription">So you can take a photo or video straight into a folder.</string>
+    <string name="NSMicrophoneUsageDescription">So the videos you take have sound.</string>
+    <string name="NSFaceIDUsageDescription">So only you can open Raff.</string>
+</resources>

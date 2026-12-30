@@ -653,7 +653,7 @@
     <string name="hue_brown">Marron</string>
     <string name="hue_grey">Gris</string>
     <string name="lock">Verrouiller avec l’empreinte</string>
-    <string name="lock_hint">Demande votre empreinte, votre visage ou le déverrouillage de l’écran à l’ouverture de Raff. Les autres applications ne voient alors plus la liste de vos fichiers.</string>
+    <string name="lock_hint">Demande votre empreinte, votre visage ou le déverrouillage de l’écran à l’ouverture de Raff ou quand vous y revenez après plus d’une minute. Les autres applications ne voient alors plus la liste de vos fichiers.</string>
     <string name="lock_none">Ce téléphone n’a pas de verrouillage de l’écran. Configurez-en un d’abord dans ses paramètres.</string>
     <string name="lock_title">Déverrouiller Raff</string>
     <string name="locked">Raff est verrouillé</string>

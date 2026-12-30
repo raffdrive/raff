@@ -1,0 +1,2 @@
+// What only counts on one computer, such as DEVELOPMENT_TEAM. Without that file it is still fine.
+#include? "local.xcconfig"

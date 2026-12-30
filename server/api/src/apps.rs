@@ -51,7 +51,7 @@ async fn let_in(
 ) -> ApiResult<Json<Code>> {
     let secret = fingerprint(&secret)?;
     let name: String = name.chars().filter(|letter| !letter.is_control()).take(100).collect();
-    let name = if name.trim().is_empty() { "Android".into() } else { name.trim().into() };
+    let name = if name.trim().is_empty() { "Phone".into() } else { name.trim().into() };
     let code = key::new()?;
     let allowed = Allowed { person: me.session.person, session: me.session.id, secret, name };
     login_steps::start(&db, &key::fingerprint(&code), Step::App(allowed)).await?;
@@ -96,11 +96,12 @@ async fn come_in(
     let is_active = people::lock(&mut *tx, allowed.person).await?;
     let method = sessions::method(&mut *tx, allowed.session).await?;
     let Some(method) = method.filter(|_| is_active) else { return Err(too_late()) };
+    let kind = if client.user_agent.contains("iPhone") { Kind::Iphone } else { Kind::Android };
     let key = key::new()?;
     let new = sessions::New {
         person: allowed.person,
         key_hash: &key::fingerprint(&key),
-        kind: Kind::Android,
+        kind,
         method,
         // Changing how one logs in stays in the browser.
         is_fresh: false,

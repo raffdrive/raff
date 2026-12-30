@@ -1,0 +1,7 @@
+/* Made by ios/made.ts. Change nothing here. */
+"NSLocalNetworkUsageDescription" = "So Raff can reach a server in your home.";
+"NSPhotoLibraryUsageDescription" = "So Raff can upload the photos and videos that you choose.";
+"NSPhotoLibraryAddUsageDescription" = "So you can save a photo or video from Raff on this iPhone.";
+"NSCameraUsageDescription" = "So you can take a photo or video straight into a folder.";
+"NSMicrophoneUsageDescription" = "So the videos you take have sound.";
+"NSFaceIDUsageDescription" = "So only you can open Raff.";

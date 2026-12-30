@@ -18,11 +18,13 @@ type Crate = { dependencies: { name: string; path?: string }[] };
 const server: { packages: Crate[] } =
   await $`cargo metadata --no-deps --format-version 1 --manifest-path ${root}/server/Cargo.toml`.json();
 const web = await Bun.file(`${root}/web/package.json`).json();
+const iphone = Bun.YAML.parse(await Bun.file(`${root}/ios/project.yml`).text()) as { packages: Record<string, object> };
 const used = new Set([
   ...server.packages.flatMap((p) => p.dependencies.filter((d) => !d.path).map((d) => d.name)),
   ...Object.values(android.libraries).map(({ module }) => module),
   ...Object.values(android.plugins).map(({ id }) => id),
   ...Object.keys({ ...web.dependencies, ...web.devDependencies }),
+  ...Object.keys(iphone.packages),
 ]);
 const list = await Bun.file(`${root}/LIBRARIES.md`).text();
 const listed = new Set([...list.matchAll(/^\| `([^`]+)`/gm)].map((m) => m[1]!));

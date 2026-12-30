@@ -1,0 +1,7 @@
+/* Made by ios/made.ts. Change nothing here. */
+"NSLocalNetworkUsageDescription" = "Raff’ın evinizdeki bir sunucuya ulaşabilmesi için.";
+"NSPhotoLibraryUsageDescription" = "Raff’ın seçtiğiniz fotoğraf ve videoları yükleyebilmesi için.";
+"NSPhotoLibraryAddUsageDescription" = "Raff’taki bir fotoğrafı veya videoyu bu iPhone’a kaydedebilmeniz için.";
+"NSCameraUsageDescription" = "Fotoğraf veya video çekip doğrudan bir klasöre kaydedebilmeniz için.";
+"NSMicrophoneUsageDescription" = "Çektiğiniz videoların sesli olması için.";
+"NSFaceIDUsageDescription" = "Raff’ı yalnızca sizin açabilmeniz için.";

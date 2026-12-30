@@ -14,6 +14,7 @@ use uuid::Uuid;
 pub enum Kind {
     Web,
     Android,
+    Iphone,
     Webdav,
 }
 

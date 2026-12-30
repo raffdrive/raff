@@ -95,11 +95,16 @@ test("going around shows no skeleton at all", async ({ page }) => {
 
 test("the first screen is small", async ({ page }) => {
   const sizes: ReturnType<Request["sizes"]>[] = [];
-  page.on("requestfinished", (request) => sizes.push(request.sizes()));
+  let requests = 0;
+  page.on("requestfinished", (request) => {
+    requests++;
+    // What the server knows depends on what the other tests make meanwhile.
+    if (!new URL(request.url()).pathname.startsWith("/api/")) sizes.push(request.sizes());
+  });
   await page.goto("/", { waitUntil: "networkidle" });
   // The whole app with every place, but not the viewer for PDFs. More than this is slow on a phone
   // outside. Think twice before raising it.
-  expect(sizes.length).toBeLessThan(48);
+  expect(requests).toBeLessThan(48);
   const bytes = (await Promise.all(sizes)).reduce((sum, one) => sum + one.responseBodySize, 0);
-  expect(bytes / 1000).toBeLessThan(260);
+  expect(bytes / 1000).toBeLessThan(256);
 });

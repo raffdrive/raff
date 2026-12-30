@@ -653,7 +653,7 @@
     <string name="hue_brown">Marrón</string>
     <string name="hue_grey">Gris</string>
     <string name="lock">Bloquear con huella digital</string>
-    <string name="lock_hint">Pide tu huella, tu rostro o el bloqueo de pantalla cuando abres Raff. Las demás apps ya no podrán ver la lista de tus archivos.</string>
+    <string name="lock_hint">Pide tu huella, tu rostro o el bloqueo de pantalla cuando abres Raff o vuelves después de más de un minuto. Las demás apps ya no podrán ver la lista de tus archivos.</string>
     <string name="lock_none">Este teléfono no tiene bloqueo de pantalla. Configúralo primero en sus ajustes.</string>
     <string name="lock_title">Desbloquear Raff</string>
     <string name="locked">Raff está bloqueado</string>

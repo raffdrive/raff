@@ -4,7 +4,7 @@ use std::net::{IpAddr, SocketAddr};
 use axkit::axum::Router;
 use axkit::axum::body::{Body, Bytes, to_bytes};
 use axkit::axum::extract::ConnectInfo;
-use axkit::axum::http::{HeaderMap, Request, StatusCode, header};
+use axkit::axum::http::{HeaderMap, HeaderName, Request, StatusCode, header};
 use axkit::axum::response::Response;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
@@ -186,7 +186,9 @@ impl Browser {
             request = request.header("x-forwarded-for", ip.as_bytes());
         }
         for (name, value) in headers {
-            request = request.header(*name, *value);
+            // Instead of what every browser sends, not beside it.
+            let name = HeaderName::try_from(*name).unwrap();
+            request.headers_mut().unwrap().insert(name, value.parse().unwrap());
         }
         let answer = self.raff.clone().oneshot(request.body(body).unwrap()).await.unwrap();
         for line in answer.headers().get_all(header::SET_COOKIE) {

@@ -23,8 +23,10 @@ test("an admin sets up mails", async ({ browser }) => {
   // Nothing is saved that does not work, and what they typed stays.
   const save = dialog.getByRole("button", { name: "Save and test" });
   await save.click();
+  // How long this takes is up to the DNS where the tests run.
   await expect(dialog.getByRole("alert")).toContainText(
     "There is no server called smtp.example.invalid.",
+    { timeout: 20_000 },
   );
   await expect(dialog.getByLabel("Email server")).toHaveValue("smtp.example.invalid");
   await checkScreen(page);

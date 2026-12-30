@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<key>CFBundleDevelopmentRegion</key><string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array><string>en</string><string>de</string><string>es</string><string>fr</string><string>tr</string><string>ar</string></array>
+	<key>CFBundleDisplayName</key><string>Raff</string>
+	<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>UILaunchScreen</key><dict/>
+	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+	<key>UISupportedInterfaceOrientations</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<!-- The way back from the browser after a login. -->
+	<key>CFBundleURLTypes</key>
+	<array><dict>
+		<key>CFBundleURLName</key><string>app.raffdrive</string>
+		<key>CFBundleURLSchemes</key><array><string>app.raffdrive</string></array>
+	</dict></array>
+	<!-- A server at home has no certificate sometimes. The app itself only allows that at home, see Door.swift. -->
+	<key>NSAppTransportSecurity</key><dict>
+		<key>NSAllowsLocalNetworking</key><true/>
+		<key>NSExceptionDomains</key><dict>
+			<key>lan</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>home</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>internal</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+			<key>home.arpa</key><dict><key>NSIncludesSubdomains</key><true/><key>NSExceptionAllowsInsecureHTTPLoads</key><true/></dict>
+		</dict>
+	</dict>
+	<key>UIBackgroundModes</key><array><string>fetch</string><string>processing</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>app.raffdrive.photos</string><string>app.raffdrive.photos.look</string></array>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<!-- The page of the photos has a button for it. Otherwise iOS asks again and again. -->
+	<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key><true/>
+	<!-- iOS shows these when it asks. The other languages are in `words`. -->
+	<key>NSLocalNetworkUsageDescription</key><string>So Raff can reach a server in your home.</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>So Raff can upload the photos and videos that you choose.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>So you can save a photo or video from Raff on this iPhone.</string>
+	<key>NSCameraUsageDescription</key><string>So you can take a photo or video straight into a folder.</string>
+	<key>NSMicrophoneUsageDescription</key><string>So the videos you take have sound.</string>
+	<key>NSFaceIDUsageDescription</key><string>So only you can open Raff.</string>
+</dict></plist>

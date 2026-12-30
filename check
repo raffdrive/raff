@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Every automatic check. GitHub runs this same file.
 #   ./check           everything
-#   ./check server    one part: web, server, android, libraries, secrets, rules, start, backup, browser
+#   ./check server    one part: web, server, android, ios, libraries, secrets, rules, start, backup, browser
 #   ./check speed     not part of everything: run these two alone, before a phase is reviewed
 #   ./check safety
 #   ./check phone     needs an Android emulator: the app on it, with a real Raff
@@ -62,6 +62,16 @@ android() (
   ./gradlew --quiet style lintDebug testDebugUnitTest assembleRelease
 )
 
+# The app for iPhones. Only a Mac can build it, so this looks at what every computer can see.
+ios() (
+  cd ios
+  if grep -rn 'ProgressView()' Raff --include=*.swift; then
+    echo "error: skeletons and tiles show that something is coming, never a circle or a line"
+    exit 1
+  fi
+  bun made.ts --check
+)
+
 # Known security holes, licences, and which part may use what.
 libraries() (
   (cd server && cargo deny --locked check)
@@ -117,7 +127,7 @@ rules() (
   tests/rules.sh
 )
 
-for part in "${@:-web server android libraries secrets rules start backup browser}"; do
+for part in "${@:-web server android ios libraries secrets rules start backup browser}"; do
   for name in $part; do
     echo "== $name"
     "$name"

@@ -28,6 +28,7 @@ Read this first, then [DESIGN.md](DESIGN.md) before you touch a screen. Keep bot
 | `server/helper` | Background jobs, reading files | |
 | `web` | The website | Colours, fonts or words that DESIGN.md does not allow |
 | `android` | The app for Android phones and tablets | The same as the website, and words that are not in it too |
+| `ios` | The app for iPhones | The same as the app for Android |
 | `tests` | Tests of the whole thing | |
 
 ## Before you say it is done

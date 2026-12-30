@@ -57,6 +57,21 @@ async fn a_browser_lets_the_app_in_and_both_stay() {
 }
 
 #[tokio::test]
+async fn an_iphone_is_listed_as_one() {
+    let (raff, db) = raff().await;
+    let mut chrome = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;
+    let code = let_in(&mut chrome, "").await;
+    let ask = Body::from(json!({ "code": code, "secret": SECRET }).to_string());
+    let headers =
+        [("user-agent", "Raff/1.0 (iPhone; iOS 18)"), ("content-type", "application/json")];
+    let answer = Browser::new(&raff).ask("POST", "/api/app/login", &headers, ask).await;
+    assert_eq!(answer.0, StatusCode::OK);
+    let (_, devices) = chrome.get("/api/devices").await;
+    let kinds: Vec<_> = devices.as_array().unwrap().iter().map(|it| it["kind"].clone()).collect();
+    assert!(kinds.contains(&json!("iphone")), "{kinds:?}");
+}
+
+#[tokio::test]
 async fn a_code_works_once_and_only_for_the_app_that_asked() {
     let (raff, db) = raff().await;
     let mut chrome = Browser::logged_in(&raff, &db, person(&db, "sam").await).await;

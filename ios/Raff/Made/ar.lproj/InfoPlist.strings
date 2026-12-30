@@ -1,0 +1,7 @@
+/* Made by ios/made.ts. Change nothing here. */
+"NSLocalNetworkUsageDescription" = "ليتمكن Raff من الوصول إلى خادم في منزلك.";
+"NSPhotoLibraryUsageDescription" = "ليتمكن Raff من رفع الصور ومقاطع الفيديو التي تختارها.";
+"NSPhotoLibraryAddUsageDescription" = "لتتمكن من حفظ صورة أو مقطع فيديو من Raff على جهاز iPhone هذا.";
+"NSCameraUsageDescription" = "لتتمكن من التقاط صورة أو تصوير مقطع فيديو وحفظه مباشرة في مجلد.";
+"NSMicrophoneUsageDescription" = "ليكون لمقاطع الفيديو التي تصورها صوت.";
+"NSFaceIDUsageDescription" = "لكي لا يتمكن أحد سواك من فتح Raff.";

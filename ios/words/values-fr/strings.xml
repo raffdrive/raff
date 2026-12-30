@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What only the iPhone says. All other words are those of the Android app. -->
+<resources>
+    <string name="pick">Sélectionner</string>
+    <plurals name="kept_coming">
+        <item quantity="one">%1$d fichier encore en cours de téléchargement</item>
+        <item quantity="other">%1$d fichiers encore en cours de téléchargement</item>
+    </plurals>
+    <string name="lock_here">Verrouiller avec Face ID</string>
+    <string name="lock_here_hint">Demande votre visage, votre empreinte ou votre code quand vous ouvrez Raff ou y revenez après plus d’une minute.</string>
+    <string name="lock_here_none">Cet iPhone n’a pas de code. Définissez-en d’abord un dans les réglages.</string>
+    <string name="network_not_allowed">Raff n’a pas accès à votre réseau. Autorisez-le dans les Réglages de cet iPhone : Raff, Réseau local.</string>
+    <string name="photos_some">Raff ne peut voir que certaines de vos photos</string>
+    <string name="photos_pick">Choisir des photos</string>
+    <string name="photos_all">Autoriser l’accès à toutes les photos</string>
+    <string name="link_open_title">Supprimer le mot de passe ?</string>
+    <string name="link_open_text">Toute personne disposant du lien pourra alors l’ouvrir.</string>
+    <string name="link_open_yes">Supprimer le mot de passe</string>
+    <string name="link_lasting_title">Supprimer la date d’expiration ?</string>
+    <string name="link_lasting_text">Le lien fonctionnera alors jusqu’à ce que vous le supprimiez.</string>
+    <string name="link_lasting_yes">Supprimer la date</string>
+    <string name="NSLocalNetworkUsageDescription">Pour que Raff puisse accéder à un serveur chez vous.</string>
+    <string name="NSPhotoLibraryUsageDescription">Pour que Raff puisse envoyer les photos et vidéos que vous choisissez.</string>
+    <string name="NSPhotoLibraryAddUsageDescription">Pour enregistrer une photo ou une vidéo depuis Raff sur cet iPhone.</string>
+    <string name="NSCameraUsageDescription">Pour prendre une photo ou une vidéo et l’enregistrer directement dans un dossier.</string>
+    <string name="NSMicrophoneUsageDescription">Pour que vos vidéos aient du son.</string>
+    <string name="NSFaceIDUsageDescription">Pour que vous seul puissiez ouvrir Raff.</string>
+</resources>

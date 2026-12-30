@@ -613,7 +613,7 @@
     <string name="hue_brown">Kahverengi</string>
     <string name="hue_grey">Gri</string>
     <string name="lock">Parmak iziyle kilitle</string>
-    <string name="lock_hint">Raff\'ı açarken parmak izi, yüz tanıma veya ekran kilidi ister. Dosyalarınız diğer uygulamalarda artık listelenmez.</string>
+    <string name="lock_hint">Raff\'ı açarken ya da bir dakikadan uzun süre sonra geri dönünce parmak izi, yüz tanıma veya ekran kilidi ister. Dosyalarınız diğer uygulamalarda artık listelenmez.</string>
     <string name="lock_none">Bu telefonda ekran kilidi yok. Önce telefonun ayarlarından bir ekran kilidi ayarlayın.</string>
     <string name="lock_title">Raff\'ın kilidini aç</string>
     <string name="locked">Raff kilitli</string>
