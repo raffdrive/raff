@@ -85,6 +85,8 @@ export function play(media: Media, film: Film) {
   function convert(all: boolean, asked?: Asked) {
     const at = position();
     const { playbackRate } = media;
+    // Somebody may have pressed "play" just now, and the event comes only a moment later.
+    isPlaying ||= !media.paused;
     stop?.();
     isOriginal = false;
     if (!Pieces) return onfail(""); // an iPhone from before 2023
