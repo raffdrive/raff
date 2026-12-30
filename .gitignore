@@ -17,3 +17,4 @@ android/local.properties
 /AGENTS.local.md
 android/settings-gradle.lockfile
 .wrangler/
+relay/worker-configuration.d.ts

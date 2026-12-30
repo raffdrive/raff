@@ -123,6 +123,16 @@ Four more models, 39 MB together, read what is written in scans and photos: [PP-
 
 The towns of the world, so a photo can say where it was taken without asking anybody, are in `server/helper/src/towns.tsv`: from [GeoNames](https://www.geonames.org), CC BY 4.0.
 
+## The relay for iPhones
+
+| Library | What for | Why not our own |
+| --- | --- | --- |
+| `jose` | Checks who sends, locks the tickets, signs for Apple | Never write this yourself. Without any library of its own |
+| `valibot` | Looks at what comes from outside, and gives it its type | A type that nobody checked is only a hope. A tenth of `zod` |
+| `wrangler` | Brings it to Cloudflare, and makes the types of what it may use | Made by Cloudflare |
+| `vitest` | Runs its tests | The next one needs it |
+| `@cloudflare/vitest-plugin` | In the same runtime as at Cloudflare | Made by Cloudflare |
+
 ## Android
 
 What Google makes for Android counts as a part of the phone. Everything else has to be worth it.

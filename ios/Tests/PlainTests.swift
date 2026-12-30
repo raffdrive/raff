@@ -49,6 +49,18 @@ struct PlainTests {
         for count in [0, 20, 21, 86, message.count - 1] { #expect(throws: (any Error).self) { try key.unlock(message.prefix(count)) } }
     }
 
+    /// Otherwise there are no messages, and nobody notices.
+    @Test func aTicketIsOnlyGoodIfTheServerStillHasIt() {
+        var ticket = Ticket(place: "https://relay.example/a", secret: "s", token: "1", server: "key")
+        let there = MyPush(endpoint: ticket.place, key: "key")
+        #expect(ticket.isFine("1", there))
+        #expect(!ticket.isFine("2", there))
+        #expect(!ticket.isFine("1", MyPush(endpoint: ticket.place, key: "another")))
+        #expect(!ticket.isFine("1", MyPush(endpoint: nil, key: "key")))
+        ticket.since = .now - 31 * Ticket.day
+        #expect(!ticket.isFine("1", there))
+    }
+
     @Test func aMessageSaysWhatHappened() throws {
         let text = #"{"id":"1","kind":"shared","at":"2026-12-30T01:02:03Z","by":"Sam","item":"2","isFolder":false,"name":"Taxes.pdf","isSeen":false,"others":2}"#
         let told = try #require(Told(Data(text.utf8)))

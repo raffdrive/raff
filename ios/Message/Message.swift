@@ -4,7 +4,7 @@ import UserNotifications
 /// this iPhone. If that does not work, iOS shows only that there is something.
 final class Message: UNNotificationServiceExtension {
     override func didReceive(_ request: UNNotificationRequest, withContentHandler show: @escaping (UNNotificationContent) -> Void) {
-        guard let locked = request.content.userInfo["m"] as? String, let data = Data(base64Encoded: locked), let open = try? PushKey.saved?.unlock(data),
+        guard let locked = request.content.userInfo["message"] as? String, let data = Data(base64Encoded: locked), let open = try? PushKey.saved?.unlock(data),
             let told = Told(open), let content = request.content.mutableCopy() as? UNMutableNotificationContent
         else { return show(request.content) }
         // iOS cuts a title after one line, so a sentence without anything below it stands there itself.

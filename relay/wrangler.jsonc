@@ -1,16 +1,22 @@
 {
   "name": "raff-push",
-  "main": "worker.ts",
+  "main": "src/index.ts",
+  "minify": true,
   "compatibility_date": "2026-12-01",
   // Somebody else's relay has another address.
   "routes": [{ "pattern": "push.raffdrive.app", "custom_domain": true }],
   "workers_dev": false,
   "preview_urls": false,
   "vars": { "APP": "app.raffdrive" },
+  // `wrangler deploy` refuses if one is missing. What they are: README.md.
+  "secrets": { "required": ["APPLE_KEY", "APPLE_KEY_ID", "APPLE_TEAM", "TICKET_KEY"] },
   "ratelimits": [
     { "name": "PER_IPHONE", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
     { "name": "PER_SENDER", "namespace_id": "1002", "simple": { "limit": 1200, "period": 60 } },
+    { "name": "TICKETS", "namespace_id": "1003", "simple": { "limit": 5, "period": 60 } },
   ],
+  // Tickets that nobody wants any more. `wrangler deploy` makes it the first time.
+  "kv_namespaces": [{ "binding": "WITHDRAWN" }],
   // It should not even be able to remember who gets messages.
   "observability": { "enabled": false },
 }

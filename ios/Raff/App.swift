@@ -104,13 +104,13 @@ let raff = Raff()
                 .onChange(of: raff.login.account, initial: true) { FilesDoor.set() }
                 .onChange(of: raff.choices.now.isLocked) { FilesDoor.set() }
                 .task(id: [phase == .active, raff.login.key != nil]) {
+                    if phase == .active { raff.push.follow() }
                     guard phase == .active, raff.login.key != nil else { return }
                     // Also when somebody has just logged in again.
                     Task { await raff.uploads.takeHanded() }
                     raff.uploads.wakeUp()
                     FilesDoor.set()
                     FilesDoor.tryAgain()
-                    raff.push.follow()
                     raff.photos.look(afresh: true)
                     raff.copies.catchUp()
                     Task { try? await raff.login.lookAgain() }
@@ -156,6 +156,10 @@ final class Delegate: NSObject, UIApplicationDelegate {
 
     func application(_ app: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken token: Data) { raff.push.take(token) }
     func application(_ app: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: any Error) { raff.push.fail(error) }
+    func application(_ app: UIApplication, didReceiveRemoteNotification info: [AnyHashable: Any]) async -> UIBackgroundFetchResult {
+        raff.push.take(info)
+        return .noData
+    }
 }
 
 extension Delegate: UNUserNotificationCenterDelegate {
