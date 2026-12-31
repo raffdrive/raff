@@ -26,7 +26,7 @@ fun VersionRows() {
         Icons.kept,
         stringResource(R.string.version_app),
         BuildConfig.VERSION_NAME,
-        newest?.version,
+        newest?.app ?: newest?.version, // a server from before 0.1.1 only says its own
         newest?.forApp == true
     ) { context.open(if (context.isFromStore()) store else newest?.link) }
     val server = answer.now?.server ?: " " // its room is there from the start

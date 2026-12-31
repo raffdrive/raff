@@ -24,7 +24,7 @@ It needs [Bun](https://bun.sh), Ruby (`cd stores && bundle install`) and the [In
 ## Release a version
 
 1. Write the new version into `server/Cargo.toml` and what is new into `news` of every language. Merge that.
-2. `git tag v0.2.0 && git push origin v0.2.0`. GitHub builds the image, the release page and both apps. Testers get the apps in Google Play and TestFlight.
+2. `git tag v0.2.0 && git push origin v0.2.0`. GitHub builds the image and the release page. An app that has changed since the last release is built too, and testers get it in Google Play or TestFlight. One that has not keeps its version: `./ship versions` tells.
 3. Try them. Then press the button in each store: Google Play Console, "Promote release"; App Store Connect, "Submit for Review".
 
 Nothing gets to people without that button.

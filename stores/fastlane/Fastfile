@@ -51,15 +51,18 @@ platform :android do
 end
 
 platform :ios do
-  desc "Texts and pictures of the next version. Nobody sends it to Apple for review but a person, on their website"
+  desc "Texts and pictures of the newest version in TestFlight. Nobody sends it to Apple for review but a person, on their website"
   lane :page do |options|
     key = apple
+    # The app stays at its version as long as it does not change, so it can be older than the server.
+    latest_testflight_build_number(api_key: key, app_identifier: APP)
+    newest = lane_context[SharedValues::LATEST_TESTFLIGHT_VERSION]
     if options[:try]
       next_version = Spaceship::ConnectAPI::App.find(APP)&.get_edit_app_store_version
-      next UI.important("Apple cannot only look. What waits there: #{next_version&.version_string}, #{next_version&.app_version_state}")
+      next UI.important("Apple cannot only look. What waits there: #{next_version&.version_string}, #{next_version&.app_version_state}. Texts would go to #{newest}")
     end
     deliver(
-      api_key: key, app_identifier: APP, app_version: version,
+      api_key: key, app_identifier: APP, app_version: newest,
       metadata_path: "#{OUT}/ios", screenshots_path: "#{OUT}/screenshots",
       app_rating_config_path: "#{HERE}/rating.json",
       app_review_information: ENV["REVIEW_SERVER"] && {

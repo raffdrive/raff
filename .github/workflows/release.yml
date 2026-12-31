@@ -1,7 +1,8 @@
 name: release
 # A new version for everybody. First change the version in server/Cargo.toml, then:
 #   git tag v0.1.0 && git push origin v0.1.0
-# If one part fails, nobody gets anything: `latest` and the release on GitHub come last.
+# An app is only built and sent to its store if it has changed since the release before. If not, the release has
+# the one from before again. If one part fails, nobody gets anything: `latest` and the release on GitHub come last.
 #
 # "Run workflow" on main only fills the caches, and publishes nothing. A tag can read what main has saved, but
 # not what another tag has saved. Worth it after new libraries.
@@ -21,15 +22,22 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       build: ${{ steps.version.outputs.build }}
+      last: ${{ steps.version.outputs.last }}
+      android: ${{ steps.version.outputs.android }}
+      iphone: ${{ steps.version.outputs.iphone }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # to compare with the release before
       - id: version
-        name: The tag and the code have the same version
+        name: Which versions? The tag has to be that of the code
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version=$(grep -m1 -oP '^version = "\K[^"]+' server/Cargo.toml)
-          [[ $GITHUB_REF_TYPE != tag || $GITHUB_REF_NAME == "v$version" ]] || { echo "::error::The code is version $version"; exit 1; }
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          ./ship number >> "$GITHUB_OUTPUT"
+          ./ship versions > versions
+          ./ship number >> versions
+          tee -a "$GITHUB_OUTPUT" < versions
+          [[ $GITHUB_REF_TYPE != tag ]] || grep -qxF "version=${GITHUB_REF_NAME#v}" versions || { echo "::error::The code has another version"; exit 1; }
 
   image:
     needs: version
@@ -84,6 +92,7 @@ jobs:
 
   android:
     needs: version
+    if: github.ref_type != 'tag' || needs.version.outputs.android == needs.version.outputs.version
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     # Only a tag gets the keys. Without them the app is built, but not signed.
@@ -120,8 +129,8 @@ jobs:
           retention-days: 1
 
   release:
-    if: github.ref_type == 'tag'
     needs: [version, image, android]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.image.result == 'success' && needs.android.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -129,6 +138,9 @@ jobs:
       packages: write
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      ANDROID: ${{ needs.version.outputs.android }}
+      IPHONE: ${{ needs.version.outputs.iphone }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -136,9 +148,15 @@ jobs:
           pattern: digest-*
           path: digests
           merge-multiple: true
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - if: needs.android.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: android
+      - name: The Android app of the release before
+        if: needs.android.result == 'skipped'
+        run: gh release download "$LAST" --pattern "Raff-$ANDROID.apk"
+        env:
+          LAST: ${{ needs.version.outputs.last }}
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -150,16 +168,16 @@ jobs:
           docker buildx imagetools create --tag "$IMAGE:$VERSION" --tag "$IMAGE:latest" \
             "${both[@]/#digests\//$IMAGE@sha256:}"
       - name: The release on GitHub
-        env:
-          GH_TOKEN: ${{ github.token }}
+        # Every Raff reads the first line, to say whether an app is old: server/api/src/newest.rs.
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --title "Raff $VERSION" --generate-notes \
-            compose.yaml "Raff-$VERSION.apk"
+            --notes "Server $VERSION · Android app $ANDROID · iPhone app $IPHONE" compose.yaml "Raff-$ANDROID.apk"
 
   # The stores come after everybody can have the server that belongs to the app. Nothing is public there by itself:
   # a person starts it, see stores/README.md.
   play:
     needs: [version, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.version.outputs.android == needs.version.outputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -183,6 +201,7 @@ jobs:
 
   testflight:
     needs: [version, release]
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.version.outputs.iphone == needs.version.outputs.version }}
     runs-on: macos-26
     timeout-minutes: 60
     environment: release

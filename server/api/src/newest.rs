@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use tokio::time::sleep;
 use utoipa::ToSchema;
 
-use crate::device::LoggedIn;
+use crate::device::{Client as Asking, LoggedIn};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Where everybody finds the new versions.
@@ -25,12 +25,22 @@ const WAIT: Duration = Duration::from_secs(10);
 pub struct Newest {
     /// The address to ask. Without one nobody asks.
     from: Option<Arc<str>>,
-    found: Arc<Mutex<Option<Version>>>,
+    found: Arc<Mutex<Option<Release>>>,
+}
+
+/// An app that has not changed keeps its version, so they can all be different.
+#[derive(Clone)]
+struct Release {
+    server: Version,
+    android: Version,
+    iphone: Version,
 }
 
 #[derive(Deserialize)]
 struct Latest {
     tag_name: String,
+    /// `.github/workflows/release.yml` writes there which apps belong to it.
+    body: Option<String>,
 }
 
 impl Newest {
@@ -61,14 +71,22 @@ impl Newest {
     }
 }
 
-async fn ask(from: &str) -> Result<Version, String> {
+async fn ask(from: &str) -> Result<Release, String> {
     let http =
         Client::builder().timeout(WAIT).user_agent(concat!("Raff/", env!("CARGO_PKG_VERSION")));
     let http = http.build().map_err(|e| e.to_string())?;
     let answer = http.get(from).send().await.and_then(reqwest::Response::error_for_status);
     let answer = answer.map_err(|e| e.to_string())?.bytes().await.map_err(|e| e.to_string())?;
     let latest: Latest = serde_json::from_slice(&answer).map_err(|e| e.to_string())?;
-    Version::parse(latest.tag_name.trim_start_matches('v')).map_err(|e| e.to_string())
+    let server =
+        Version::parse(latest.tag_name.trim_start_matches('v')).map_err(|e| e.to_string())?;
+    let app = |name| {
+        let (_, after) = latest.body.as_deref()?.split_once(name)?;
+        Version::parse(after.split_whitespace().next()?).ok()
+    };
+    let [android, iphone] =
+        ["Android app", "iPhone app"].map(|name| app(name).unwrap_or_else(|| server.clone()));
+    Ok(Release { server, android, iphone })
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -90,6 +108,8 @@ struct Versions {
 #[serde(rename_all = "camelCase")]
 struct NewestVersion {
     version: String,
+    /// The newest one of the app that asks. It can be older than that of the server.
+    app: Option<String>,
     /// What is new in it.
     link: String,
     /// The server is older than that.
@@ -102,20 +122,23 @@ struct NewestVersion {
 #[get("/api/version")]
 async fn versions(
     _: LoggedIn,
+    asking: Asking,
     State(newest): State<Newest>,
     Query(Asks { app }): Query<Asks>,
 ) -> Json<Versions> {
     let newest = newest.found.lock().unwrap_or_else(PoisonError::into_inner).clone();
-    let is_older = |version: &str| {
-        let version = Version::parse(version).ok();
-        version.zip(newest.as_ref()).is_some_and(|(version, newest)| version < *newest)
+    let is_older = |version: &str, newest: &Version| {
+        Version::parse(version).is_ok_and(|version| version < *newest)
     };
-    let (for_server, for_app) = (is_older(VERSION), app.as_deref().is_some_and(is_older));
-    let newest = newest.map(|version| NewestVersion {
-        link: format!("{HOME}/releases/tag/v{version}"),
-        version: version.to_string(),
-        for_server,
-        for_app,
+    let newest = newest.map(|Release { server, android, iphone }| {
+        let newest_app = if asking.user_agent.contains("iPhone") { iphone } else { android };
+        NewestVersion {
+            link: format!("{HOME}/releases/tag/v{server}"),
+            version: server.to_string(),
+            for_server: is_older(VERSION, &server),
+            for_app: app.as_deref().is_some_and(|app| is_older(app, &newest_app)),
+            app: app.map(|_| newest_app.to_string()),
+        }
     });
     Json(Versions { server: VERSION, newest })
 }

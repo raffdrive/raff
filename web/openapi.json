@@ -1994,6 +1994,13 @@
       },
       "NewestVersion": {
         "properties": {
+          "app": {
+            "description": "The newest one of the app that asks. It can be older than that of the server.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "forApp": {
             "description": "The app that asks is older than that.",
             "type": "boolean"
@@ -2011,6 +2018,7 @@
           }
         },
         "required": [
+          "app",
           "forApp",
           "forServer",
           "link",

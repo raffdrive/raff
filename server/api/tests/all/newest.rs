@@ -3,6 +3,7 @@
 use std::time::Duration;
 
 use axkit::axum::Router;
+use axkit::axum::body::Body;
 use axkit::axum::http::StatusCode;
 use axkit::axum::routing::get;
 use raff_api::Env;
@@ -18,8 +19,11 @@ use tokio::time::{sleep, timeout};
 
 use crate::browser::{Browser, owner, raff, start_env};
 
-/// What a Raff says after it asked for the newest version.
-async fn after(answer: &'static str, app: &str) -> Value {
+const ANDROID: &str = "Raff/1.0 (Android 16)";
+const IPHONE: &str = "Raff/1.0 (iPhone; iOS 18)";
+
+/// What a Raff says to this phone after it asked for the newest version.
+async fn after(answer: &'static str, phone: &str, app: &str) -> Value {
     let releases = Router::new().route("/latest", get(async move || answer));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let newest = Newest::from(format!("http://{}/latest", listener.local_addr().unwrap()));
@@ -31,8 +35,10 @@ async fn after(answer: &'static str, app: &str) -> Value {
     let mut sam = owner(&start_env(&db, env, Scanning::with(None), looking).await).await;
     let known = async {
         loop {
-            let (status, versions) = sam.get(&format!("/api/version?app={app}")).await;
-            assert_eq!(status, StatusCode::OK);
+            let address = format!("/api/version?app={app}");
+            let answer = sam.ask("GET", &address, &[("user-agent", phone)], Body::empty()).await;
+            assert_eq!(answer.0, StatusCode::OK);
+            let versions: Value = serde_json::from_slice(&answer.2).unwrap();
             if !versions["newest"].is_null() {
                 return versions;
             }
@@ -47,7 +53,7 @@ async fn after(answer: &'static str, app: &str) -> Value {
 #[tokio::test]
 async fn a_newer_version_is_out() {
     let versions =
-        after(r#"{ "tag_name": "v99.10.0", "html_url": "https://x.example" }"#, "99.9.1");
+        after(r#"{ "tag_name": "v99.10.0", "html_url": "https://x.example" }"#, ANDROID, "99.9.1");
     let versions = versions.await;
     assert_eq!(versions["server"], env!("CARGO_PKG_VERSION"));
     let newest = &versions["newest"];
@@ -58,15 +64,33 @@ async fn a_newer_version_is_out() {
 
 #[tokio::test]
 async fn this_is_the_newest_version() {
-    let versions =
-        after(concat!(r#"{ "tag_name": "v"#, env!("CARGO_PKG_VERSION"), r#"" }"#), "0.0.9");
+    let versions = after(
+        concat!(r#"{ "tag_name": "v"#, env!("CARGO_PKG_VERSION"), r#"" }"#),
+        ANDROID,
+        "0.0.9",
+    );
     let newest = &versions.await["newest"];
     assert_eq!([&newest["forServer"], &newest["forApp"]], [false, true]);
 }
 
 #[tokio::test]
+async fn an_app_that_did_not_change_is_not_old() {
+    const RELEASE: &str = r#"{ "tag_name": "v99.3.0",
+        "body": "Server 99.3.0 · Android app 99.2.0 · iPhone app 99.1.0\n\n## What's Changed" }"#;
+    for (phone, app, newest_app, is_old) in [
+        (ANDROID, "99.2.0", "99.2.0", false),
+        (ANDROID, "99.1.0", "99.2.0", true),
+        (IPHONE, "99.1.0", "99.1.0", false),
+    ] {
+        let newest = &after(RELEASE, phone, app).await["newest"];
+        assert_eq!((&newest["version"], &newest["app"]), (&json!("99.3.0"), &json!(newest_app)));
+        assert_eq!((&newest["forServer"], &newest["forApp"]), (&json!(true), &json!(is_old)));
+    }
+}
+
+#[tokio::test]
 async fn a_strange_answer_changes_nothing() {
-    assert_eq!(after(r#"{ "tag_name": "../../bad" }"#, "0.1.0").await, Value::Null);
+    assert_eq!(after(r#"{ "tag_name": "../../bad" }"#, ANDROID, "0.1.0").await, Value::Null);
 }
 
 #[tokio::test]

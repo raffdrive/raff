@@ -92,16 +92,16 @@ private struct VersionRows: View {
         let answer = raff.answers.versions()
         let newest = answer.now?.newest
         Section(t("version")) {
-            row(Icon.kept, t("version_app"), Api.version, newest, newest?.forApp == true).task { await answer.load() }
-            row("server.rack", t("server"), answer.now?.server ?? " ", newest, newest?.forServer == true)
+            row(Icon.kept, t("version_app"), Api.version, newest?.app ?? newest?.version, newest?.link, newest?.forApp == true).task { await answer.load() }
+            row("server.rack", t("server"), answer.now?.server ?? " ", newest?.version, newest?.link, newest?.forServer == true)
         }
     }
 
-    @ViewBuilder private func row(_ icon: String, _ name: String, _ now: String, _ newest: NewestVersion?, _ isOld: Bool) -> some View {
-        if isOld, let newest, let link = URL(string: newest.link) {
+    @ViewBuilder private func row(_ icon: String, _ name: String, _ now: String, _ newest: String?, _ link: String?, _ isOld: Bool) -> some View {
+        if isOld, let newest, let link = link.flatMap(URL.init) {
             Link(destination: link) {
                 HStack {
-                    RowLabel(icon, name, t("version_newer", now, newest.version))
+                    RowLabel(icon, name, t("version_newer", now, newest))
                     Spacer()
                     Text(t("whats_new"))
                 }

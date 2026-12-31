@@ -744,6 +744,8 @@ nonisolated struct NewTag: Codable, Hashable, Sendable {
 }
 
 nonisolated struct NewestVersion: Codable, Hashable, Sendable {
+    /// The newest one of the app that asks. It can be older than that of the server.
+    var app: String?
     /// The app that asks is older than that.
     var forApp: Bool
     /// The server is older than that.

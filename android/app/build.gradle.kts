@@ -22,7 +22,7 @@ android {
         targetSdk = 37
         // Every upload to a store needs a higher number, so the release workflow counts them.
         versionCode = System.getenv("RAFF_BUILD")?.toInt() ?: 1
-        // The server and all apps have the same version.
+        // The one of the server. `./ship versions` tells whether the next release has a new app at all.
         versionName = Regex("""(?m)^version = "(.+)"$""")
             .find(rootDir.resolve("../server/Cargo.toml").readText())!!.groupValues[1]
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
