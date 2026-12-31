@@ -121,6 +121,17 @@ fn a_picture_that_is_only_passed_on() {
     assert_begins("sound", played.begins.1, 2.5);
 }
 
+/// Nothing plays before the first piece is whole.
+#[test]
+fn it_comes_in_small_pieces() {
+    for how in ["-c:v mpeg4 -c:a mp3", "-c:v libx264 -pix_fmt yuv420p -c:a ac3"] {
+        let played = play(film(how, ".mkv").path(), "0");
+        let film = fs::read(played.file.path()).unwrap();
+        let pieces = film.windows(4).filter(|name| name == b"moof").count();
+        assert!(pieces >= 10, "{how}: 3 seconds in {pieces} pieces");
+    }
+}
+
 /// A browser waits for ever where there is only a picture.
 #[test]
 fn a_sound_that_begins_later() {

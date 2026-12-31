@@ -1,6 +1,8 @@
 //! Films and songs that a browser cannot play as they are: they are turned into something else while
 //! somebody watches. Nothing of that is kept, and jumping to another moment is a new question.
 
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use axkit::axum::body::Body;
@@ -9,6 +11,7 @@ use axkit::axum::response::{IntoResponse, Response};
 use axkit::prelude::*;
 use futures_util::{StreamExt, stream};
 use raff_core::disk::Disk;
+use raff_core::helper::Film;
 use raff_db::Db;
 use raff_db::access::Level;
 use raff_db::files::{self, Stored};
@@ -40,12 +43,17 @@ const NOTHING: Duration = Duration::from_secs(30);
 const PAUSE: Duration = Duration::from_mins(2);
 /// After so much work, others come first.
 const SHARE: Duration = Duration::from_secs(4);
+/// So many films it knows by heart, at most.
+const KNOWN: usize = 1000;
 
 #[derive(Clone)]
 pub struct Player {
     pub disk: Disk,
     pub looking: Looking,
     pub turns: Turns,
+    /// What is in the films that somebody watched, by the ID of their content. So nobody waits for that
+    /// again who jumps to another moment.
+    pub known: Arc<Mutex<HashMap<i64, Film>>>,
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -105,11 +113,23 @@ impl Player {
             ApiError::new(StatusCode::SERVICE_UNAVAILABLE, "raff-helper is not installed.")
         })?;
         let one = self.turns.one_more(who).await?;
-        let looks = self.turns.memory(LOOK).await?;
         let (position, bytes) = (stored.position.cast_unsigned(), stored.bytes.cast_unsigned());
         let file = self.disk.alone(&stored.path, position, bytes).await?;
-        let mut film = helper.film(file.try_clone()?, LOOK).await?.ok_or_else(cannot)?;
-        drop(looks); // whoever has memory never waits for more
+        let known = || self.known.lock().unwrap_or_else(PoisonError::into_inner);
+        let seen = known().get(&stored.id).cloned();
+        let mut film = if let Some(film) = seen {
+            film
+        } else {
+            // It gives this back before it asks for more. Otherwise two could wait for each other.
+            let _memory = self.turns.memory(LOOK).await?;
+            let film = helper.film(file.try_clone()?, LOOK).await?.ok_or_else(cannot)?;
+            let mut known = known();
+            if known.len() >= KNOWN {
+                known.clear();
+            }
+            known.insert(stored.id, film.clone());
+            film
+        };
         film.is_copied &= !moment.convert;
         let needs = film.needs();
         let memory = self.turns.memory(needs).await?;

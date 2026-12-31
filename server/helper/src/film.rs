@@ -183,7 +183,8 @@ pub fn play(file: &File, from: f64, film: &Film) -> Result<()> {
     } else if film.has_picture {
         ffmpeg.args(["-vf", &film.filter, "-fpsmax", "60", "-threads", &threads]);
         ffmpeg.args(["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-g", "120"]);
-        ffmpeg.args(["-maxrate", "8M", "-bufsize", "16M"]);
+        // Somebody waits for the first picture. So it looks at only a few of the next ones before.
+        ffmpeg.args(["-maxrate", "8M", "-bufsize", "16M", "-rc-lookahead", "5"]);
     }
     // A browser waits for ever where there is only a picture. So where the sound is missing, it is
     // silent. In two steps, because the beginning is counted in what comes in.
@@ -197,6 +198,7 @@ pub fn play(file: &File, from: f64, film: &Film) -> Result<()> {
     ffmpeg.args(["-output_ts_offset", &later.to_string(), "-avoid_negative_ts", "disabled"]);
     ffmpeg.args(["-use_editlist", "0"]);
     ffmpeg.args(["-movflags", "delay_moov+default_base_moof+frag_discont"]);
-    ffmpeg.args(["-frag_duration", "1000000", "-f", "mp4", "pipe:1"]);
+    // Nothing plays before a whole piece is there: a quarter of a second.
+    ffmpeg.args(["-frag_duration", "250000", "-f", "mp4", "pipe:1"]);
     Err(ffmpeg.stdin(again(file)?.try_clone()?).exec().into())
 }
