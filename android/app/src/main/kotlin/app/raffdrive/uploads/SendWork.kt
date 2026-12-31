@@ -28,7 +28,8 @@ class SendWork(context: Context, work: WorkerParameters) :
     private val uploads = context.raff.run { if (isPhotos) photos.uploads else uploads }
     private val resources get() = applicationContext.resources
 
-    override val isWorthIt get() = !isPhotos || uploads.now.value.let { it.bytes - it.arrived > MUCH }
+    /** Google Play allows this only for what somebody started. Photos go in steps of ten minutes instead. */
+    override val isWorthIt get() = !isPhotos
 
     /** Photos have no line at the bottom of the app, so a press on the note shows how far they are. */
     override val open get() = if (isPhotos) showPhotos(applicationContext) else super.open
@@ -61,7 +62,6 @@ class SendWork(context: Context, work: WorkerParameters) :
             Intent(context, MainActivity::class.java).setAction(SHOW_PHOTOS)
 
         private const val PHOTOS = "photos"
-        private const val MUCH = 50_000_000
         private val WorkerParameters.isPhotos get() = inputData.getBoolean(PHOTOS, false)
 
         fun enqueue(context: Context, batch: Batch, onlyWifi: Boolean = false, hasNewRules: Boolean = false) {
