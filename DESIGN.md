@@ -235,7 +235,7 @@ The details of a file or folder always name the folder it is in, wherever somebo
 Whatever opens a file or a folder is a link. The middle button opens it in another tab, also beside its name.
 
 ### File states
-Shown in the row as icon plus words: checking for viruses, shared with a count, public, virus found, not checked. What is on its way stands together in one line at the bottom: how much of it is done, how long it still takes, and what did not work with "Try again".
+Shown in the row as icon plus words, and only what matters there: shared with a count, public, virus found. How the virus check went stands in the details. What is on its way stands together in one line at the bottom: how much of it is done, how long it still takes, and what did not work with "Try again". It comes after half a second, like everything that says that something goes on, and whoever sees the new files in front of them reads nothing at the end. On an iPhone it stands right on the bar at the bottom, and since iOS 26, where that bar floats, in the capsule that iOS has above it.
 
 ### Buttons
 Filled blue for the main one, soft blue for others, only words in the lines of a list. Hover is one step darker, disabled is 45% opacity and says why. While a button works, it keeps its words and its width and breathes.
@@ -246,7 +246,7 @@ Lists to choose from, calendars, hints, warnings and questions are drawn by Raff
 ### Panel and window
 What somebody asks for decides how it looks, never the place where they asked.
 - **Reading about something**, like the details of a file: the panel at the end of the screen, beside the list or the open file. Without room it lies over them. If it is there already, its edge lights up for a moment. A menu never moves the list behind it.
-- **Doing something**, like rename, move, share or delete: a window in the middle.
+- **Doing something**, like rename, move, share or delete: a window in the middle. If everything in it happens at once, like sharing or tags, it has an X and no button at the end.
 
 ### Drawer
 On the phone, menus and everything that is only for looking or choosing come from below: a small handle on top, a title, and then the list. Pull it down, press next to it, or go back, and it is gone. What is behind it can never be pressed, on no screen. Where somebody types or decides something, the window stays in the middle, and a press next to it does nothing.
@@ -258,7 +258,7 @@ What belongs together stands on one panel with a title above. Every line: icon, 
 A 3px ring in `accent`, 2px away from the control. On the blue sidebar the ring is white, and dark blue on its white current place.
 
 ### Empty, loading, offline
-- **Empty folder:** one sentence, the upload button, and on the web a hint that you can drop files.
+- **Empty folder:** one sentence, and on the web a hint that you can drop files.
 - **Loading:** the real frame, titles and buttons are there from the start, only the unknown parts are skeletons, as tall as they were the last time. They become visible after 100 ms, so a quick answer does not flicker. Every new screen brings its skeleton with it, and `web/tests/feel.test.ts` looks for blinks and jumps.
 - **Asking again:** the last answer stays until the new one is there, and turns pale if that takes a moment. "Nothing found" is only said when it is sure. What comes later stands at the end, so nothing moves away from under a finger.
 - **Offline:** what is known already stays usable, and one line at the bottom says so.
@@ -274,12 +274,13 @@ Built from Google's own Compose Material 3 parts with these colours and shapes, 
 ### Do:
 - **Do** say truthfully where a file is: on this phone, on its way, on the server, or being checked.
 - **Do** keep both switches one press away, not inside a settings page.
-- **Do** ask before what nobody can take back, and say what will be gone. Ask too before something big begins, like all photos of a phone: say how much it is and let somebody choose. And ask before a switch ends something that goes on for hours. A folder never comes from nowhere: suggest one with a name, and somebody creates it with a press or takes another. Everything else happens at once, with a way back.
+- **Do** ask before what nobody can take back, and say what will be gone. Ask too before something big begins, like all photos of a phone: say how much it is and let somebody choose. A folder never comes from nowhere: suggest one with a name, and somebody creates it with a press or takes another. Everything else happens at once, with a way back.
 - **Do** show more when somebody presses something that is going on. Only its own switch or button stops it. What stands in the notifications of a phone goes away as soon as nothing moves.
 - **Do** use the named colours in code. Every one of them can be another one in another theme.
 - **Do** check every screen in light, dark, list, tiles, slim, wide and right-to-left.
 
 ### Don't:
+- **Don't** explain what a name says already. A second line is there for something new: how it is now, or what somebody cannot know.
 - **Don't** give single folders a colour, a pattern or a large card.
 - **Don't** use star patterns as backgrounds.
 - **Don't** use more than one row of tiles for progress.
