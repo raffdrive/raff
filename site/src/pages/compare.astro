@@ -1,0 +1,221 @@
+---
+import { Check, Minus, Plus } from "@lucide/astro";
+import Bars from "@/components/Bars.astro";
+import SpeedRace from "@/components/SpeedRace.astro";
+import Layout from "@/layouts/Layout.astro";
+import { all, computer, day, features, names, version } from "@/lib/compare";
+import { GITHUB } from "@/lib/links";
+
+const signs = { yes: Check, more: Plus, no: Minus };
+const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "long", year: "numeric" });
+---
+
+<Layout
+  title="Raff Drive compared with Nextcloud, OpenCloud and Seafile"
+  description="Four file servers on one computer: how fast they are, how much memory they need, and what each of them can and cannot do."
+>
+  <section class="wrap compare-top say">
+    <h1>Raff and the others</h1>
+    <p class="lede">
+      We installed Nextcloud, OpenCloud and Seafile next to Raff on one computer and measured all four. What Raff cannot do is in here too.
+    </p>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="head">
+        <h2>1,000 small files, in real time</h2>
+        <p class="body">
+          The same folder, uploaded in the same browser. Each bar grows for as long as that server really took. Raff sends many small files
+          in one request, the others make a request for each.
+        </p>
+      </div>
+      <SpeedRace />
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>The rest of the numbers</h2>
+    <div class="numbers">
+      <Bars title="Upload one file of 1 GB" what="big" unit="s" digits={1} />
+      <Bars title="Open the list of files for the first time" what="opens" unit="s" digits={2} />
+      <Bars title="What the browser loads for that" what="page" unit="MB" digits={1} />
+      <Bars title="Memory while uploading, at most" what="peak" unit="MB" />
+      <Bars title="Memory when nobody uses it" what="idle" unit="MB" />
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <h2>What each of them can do</h2>
+      <p class="signs">
+        <span><Check aria-hidden="true" class="yes" /> It comes with it</span>
+        <span><Plus aria-hidden="true" class="more" /> With another program, or paid</span>
+        <span><Minus aria-hidden="true" class="no" /> No</span>
+      </p>
+      {
+        features.map(({ title, rows }, at) => (
+          <table class="versus">
+            <caption>{title}</caption>
+            <thead class={at ? "sr-only" : ""}>
+              <tr>
+                <td />
+                {all.map((name) => (
+                  <th scope="col">{names[name]}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ what, cells }) => (
+                <tr>
+                  <th scope="row">{what}</th>
+                  {all.map((name) => {
+                    const { is, text, from } = cells[name];
+                    const Sign = signs[is];
+                    return (
+                      <td data-name={names[name]}>
+                        {title !== "About it" && <Sign aria-hidden="true" class={is} />}
+                        <span>{from ? <a href={from}>{text}</a> : text}</span>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))
+      }
+      <p class="body">The links lead to where we read it. Something is wrong or out of date? <a href={`${GITHUB}/issues`}>Please tell us</a>.</p>
+    </div>
+  </section>
+
+  <section class="blue">
+    <div class="wrap split">
+      <h2>Which one is for you?</h2>
+      <dl class="facts">
+        <div>
+          <dt>Raff</dt>
+          <dd>You want your files, and only files: quick, easy to find, and good on the phone. A network drive on the computer is enough for you, and it is fine that Raff is new.</dd>
+        </div>
+        <div>
+          <dt>Nextcloud</dt>
+          <dd>You want a whole office with calendar, contacts, mail and calls, and hundreds of apps to add.</dd>
+        </div>
+        <div>
+          <dt>OpenCloud</dt>
+          <dd>You want something light for a team with shared spaces, that syncs to the computer and can edit documents together with Collabora.</dd>
+        </div>
+        <div>
+          <dt>Seafile</dt>
+          <dd>You want the same folders on several computers, kept the same by a program that has done so since 2012.</dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>And Google Drive, iCloud or Dropbox?</h2>
+    <p class="body">
+      They run on somebody else's computers, so a test would only measure the internet connection. What really differs is this.
+    </p>
+    <table class="versus">
+      <thead>
+        <tr>
+          <td></td>
+          <th scope="col">Raff</th>
+          <th scope="col">Google Drive</th>
+          <th scope="col">iCloud Drive</th>
+          <th scope="col">Dropbox</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Where your files are</th>
+          <td data-name="Raff"><span>On your own computer</span></td>
+          <td data-name="Google Drive"><span>With Google</span></td>
+          <td data-name="iCloud Drive"><span>With Apple</span></td>
+          <td data-name="Dropbox"><span>With Dropbox</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Who else can open them</th>
+          <td data-name="Raff"><span>Whoever runs the server</span></td>
+          <td data-name="Google Drive"><span>Google, except where a company <a href="https://support.google.com/a/answer/14328489">brings its own keys</a></span></td>
+          <td data-name="iCloud Drive"><span>Apple, unless you turn on <a href="https://support.apple.com/en-us/102651">Advanced Data Protection</a></span></td>
+          <td data-name="Dropbox"><span>A few people there, <a href="https://help.dropbox.com/security/file-access">in rare cases</a></span></td>
+        </tr>
+        <tr>
+          <th scope="row">2 TB for a month, in the US</th>
+          <td data-name="Raff"><span>Nothing to us. You pay for the computer, its disks and the power</span></td>
+          <td data-name="Google Drive"><span><a href="https://one.google.com/about/plans">$9.99</a></span></td>
+          <td data-name="iCloud Drive"><span><a href="https://support.apple.com/en-us/108047">$9.99</a></span></td>
+          <td data-name="Dropbox"><span><a href="https://www.dropbox.com/plans">$9.99</a>, billed for a whole year</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Updates and backups</th>
+          <td data-name="Raff"><span>You take care of them</span></td>
+          <td data-name="Google Drive"><span>They do</span></td>
+          <td data-name="iCloud Drive"><span>They do</span></td>
+          <td data-name="Dropbox"><span>They do</span></td>
+        </tr>
+        <tr>
+          <th scope="row">Edit documents together</th>
+          <td data-name="Raff"><span>Not yet, it is planned</span></td>
+          <td data-name="Google Drive"><span>Yes</span></td>
+          <td data-name="iCloud Drive"><span>Yes</span></td>
+          <td data-name="Dropbox"><span>Yes</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="band" id="how">
+    <div class="wrap split">
+      <h2>How it was tested</h2>
+      <div>
+        <dl class="facts">
+          <div>
+            <dt>Day</dt>
+            <dd>{tested}</dd>
+          </div>
+          <div>
+            <dt>Versions</dt>
+            <dd>{all.map((name) => `${names[name]} ${version(name)}`).join(", ")}</dd>
+          </div>
+          <div>
+            <dt>Computer</dt>
+            <dd>{computer}, with an SSD. Every server got the same 4 cores, the browser had others.</dd>
+          </div>
+          <div>
+            <dt>Network</dt>
+            <dd>None: browser and server ran on the same computer, over localhost. At home or on the internet, everything takes longer.</dd>
+          </div>
+          <div>
+            <dt>Setup</dt>
+            <dd>In Docker, each like its own documentation says. Nextcloud with Postgres, Redis and its cron container, Seafile with MariaDB and Redis. Only OpenCloud used https, because its login needs it.</dd>
+          </div>
+          <div>
+            <dt>Switched on</dt>
+            <dd>
+              What a new installation switches on by itself, so no virus scanner. Raff also reads the files for its search, by words and by
+              meaning. It does so after the upload, and that time is not in the bars.
+            </dd>
+          </div>
+          <div>
+            <dt>Small files</dt>
+            <dd>1,000 text files of 1 to 40 KB in 10 folders. Afterwards we counted them on the server, and all had arrived.</dd>
+          </div>
+          <div>
+            <dt>Measuring</dt>
+            <dd>
+              A program used the website of each server like a person, in Chromium. One server ran at a time, three rounds, and the middle
+              one counts. Memory is that of all its containers together. We did not test programs that sync to a computer, because Raff has none.
+            </dd>
+          </div>
+        </dl>
+        <p class="body">
+          We make Raff, so do not just believe us: <a href={`${GITHUB}/tree/main/compare`}>run the same test yourself</a>.
+        </p>
+      </div>
+    </div>
+  </section>
+</Layout>

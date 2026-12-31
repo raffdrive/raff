@@ -1,0 +1,30 @@
+---
+import { measured, names } from "@/lib/compare";
+
+interface Props {
+  title: string;
+  what: Parameters<typeof measured>[0];
+  unit: string;
+  digits?: number;
+}
+const { title, what, unit, digits = 0 } = Astro.props;
+---
+
+<div>
+  <h3>{title}</h3>
+  <ol class="race">
+    {
+      measured(what).map(({ name, value, width }) => (
+        <li class:list={{ ours: name === "raff" }}>
+          <span>{names[name]}</span>
+          <svg aria-hidden="true">
+            <rect width={`${width}%`} height="100%" rx="4" />
+          </svg>
+          <span class="time">
+            {value.toFixed(digits)} {unit}
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+</div>

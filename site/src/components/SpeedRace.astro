@@ -1,0 +1,76 @@
+---
+/**
+ * The upload of 1,000 small files, in real time: every bar grows for as long as that server really took.
+ * Without JavaScript, or with reduced motion, it is a plain chart.
+ */
+import { measured, names } from "@/lib/compare";
+---
+
+<speed-race>
+  <ol class="race">
+    {
+      measured("small").map(({ name, value, width }) => (
+        <li class:list={{ ours: name === "raff" }} data-seconds={value}>
+          <span>{names[name]}</span>
+          <svg aria-hidden="true">
+            <rect width={`${width}%`} height="100%" rx="6" />
+          </svg>
+          <span class="time" aria-label={`${value.toFixed(1)} seconds`}>
+            <span aria-hidden="true">{value.toFixed(1)}</span> s
+          </span>
+        </li>
+      ))
+    }
+  </ol>
+  <div class="after">
+    <slot />
+    <button type="button" class="button quiet" hidden>Start again</button>
+  </div>
+</speed-race>
+
+<script>
+  class SpeedRace extends HTMLElement {
+    #run = 0;
+
+    connectedCallback() {
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const again = this.querySelector("button")!;
+      again.hidden = false;
+      again.addEventListener("click", () => this.#start());
+      const seen = new IntersectionObserver(
+        ([entry]) => {
+          if (!entry?.isIntersecting) return;
+          seen.disconnect();
+          this.#start();
+        },
+        { threshold: 0.5 },
+      );
+      seen.observe(this.querySelector(".race")!);
+    }
+
+    #start() {
+      cancelAnimationFrame(this.#run);
+      const lanes = [...this.querySelectorAll<HTMLElement>("[data-seconds]")].map((lane) => ({
+        lane,
+        seconds: Number(lane.dataset["seconds"]),
+        bar: lane.querySelector("rect")!,
+        time: lane.querySelector(".time > span")!,
+      }));
+      for (const { bar, seconds } of lanes) {
+        for (const old of bar.getAnimations()) old.cancel();
+        bar.animate([{ transform: "scaleX(0)" }, { transform: "none" }], seconds * 1000);
+      }
+      const begin = performance.now();
+      const tick = () => {
+        const now = (performance.now() - begin) / 1000;
+        for (const { lane, seconds, time } of lanes) {
+          time.textContent = Math.min(now, seconds).toFixed(1);
+          lane.dataset["done"] = String(now >= seconds);
+        }
+        if (lanes.some(({ seconds }) => now < seconds)) this.#run = requestAnimationFrame(tick);
+      };
+      tick();
+    }
+  }
+  customElements.define("speed-race", SpeedRace);
+</script>

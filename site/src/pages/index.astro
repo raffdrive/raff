@@ -13,6 +13,7 @@ import GitHubIcon from "@/components/GitHubIcon.astro";
 import Phone from "@/components/Phone.astro";
 import RaffShelf from "@/components/RaffShelf.astro";
 import SearchShelf from "@/components/SearchShelf.astro";
+import SpeedRace from "@/components/SpeedRace.astro";
 import Shot from "@/components/Shot.astro";
 import Tile from "@/components/Tile.astro";
 import Layout from "@/layouts/Layout.astro";
@@ -62,13 +63,22 @@ import { doc, GITHUB } from "@/lib/links";
     <div class="wrap">
       <div class="head">
         <h2>Finds the words inside your files</h2>
-        <p class="body">In PDFs and Office files, and in scans and photos too.</p>
+        <p class="body">In PDFs and Office files, and in scans and photos too. Raff also knows what a file is about: “baking” finds the bread recipe.</p>
       </div>
       <SearchShelf />
     </div>
   </section>
 
   <section class="wrap">
+    <div class="head">
+      <h2>1,000 files, in real time</h2>
+      <p class="body">The same folder on the same computer. Each bar grows for as long as that server really took.</p>
+    </div>
+    <SpeedRace><a href="/compare" class="button">Compare everything</a></SpeedRace>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
     <div class="head">
       <h2>Always with you, on your phone</h2>
       <p class="body">Keep a folder on the phone, and it opens without internet too.</p>
@@ -97,6 +107,7 @@ import { doc, GITHUB } from "@/lib/links";
         <dd>Photos, films, music, PDFs and Office files.</dd>
       </div>
     </dl>
+    </div>
   </section>
 
   <section class="blue">

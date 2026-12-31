@@ -15,6 +15,24 @@ A file server you run yourself, for a family or a company. Open source, with app
 - A network drive for Windows, Mac and Linux
 - English, Arabic, French, German, Spanish and Turkish
 
+## How it compares
+
+We installed all four on the same computer and measured them. [All numbers, all features and how it was tested](https://raffdrive.app/compare), or [run it yourself](compare/README.md).
+
+| | Raff | Nextcloud | OpenCloud | Seafile |
+| --- | --- | --- | --- | --- |
+| Upload 1,000 small files | **0.4 s** | 25.4 s | 6.7 s | 19.5 s |
+| Upload one file of 1 GB | **1.4 s** | 6.0 s | 3.8 s | 4.1 s |
+| Download on the first visit | **0.3 MB** | 6.3 MB | 1.0 MB | 2.9 MB |
+| Memory while uploading, at most | **246 MB** | 327 MB | 301 MB | 833 MB |
+| Memory when nobody uses it | 198 MB | **161 MB** | 277 MB | 702 MB |
+| Search inside files | Built in | 3 more apps | With Apache Tika | In the paid edition |
+| Search by meaning | Built in | With Context Chat | Not in its documentation | In the paid edition |
+| A program that syncs to your computer | No, only a network drive | Yes | Yes | Yes |
+| Edit Office files together | Planned | With Nextcloud Office | With Collabora | With Collabora |
+| End-to-end encryption | No | Yes | Yes | Yes |
+| Calendar, contacts | No | Yes | With Radicale | No |
+
 ## Install
 
 You need Docker, on a computer that is always on.

@@ -20,3 +20,4 @@ android/local.properties
 android/settings-gradle.lockfile
 .wrangler/
 relay/worker-configuration.d.ts
+compare/files/
