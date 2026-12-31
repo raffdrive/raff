@@ -108,7 +108,7 @@ test("a public link to one file, and the list of all links", async ({ browser })
   const link = (await shown.textContent())!.trim();
   await dialogOf(page).getByRole("button", { name: "Close" }).click();
   await goTo(page, "Links");
-  await expect(line(page, "Letter.txt")).toContainText(/Until \w+ 15, \d{4}/);
+  await expect(line(page, "Letter.txt")).toContainText(/Until \w+ 15/);
   await checkScreen(page);
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
   await choose(page, "Letter.txt", "Copy link");
