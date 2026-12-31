@@ -1,6 +1,6 @@
 ---
 /**
- * The upload of 1,000 small files, in real time: every bar grows for as long as that server really took.
+ * The upload of 1,000 small files as a race. It runs faster than the servers did, all of them by the same.
  * Without JavaScript, or with reduced motion, it is a plain chart.
  */
 import { measured, names } from "@/lib/compare";
@@ -29,6 +29,8 @@ import { measured, names } from "@/lib/compare";
 </speed-race>
 
 <script>
+  const FASTER = 10;
+
   class SpeedRace extends HTMLElement {
     #run = 0;
 
@@ -58,11 +60,11 @@ import { measured, names } from "@/lib/compare";
       }));
       for (const { bar, seconds } of lanes) {
         for (const old of bar.getAnimations()) old.cancel();
-        bar.animate([{ transform: "scaleX(0)" }, { transform: "none" }], seconds * 1000);
+        bar.animate([{ transform: "scaleX(0)" }, { transform: "none" }], (seconds * 1000) / FASTER);
       }
       const begin = performance.now();
       const tick = () => {
-        const now = (performance.now() - begin) / 1000;
+        const now = ((performance.now() - begin) / 1000) * FASTER;
         for (const { lane, seconds, time } of lanes) {
           time.textContent = Math.min(now, seconds).toFixed(1);
           lane.dataset["done"] = String(now >= seconds);

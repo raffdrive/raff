@@ -54,7 +54,7 @@ const found = new Set(hits.map((hit) => hit.book));
     connectedCallback() {
       const input = this.querySelector("input")!;
       input.addEventListener("input", () => (this.#stop(), this.#show(input.value)));
-      input.addEventListener("focus", () => this.#stop());
+      input.addEventListener("focus", () => (this.#stop(), this.#show(input.value)));
       this.querySelector("form")!.addEventListener("submit", (event) => event.preventDefault());
       for (const button of this.querySelectorAll<HTMLButtonElement>("[data-words]"))
         button.addEventListener("click", () => this.#type(button.dataset["words"]!));
@@ -74,17 +74,16 @@ const found = new Set(hits.map((hit) => hit.book));
 
     #stop() {
       clearInterval(this.#typing);
-      this.querySelector(".found")!.ariaBusy = "false";
     }
 
+    /** Every book moves once, and all at the same time. So they do not follow each letter. */
     #type(words: string) {
       const input = this.querySelector("input")!;
       this.#stop();
+      this.#show(words);
       let length = 0;
-      this.querySelector(".found")!.ariaBusy = "true";
       const next = () => {
         input.value = words.slice(0, ++length);
-        this.#show(input.value);
         if (length >= words.length) this.#stop();
       };
       next();
