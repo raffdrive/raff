@@ -22,23 +22,14 @@ import { measured, names } from "@/lib/compare";
       ))
     }
   </ol>
-  <div class="after">
-    <slot />
-    <button type="button" class="button quiet" hidden>Start again</button>
-  </div>
 </speed-race>
 
 <script>
   const FASTER = 10;
 
   class SpeedRace extends HTMLElement {
-    #run = 0;
-
     connectedCallback() {
       if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const again = this.querySelector("button")!;
-      again.hidden = false;
-      again.addEventListener("click", () => this.#start());
       const seen = new IntersectionObserver(
         ([entry]) => {
           if (!entry?.isIntersecting) return;
@@ -51,17 +42,14 @@ import { measured, names } from "@/lib/compare";
     }
 
     #start() {
-      cancelAnimationFrame(this.#run);
       const lanes = [...this.querySelectorAll<HTMLElement>("[data-seconds]")].map((lane) => ({
         lane,
         seconds: Number(lane.dataset["seconds"]),
         bar: lane.querySelector("rect")!,
         time: lane.querySelector(".time > span")!,
       }));
-      for (const { bar, seconds } of lanes) {
-        for (const old of bar.getAnimations()) old.cancel();
+      for (const { bar, seconds } of lanes)
         bar.animate([{ transform: "scaleX(0)" }, { transform: "none" }], (seconds * 1000) / FASTER);
-      }
       const begin = performance.now();
       const tick = () => {
         const now = ((performance.now() - begin) / 1000) * FASTER;
@@ -69,7 +57,7 @@ import { measured, names } from "@/lib/compare";
           time.textContent = Math.min(now, seconds).toFixed(1);
           lane.dataset["done"] = String(now >= seconds);
         }
-        if (lanes.some(({ seconds }) => now < seconds)) this.#run = requestAnimationFrame(tick);
+        if (lanes.some(({ seconds }) => now < seconds)) requestAnimationFrame(tick);
       };
       tick();
     }
