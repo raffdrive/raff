@@ -41,7 +41,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import app.raffdrive.R
 import app.raffdrive.api.models.Scan
-import app.raffdrive.login.LocalAccount
 import app.raffdrive.store.Entry
 import app.raffdrive.store.Line
 import app.raffdrive.store.Listed
@@ -126,16 +125,9 @@ private fun Columns(line: Line, list: Lists?) {
 @Composable
 private fun Marks(line: Line, isShort: Boolean = false) {
     val item = line.item
-    val isChecked = item.isFolder || item.scan != null
     if (item.scan == Scan.infected) {
         val text = stringResource(R.string.state_virus)
         Mark(Icons.virus, text, Look.colours.danger, text)
-    } else if (!isChecked && LocalAccount.current.scansFiles) {
-        val text = stringResource(R.string.state_checking)
-        Mark(Icons.checking, text, text = text.takeIf { !isShort })
-    } else if (item.scan == Scan.not_scannable) {
-        val text = stringResource(R.string.state_not_checked)
-        Mark(Icons.notChecked, text, text = text.takeIf { !isShort })
     }
     val tags = tagsOf(item)
     if (tags.isNotEmpty()) {

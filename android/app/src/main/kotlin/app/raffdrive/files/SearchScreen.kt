@@ -238,7 +238,7 @@ private fun LookingFor(
         }
         // Why nothing was found stands in the middle already.
         if (!isLooking && !(hits.isEmpty && hits.trouble != null)) {
-            item("note") { Note(hits, again, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
+            item("note") { Note(hits, !hits.isEmpty, again, Modifier.fillMaxWidth().padding(horizontal = 16.dp)) }
         }
     }
 }

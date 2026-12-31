@@ -1,21 +1,15 @@
 package app.raffdrive.files
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -27,8 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -52,6 +44,8 @@ import app.raffdrive.ui.Look
 import app.raffdrive.ui.OneOf
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.Sort
+import app.raffdrive.ui.SpaceBar
+import app.raffdrive.ui.SpacePart
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.explain
 import kotlinx.coroutines.flow.emitAll
@@ -164,9 +158,9 @@ private fun Parts(drive: Drive, parts: StorageParts?, openBin: () -> Unit) {
     val used = parts.usedBytes
     val limit = drive.limitBytes
     val pieces = listOf(
-        Triple(stringResource(R.string.files), parts.fileBytes, Look.colours.accent),
-        Triple(stringResource(R.string.old_versions), parts.versionBytes, Look.colours.second),
-        Triple(stringResource(R.string.trash), parts.trashBytes, Look.colours.mute)
+        SpacePart(stringResource(R.string.files), parts.fileBytes, Look.colours.accent),
+        SpacePart(stringResource(R.string.old_versions), parts.versionBytes, Look.colours.second),
+        SpacePart(stringResource(R.string.trash), parts.trashBytes, Look.colours.mute, openBin)
     )
     // Somebody can be above their limit.
     val free = limit?.let { maxOf(it - used, 0) }
@@ -178,50 +172,14 @@ private fun Parts(drive: Drive, parts: StorageParts?, openBin: () -> Unit) {
             Look.colours.ink,
             style = Look.subtitle
         )
-        Row(
-            Modifier.padding(top = 12.dp, bottom = 8.dp).fillMaxWidth().height(12.dp).clip(CircleShape)
-                .background(Look.colours.track),
-            Arrangement.spacedBy(2.dp)
-        ) {
-            val whole = maxOf(limit ?: 0, used, 1)
-            for ((_, bytes, colour) in pieces) {
-                // Also the smallest one can be seen.
-                val share = (bytes.toFloat() / whole).coerceAtLeast(0.006f)
-                if (bytes > 0) Box(Modifier.weight(share).fillMaxHeight().background(colour))
-            }
-            if (free != null && free > 0) Spacer(Modifier.weight(free.toFloat() / whole))
-        }
-        for ((name, bytes, colour) in pieces) {
-            val isBin = name == pieces.last().first
-            Piece(name, words.size(bytes), colour, openBin.takeIf { isBin })
-        }
-        if (free != null) Piece(stringResource(R.string.storage_free), words.size(free), Look.colours.track)
-        val hints = listOfNotNull(
-            stringResource(R.string.old_versions_text).takeIf { parts.versionBytes > 0 },
-            stringResource(R.string.storage_trash_text).takeIf { parts.trashBytes > 0 }
-        )
-        if (hints.isNotEmpty()) {
+        SpaceBar(pieces, Modifier.padding(top = 12.dp), free, maxOf(limit ?: 0, used))
+        if (parts.versionBytes > 0) {
             Text(
-                hints.joinToString(" "),
+                stringResource(R.string.old_versions_text),
                 Modifier.padding(top = 8.dp),
                 Look.colours.mute,
                 style = Look.small
             )
         }
-    }
-}
-
-@Composable
-private fun Piece(name: String, bytes: String, colour: Color, open: (() -> Unit)? = null) {
-    val press = if (open == null) Modifier else Modifier.clip(Look.icon).clickable(onClick = open).heightIn(min = 48.dp)
-    Row(
-        press.fillMaxWidth().padding(vertical = 5.dp),
-        Arrangement.spacedBy(10.dp),
-        Alignment.CenterVertically
-    ) {
-        Box(Modifier.size(12.dp).background(colour, RoundedCornerShape(3.dp)))
-        val ink = if (open == null) Look.colours.ink else Look.colours.accent
-        Text(name, Modifier.weight(1f), ink, style = if (open == null) Look.body else Look.strong)
-        Text(bytes, color = Look.colours.mute, style = Look.body)
     }
 }

@@ -17,7 +17,8 @@ object Icons {
     val add = R.drawable.lucide_ic_plus
     val star = R.drawable.lucide_ic_star
     val link = R.drawable.lucide_ic_link
-    val checking = R.drawable.lucide_ic_shield_check
+    val clean = R.drawable.lucide_ic_shield_check
+    val unchecked = R.drawable.lucide_ic_shield
     val notChecked = R.drawable.lucide_ic_shield_question_mark
     val virus = R.drawable.lucide_ic_bug
     val password = R.drawable.lucide_ic_lock

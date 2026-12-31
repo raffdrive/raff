@@ -1,6 +1,5 @@
 package app.raffdrive.files
 
-import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.serialization.Serializable
@@ -42,12 +41,6 @@ data class Wanted(val text: String = "", val filters: Map<String, String> = empt
             val url = "http://raff/?$address".toHttpUrl()
             val filters = known.mapNotNull { name -> url.queryParameter(name)?.let { name to it } }
             return Wanted(url.queryParameter("text").orEmpty(), filters.toMap())
-        }
-
-        /** From three days before until three days after, for what belongs together. */
-        fun around(millis: Long): Wanted {
-            val day = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
-            return Wanted(filters = mapOf("date" to days(day.minusDays(3), day.plusDays(3))))
         }
 
         fun days(from: LocalDate, until: LocalDate) = if (from == until) "$from" else "$from..$until"

@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,11 +24,9 @@ import app.raffdrive.going.more
 import app.raffdrive.raff
 import app.raffdrive.ui.Button
 import app.raffdrive.ui.ButtonLook
-import app.raffdrive.ui.Dialog
 import app.raffdrive.ui.IconButton
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LocalWords
-import app.raffdrive.ui.Look
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -43,7 +40,6 @@ fun DownloadLine() {
     if (!now.isShown) return
     val resources = LocalResources.current
     val noApp = stringResource(R.string.no_app)
-    var isStopping by rememberSaveable { mutableStateOf(false) }
     var showsAll by rememberSaveable { mutableStateOf(false) }
 
     // Nothing to do and nothing to read any more: it goes away by itself.
@@ -74,24 +70,11 @@ fun DownloadLine() {
             }
         }
         IconButton(Icons.close, stringResource(if (now.isOver) R.string.close else R.string.download_stop)) {
-            if (now.isOver) raff.life.launch { downloads.clear() } else isStopping = true
+            raff.life.launch {
+                if (!now.isOver) raff.kept.stop()
+                downloads.clear()
+            }
         }
-    }
-    if (isStopping && !now.isOver) {
-        Dialog(
-            stringResource(R.string.download_stop_title),
-            { isStopping = false },
-            stringResource(R.string.download_stop),
-            {
-                isStopping = false
-                raff.life.launch {
-                    raff.kept.stop()
-                    downloads.clear()
-                }
-            },
-            ButtonLook.Danger,
-            no = stringResource(R.string.download_go_on)
-        ) { Text(stringResource(R.string.download_stop_text), color = Look.colours.mute, style = Look.body) }
     }
     if (showsAll) {
         GoingDrawer(resources.brought(now), now, { showsAll = false }, downloads::list) {

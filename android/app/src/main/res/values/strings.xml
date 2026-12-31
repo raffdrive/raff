@@ -7,7 +7,6 @@
     <string name="go_on">Continue</string>
 
     <string name="server_title">Your Raff server</string>
-    <string name="server_text">Type its address. Then you log in once, in your browser.</string>
     <string name="server_address">Server address</string>
     <string name="server_example" translatable="false">files.example.com</string>
     <string name="server_new">This Raff is not set up yet. Open it in a browser first.</string>
@@ -24,7 +23,7 @@
     <string name="loading">Loading</string>
     <string name="try_again">Try again</string>
     <string name="yesterday">Yesterday</string>
-    <string name="offline">Offline. You see what is saved on this device.</string>
+    <string name="offline">Offline</string>
 
     <string name="my_files">My files</string>
     <string name="files">Files</string>
@@ -48,8 +47,6 @@
     <string name="from_name">from %1$s</string>
 
     <string name="state_virus">Virus found</string>
-    <string name="state_checking">Checking for viruses</string>
-    <string name="state_not_checked">Not checked</string>
     <string name="state_starred">Starred</string>
     <string name="state_public">Public</string>
     <plurals name="state_shared">
@@ -58,8 +55,6 @@
     </plurals>
 
     <string name="empty_title">This folder is empty</string>
-    <string name="empty_text">There is nothing in it yet.</string>
-    <string name="empty_text_add">Upload something with the yellow button.</string>
     <string name="empty_shared">Nothing shared with you yet</string>
     <string name="empty_shared_text">What others share with you shows up here.</string>
     <string name="empty_recent">Nothing opened yet</string>
@@ -111,7 +106,6 @@
     <string name="push_no_answer">The push service of this phone does not answer. Try again in a moment.</string>
     <string name="switch_on">Switch on</string>
     <string name="turn_on">Turn on</string>
-    <string name="turn_off">Turn off</string>
 
     <string name="search">Search files</string>
     <string name="search_hint">Type part of a name, or words from inside a file</string>
@@ -119,7 +113,6 @@
     <string name="search_none_name">No name with “%1$s”</string>
     <string name="search_none_short">No name begins with “%1$s”</string>
     <string name="search_no_quotes">Search without quotes</string>
-    <string name="search_short_text">With three letters or more, the search also looks in the middle of names.</string>
     <string name="search_clear">Clear</string>
     <string name="search_in">Search in %1$s</string>
     <string name="filter_type">Type</string>
@@ -129,7 +122,6 @@
     <string name="days_title">Choose days</string>
     <string name="days_own">Choose days…</string>
     <string name="days_choose">Show</string>
-    <string name="days_around">Around the same days</string>
     <string name="found_count">%1$s found</string>
     <string name="found_elsewhere">%1$s more in all files</string>
     <string name="offers">Only show</string>
@@ -138,9 +130,8 @@
     <string name="search_save">Save search</string>
     <string name="search_save_changes">Save changes to “%1$s”</string>
     <string name="search_save_new">Save as a new search</string>
+    <string name="search_removed">Saved search “%1$s” removed</string>
     <string name="searches">Saved searches</string>
-    <string name="search_remove">Remove the saved search “%1$s”?</string>
-    <string name="search_remove_text">Your files stay as they are.</string>
     <string name="search_none_filters">Nothing fits all of this</string>
     <string name="search_without">Without “%1$s”: %2$s</string>
     <string name="search_only">Only “%1$s”: %2$s</string>
@@ -189,7 +180,7 @@
     <string name="film_small">Leave full screen</string>
     <string name="film_place">Position</string>
     <string name="film_lost">Can\'t reach Raff right now. It goes on as soon as the connection is back.</string>
-    <string name="film_converting">The server converts this file while you watch. It is not fast enough right now, so it stops now and then.</string>
+    <string name="film_converting">Processing…</string>
 
     <string name="add_menu">Add</string>
     <string name="add_photos">Photos and videos</string>
@@ -261,11 +252,8 @@
         <item quantity="other">%1$,d files already exist</item>
     </plurals>
     <string name="taken_new_version">Save as a new version</string>
-    <string name="taken_new_version_hint">The old version can be restored.</string>
     <string name="taken_both">Keep both</string>
-    <string name="taken_both_hint">The new file gets a number after its name.</string>
     <string name="taken_skip">Skip</string>
-    <string name="taken_skip_hint">What is there stays as it is.</string>
 
     <string name="step_waiting">Waiting</string>
     <string name="step_now">On its way</string>
@@ -278,16 +266,13 @@
     <string name="photos">Photo upload</string>
     <string name="photos_off">Off</string>
     <string name="photos_upload">Upload photos automatically</string>
-    <string name="photos_hint">Your photos and videos go to a folder of yours by themselves, also when Raff is closed.</string>
     <string name="photos_folder">Folder</string>
     <string name="photos_need_folder">Choose a folder for your photos</string>
     <string name="photos_place">Where should your photos go?</string>
     <string name="photos_usual">Camera uploads</string>
     <string name="photos_create">Create “%1$s”</string>
-    <string name="photos_create_hint">A new folder in “My files”</string>
     <string name="photos_there_hint">It is there already. What is in it does not upload again.</string>
     <string name="photos_elsewhere">Choose another folder</string>
-    <string name="photos_elsewhere_hint">Or create one with a name of your own</string>
     <string name="photos_stays">What is uploaded already stays where it is.</string>
     <string name="photos_to">Upload photos to</string>
     <string name="photos_loose_title">Upload straight into “%1$s”?</string>
@@ -300,17 +285,13 @@
     <string name="photos_not_allowed">Raff may not see your photos</string>
     <string name="photos_failed_hint">Raff tries again every hour.</string>
     <string name="photos_wifi">Only on Wi-Fi</string>
-    <string name="photos_wifi_hint">Uses no mobile data for photos</string>
     <string name="photos_albums">Albums</string>
     <string name="photos_which">Which photos should upload?</string>
-    <string name="photos_how_wifi">They go over Wi-Fi only. New ones follow by themselves.</string>
-    <string name="photos_how">They also go over mobile data. New ones follow by themselves.</string>
     <string name="photos_all_there">All of these are uploaded already</string>
     <string name="photos_none">There are no photos on this phone yet</string>
     <string name="photos_choose">Choose at least one album</string>
     <string name="photos_start">Start uploading</string>
     <string name="photos_all_done">All photos are uploaded</string>
-    <string name="photos_next">New ones follow by themselves, also when Raff is closed.</string>
     <string name="photos_stop_title">Stop uploading photos?</string>
     <string name="photos_stop_text">What is uploaded already stays. New photos no longer upload by themselves.</string>
     <string name="photos_stop">Stop uploading</string>
@@ -399,7 +380,7 @@
         <item quantity="one">Tags of %2$s</item>
         <item quantity="other">Tags of %1$,d items</item>
     </plurals>
-    <string name="tags_text">Tags are your own words for files and folders. Only you see them.</string>
+    <string name="tags_text">Only you see your tags.</string>
     <string name="tag_find">Find or add a tag</string>
     <string name="tag_add">Add “%1$s”</string>
     <string name="tag_remove">Delete tag</string>
@@ -434,7 +415,6 @@
     <string name="level_of">What %1$s can do</string>
     <string name="take_access">Remove %1$s</string>
     <string name="public_link">Public link</string>
-    <string name="public_link_text">Anyone with the link can view and download, without an account.</string>
     <string name="public_link_make">Create a link</string>
     <string name="public_link_remove">Remove link</string>
     <string name="public_link_remove_title">Remove the public link?</string>
@@ -442,7 +422,7 @@
     <string name="link_over">This link has expired.</string>
     <string name="link_end">Expires</string>
     <string name="link_password">Password for this link</string>
-    <string name="link_password_hint">At least 6 characters. Send it separately from the link.</string>
+    <string name="link_password_hint">At least 6 characters.</string>
     <string name="link_copied">Link copied</string>
     <string name="link_none">There is no public link any more.</string>
     <string name="copy_link">Copy link</string>
@@ -503,7 +483,7 @@
     <string name="place">Location</string>
     <string name="when_by">%1$s by %2$s</string>
     <string name="virus_check">Virus check</string>
-    <string name="check_clean">Nothing found</string>
+    <string name="check_clean">Clean</string>
     <string name="check_virus">Virus found</string>
     <string name="check_impossible">Not possible, for example because it is locked or very big</string>
     <string name="check_waiting">Not checked yet</string>
@@ -512,7 +492,7 @@
     <string name="photo_size">Dimensions</string>
     <string name="photo_place">Taken at</string>
     <string name="photo_near">Near %1$s</string>
-    <string name="photo_far">Far from every town</string>
+    <string name="photo_open_map">Show on a map</string>
     <string name="no_app_map">No app on this device shows maps.</string>
     <string name="send_link">Send link</string>
     <plurals name="versions_count">
@@ -568,9 +548,6 @@
     <string name="download_none">Nothing was downloaded</string>
     <string name="download_show">Show</string>
     <string name="download_stop">Cancel download</string>
-    <string name="download_stop_title">Cancel the download?</string>
-    <string name="download_stop_text">What is downloaded already stays.</string>
-    <string name="download_go_on">Keep downloading</string>
     <string name="save_nothing">There are no files in it to download.</string>
     <string name="save_not_allowed">Raff may not save files on this device. You can allow it in the settings of the phone.</string>
     <string name="send_copy">Send a copy</string>
@@ -595,7 +572,6 @@
     <string name="storage_free">Free</string>
     <string name="old_versions">Older versions</string>
     <string name="old_versions_text">Older versions of files go away by themselves.</string>
-    <string name="storage_trash_text">What is in the bin takes space until it is deleted.</string>
     <string name="storage_biggest">Biggest first</string>
     <string name="empty_storage">No files yet</string>
     <string name="empty_storage_folders">No folders yet</string>
@@ -604,7 +580,6 @@
     <string name="this_app">This app</string>
     <string name="version">Version</string>
     <string name="version_app">App</string>
-    <string name="version_newest">%1$s, the newest</string>
     <string name="version_newer">%1$s. Version %2$s is out.</string>
     <string name="whats_new">What\'s new</string>
     <string name="languages">Language</string>
@@ -655,7 +630,6 @@
 
     <!-- Admin -->
     <string name="prove_title">Confirm it\'s you</string>
-    <string name="prove_text">This change needs you to log in once more, in your browser.</string>
     <string name="admin">Admin</string>
     <string name="people">People</string>
     <string name="groups">Groups</string>
@@ -669,7 +643,6 @@
     <string name="invite_title">Invite someone</string>
     <string name="email">Email</string>
     <string name="is_admin">Admin</string>
-    <string name="is_admin_hint">Can manage people and the server.</string>
     <string name="not_yourself">Only another admin can change this.</string>
     <string name="is_off">Disabled</string>
     <string name="is_off_hint">Can\'t log in, and is logged out everywhere. The files are kept.</string>
@@ -683,7 +656,6 @@
     <string name="group_remove_text">What was shared with this group closes for its people.</string>
     <string name="group_empty">Nobody is in this group yet.</string>
     <string name="group_members">Add people</string>
-    <string name="drives_text">For files that belong to a team instead of one person.</string>
     <string name="drive_add">New shared drive</string>
     <string name="drive_none">No shared drives yet</string>
     <string name="drive_more">These are the first 100. Search to find others.</string>
@@ -702,7 +674,6 @@
     <string name="address">Server address</string>
     <string name="address_text">Used for links and for the SSO. Passkeys only work at this address.</string>
     <string name="sso">SSO</string>
-    <string name="sso_text">People log in with an account they already have, for example from Kanidm, Authentik, Keycloak or Google.</string>
     <string name="sso_add">Add an SSO</string>
     <string name="sso_callback">First add this redirect URL (callback URL) in your SSO:</string>
     <string name="sso_name_hint">Shown on the login button.</string>
@@ -723,7 +694,7 @@
     <string name="only_sso_text">Passwords, authenticator apps and passkeys stop working for everyone. Devices stay logged in.</string>
     <string name="only_sso_without">People who have not connected an SSO can still do that where they are logged in. Everyone else needs a new link from you.</string>
     <string name="set_up">Set up</string>
-    <string name="mail_text">For invitations, and for notifications that somebody has not seen yet. Use the email server of your provider or your own.</string>
+    <string name="mail_text">For invitations and unread notifications.</string>
     <string name="mail_none">No email server yet</string>
     <string name="mail_none_text">You pass invitations on yourself.</string>
     <string name="mail_test">Send a test</string>
@@ -774,7 +745,9 @@
     <string name="hold_of">%1$s of %2$s</string>
     <string name="storage_disk_free">%1$s free of %2$s</string>
     <string name="storage_own">Raff itself</string>
-    <string name="storage_own_text">%1$s: database %2$s, words of all files %3$s, search by meaning %4$s, previews %5$s</string>
+    <string name="storage_database">Database</string>
+    <string name="storage_words">Search</string>
+    <string name="storage_previews">Previews</string>
     <string name="sso_people">used by %1$,d</string>
     <string name="sso_remove_text">People who use it: %1$,d. Those without a password will need a new link from you.</string>
     <string name="task_failed_more">These are the newest %1$,d of %2$,d.</string>
@@ -787,15 +760,11 @@
     <string name="task_learning_off">Off: files are only found by their words</string>
     <string name="task_learning_start">Turn on search by meaning?</string>
     <string name="task_learning_start_text">Files waiting: %1$s. Raff only learns what they are about while it has nothing else to do.</string>
-    <string name="task_learning_stop">Turn off search by meaning?</string>
-    <string name="task_learning_stop_text">Nobody sees similar files any more. What was learned is kept, so you can turn it on again. Files not learned yet: %1$s.</string>
     <string name="task_reading">Text in scans and photos</string>
     <string name="task_reading_off">Off: they are only found by their name</string>
     <string name="task_reading_done">Also found by what is written in them</string>
     <string name="task_reading_start">Read the text in scans and photos?</string>
     <string name="task_reading_start_text">Files waiting: %1$s. A page takes about a second, and Raff only reads while it has nothing else to do. You can turn it off at any time.</string>
-    <string name="task_reading_stop">Stop reading scans and photos?</string>
-    <string name="task_reading_stop_text">What was read can still be found. Files not read yet: %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d file left</item>
         <item quantity="other">%1$,d files left</item>

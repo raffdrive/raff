@@ -43,6 +43,8 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.MoreRow
 import app.raffdrive.ui.Mosaic
+import app.raffdrive.ui.SpaceBar
+import app.raffdrive.ui.SpacePart
 import app.raffdrive.ui.Trouble
 import app.raffdrive.ui.readable
 import app.raffdrive.ui.rememberDoing
@@ -99,9 +101,14 @@ private fun Storage() {
     // By itself, because it takes longer.
     Loaded(raff.answers.ownStorage(), 1) { own ->
         val all = own.database + own.words + own.meanings + own.previews
-        val parts = listOf(all, own.database, own.words, own.meanings, own.previews).map(words::size)
-        val hint = stringResource(R.string.storage_own_text, *parts.toTypedArray())
-        IconRow({ LineIcon(Icons.database) }, stringResource(R.string.storage_own), hint = hint)
+        IconRow({ LineIcon(Icons.database) }, stringResource(R.string.storage_own), hint = words.size(all))
+        val parts = listOf(
+            SpacePart(stringResource(R.string.storage_database), own.database, Look.colours.accent),
+            SpacePart(stringResource(R.string.storage_words), own.words, Look.colours.second),
+            SpacePart(stringResource(R.string.task_learning), own.meanings, Look.colours.number),
+            SpacePart(stringResource(R.string.storage_previews), own.previews, Look.colours.mute)
+        )
+        Column(Modifier.padding(start = 72.dp, end = 16.dp, bottom = 8.dp)) { SpaceBar(parts) }
     }
 }
 
@@ -173,7 +180,7 @@ private fun Tasks() {
         val scanning = now.scanning
         val looking = now.looking
         TaskRow(
-            Icons.checking,
+            Icons.clean,
             stringResource(R.string.task_scanning),
             scanning,
             stringResource(if (scanning == null) R.string.task_scanning_off else R.string.task_scanning_done)
@@ -212,9 +219,7 @@ private class ChoiceWords(
     val done: Int,
     val off: Int,
     val start: Int,
-    val startText: Int,
-    val stop: Int,
-    val stopText: Int
+    val startText: Int
 )
 
 private val learningWords = ChoiceWords(
@@ -224,9 +229,7 @@ private val learningWords = ChoiceWords(
     R.string.task_learning_done,
     R.string.task_learning_off,
     R.string.task_learning_start,
-    R.string.task_learning_start_text,
-    R.string.task_learning_stop,
-    R.string.task_learning_stop_text
+    R.string.task_learning_start_text
 )
 
 private val readingWords = ChoiceWords(
@@ -236,12 +239,10 @@ private val readingWords = ChoiceWords(
     R.string.task_reading_done,
     R.string.task_reading_off,
     R.string.task_reading_start,
-    R.string.task_reading_start_text,
-    R.string.task_reading_stop,
-    R.string.task_reading_stop_text
+    R.string.task_reading_start_text
 )
 
-/** One that an admin can turn on and off. It asks first while files are waiting, because these take long. */
+/** One that an admin can turn on and off. It asks before something begins that takes long. */
 @Composable
 private fun Choice(says: ChoiceWords, now: TaskWithSwitch) {
     val raff = LocalContext.current.raff
@@ -260,15 +261,15 @@ private fun Choice(says: ChoiceWords, now: TaskWithSwitch) {
         IconRow({ LineIcon(says.icon) }, name, hint = hint, isTrouble = isTrouble)
     } else {
         MoreRow(says.icon, name, hint, isOn, isTrouble) {
-            if (task.left > 0) isAsking = true else doing.start { turn() }
+            if (task.left > 0 && !isOn) isAsking = true else doing.start { turn() }
         }
     }
     if (isAsking) {
         val left = LocalWords.current.count(task.left.toInt())
         Confirm(
-            stringResource(if (isOn) says.stop else says.start),
-            stringResource(if (isOn) says.stopText else says.startText, left),
-            stringResource(if (isOn) R.string.turn_off else R.string.turn_on),
+            stringResource(says.start),
+            stringResource(says.startText, left),
+            stringResource(R.string.turn_on),
             { isAsking = false },
             ButtonLook.Main
         ) { turn() }

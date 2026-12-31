@@ -57,7 +57,7 @@ fun SsoPart(address: String) {
         raff.login.api.put("admin/sso/only", Only(isOn))
         sso.load()
     }
-    Part(R.string.sso, R.string.sso_text)
+    Part(R.string.sso)
     val words = LocalWords.current
     Loaded(sso, 2) { now ->
         for (one in now.all) {
@@ -76,9 +76,9 @@ fun SsoPart(address: String) {
             val name = stringResource(R.string.only_sso)
             val state = stringResource(if (now.only) R.string.only_sso_on else R.string.only_sso_off)
             if (now.onlyIsFixed) {
-                IconRow({ LineIcon(Icons.checking) }, name, hint = words.line(state, fixed))
+                IconRow({ LineIcon(Icons.clean) }, name, hint = words.line(state, fixed))
             } else {
-                MoreRow(Icons.checking, name, state, now.only) {
+                MoreRow(Icons.clean, name, state, now.only) {
                     if (now.only) doing.start { only(false) } else isAsking = true
                 }
             }

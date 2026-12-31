@@ -27,6 +27,8 @@ data class Going(
     val secondsLeft: Long? = null,
     /** So many files were found, and there may be more. */
     val reading: Int? = null,
+    /** The folders that somebody chose for them, as long as the app is open. */
+    val to: Set<String> = emptySet(),
     val isPaused: Boolean = false,
     /** The server does not answer. It goes on by itself. */
     val isWaiting: Boolean = false,
@@ -38,6 +40,9 @@ data class Going(
 
     /** Everything is done, and only the last sentence is still there. */
     val isOver get() = isShown && reading == null && finished >= all
+
+    /** All of them are where they should be, and there is nothing else to say. */
+    val isWhole get() = isOver && failed + same + skipped == 0
 
     /** From 0 to 1. How long it takes goes by the bytes, and a little for every file, however small. */
     val part: Float

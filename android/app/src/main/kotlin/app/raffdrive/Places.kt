@@ -199,6 +199,13 @@ class Ways(
         if (stacks[here].last() != place) stacks[here].add(place)
     }
 
+    /** The one that is open, if it is one. */
+    fun folder(mine: String) = when (val place = stacks[here].last()) {
+        Place.Mine -> mine
+        is Place.Folder -> place.id
+        else -> null
+    }
+
     /** These are gone, so nobody stays in one of them. */
     fun leave(folders: List<String>) {
         // Of a zip, more than one folder can be open.
@@ -321,7 +328,7 @@ fun Places(who: Who.Somebody) {
                     }
                     HandLine()
                     DownloadLine()
-                    UploadLine()
+                    UploadLine(ways.folder(who.account.folder))
                     // Whoever types needs the room.
                     if (!isWide && !WindowInsets.isImeVisible) BottomBar(tabs)
                 }

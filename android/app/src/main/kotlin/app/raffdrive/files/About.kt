@@ -2,6 +2,7 @@ package app.raffdrive.files
 
 import android.content.res.Resources
 import android.icu.text.ListFormatter
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,14 +25,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import app.raffdrive.Place
 import app.raffdrive.R
@@ -146,19 +152,9 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
                 stringResource(R.string.changed),
                 item.changedBy?.let { stringResource(R.string.when_by, date, it) } ?: date
             )
-            Fact("", stringResource(R.string.days_around)) {
-                close { raff.actions.toOpen.value = Place.Search(Wanted.around(item.changedAt)) }
-            }
             if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
             Fact(stringResource(R.string.place), home?.first.orEmpty()) {
                 home?.let { (_, place) -> close { raff.actions.toOpen.value = place } }
-            }
-            if (!item.isFolder) {
-                val count = versions.now?.size
-                Fact(
-                    stringResource(R.string.versions),
-                    count?.let { pluralStringResource(R.plurals.versions_count, it, it) }.orEmpty()
-                ) { close { ask(Question.Versions) } }
             }
             val tags = words.line(tagsOf(item), ", ").ifEmpty { stringResource(R.string.add) }
             Fact(stringResource(R.string.tags), tags) { close { ask(Question.Tags) } }
@@ -169,13 +165,26 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
                 }
             }
             val check = when (item.scan) {
-                Scan.clean -> R.string.check_clean
-                Scan.infected -> R.string.check_virus
-                Scan.not_scannable -> R.string.check_impossible
-                else -> R.string.check_waiting.takeIf { LocalAccount.current.scansFiles }
+                Scan.clean -> Triple(R.string.check_clean, Icons.clean, Look.colours.second)
+
+                Scan.infected -> Triple(R.string.check_virus, Icons.virus, Look.colours.danger)
+
+                Scan.not_scannable -> Triple(R.string.check_impossible, Icons.notChecked, Look.colours.ink)
+
+                else -> Triple(R.string.check_waiting, Icons.unchecked, Look.colours.ink)
+                    .takeIf { LocalAccount.current.scansFiles }
             }
-            if (check != null && !item.isFolder) Fact(stringResource(R.string.virus_check), stringResource(check))
-            // Last, so nothing moves when it comes.
+            if (check != null && !item.isFolder) {
+                val (text, icon, ink) = check
+                Fact(stringResource(R.string.virus_check), stringResource(text), icon, ink)
+            }
+            // Last, so nothing moves when they come.
+            val count = versions.now?.size ?: 0
+            if (count > 1) {
+                Fact(stringResource(R.string.versions), pluralStringResource(R.plurals.versions_count, count, count)) {
+                    close { ask(Question.Versions) }
+                }
+            }
             if (item.what == Kind.Picture) PhotoFacts(item)
         }
     }
@@ -191,23 +200,36 @@ private suspend fun Raff.homeOf(item: Entry, mine: String, words: Resources): Pa
 
 /** One line keeps its place also while its answer is on its way, so nothing jumps. */
 @Composable
-private fun Fact(name: String, value: String, open: (() -> Unit)? = null) {
+private fun Fact(
+    name: String,
+    value: String,
+    @DrawableRes icon: Int? = null,
+    ink: Color = Look.colours.ink,
+    open: (() -> Unit)? = null
+) {
     val modifier = (if (open == null) Modifier else Modifier.clickable(onClick = open)).fillMaxWidth()
         .semantics(mergeDescendants = true) {}.padding(20.dp, if (open == null) 7.dp else 12.dp)
-    val ink = if (open == null) Look.colours.ink else Look.colours.accent
+    val colour = if (open == null) ink else Look.colours.accent
     val style = if (open == null) Look.body else Look.strong
     if (Look.isLarge) {
         Column(modifier) {
             if (name.isNotEmpty()) Text(name, color = Look.colours.mute, style = Look.body)
-            Text(value, color = ink, style = style)
+            Value(value, icon, colour, style)
         }
     } else {
         Row(modifier, Arrangement.spacedBy(16.dp)) {
             Text(name, Modifier.width(112.dp), Look.colours.mute, style = Look.body)
-            Text(value, Modifier.weight(1f), ink, style = style)
+            Value(value, icon, colour, style)
         }
     }
 }
+
+@Composable
+private fun Value(text: String, @DrawableRes icon: Int?, colour: Color, style: TextStyle) =
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (icon != null) Icon(painterResource(icon), null, Modifier.padding(top = 2.dp).size(18.dp), colour)
+        Text(text, color = colour, style = style)
+    }
 
 @Composable
 private fun seenBy(all: List<Access>?): String {
@@ -259,7 +281,7 @@ private fun PhotoFacts(item: Entry) {
         if (it.kilometres > 15) stringResource(R.string.photo_near, name) else name
     }
     // Only whoever wants to see every street asks another app for them.
-    Fact(stringResource(R.string.photo_place), town ?: stringResource(R.string.photo_far)) {
+    Fact(stringResource(R.string.photo_place), town ?: stringResource(R.string.photo_open_map)) {
         raff.actions.showOnMap(place.latitude, place.longitude)
     }
 }

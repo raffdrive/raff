@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import app.raffdrive.Raff
+import app.raffdrive.net.Refused
 import app.raffdrive.raff
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,10 @@ class Doing(private val raff: Raff) {
                 trouble = null
                 if (isSeen) done()
             } catch (error: IOException) {
-                trouble = raff.resources.explain(error).also { if (!isSeen) raff.notices.tell(it) }
+                // Whoever does not want to show who they are has changed their mind.
+                val isLeft = error is Refused && error.status == 428
+                trouble = if (isLeft) null else raff.resources.explain(error)
+                if (!isSeen) trouble?.let { raff.notices.tell(it) }
             } finally {
                 isBusy = false
             }

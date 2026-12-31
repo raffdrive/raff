@@ -68,8 +68,6 @@ internal fun StartDrawer(all: List<Album>, choice: PhotoChoice, onClose: () -> U
                 else -> stringResource(R.string.photos_choose)
             }
             Text(much, color = Look.colours.ink, style = Look.strong)
-            val how = if (choice.onlyWifi) R.string.photos_how_wifi else R.string.photos_how
-            Text(stringResource(how), color = Look.colours.mute, style = Look.small)
             Button(
                 stringResource(if (choice.folder == null) R.string.go_on else R.string.photos_start),
                 Modifier.fillMaxWidth().padding(top = 8.dp),

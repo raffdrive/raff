@@ -104,7 +104,7 @@ fun rememberKeyboard(kind: KeyboardType = KeyboardType.Text, isName: Boolean = f
 
 /** Yes or no, together with other fields. It counts when they are sent, and not at once like a switch. */
 @Composable
-fun CheckLine(name: String, hint: String, isOn: Boolean, isEnabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
+fun CheckLine(name: String, hint: String?, isOn: Boolean, isEnabled: Boolean = true, onChange: (Boolean) -> Unit) = Row(
     Modifier.fillMaxWidth().clip(Look.control)
         .toggleable(isOn, isEnabled, Role.Checkbox, onValueChange = onChange).padding(vertical = 8.dp),
     Arrangement.spacedBy(14.dp)
@@ -112,6 +112,6 @@ fun CheckLine(name: String, hint: String, isOn: Boolean, isEnabled: Boolean = tr
     Checkbox(isOn, null, Modifier.size(22.dp), isEnabled)
     Column(Modifier.weight(1f)) {
         Text(name, color = Look.colours.ink, style = Look.body, fontWeight = FontWeight.Medium)
-        Text(hint, color = Look.colours.mute, style = Look.small)
+        if (hint != null) Text(hint, color = Look.colours.mute, style = Look.small)
     }
 }

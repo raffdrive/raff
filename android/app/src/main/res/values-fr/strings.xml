@@ -6,7 +6,6 @@
     <string name="go_on">Continuer</string>
 
     <string name="server_title">Votre serveur Raff</string>
-    <string name="server_text">Saisissez son adresse. Vous vous connecterez ensuite une seule fois, dans votre navigateur.</string>
     <string name="server_address">Adresse du serveur</string>
     <string name="server_new">Ce Raff n’est pas encore configuré. Ouvrez-le d’abord dans un navigateur.</string>
     <string name="server_unknown">Aucun Raff à cette adresse.</string>
@@ -22,7 +21,7 @@
     <string name="loading">Chargement</string>
     <string name="try_again">Réessayer</string>
     <string name="yesterday">Hier</string>
-    <string name="offline">Hors connexion. Vous voyez ce qui est enregistré sur cet appareil.</string>
+    <string name="offline">Hors connexion</string>
 
     <string name="my_files">Mes fichiers</string>
     <string name="files">Fichiers</string>
@@ -46,8 +45,6 @@
     <string name="from_name">par %1$s</string>
 
     <string name="state_virus">Virus détecté</string>
-    <string name="state_checking">Analyse antivirus en cours</string>
-    <string name="state_not_checked">Non analysé</string>
     <string name="state_starred">Favori</string>
     <string name="state_public">Public</string>
     <plurals name="state_shared">
@@ -57,8 +54,6 @@
     </plurals>
 
     <string name="empty_title">Ce dossier est vide</string>
-    <string name="empty_text">Il ne contient encore rien.</string>
-    <string name="empty_text_add">Importez quelque chose avec le bouton jaune.</string>
     <string name="empty_shared">Aucun partage pour l’instant</string>
     <string name="empty_shared_text">Ce que l’on partage avec vous apparaît ici.</string>
     <string name="empty_recent">Aucun fichier ouvert pour l’instant</string>
@@ -113,7 +108,6 @@
     <string name="push_no_answer">Le service push de ce téléphone ne répond pas. Réessayez dans un instant.</string>
     <string name="switch_on">Activer</string>
     <string name="turn_on">Activer</string>
-    <string name="turn_off">Désactiver</string>
 
     <string name="search">Rechercher des fichiers</string>
     <string name="search_hint">Saisissez une partie d’un nom, ou des mots contenus dans un fichier</string>
@@ -121,7 +115,6 @@
     <string name="search_none_name">Aucun nom ne contient « %1$s »</string>
     <string name="search_none_short">Aucun nom ne commence par « %1$s »</string>
     <string name="search_no_quotes">Rechercher sans guillemets</string>
-    <string name="search_short_text">À partir de trois lettres, la recherche porte aussi sur le milieu des noms.</string>
     <string name="search_clear">Effacer</string>
     <string name="search_in">Rechercher dans %1$s</string>
     <string name="filter_type">Type</string>
@@ -131,7 +124,6 @@
     <string name="days_title">Choisir des dates</string>
     <string name="days_own">Choisir des dates…</string>
     <string name="days_choose">Afficher</string>
-    <string name="days_around">Autour des mêmes dates</string>
     <string name="found_count">Résultats : %1$s</string>
     <string name="found_elsewhere">%1$s de plus dans tous les fichiers</string>
     <string name="offers">Afficher seulement</string>
@@ -140,9 +132,8 @@
     <string name="search_save">Enregistrer la recherche</string>
     <string name="search_save_changes">Enregistrer les modifications de « %1$s »</string>
     <string name="search_save_new">Enregistrer comme nouvelle recherche</string>
+    <string name="search_removed">Recherche enregistrée « %1$s » supprimée</string>
     <string name="searches">Recherches enregistrées</string>
-    <string name="search_remove">Supprimer la recherche enregistrée « %1$s » ?</string>
-    <string name="search_remove_text">Vos fichiers restent tels quels.</string>
     <string name="search_none_filters">Rien ne correspond à tout cela</string>
     <string name="search_without">Sans « %1$s » : %2$s</string>
     <string name="search_only">Uniquement « %1$s » : %2$s</string>
@@ -192,7 +183,7 @@
     <string name="film_small">Quitter le plein écran</string>
     <string name="film_place">Position</string>
     <string name="film_lost">Raff est injoignable pour l’instant. La lecture reprendra dès le retour de la connexion.</string>
-    <string name="film_converting">Le serveur convertit ce fichier pendant la lecture. Il n’est pas assez rapide en ce moment, d’où quelques interruptions.</string>
+    <string name="film_converting">Traitement en cours…</string>
 
     <string name="add_menu">Ajouter</string>
     <string name="add_photos">Photos et vidéos</string>
@@ -273,11 +264,8 @@
         <item quantity="other">%1$,d fichiers existent déjà</item>
     </plurals>
     <string name="taken_new_version">Enregistrer comme nouvelle version</string>
-    <string name="taken_new_version_hint">L’ancienne version pourra être restaurée.</string>
     <string name="taken_both">Garder les deux</string>
-    <string name="taken_both_hint">Un numéro est ajouté au nom du nouveau fichier.</string>
     <string name="taken_skip">Ignorer</string>
-    <string name="taken_skip_hint">Ce qui est déjà là ne change pas.</string>
 
     <string name="step_waiting">En attente</string>
     <string name="step_now">En cours</string>
@@ -290,16 +278,13 @@
     <string name="photos">Importation des photos</string>
     <string name="photos_off">Désactivée</string>
     <string name="photos_upload">Importer les photos automatiquement</string>
-    <string name="photos_hint">Vos photos et vidéos arrivent toutes seules dans l’un de vos dossiers, même quand Raff est fermé.</string>
     <string name="photos_folder">Dossier</string>
     <string name="photos_need_folder">Choisissez un dossier pour vos photos</string>
     <string name="photos_place">Où ranger vos photos ?</string>
     <string name="photos_usual">Photos du téléphone</string>
     <string name="photos_create">Créer « %1$s »</string>
-    <string name="photos_create_hint">Un nouveau dossier dans « Mes fichiers »</string>
     <string name="photos_there_hint">Il existe déjà. Son contenu ne sera pas importé une seconde fois.</string>
     <string name="photos_elsewhere">Choisir un autre dossier</string>
-    <string name="photos_elsewhere_hint">Ou en créer un avec le nom de votre choix</string>
     <string name="photos_stays">Ce qui est déjà importé reste où il est.</string>
     <string name="photos_to">Importer les photos dans</string>
     <string name="photos_loose_title">Importer directement dans « %1$s » ?</string>
@@ -312,17 +297,13 @@
     <string name="photos_not_allowed">Raff n’a pas accès à vos photos</string>
     <string name="photos_failed_hint">Raff réessaie toutes les heures.</string>
     <string name="photos_wifi">Uniquement en Wi-Fi</string>
-    <string name="photos_wifi_hint">N’utilise pas de données mobiles pour les photos</string>
     <string name="photos_albums">Albums</string>
     <string name="photos_which">Quelles photos importer ?</string>
-    <string name="photos_how_wifi">L’importation se fait uniquement en Wi-Fi. Les nouvelles photos suivent automatiquement.</string>
-    <string name="photos_how">L’importation utilise aussi les données mobiles. Les nouvelles photos suivent automatiquement.</string>
     <string name="photos_all_there">Elles sont déjà toutes importées</string>
     <string name="photos_none">Aucune photo sur ce téléphone pour l’instant</string>
     <string name="photos_choose">Choisissez au moins un album</string>
     <string name="photos_start">Lancer l’importation</string>
     <string name="photos_all_done">Toutes les photos sont importées</string>
-    <string name="photos_next">Les nouvelles suivent automatiquement, même quand Raff est fermé.</string>
     <string name="photos_stop_title">Arrêter l’importation des photos ?</string>
     <string name="photos_stop_text">Ce qui est déjà importé est conservé. Les nouvelles photos ne seront plus importées automatiquement.</string>
     <string name="photos_stop">Arrêter l’importation</string>
@@ -424,7 +405,7 @@
         <item quantity="many">Étiquettes de %1$,d d’éléments</item>
         <item quantity="other">Étiquettes de %1$,d éléments</item>
     </plurals>
-    <string name="tags_text">Les étiquettes sont vos propres mots pour classer fichiers et dossiers. Personne d’autre ne les voit.</string>
+    <string name="tags_text">Vous seul voyez vos étiquettes.</string>
     <string name="tag_find">Chercher ou ajouter une étiquette</string>
     <string name="tag_add">Ajouter « %1$s »</string>
     <string name="tag_remove">Supprimer l’étiquette</string>
@@ -460,7 +441,6 @@
     <string name="level_of">Droits d’accès : %1$s</string>
     <string name="take_access">Retirer %1$s</string>
     <string name="public_link">Lien public</string>
-    <string name="public_link_text">Toute personne avec le lien peut voir et télécharger, sans compte.</string>
     <string name="public_link_make">Créer un lien</string>
     <string name="public_link_remove">Supprimer le lien</string>
     <string name="public_link_remove_title">Supprimer le lien public ?</string>
@@ -468,7 +448,7 @@
     <string name="link_over">Ce lien a expiré.</string>
     <string name="link_end">Expiration</string>
     <string name="link_password">Mot de passe de ce lien</string>
-    <string name="link_password_hint">Au moins 6 caractères. Envoyez-le séparément du lien.</string>
+    <string name="link_password_hint">Au moins 6 caractères.</string>
     <string name="link_copied">Lien copié</string>
     <string name="link_none">Il n’y a plus de lien public.</string>
     <string name="copy_link">Copier le lien</string>
@@ -540,7 +520,7 @@
     <string name="photo_size">Dimensions</string>
     <string name="photo_place">Lieu</string>
     <string name="photo_near">%1$s et environs</string>
-    <string name="photo_far">Loin de toute ville</string>
+    <string name="photo_open_map">Voir sur une carte</string>
     <string name="no_app_map">Aucune application sur cet appareil n’affiche de cartes.</string>
     <string name="send_link">Envoyer le lien</string>
     <plurals name="versions_count">
@@ -605,9 +585,6 @@
     <string name="download_none">Rien n’a été téléchargé</string>
     <string name="download_show">Afficher</string>
     <string name="download_stop">Annuler le téléchargement</string>
-    <string name="download_stop_title">Annuler le téléchargement ?</string>
-    <string name="download_stop_text">Ce qui est déjà téléchargé est conservé.</string>
-    <string name="download_go_on">Continuer le téléchargement</string>
     <string name="save_nothing">Il n’y a aucun fichier à télécharger.</string>
     <string name="save_not_allowed">Raff ne peut pas enregistrer de fichiers sur cet appareil. Vous pouvez l’autoriser dans les paramètres du téléphone.</string>
     <string name="send_copy">Envoyer une copie</string>
@@ -633,7 +610,6 @@
     <string name="storage_free">Libre</string>
     <string name="old_versions">Anciennes versions</string>
     <string name="old_versions_text">Les anciennes versions des fichiers disparaissent d’elles-mêmes.</string>
-    <string name="storage_trash_text">Le contenu de la corbeille prend de la place jusqu’à sa suppression.</string>
     <string name="storage_biggest">Plus lourds d’abord</string>
     <string name="empty_storage">Aucun fichier pour l’instant</string>
     <string name="empty_storage_folders">Aucun dossier pour l’instant</string>
@@ -642,7 +618,6 @@
     <string name="this_app">Cette application</string>
     <string name="version">Version</string>
     <string name="version_app">Application</string>
-    <string name="version_newest">%1$s, la plus récente</string>
     <string name="version_newer">%1$s. La version %2$s est sortie.</string>
     <string name="whats_new">Nouveautés</string>
     <string name="languages">Langue</string>
@@ -694,7 +669,6 @@
 
     <!-- Admin -->
     <string name="prove_title">Confirmez votre identité</string>
-    <string name="prove_text">Pour faire cette modification, connectez-vous encore une fois, dans votre navigateur.</string>
     <string name="admin">Admin</string>
     <string name="people">Personnes</string>
     <string name="groups">Groupes</string>
@@ -708,7 +682,6 @@
     <string name="invite_title">Inviter quelqu’un</string>
     <string name="email">E-mail</string>
     <string name="is_admin">Admin</string>
-    <string name="is_admin_hint">Peut gérer les personnes et le serveur.</string>
     <string name="not_yourself">Seul un autre compte admin peut modifier ceci.</string>
     <string name="is_off">Accès désactivé</string>
     <string name="is_off_hint">Connexion impossible, et déconnexion sur tous les appareils. Les fichiers sont conservés.</string>
@@ -722,7 +695,6 @@
     <string name="group_remove_text">Ses membres n’auront plus accès à ce qui était partagé avec ce groupe.</string>
     <string name="group_empty">Ce groupe est encore vide.</string>
     <string name="group_members">Ajouter des personnes</string>
-    <string name="drives_text">Pour les fichiers qui appartiennent à une équipe plutôt qu’à une seule personne.</string>
     <string name="drive_add">Nouveau drive partagé</string>
     <string name="drive_none">Aucun drive partagé pour l’instant</string>
     <string name="drive_more">Voici les 100 premiers. Pour les autres, utilisez la recherche.</string>
@@ -741,7 +713,6 @@
     <string name="address">Adresse du serveur</string>
     <string name="address_text">Utilisée pour les liens et le SSO. Les clés d’accès ne fonctionnent qu’à cette adresse.</string>
     <string name="sso">SSO</string>
-    <string name="sso_text">Chaque personne se connecte avec un compte qu’elle a déjà, par exemple Kanidm, Authentik, Keycloak ou Google.</string>
     <string name="sso_add">Ajouter un SSO</string>
     <string name="sso_callback">Ajoutez d’abord cette URL de redirection (callback URL) dans votre SSO :</string>
     <string name="sso_name_hint">Affiché sur le bouton de connexion.</string>
@@ -762,7 +733,7 @@
     <string name="only_sso_text">Les mots de passe, les applications d’authentification et les clés d’accès ne fonctionneront plus pour personne. Les appareils restent connectés.</string>
     <string name="only_sso_without">Les personnes qui n’ont pas encore associé de SSO peuvent le faire là où leur compte est connecté. Toutes les autres auront besoin d’un nouveau lien de votre part.</string>
     <string name="set_up">Configurer</string>
-    <string name="mail_text">Pour les invitations, et pour les notifications restées non lues. Utilisez le serveur de messagerie de votre fournisseur ou le vôtre.</string>
+    <string name="mail_text">Pour les invitations et les notifications non lues.</string>
     <string name="mail_none">Aucun serveur de messagerie pour l’instant</string>
     <string name="mail_none_text">Vous transmettez vous-même les invitations.</string>
     <string name="mail_test">Envoyer un test</string>
@@ -813,7 +784,9 @@
     <string name="hold_of">%1$s dans %2$s</string>
     <string name="storage_disk_free">%1$s libres sur %2$s</string>
     <string name="storage_own">Raff lui-même</string>
-    <string name="storage_own_text">%1$s : base de données %2$s, mots de tous les fichiers %3$s, recherche par le sens %4$s, aperçus %5$s</string>
+    <string name="storage_database">Base de données</string>
+    <string name="storage_words">Recherche</string>
+    <string name="storage_previews">Aperçus</string>
     <string name="sso_people">utilisé par %1$,d</string>
     <string name="sso_remove_text">Personnes qui l’utilisent : %1$,d. Celles qui n’ont pas de mot de passe auront besoin d’un nouveau lien de votre part.</string>
     <string name="task_failed_more">Voici les %1$,d plus récents sur %2$,d.</string>
@@ -827,15 +800,11 @@
     <string name="task_learning_off">Désactivée : les fichiers ne sont trouvés que par les mots qu’ils contiennent</string>
     <string name="task_learning_start">Activer la recherche par le sens ?</string>
     <string name="task_learning_start_text">Fichiers en attente : %1$s. Raff n’apprend de quoi ils parlent que lorsqu’il n’a rien d’autre à faire.</string>
-    <string name="task_learning_stop">Désactiver la recherche par le sens ?</string>
-    <string name="task_learning_stop_text">Plus personne ne verra de fichiers similaires. Ce qui a été appris est conservé : vous pouvez la réactiver. Fichiers pas encore analysés : %1$s.</string>
     <string name="task_reading">Texte dans les scans et les photos</string>
     <string name="task_reading_off">Désactivé : ils ne sont trouvés que par leur nom</string>
     <string name="task_reading_done">Trouvés aussi par le texte qu’ils contiennent</string>
     <string name="task_reading_start">Lire le texte des scans et des photos ?</string>
     <string name="task_reading_start_text">Fichiers en attente : %1$s. Une page prend environ une seconde, et Raff ne lit que lorsqu’il n’a rien d’autre à faire. Vous pouvez désactiver cette option à tout moment.</string>
-    <string name="task_reading_stop">Arrêter de lire les scans et les photos ?</string>
-    <string name="task_reading_stop_text">Ce qui a été lu peut toujours être trouvé. Fichiers non encore lus : %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d fichier restant</item>
         <item quantity="many">%1$,d de fichiers restants</item>

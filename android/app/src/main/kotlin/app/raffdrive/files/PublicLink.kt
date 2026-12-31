@@ -96,15 +96,7 @@ fun PublicLink(item: String, isSaid: Boolean) {
         showNew(raff.login.api.run { ask<Link>("PUT", path, say(said)) })
     }
 
-    Column(Modifier.padding(horizontal = 16.dp)) {
-        Section(stringResource(R.string.public_link))
-        Text(
-            stringResource(R.string.public_link_text),
-            Modifier.padding(bottom = 12.dp),
-            Look.colours.mute,
-            style = Look.body
-        )
-    }
+    Section(stringResource(R.string.public_link), Modifier.padding(horizontal = 16.dp))
     val now = answer.now
     val link = now?.link
     Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {

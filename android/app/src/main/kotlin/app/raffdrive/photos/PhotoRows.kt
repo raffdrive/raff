@@ -162,7 +162,7 @@ private fun PhotoRows() {
         if (folder != null) raff.files.item(folder.id).collect { value = it?.name ?: folder.name }
     }
     val hint = when {
-        !choice.isOn -> stringResource(R.string.photos_hint)
+        !choice.isOn -> null
 
         !maySee -> stringResource(R.string.photos_not_allowed)
 
@@ -239,12 +239,7 @@ private fun PhotoRows() {
         val failed = pluralStringResource(R.plurals.upload_failed, now.now.failed, now.now.failed)
         MoreRow(Icons.failed, failed, stringResource(R.string.photos_failed_hint), isTrouble = true, open = showAll)
     }
-    MoreRow(
-        Icons.wifi,
-        stringResource(R.string.photos_wifi),
-        stringResource(R.string.photos_wifi_hint),
-        choice.onlyWifi
-    ) {
+    MoreRow(Icons.wifi, stringResource(R.string.photos_wifi), isOn = choice.onlyWifi) {
         change { it.copy(onlyWifi = !it.onlyWifi) }
     }
     if (folder != null) {

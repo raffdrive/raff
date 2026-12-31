@@ -105,7 +105,7 @@ private fun InviteDialog(onClose: () -> Unit) {
     }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = isFull) {
         Field(stringResource(R.string.name), name, keyboard = rememberKeyboard(isName = true))
         Field(stringResource(R.string.email), email, keyboard = rememberKeyboard(KeyboardType.Email))
-        CheckLine(stringResource(R.string.is_admin), stringResource(R.string.is_admin_hint), isAdmin) { isAdmin = it }
+        CheckLine(stringResource(R.string.is_admin), null, isAdmin) { isAdmin = it }
     }
 }
 
@@ -138,7 +138,7 @@ private fun EditDialog(one: Person, onClose: () -> Unit) {
     }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = name.text.isNotBlank() && email.text.isNotBlank()) {
         Field(stringResource(R.string.name), name, keyboard = rememberKeyboard(isName = true))
         Field(stringResource(R.string.email), email, keyboard = rememberKeyboard(KeyboardType.Email))
-        val hint = stringResource(if (isMe) R.string.not_yourself else R.string.is_admin_hint)
+        val hint = if (isMe) stringResource(R.string.not_yourself) else null
         CheckLine(stringResource(R.string.is_admin), hint, isAdmin, !isMe) { isAdmin = it }
         if (!isMe) {
             CheckLine(stringResource(R.string.is_off), stringResource(R.string.is_off_hint), isOff) { isOff = it }

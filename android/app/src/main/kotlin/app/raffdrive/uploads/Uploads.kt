@@ -114,7 +114,7 @@ class Uploads(
     }
 
     /** Uploads these files into this folder, but nothing that is there already. */
-    suspend fun add(folder: String, uris: List<Uri>, isBorrowed: Boolean = false) = reading {
+    suspend fun add(folder: String, uris: List<Uri>, isBorrowed: Boolean = false) = reading(folder) {
         // One that cannot be read is shown as such, instead of missing without a word.
         val picked = uris.map { source.look(it) ?: Picked(it, it.lastPathSegment ?: "?", false, null, null) }.map {
             it to
@@ -130,7 +130,7 @@ class Uploads(
     }
 
     /** A whole folder, with everything in it. */
-    suspend fun addTree(folder: String, tree: Uri) = reading {
+    suspend fun addTree(folder: String, tree: Uri) = reading(folder) {
         source.keep(tree)
         // As long as this one waits, not everything in the folder was found.
         val itself = upload(folder, Picked(tree, "", true, null, null)).copy(step = Step.Reading)
@@ -154,14 +154,14 @@ class Uploads(
     }
 
     /** What arrived already is found again, and the server says that it is the same. */
-    private suspend fun walkAgain(tree: Upload) = reading {
+    private suspend fun walkAgain(tree: Upload) = reading(tree.folder) {
         waiting.set(listOf(tree.id), Step.Reading)
         waiting.forgetBelow(tree.uri, tree.id)
         walk(tree)
     }
 
     /** What another app wrote is the new version of the file with this name. Nobody is asked. */
-    suspend fun addOwn(folder: String, file: File) = reading {
+    suspend fun addOwn(folder: String, file: File) = reading(folder) {
         val size = file.length()
         val it = Upload(0, batch, "${file.toUri()}", folder, file.name, false, size, file.lastModified())
         val old = turn.withLock { waiting.replaceOlder(it.copy(step = Step.Ready, isOwn = true)) }
@@ -182,9 +182,9 @@ class Uploads(
         why = if (it.hasNoSize) words(Unreadable(0)) else null
     )
 
-    private suspend fun reading(read: suspend () -> Unit) {
+    private suspend fun reading(folder: String, read: suspend () -> Unit) {
         clear()
-        going.update { it.copy(reading = it.reading ?: 0) }
+        going.update { it.copy(reading = it.reading ?: 0, to = it.to + folder) }
         val reader = life.launch { read() }.also(readers::add)
         try {
             reader.join()
@@ -243,7 +243,7 @@ class Uploads(
         val gone = waiting.all(batch)
         waiting.clear(batch)
         source.forget(waiting.needed(), gone)
-        going.update { Going(reading = it.reading, isPaused = it.isPaused) }
+        going.update { Going(reading = it.reading, to = it.to, isPaused = it.isPaused) }
         life.launch {
             for (it in begun) runCatching { sending().forget(it.address!!) }
             onNews()
@@ -256,6 +256,7 @@ class Uploads(
         val gone = waiting.over()
         waiting.clearDone(batch)
         source.forget(waiting.needed(), gone)
+        going.update { it.copy(to = emptySet()) }
         count()
     }
 

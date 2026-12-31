@@ -2,7 +2,6 @@ package app.raffdrive.login
 
 import android.content.ActivityNotFoundException
 import android.net.Uri
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -12,7 +11,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
 import app.raffdrive.raff
 import app.raffdrive.ui.Dialog
-import app.raffdrive.ui.Look
 import app.raffdrive.ui.rememberDoing
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +65,5 @@ fun ProveDialog() {
         ::go,
         isBusy = doing.isBusy,
         trouble = doing.trouble
-    ) {
-        Text(stringResource(R.string.prove_text), color = Look.colours.ink, style = Look.body)
-    }
+    ) {}
 }

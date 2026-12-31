@@ -136,13 +136,12 @@ fun FolderScreen(who: Who.Somebody, id: String, name: String?, open: (Place) -> 
         }
         Box(Modifier.weight(1f)) {
             val canAdd = may(listing?.level, Level.edit)
-            val text = if (canAdd) R.string.empty_text_add else R.string.empty_text
             FileList(
                 listing,
                 choices,
                 doing,
                 { quietly { files.load(id) } },
-                { Nothing(stringResource(R.string.empty_title), stringResource(text)) },
+                { Nothing(stringResource(R.string.empty_title), null) },
                 trouble = trouble
             ) {
                 if (back == null) {

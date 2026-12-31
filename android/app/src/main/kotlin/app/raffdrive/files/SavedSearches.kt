@@ -36,10 +36,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.raffdrive.R
+import app.raffdrive.Raff
 import app.raffdrive.api.models.Narrow
 import app.raffdrive.api.models.SavedSearch
 import app.raffdrive.raff
-import app.raffdrive.ui.Dialog
 import app.raffdrive.ui.Drawer
 import app.raffdrive.ui.DrawerItem
 import app.raffdrive.ui.IconButton
@@ -47,7 +47,6 @@ import app.raffdrive.ui.Icons
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.NameDialog
 import app.raffdrive.ui.explain
-import app.raffdrive.ui.rememberDoing
 import java.io.IOException
 import kotlinx.coroutines.launch
 
@@ -127,41 +126,43 @@ private fun SearchRow(one: SavedSearch, ask: () -> Unit, open: () -> Unit) = Row
 /** What can be done with one of them. */
 @Composable
 private fun AskAbout(one: SavedSearch, onClose: () -> Unit) {
-    val searches = LocalContext.current.raff.searches
-    var isRenaming by remember { mutableStateOf<Boolean?>(null) }
-    when (isRenaming) {
-        null -> {
-            // The drawer closes itself, and then one of the others may come.
-            var isGoingOn by remember { mutableStateOf(false) }
-            Drawer(one.name, { if (!isGoingOn) onClose() }) { close ->
-                DrawerItem(Icons.rename, stringResource(R.string.rename)) {
-                    isGoingOn = true
-                    close { isRenaming = true }
-                }
-                DrawerItem(Icons.bin, stringResource(R.string.remove), isDanger = true) {
-                    isGoingOn = true
-                    close { isRenaming = false }
-                }
-            }
-        }
-
-        true -> NameDialog(
+    val raff = LocalContext.current.raff
+    var isRenaming by remember { mutableStateOf(false) }
+    if (isRenaming) {
+        return NameDialog(
             stringResource(R.string.rename_title, one.name),
             stringResource(R.string.rename),
             one.name,
             onClose
-        ) { searches.rename(one, it) }
+        ) { raff.searches.rename(one, it) }
+    }
+    // The drawer closes itself, and then the window may come.
+    var isGoingOn by remember { mutableStateOf(false) }
+    Drawer(one.name, { if (!isGoingOn) onClose() }) { close ->
+        DrawerItem(Icons.rename, stringResource(R.string.rename)) {
+            isGoingOn = true
+            close { isRenaming = true }
+        }
+        DrawerItem(Icons.bin, stringResource(R.string.remove), isDanger = true) {
+            close {}
+            raff.removeSearch(one)
+        }
+    }
+}
 
-        false -> {
-            val doing = rememberDoing()
-            Dialog(
-                stringResource(R.string.search_remove, one.name),
-                onClose,
-                stringResource(R.string.remove),
-                { doing.start(onClose) { searches.remove(one) } },
-                isBusy = doing.isBusy,
-                trouble = doing.trouble
-            ) { Text(stringResource(R.string.search_remove_text), color = Look.colours.mute, style = Look.body) }
+/** It goes away at once, and can come back. */
+private fun Raff.removeSearch(one: SavedSearch) {
+    suspend fun orSay(act: suspend () -> Unit) = try {
+        act()
+        true
+    } catch (error: IOException) {
+        notices.tell(resources.explain(error))
+        false
+    }
+    life.launch {
+        if (!orSay { searches.remove(one) }) return@launch
+        notices.tell(resources.getString(R.string.search_removed, one.name), resources.getString(R.string.undo)) {
+            life.launch { orSay { searches.save(one.name, Wanted.of(one.filters)) } }
         }
     }
 }

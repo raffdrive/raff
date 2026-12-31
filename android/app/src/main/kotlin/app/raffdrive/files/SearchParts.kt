@@ -110,9 +110,8 @@ fun NothingFound(wanted: Wanted, hits: Hits, about: About?, again: () -> Unit, c
         hits.insideTrouble -> stringResource(R.string.search_none_name, shown)
         else -> stringResource(R.string.search_none, shown)
     }
-    val hint = stringResource(R.string.search_short_text).takeIf { isShort && text.isNotEmpty() && ways.isEmpty() }
     val take = taking(wanted, change)
-    Nothing(title, hint) {
+    Nothing(title, null) {
         val words = LocalWords.current
         Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (Regex("[\"“”„«][^\"“”„«»]+[\"“”»]").containsMatchIn(text)) {
@@ -137,7 +136,7 @@ fun NothingFound(wanted: Wanted, hits: Hits, about: About?, again: () -> Unit, c
 
 /** Why something may be missing. */
 @Composable
-fun Note(hits: Hits, again: () -> Unit, modifier: Modifier) {
+fun Note(hits: Hits, isFound: Boolean, again: () -> Unit, modifier: Modifier) {
     val trouble = hits.trouble?.let { LocalResources.current.explain(it) }
         ?: stringResource(R.string.inside_trouble).takeIf { hits.insideTrouble }
     val count = hits.unread.toInt()
@@ -146,8 +145,9 @@ fun Note(hits: Hits, again: () -> Unit, modifier: Modifier) {
             Trouble(trouble, Modifier.padding(top = 16.dp, bottom = 8.dp))
             Button(stringResource(R.string.try_again), onClick = again)
         } else {
+            // What was not read yet only matters to whoever did not find it.
             val text = when {
-                count > 0 -> pluralStringResource(R.plurals.inside_unread, count, count)
+                count > 0 && !isFound -> pluralStringResource(R.plurals.inside_unread, count, count)
                 hits.hasMoreInside -> stringResource(R.string.inside_more)
                 else -> return@Column
             }

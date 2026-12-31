@@ -99,11 +99,7 @@ private fun PlaceDrawer(
         when {
             listing == null -> Skeleton { Column { RowBones(0) } }
 
-            there == null -> DrawerItem(
-                Icons.newFolder,
-                stringResource(R.string.photos_create, usual),
-                stringResource(R.string.photos_create_hint)
-            ) {
+            there == null -> DrawerItem(Icons.newFolder, stringResource(R.string.photos_create, usual)) {
                 var made = ""
                 if (!doing.isBusy) {
                     doing.start({ close { take(PhotoFolder(made, usual)) } }) { made = files.addFolder(myFiles, usual) }
@@ -117,11 +113,7 @@ private fun PlaceDrawer(
                 isChosen = there.id == now?.id
             ) { close { if (there.id != now?.id) take(PhotoFolder(there.id, usual)) } }
         }
-        DrawerItem(
-            Icons.move,
-            stringResource(R.string.photos_elsewhere),
-            stringResource(R.string.photos_elsewhere_hint)
-        ) { close(goElsewhere) }
+        DrawerItem(Icons.move, stringResource(R.string.photos_elsewhere)) { close(goElsewhere) }
         Trouble(doing.trouble, Modifier.padding(horizontal = 20.dp))
     }
 }

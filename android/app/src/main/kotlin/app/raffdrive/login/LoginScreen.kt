@@ -104,12 +104,9 @@ fun LoginScreen(login: Login, known: Account?, problem: String?, open: (Uri) -> 
                     Look.colours.ink,
                     style = Look.title
                 )
-                Text(
-                    stringResource(if (known == null) R.string.server_text else R.string.logged_out),
-                    Modifier.padding(bottom = 16.dp),
-                    Look.colours.mute,
-                    style = Look.body
-                )
+                if (known != null) {
+                    Text(stringResource(R.string.logged_out), color = Look.colours.mute, style = Look.body)
+                }
                 Field(
                     stringResource(R.string.server_address),
                     address,

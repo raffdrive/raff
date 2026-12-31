@@ -6,7 +6,6 @@
     <string name="go_on">Devam</string>
 
     <string name="server_title">Raff sunucunuz</string>
-    <string name="server_text">Adresini girin. Ardından tarayıcınızda bir kez giriş yaparsınız.</string>
     <string name="server_address">Sunucu adresi</string>
     <string name="server_new">Bu Raff henüz kurulmamış. Önce bir tarayıcıda açın.</string>
     <string name="server_unknown">Bu adreste Raff bulunamadı.</string>
@@ -22,7 +21,7 @@
     <string name="loading">Yükleniyor</string>
     <string name="try_again">Tekrar dene</string>
     <string name="yesterday">Dün</string>
-    <string name="offline">Çevrimdışı. Bu cihazda kayıtlı olanları görüyorsunuz.</string>
+    <string name="offline">Çevrimdışı</string>
 
     <string name="my_files">Dosyalarım</string>
     <string name="files">Dosyalar</string>
@@ -46,8 +45,6 @@
     <string name="from_name">paylaşan: %1$s</string>
 
     <string name="state_virus">Virüs bulundu</string>
-    <string name="state_checking">Virüs taraması yapılıyor</string>
-    <string name="state_not_checked">Taranmadı</string>
     <string name="state_starred">Yıldızlı</string>
     <string name="state_public">Herkese açık</string>
     <plurals name="state_shared">
@@ -56,8 +53,6 @@
     </plurals>
 
     <string name="empty_title">Bu klasör boş</string>
-    <string name="empty_text">Henüz içinde bir şey yok.</string>
-    <string name="empty_text_add">Sarı düğmeyle bir şeyler yükleyin.</string>
     <string name="empty_shared">Sizinle henüz bir şey paylaşılmadı</string>
     <string name="empty_shared_text">Başkalarının sizinle paylaştıkları burada görünür.</string>
     <string name="empty_recent">Henüz bir şey açmadınız</string>
@@ -109,7 +104,6 @@
     <string name="push_no_answer">Bu telefonun anlık bildirim hizmeti yanıt vermiyor. Birazdan tekrar deneyin.</string>
     <string name="switch_on">Aç</string>
     <string name="turn_on">Aç</string>
-    <string name="turn_off">Kapat</string>
 
     <string name="search">Dosyalarda ara</string>
     <string name="search_hint">Adın bir bölümünü veya dosyanın içinden kelimeler yazın</string>
@@ -117,7 +111,6 @@
     <string name="search_none_name">Adında “%1$s” geçen bir şey yok</string>
     <string name="search_none_short">Adı “%1$s” ile başlayan bir şey yok</string>
     <string name="search_no_quotes">Tırnak işaretleri olmadan ara</string>
-    <string name="search_short_text">Üç veya daha fazla harf yazarsanız adların ortasında da aranır.</string>
     <string name="search_clear">Temizle</string>
     <string name="search_in">%1$s içinde ara</string>
     <string name="filter_type">Tür</string>
@@ -127,7 +120,6 @@
     <string name="days_title">Gün seçin</string>
     <string name="days_own">Gün seçin…</string>
     <string name="days_choose">Göster</string>
-    <string name="days_around">Aynı günler civarında</string>
     <string name="found_count">%1$s sonuç</string>
     <string name="found_elsewhere">Tüm dosyalarda %1$s sonuç daha</string>
     <string name="offers">Yalnızca şunları göster</string>
@@ -136,9 +128,8 @@
     <string name="search_save">Aramayı kaydet</string>
     <string name="search_save_changes">Değişiklikleri “%1$s” aramasına kaydet</string>
     <string name="search_save_new">Yeni arama olarak kaydet</string>
+    <string name="search_removed">“%1$s” adlı kayıtlı arama kaldırıldı</string>
     <string name="searches">Kayıtlı aramalar</string>
-    <string name="search_remove">“%1$s” kayıtlı araması kaldırılsın mı?</string>
-    <string name="search_remove_text">Dosyalarınız olduğu gibi kalır.</string>
     <string name="search_none_filters">Hepsine uyan bir şey yok</string>
     <string name="search_without">“%1$s” olmadan: %2$s</string>
     <string name="search_only">Yalnızca “%1$s”: %2$s</string>
@@ -187,7 +178,7 @@
     <string name="film_small">Tam ekrandan çık</string>
     <string name="film_place">Oynatma konumu</string>
     <string name="film_lost">Şu anda Raff\'a ulaşılamıyor. Bağlantı geri gelir gelmez devam eder.</string>
-    <string name="film_converting">Sunucu bu dosyayı siz izlerken dönüştürüyor. Şu anda yeterince hızlı olmadığı için oynatma ara sıra duraklıyor.</string>
+    <string name="film_converting">İşleniyor…</string>
 
     <string name="add_menu">Ekle</string>
     <string name="add_photos">Fotoğraf ve videolar</string>
@@ -259,11 +250,8 @@
         <item quantity="other">%1$,d dosya zaten var</item>
     </plurals>
     <string name="taken_new_version">Yeni sürüm olarak kaydet</string>
-    <string name="taken_new_version_hint">Eski sürüm geri yüklenebilir.</string>
     <string name="taken_both">İkisini de sakla</string>
-    <string name="taken_both_hint">Yeni dosyanın adının sonuna bir sayı eklenir.</string>
     <string name="taken_skip">Atla</string>
-    <string name="taken_skip_hint">Mevcut dosya olduğu gibi kalır.</string>
 
     <string name="step_waiting">Bekliyor</string>
     <string name="step_now">Aktarılıyor</string>
@@ -276,16 +264,13 @@
     <string name="photos">Fotoğraf yükleme</string>
     <string name="photos_off">Kapalı</string>
     <string name="photos_upload">Fotoğrafları otomatik yükle</string>
-    <string name="photos_hint">Fotoğraf ve videolarınız, Raff kapalıyken de kendiliğinden klasörlerinizden birine yüklenir.</string>
     <string name="photos_folder">Klasör</string>
     <string name="photos_need_folder">Fotoğraflarınız için bir klasör seçin</string>
     <string name="photos_place">Fotoğraflarınız nereye yüklensin?</string>
     <string name="photos_usual">Kamera yüklemeleri</string>
     <string name="photos_create">“%1$s” klasörünü oluştur</string>
-    <string name="photos_create_hint">“Dosyalarım” içinde yeni bir klasör</string>
     <string name="photos_there_hint">Bu klasör zaten var. İçindekiler yeniden yüklenmez.</string>
     <string name="photos_elsewhere">Başka bir klasör seç</string>
-    <string name="photos_elsewhere_hint">Veya istediğiniz adla yeni bir klasör oluşturun</string>
     <string name="photos_stays">Şimdiye kadar yüklenenler olduğu yerde kalır.</string>
     <string name="photos_to">Fotoğrafların yükleneceği yer</string>
     <string name="photos_loose_title">Doğrudan “%1$s” klasörüne yüklensin mi?</string>
@@ -298,17 +283,13 @@
     <string name="photos_not_allowed">Raff\'ın fotoğraflarınıza erişim izni yok</string>
     <string name="photos_failed_hint">Raff her saat yeniden dener.</string>
     <string name="photos_wifi">Yalnızca Wi-Fi ile</string>
-    <string name="photos_wifi_hint">Fotoğraflar için mobil veri kullanılmaz</string>
     <string name="photos_albums">Albümler</string>
     <string name="photos_which">Hangi fotoğraflar yüklensin?</string>
-    <string name="photos_how_wifi">Yalnızca Wi-Fi üzerinden yüklenir. Yeni fotoğraflar kendiliğinden eklenir.</string>
-    <string name="photos_how">Mobil veriyle de yüklenir. Yeni fotoğraflar kendiliğinden eklenir.</string>
     <string name="photos_all_there">Bunların hepsi zaten yüklendi</string>
     <string name="photos_none">Bu telefonda henüz fotoğraf yok</string>
     <string name="photos_choose">En az bir albüm seçin</string>
     <string name="photos_start">Yüklemeyi başlat</string>
     <string name="photos_all_done">Tüm fotoğraflar yüklendi</string>
-    <string name="photos_next">Yenileri, Raff kapalıyken de kendiliğinden yüklenir.</string>
     <string name="photos_stop_title">Fotoğraf yükleme durdurulsun mu?</string>
     <string name="photos_stop_text">Şimdiye kadar yüklenenler kalır. Yeni fotoğraflar artık kendiliğinden yüklenmez.</string>
     <string name="photos_stop">Yüklemeyi durdur</string>
@@ -397,7 +378,7 @@
         <item quantity="one">“%2$s” etiketleri</item>
         <item quantity="other">%1$,d öğenin etiketleri</item>
     </plurals>
-    <string name="tags_text">Etiketler, dosya ve klasörlere verdiğiniz kendi kelimelerinizdir. Onları yalnızca siz görürsünüz.</string>
+    <string name="tags_text">Etiketlerinizi yalnızca siz görürsünüz.</string>
     <string name="tag_find">Etiket bulun veya ekleyin</string>
     <string name="tag_add">“%1$s” etiketini ekle</string>
     <string name="tag_remove">Etiketi sil</string>
@@ -432,7 +413,6 @@
     <string name="level_of">%1$s için erişim düzeyi</string>
     <string name="take_access">Kaldır: %1$s</string>
     <string name="public_link">Herkese açık bağlantı</string>
-    <string name="public_link_text">Bağlantıya sahip herkes, hesabı olmadan görüntüleyebilir ve indirebilir.</string>
     <string name="public_link_make">Bağlantı oluştur</string>
     <string name="public_link_remove">Bağlantıyı kaldır</string>
     <string name="public_link_remove_title">Herkese açık bağlantı kaldırılsın mı?</string>
@@ -440,7 +420,7 @@
     <string name="link_over">Bu bağlantının süresi doldu.</string>
     <string name="link_end">Bitiş tarihi</string>
     <string name="link_password">Bu bağlantının şifresi</string>
-    <string name="link_password_hint">En az 6 karakter. Şifreyi bağlantıdan ayrı gönderin.</string>
+    <string name="link_password_hint">En az 6 karakter.</string>
     <string name="link_copied">Bağlantı kopyalandı</string>
     <string name="link_none">Artık herkese açık bir bağlantı yok.</string>
     <string name="copy_link">Bağlantıyı kopyala</string>
@@ -501,7 +481,7 @@
     <string name="place">Konum</string>
     <string name="when_by">%1$s · %2$s</string>
     <string name="virus_check">Virüs taraması</string>
-    <string name="check_clean">Virüs bulunamadı</string>
+    <string name="check_clean">Temiz</string>
     <string name="check_virus">Virüs bulundu</string>
     <string name="check_impossible">Taranamıyor; örneğin şifreli veya çok büyük olabilir</string>
     <string name="check_waiting">Henüz taranmadı</string>
@@ -510,7 +490,7 @@
     <string name="photo_size">Boyutlar</string>
     <string name="photo_place">Çekildiği yer</string>
     <string name="photo_near">%1$s yakınında</string>
-    <string name="photo_far">Yerleşim yerlerinden uzakta</string>
+    <string name="photo_open_map">Haritada göster</string>
     <string name="no_app_map">Bu cihazda harita gösterebilen bir uygulama yok.</string>
     <string name="send_link">Bağlantıyı gönder</string>
     <plurals name="versions_count">
@@ -566,9 +546,6 @@
     <string name="download_none">Hiçbir şey indirilmedi</string>
     <string name="download_show">Göster</string>
     <string name="download_stop">İndirmeyi iptal et</string>
-    <string name="download_stop_title">İndirme iptal edilsin mi?</string>
-    <string name="download_stop_text">Şimdiye kadar indirilenler kalır.</string>
-    <string name="download_go_on">İndirmeye devam et</string>
     <string name="save_nothing">İçinde indirilecek dosya yok.</string>
     <string name="save_not_allowed">Raff\'ın bu cihaza dosya kaydetme izni yok. Telefonun ayarlarından izin verebilirsiniz.</string>
     <string name="send_copy">Kopyasını gönder</string>
@@ -593,7 +570,6 @@
     <string name="storage_free">Boş</string>
     <string name="old_versions">Eski sürümler</string>
     <string name="old_versions_text">Dosyaların eski sürümleri zamanla kendiliğinden silinir.</string>
-    <string name="storage_trash_text">Çöp kutusundakiler silinene kadar yer kaplar.</string>
     <string name="storage_biggest">Önce en büyük</string>
     <string name="empty_storage">Henüz dosya yok</string>
     <string name="empty_storage_folders">Henüz klasör yok</string>
@@ -602,7 +578,6 @@
     <string name="this_app">Bu uygulama</string>
     <string name="version">Sürüm</string>
     <string name="version_app">Uygulama</string>
-    <string name="version_newest">%1$s, en yeni sürüm</string>
     <string name="version_newer">%1$s. %2$s sürümü çıktı.</string>
     <string name="whats_new">Yenilikler</string>
     <string name="languages">Dil</string>
@@ -653,7 +628,6 @@
 
     <!-- Admin -->
     <string name="prove_title">Siz olduğunuzu doğrulayın</string>
-    <string name="prove_text">Bu değişiklik için tarayıcınızda bir kez daha giriş yapmanız gerekiyor.</string>
     <string name="admin">Yönetici</string>
     <string name="people">Kişiler</string>
     <string name="groups">Gruplar</string>
@@ -667,7 +641,6 @@
     <string name="invite_title">Birini davet et</string>
     <string name="email">E-posta</string>
     <string name="is_admin">Yönetici</string>
-    <string name="is_admin_hint">Kişileri ve sunucuyu yönetebilir.</string>
     <string name="not_yourself">Bunu yalnızca başka bir yönetici değiştirebilir.</string>
     <string name="is_off">Devre dışı</string>
     <string name="is_off_hint">Giriş yapamaz ve tüm cihazlardaki oturumu kapatılır. Dosyaları korunur.</string>
@@ -681,7 +654,6 @@
     <string name="group_remove_text">Gruptakiler, bu grupla paylaşılanlara artık erişemez.</string>
     <string name="group_empty">Bu grupta henüz kimse yok.</string>
     <string name="group_members">Kişi ekle</string>
-    <string name="drives_text">Tek bir kişiye değil, bir ekibe ait dosyalar için.</string>
     <string name="drive_add">Yeni ortak sürücü</string>
     <string name="drive_none">Henüz ortak sürücü yok</string>
     <string name="drive_more">İlk 100 sürücü gösteriliyor. Diğerlerini bulmak için arama yapın.</string>
@@ -700,7 +672,6 @@
     <string name="address">Sunucu adresi</string>
     <string name="address_text">Bağlantılar ve SSO için kullanılır. Geçiş anahtarları yalnızca bu adreste çalışır.</string>
     <string name="sso">SSO</string>
-    <string name="sso_text">Kişiler zaten sahip oldukları bir hesapla giriş yapar; örneğin Kanidm, Authentik, Keycloak veya Google hesabıyla.</string>
     <string name="sso_add">SSO ekle</string>
     <string name="sso_callback">Önce SSO\'nuza şu yönlendirme URL\'sini (callback URL) ekleyin:</string>
     <string name="sso_name_hint">Giriş düğmesinde görünür.</string>
@@ -721,7 +692,7 @@
     <string name="only_sso_text">Şifreler, kimlik doğrulama uygulamaları ve geçiş anahtarları herkes için devre dışı kalır. Cihazlardaki oturumlar açık kalır.</string>
     <string name="only_sso_without">SSO bağlamamış olanlar, giriş yapmış oldukları cihazlarda bunu hâlâ yapabilir. Diğer herkese yeni bir bağlantı göndermeniz gerekir.</string>
     <string name="set_up">Ayarla</string>
-    <string name="mail_text">Davetler ve henüz görülmemiş bildirimler için. Sağlayıcınızın e-posta sunucusunu veya kendi sunucunuzu kullanın.</string>
+    <string name="mail_text">Davetler ve okunmamış bildirimler için.</string>
     <string name="mail_none">Henüz e-posta sunucusu yok</string>
     <string name="mail_none_text">Davetleri kendiniz iletirsiniz.</string>
     <string name="mail_test">Deneme gönder</string>
@@ -772,7 +743,9 @@
     <string name="hold_of">%1$s (%2$s)</string>
     <string name="storage_disk_free">%1$s / %2$s boş</string>
     <string name="storage_own">Raff’ın kendisi</string>
-    <string name="storage_own_text">%1$s: veritabanı %2$s, tüm dosyaların sözcükleri %3$s, anlama göre arama %4$s, önizlemeler %5$s</string>
+    <string name="storage_database">Veritabanı</string>
+    <string name="storage_words">Arama</string>
+    <string name="storage_previews">Önizlemeler</string>
     <string name="sso_people">%1$,d kişi kullanıyor</string>
     <string name="sso_remove_text">Kullanan kişi sayısı: %1$,d. Şifresi olmayanlara yeni bir bağlantı göndermeniz gerekir.</string>
     <string name="task_failed_more">En yeni %1$,d dosya gösteriliyor, toplam: %2$,d.</string>
@@ -785,15 +758,11 @@
     <string name="task_learning_off">Kapalı: dosyalar yalnızca içindeki sözcüklerle bulunur</string>
     <string name="task_learning_start">Anlama göre arama açılsın mı?</string>
     <string name="task_learning_start_text">Bekleyen dosyalar: %1$s. Raff, dosyaların ne hakkında olduğunu yalnızca başka işi olmadığında öğrenir.</string>
-    <string name="task_learning_stop">Anlama göre arama kapatılsın mı?</string>
-    <string name="task_learning_stop_text">Artık kimse benzer dosyaları görmeyecek. Öğrenilenler saklanır, böylece yeniden açabilirsiniz. Henüz öğrenilmemiş dosyalar: %1$s.</string>
     <string name="task_reading">Taramalar ve fotoğraflardaki yazılar</string>
     <string name="task_reading_off">Kapalı: yalnızca adlarıyla bulunur</string>
     <string name="task_reading_done">İçlerindeki yazılarla da bulunur</string>
     <string name="task_reading_start">Taramalardaki ve fotoğraflardaki yazılar okunsun mu?</string>
     <string name="task_reading_start_text">Bekleyen dosyalar: %1$s. Bir sayfa yaklaşık bir saniye sürer ve Raff yalnızca başka işi olmadığında okur. İstediğiniz zaman kapatabilirsiniz.</string>
-    <string name="task_reading_stop">Taramaların ve fotoğrafların okunması durdurulsun mu?</string>
-    <string name="task_reading_stop_text">Okunanlar aramada bulunmaya devam eder. Henüz okunmayan dosyalar: %1$s.</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d dosya kaldı</item>
         <item quantity="other">%1$,d dosya kaldı</item>

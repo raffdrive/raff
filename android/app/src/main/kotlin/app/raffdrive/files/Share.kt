@@ -124,6 +124,7 @@ fun Share(id: String, name: String, isDrive: Boolean, onClose: () -> Unit) {
             }
             Trouble(doing.trouble, Modifier.padding(16.dp, 8.dp))
             Section(stringResource(R.string.seen_by), Modifier.padding(horizontal = 16.dp))
+            // The public link stands below, by itself.
             Seen(access, { line, level ->
                 change({ all -> all.map { if (it.id == line.id) line.copy(level = level) else it } }) {
                     give(Give(level, line.group, line.person))
@@ -217,21 +218,19 @@ private fun Seen(access: Answer<List<Access>>, onChange: (Access, Level) -> Unit
         return if (access.trouble == null) Skeleton { RowBones(0) } else Again(access)
     }
     val me = LocalAccount.current.id
-    for (line in lines) {
+    for (line in lines.filter { !it.isLink }) {
         val name = when {
-            line.isLink -> stringResource(R.string.anyone_with_link)
             line.person == me -> stringResource(R.string.name_you, line.name)
             else -> line.name
         }
         val icon = when {
-            line.isLink -> Icons.link
             line.group != null -> Icons.shared
             else -> Icons.person
         }
         val isAbove = !line.isHere && line.level != Level.owner
         val hint = if (isAbove) stringResource(R.string.share_above) else null
         IconRow({ LineIcon(icon) }, name, hint = hint) {
-            if (line.isLink || !line.isHere || line.level == Level.owner) {
+            if (!line.isHere || line.level == Level.owner) {
                 Text(
                     stringResource(levels[line.level] ?: R.string.level_owner),
                     Modifier.padding(horizontal = 12.dp),

@@ -315,7 +315,7 @@ class WholeAppTest {
         press("Save changes to “Quays”")
         press(By.desc("More options for Quays"))
         press("Remove")
-        press("Remove")
+        see(By.text("Undo"))
         see(By.desc("Save search"))
     }
 
@@ -656,7 +656,7 @@ class WholeAppTest {
 
         server.lose(true)
         try {
-            see(By.text("Offline. You see what is saved on this device."))
+            see(By.text("Offline"))
             press("Letters")
             press("one.txt")
             see(By.text("Dear phone"))
@@ -791,20 +791,22 @@ class WholeAppTest {
         // At the very end, the switches for all of Raff.
         repeat(3) { see(By.scrollable(true)).fling(Direction.DOWN) }
         says("only found by their name")
-        turn("Text in scans and photos", "Turn on")
+        turnOn(By.text("Text in scans and photos"))
         gone(By.textContains("only found by their name"))
-        turn("Text in scans and photos", "Turn off")
+        press("Text in scans and photos")
         says("only found by their name")
-        turn("Search by meaning", "Turn off")
+        // Its name also stands beside what it needs of the storage.
+        val meaning = By.clickable(true).hasDescendant(By.text("Search by meaning"))
+        press(meaning)
         says("only found by their words")
-        turn("Search by meaning", "Turn on")
+        turnOn(meaning)
         gone(By.textContains("only found by their words"))
     }
 
     /** It only asks first while files are waiting for it. */
-    private fun turn(name: String, yes: String) {
-        press(name)
-        phone.wait(Until.findObject(By.text(yes)), 3_000)?.click()
+    private fun turnOn(what: BySelector) {
+        press(what)
+        phone.wait(Until.findObject(By.text("Turn on")), 3_000)?.click()
     }
 
     /** The fields of the question that is open, from above. The ones behind it belong to another window. */

@@ -36,7 +36,7 @@ fun PhotoDrawer() {
         { raff.showsPhotos.value = false },
         // All of them go to folders of the same kind, so the name says enough.
         { photos.uploads.list().map { it.copy(name = it.name.substringAfterLast('/')) } },
-        if (isDone) stringResource(R.string.photos_next) else resources.more(now.now, LocalWords.current)
+        if (isDone) "" else resources.more(now.now, LocalWords.current)
     ) { raff.life.launch { photos.uploads.tryAgain() } }
 }
 

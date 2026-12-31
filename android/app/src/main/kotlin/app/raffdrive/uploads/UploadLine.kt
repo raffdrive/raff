@@ -49,9 +49,12 @@ fun Resources.title(now: Going): String {
     }
 }
 
-/** What is on its way stands together in one line at the bottom, wherever somebody is. */
+/**
+ * What is on its way stands together in one line at the bottom, wherever somebody is. `folder` is the
+ * one that is open.
+ */
 @Composable
-fun UploadLine() {
+fun UploadLine(folder: String?) {
     val raff = LocalContext.current.raff
     val uploads = raff.uploads
     val now by uploads.now.collectAsStateWithLifecycle()
@@ -81,16 +84,26 @@ fun UploadLine() {
     } else {
         now.part
     }
+    // Most uploads are over in a moment. Nobody has to read about those.
+    val isLong by produceState(false, now.isOver) {
+        value = false
+        delay(500)
+        value = !now.isOver
+    }
+    // Whoever still has the folder open sees the files in it.
+    val isSeen = remember(now.isOver) { now.isWhole && now.to.isNotEmpty() && now.to.all { it == folder } }
     val show = { showsAll = true }
-    GoingLine(title, more, part, now.isOver, (failed to show).takeIf { now.failed > 0 }, show) {
-        if (!now.isOver && now.reading == null) {
-            val does = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
-            IconButton(if (now.isPaused) Icons.play else Icons.pause, does) {
-                raff.life.launch { if (now.isPaused) uploads.goOn() else uploads.pause() }
+    if (if (now.isOver) !isSeen else isLong) {
+        GoingLine(title, more, part, now.isOver, (failed to show).takeIf { now.failed > 0 }, show) {
+            if (!now.isOver && now.reading == null) {
+                val does = stringResource(if (now.isPaused) R.string.upload_go_on else R.string.upload_pause)
+                IconButton(if (now.isPaused) Icons.play else Icons.pause, does) {
+                    raff.life.launch { if (now.isPaused) uploads.goOn() else uploads.pause() }
+                }
             }
-        }
-        IconButton(Icons.close, stringResource(if (now.isOver) R.string.close else R.string.upload_stop)) {
-            if (now.isOver && now.failed == 0) raff.life.launch { uploads.clear() } else isStopping = true
+            IconButton(Icons.close, stringResource(if (now.isOver) R.string.close else R.string.upload_stop)) {
+                if (now.isOver && now.failed == 0) raff.life.launch { uploads.clear() } else isStopping = true
+            }
         }
     }
 
@@ -141,12 +154,12 @@ private fun Taken(now: Going, answer: (IfExists) -> Unit) {
             )
         }
         val ways = listOf(
-            Triple(IfExists.newVersion, Icons.versions, R.string.taken_new_version to R.string.taken_new_version_hint),
-            Triple(IfExists.keepBoth, Icons.copy, R.string.taken_both to R.string.taken_both_hint),
-            Triple(IfExists.skip, Icons.close, R.string.taken_skip to R.string.taken_skip_hint)
+            Triple(IfExists.newVersion, Icons.versions, R.string.taken_new_version),
+            Triple(IfExists.keepBoth, Icons.copy, R.string.taken_both),
+            Triple(IfExists.skip, Icons.close, R.string.taken_skip)
         )
         for ((how, icon, says) in ways) {
-            DrawerItem(icon, stringResource(says.first), stringResource(says.second)) {
+            DrawerItem(icon, stringResource(says)) {
                 if (!isChosen) answer(how)
                 isChosen = true
             }

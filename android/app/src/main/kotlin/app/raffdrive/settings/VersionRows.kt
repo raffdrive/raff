@@ -41,8 +41,7 @@ private fun VersionRow(icon: Int, name: String, now: String, newest: String?, is
         val hint = stringResource(R.string.version_newer, now, newest)
         MoreRow(icon, name, hint, does = stringResource(R.string.whats_new), open = open)
     } else {
-        val hint = if (newest == null) now else stringResource(R.string.version_newest, now)
-        IconRow({ LineIcon(icon) }, name, hint = hint)
+        IconRow({ LineIcon(icon) }, name, hint = now)
     }
 }
 

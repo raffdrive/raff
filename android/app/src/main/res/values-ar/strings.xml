@@ -6,7 +6,6 @@
     <string name="go_on">متابعة</string>
 
     <string name="server_title">خادم Raff الخاص بك</string>
-    <string name="server_text">أدخل عنوانه، ثم سجّل الدخول مرة واحدة في متصفحك.</string>
     <string name="server_address">عنوان الخادم</string>
     <string name="server_new">لم يتم إعداد خادم Raff هذا بعد. افتحه في متصفح أولًا.</string>
     <string name="server_unknown">لا يوجد خادم Raff على هذا العنوان.</string>
@@ -22,7 +21,7 @@
     <string name="loading">جارٍ التحميل</string>
     <string name="try_again">إعادة المحاولة</string>
     <string name="yesterday">أمس</string>
-    <string name="offline">أنت غير متصل بالإنترنت. يظهر لك ما هو محفوظ على هذا الجهاز.</string>
+    <string name="offline">غير متصل</string>
 
     <string name="my_files">ملفاتي</string>
     <string name="files">الملفات</string>
@@ -46,8 +45,6 @@
     <string name="from_name">من \u2068%1$s\u2069</string>
 
     <string name="state_virus">تم العثور على فيروس</string>
-    <string name="state_checking">جارٍ فحص الفيروسات</string>
-    <string name="state_not_checked">لم يتم الفحص</string>
     <string name="state_starred">مميّز بنجمة</string>
     <string name="state_public">عام</string>
     <plurals name="state_shared">
@@ -60,8 +57,6 @@
     </plurals>
 
     <string name="empty_title">هذا المجلد فارغ</string>
-    <string name="empty_text">لا يوجد شيء فيه بعد.</string>
-    <string name="empty_text_add">ارفع شيئًا باستخدام الزر الأصفر.</string>
     <string name="empty_shared">لم تتم مشاركة أي شيء معك بعد</string>
     <string name="empty_shared_text">يظهر هنا ما يشاركه الآخرون معك.</string>
     <string name="empty_recent">لم تفتح أي ملف بعد</string>
@@ -125,7 +120,6 @@
     <string name="push_no_answer">خدمة الإشعارات على هذا الهاتف لا تستجيب. حاول مرة أخرى بعد قليل.</string>
     <string name="switch_on">تفعيل</string>
     <string name="turn_on">تفعيل</string>
-    <string name="turn_off">إيقاف</string>
 
     <string name="search">البحث في الملفات</string>
     <string name="search_hint">اكتب جزءًا من الاسم أو كلمات من داخل ملف</string>
@@ -133,7 +127,6 @@
     <string name="search_none_name">لا يوجد اسم يتضمّن «\u2068%1$s\u2069»</string>
     <string name="search_none_short">لا يوجد اسم يبدأ بـ «\u2068%1$s\u2069»</string>
     <string name="search_no_quotes">البحث بدون علامات اقتباس</string>
-    <string name="search_short_text">عند كتابة ثلاثة أحرف أو أكثر، يشمل البحث وسط الأسماء أيضًا.</string>
     <string name="search_clear">محو</string>
     <string name="search_in">البحث في ⁨%1$s⁩</string>
     <string name="filter_type">النوع</string>
@@ -143,7 +136,6 @@
     <string name="days_title">اختيار الأيام</string>
     <string name="days_own">اختيار الأيام…</string>
     <string name="days_choose">عرض</string>
-    <string name="days_around">في الأيام نفسها تقريبًا</string>
     <string name="found_count">النتائج: ⁨%1$s⁩</string>
     <string name="found_elsewhere">نتائج أخرى في كل الملفات: ⁨%1$s⁩</string>
     <string name="offers">إظهار ما يلي فقط</string>
@@ -152,9 +144,8 @@
     <string name="search_save">حفظ البحث</string>
     <string name="search_save_changes">حفظ التغييرات في «⁨%1$s⁩»</string>
     <string name="search_save_new">حفظ كبحث جديد</string>
+    <string name="search_removed">تمت إزالة البحث المحفوظ «\u2068%1$s\u2069»</string>
     <string name="searches">عمليات البحث المحفوظة</string>
-    <string name="search_remove">هل تريد إزالة البحث المحفوظ «⁨%1$s⁩»؟</string>
-    <string name="search_remove_text">تبقى ملفاتك كما هي.</string>
     <string name="search_none_filters">لا توجد نتائج تطابق كل هذا</string>
     <string name="search_without">من دون «⁨%1$s⁩»: ⁨%2$s⁩</string>
     <string name="search_only">«⁨%1$s⁩» فقط: ⁨%2$s⁩</string>
@@ -207,7 +198,7 @@
     <string name="film_small">إنهاء ملء الشاشة</string>
     <string name="film_place">موضع التشغيل</string>
     <string name="film_lost">تعذّر الوصول إلى Raff الآن. سيُستأنف التشغيل فور عودة الاتصال.</string>
-    <string name="film_converting">يحوّل الخادم هذا الملف أثناء المشاهدة، لكن سرعته لا تكفي الآن، لذا قد يتوقف التشغيل من حين إلى آخر.</string>
+    <string name="film_converting">تجري المعالجة…</string>
 
     <string name="add_menu">إضافة</string>
     <string name="add_photos">صور وفيديوهات</string>
@@ -315,11 +306,8 @@
         <item quantity="other">%1$,d ملف موجود بالفعل</item>
     </plurals>
     <string name="taken_new_version">حفظ كإصدار جديد</string>
-    <string name="taken_new_version_hint">يمكن استعادة الإصدار القديم.</string>
     <string name="taken_both">الاحتفاظ بكليهما</string>
-    <string name="taken_both_hint">يُضاف رقم بعد اسم الملف الجديد.</string>
     <string name="taken_skip">تخطي</string>
-    <string name="taken_skip_hint">يبقى الملف الموجود كما هو.</string>
 
     <string name="step_waiting">في الانتظار</string>
     <string name="step_now">جارٍ النقل</string>
@@ -332,16 +320,13 @@
     <string name="photos">رفع الصور</string>
     <string name="photos_off">متوقف</string>
     <string name="photos_upload">رفع الصور تلقائيًا</string>
-    <string name="photos_hint">تُرفع صورك وفيديوهاتك تلقائيًا إلى أحد مجلداتك، حتى عندما يكون Raff مغلقًا.</string>
     <string name="photos_folder">المجلد</string>
     <string name="photos_need_folder">اختر مجلدًا لصورك</string>
     <string name="photos_place">إلى أين تريد رفع صورك؟</string>
     <string name="photos_usual">صور الكاميرا</string>
     <string name="photos_create">إنشاء «\u2068%1$s\u2069»</string>
-    <string name="photos_create_hint">مجلد جديد في «ملفاتي»</string>
     <string name="photos_there_hint">المجلد موجود بالفعل. لن يُرفع ما فيه مرة أخرى.</string>
     <string name="photos_elsewhere">اختيار مجلد آخر</string>
-    <string name="photos_elsewhere_hint">أو إنشاء مجلد بالاسم الذي تريده</string>
     <string name="photos_stays">يبقى ما تم رفعه في مكانه.</string>
     <string name="photos_to">رفع الصور إلى</string>
     <string name="photos_loose_title">الرفع مباشرةً إلى «\u2068%1$s\u2069»؟</string>
@@ -354,17 +339,13 @@
     <string name="photos_not_allowed">غير مسموح لتطبيق Raff بالوصول إلى صورك</string>
     <string name="photos_failed_hint">يعيد Raff المحاولة كل ساعة.</string>
     <string name="photos_wifi">عبر Wi-Fi فقط</string>
-    <string name="photos_wifi_hint">لا تُستخدم بيانات الجوّال لرفع الصور</string>
     <string name="photos_albums">الألبومات</string>
     <string name="photos_which">ما الصور التي تريد رفعها؟</string>
-    <string name="photos_how_wifi">تُرفع عبر Wi-Fi فقط، وتلحق بها الصور الجديدة تلقائيًا.</string>
-    <string name="photos_how">تُرفع عبر بيانات الجوّال أيضًا، وتلحق بها الصور الجديدة تلقائيًا.</string>
     <string name="photos_all_there">تم رفع كل هذه الصور بالفعل</string>
     <string name="photos_none">لا صور على هذا الهاتف بعد</string>
     <string name="photos_choose">اختر ألبومًا واحدًا على الأقل</string>
     <string name="photos_start">بدء الرفع</string>
     <string name="photos_all_done">تم رفع كل الصور</string>
-    <string name="photos_next">تُرفع الصور والفيديوهات الجديدة تلقائيًا، حتى عندما يكون Raff مغلقًا.</string>
     <string name="photos_stop_title">إيقاف رفع الصور؟</string>
     <string name="photos_stop_text">سيبقى ما تم رفعه حتى الآن، ولن تُرفع الصور الجديدة تلقائيًا بعد ذلك.</string>
     <string name="photos_stop">إيقاف الرفع</string>
@@ -505,7 +486,7 @@
         <item quantity="many">وسوم %1$,d عنصرًا</item>
         <item quantity="other">وسوم %1$,d عنصر</item>
     </plurals>
-    <string name="tags_text">الوسوم كلمات تختارها بنفسك لملفاتك ومجلداتك. لا يراها أحد سواك.</string>
+    <string name="tags_text">لا يرى وسومك أحد سواك.</string>
     <string name="tag_find">البحث عن وسم أو إضافته</string>
     <string name="tag_add">إضافة «\u2068%1$s\u2069»</string>
     <string name="tag_remove">حذف الوسم</string>
@@ -544,7 +525,6 @@
     <string name="level_of">صلاحية \u2068%1$s\u2069</string>
     <string name="take_access">إزالة \u2068%1$s\u2069</string>
     <string name="public_link">الرابط العام</string>
-    <string name="public_link_text">يمكن لأي شخص لديه الرابط العرض والتنزيل من دون حساب.</string>
     <string name="public_link_make">إنشاء رابط</string>
     <string name="public_link_remove">إزالة الرابط</string>
     <string name="public_link_remove_title">إزالة الرابط العام؟</string>
@@ -552,7 +532,7 @@
     <string name="link_over">انتهت صلاحية هذا الرابط.</string>
     <string name="link_end">انتهاء الصلاحية</string>
     <string name="link_password">كلمة مرور هذا الرابط</string>
-    <string name="link_password_hint">6 أحرف على الأقل. أرسلها منفصلة عن الرابط.</string>
+    <string name="link_password_hint">6 أحرف على الأقل.</string>
     <string name="link_copied">تم نسخ الرابط</string>
     <string name="link_none">لم يعد هناك رابط عام.</string>
     <string name="copy_link">نسخ الرابط</string>
@@ -621,7 +601,7 @@
     <string name="place">الموقع</string>
     <string name="when_by">\u2068%1$s\u2069 بواسطة \u2068%2$s\u2069</string>
     <string name="virus_check">فحص الفيروسات</string>
-    <string name="check_clean">لم يتم العثور على شيء</string>
+    <string name="check_clean">سليم</string>
     <string name="check_virus">تم العثور على فيروس</string>
     <string name="check_impossible">تعذّر الفحص، ربما لأن الملف محمي أو كبير جدًا</string>
     <string name="check_waiting">لم يتم الفحص بعد</string>
@@ -630,7 +610,7 @@
     <string name="photo_size">الأبعاد</string>
     <string name="photo_place">مكان الالتقاط</string>
     <string name="photo_near">بالقرب من \u2068%1$s\u2069</string>
-    <string name="photo_far">بعيدًا عن أي مدينة</string>
+    <string name="photo_open_map">عرض على الخريطة</string>
     <string name="no_app_map">لا يوجد تطبيق على هذا الجهاز يعرض الخرائط.</string>
     <string name="send_link">إرسال الرابط</string>
     <plurals name="versions_count">
@@ -722,9 +702,6 @@
     <string name="download_none">لم يتم تنزيل أي شيء</string>
     <string name="download_show">عرض</string>
     <string name="download_stop">إلغاء التنزيل</string>
-    <string name="download_stop_title">إلغاء التنزيل؟</string>
-    <string name="download_stop_text">سيبقى ما تم تنزيله حتى الآن.</string>
-    <string name="download_go_on">مواصلة التنزيل</string>
     <string name="save_nothing">لا توجد فيه ملفات لتنزيلها.</string>
     <string name="save_not_allowed">غير مسموح لتطبيق Raff بحفظ الملفات على هذا الجهاز. يمكنك السماح بذلك من إعدادات الهاتف.</string>
     <string name="send_copy">إرسال نسخة</string>
@@ -753,7 +730,6 @@
     <string name="storage_free">متاح</string>
     <string name="old_versions">الإصدارات الأقدم</string>
     <string name="old_versions_text">تُحذف الإصدارات الأقدم من الملفات تلقائيًا.</string>
-    <string name="storage_trash_text">يشغل محتوى سلة المحذوفات جزءًا من التخزين إلى أن يُحذف نهائيًا.</string>
     <string name="storage_biggest">الأكبر أولًا</string>
     <string name="empty_storage">لا ملفات بعد</string>
     <string name="empty_storage_folders">لا مجلدات بعد</string>
@@ -762,7 +738,6 @@
     <string name="this_app">هذا التطبيق</string>
     <string name="version">الإصدار</string>
     <string name="version_app">التطبيق</string>
-    <string name="version_newest">\u2068%1$s\u2069، وهو الأحدث</string>
     <string name="version_newer">\u2068%1$s\u2069. صدر الإصدار \u2068%2$s\u2069.</string>
     <string name="whats_new">ما الجديد</string>
     <string name="languages">اللغة</string>
@@ -817,7 +792,6 @@
 
     <!-- Admin -->
     <string name="prove_title">تأكيد هويتك</string>
-    <string name="prove_text">يتطلّب هذا التغيير تسجيل الدخول مرة أخرى في متصفحك.</string>
     <string name="admin">الإدارة</string>
     <string name="people">الأشخاص</string>
     <string name="groups">المجموعات</string>
@@ -831,7 +805,6 @@
     <string name="invite_title">دعوة شخص</string>
     <string name="email">البريد الإلكتروني</string>
     <string name="is_admin">مشرف</string>
-    <string name="is_admin_hint">صلاحية إدارة الأشخاص والخادم.</string>
     <string name="not_yourself">لا يمكن تغيير ذلك إلا من خلال مشرف آخر.</string>
     <string name="is_off">معطّل</string>
     <string name="is_off_hint">لا يمكن تسجيل الدخول بهذا الحساب، ويُسجَّل خروجه من كل الأجهزة. تبقى الملفات محفوظة.</string>
@@ -845,7 +818,6 @@
     <string name="group_remove_text">سيفقد أعضاؤها الوصول إلى ما تمت مشاركته مع هذه المجموعة.</string>
     <string name="group_empty">لا أحد في هذه المجموعة بعد.</string>
     <string name="group_members">إضافة أشخاص</string>
-    <string name="drives_text">للملفات التي تخص فريقًا لا شخصًا واحدًا.</string>
     <string name="drive_add">مساحة مشتركة جديدة</string>
     <string name="drive_none">لا مساحات مشتركة بعد</string>
     <string name="drive_more">تظهر هنا أول 100 مساحة. استخدم البحث للعثور على غيرها.</string>
@@ -864,7 +836,6 @@
     <string name="address">عنوان الخادم</string>
     <string name="address_text">يُستخدم للروابط ولخدمة SSO. لا تعمل مفاتيح المرور إلا على هذا العنوان.</string>
     <string name="sso">SSO</string>
-    <string name="sso_text">يسجّل الأشخاص الدخول بحساب لديهم بالفعل، مثل حساب Kanidm أو Authentik أو Keycloak أو Google.</string>
     <string name="sso_add">إضافة خدمة SSO</string>
     <string name="sso_callback">أضف أولًا عنوان إعادة التوجيه هذا (callback URL) في خدمة SSO:</string>
     <string name="sso_name_hint">يظهر على زر تسجيل الدخول.</string>
@@ -885,7 +856,7 @@
     <string name="only_sso_text">ستتوقف كلمات المرور وتطبيقات المصادقة ومفاتيح المرور عن العمل لدى الجميع. تبقى الأجهزة المسجّلة متصلة.</string>
     <string name="only_sso_without">من لم يربط حسابه بخدمة SSO بعد يمكنه فعل ذلك على جهاز لا يزال متصلًا. أما البقية فسيحتاجون إلى رابط جديد منك.</string>
     <string name="set_up">إعداد</string>
-    <string name="mail_text">للدعوات وللإشعارات التي لم يطّلع عليها أصحابها بعد. استخدم خادم البريد لدى مزوّد الخدمة أو خادمك الخاص.</string>
+    <string name="mail_text">للدعوات والإشعارات غير المقروءة.</string>
     <string name="mail_none">لا خادم بريد بعد</string>
     <string name="mail_none_text">ترسل الدعوات بنفسك.</string>
     <string name="mail_test">إرسال رسالة تجريبية</string>
@@ -936,7 +907,9 @@
     <string name="hold_of">\u2068%1$s\u2069 من \u2068%2$s\u2069</string>
     <string name="storage_disk_free">المتاح: \u2068%1$s\u2069 من \u2068%2$s\u2069</string>
     <string name="storage_own">Raff نفسه</string>
-    <string name="storage_own_text">⁨%1$s⁩: قاعدة البيانات ⁨%2$s⁩، كلمات كل الملفات ⁨%3$s⁩، البحث بالمعنى ⁨%4$s⁩، المعاينات ⁨%5$s⁩</string>
+    <string name="storage_database">قاعدة البيانات</string>
+    <string name="storage_words">البحث</string>
+    <string name="storage_previews">المعاينات</string>
     <string name="sso_people">عدد المستخدمين: %1$,d</string>
     <string name="sso_remove_text">عدد مستخدميها: %1$,d. من ليست لديه كلمة مرور سيحتاج إلى رابط جديد منك.</string>
     <string name="task_failed_more">يظهر هنا الأحدث فقط: %1$,d من %2$,d.</string>
@@ -953,15 +926,11 @@
     <string name="task_learning_off">متوقف: لا يمكن العثور على الملفات إلا بكلماتها</string>
     <string name="task_learning_start">هل تريد تشغيل البحث بالمعنى؟</string>
     <string name="task_learning_start_text">الملفات قيد الانتظار: ⁨%1$s⁩. لا يتعلّم Raff موضوعها إلا عندما لا يكون لديه عمل آخر.</string>
-    <string name="task_learning_stop">هل تريد إيقاف البحث بالمعنى؟</string>
-    <string name="task_learning_stop_text">لن يرى أحد ملفات مشابهة بعد الآن. ما تم تعلّمه يبقى محفوظًا، لذا يمكنك تشغيله من جديد. الملفات التي لم يتم تعلّمها بعد: ⁨%1$s⁩.</string>
     <string name="task_reading">النص في المستندات الممسوحة ضوئيًا والصور</string>
     <string name="task_reading_off">متوقف: لا يمكن العثور عليها إلا بأسمائها</string>
     <string name="task_reading_done">يمكن العثور عليها أيضًا بما هو مكتوب فيها</string>
     <string name="task_reading_start">هل تريد قراءة النص في المستندات الممسوحة ضوئيًا والصور؟</string>
     <string name="task_reading_start_text">الملفات قيد الانتظار: ⁨%1$s⁩. تستغرق الصفحة نحو ثانية، ولا يقرأ Raff إلا عندما لا يكون لديه عمل آخر. يمكنك إيقاف ذلك في أي وقت.</string>
-    <string name="task_reading_stop">هل تريد إيقاف قراءة المستندات الممسوحة ضوئيًا والصور؟</string>
-    <string name="task_reading_stop_text">ما تمت قراءته يبقى قابلًا للبحث. الملفات التي لم تُقرأ بعد: ⁨%1$s⁩.</string>
     <plurals name="task_left">
         <item quantity="zero">بقي %1$,d ملف</item>
         <item quantity="one">بقي ملف واحد</item>

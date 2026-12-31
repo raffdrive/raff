@@ -133,7 +133,6 @@ private fun DriveDialog(drive: DriveDetails?, onClose: () -> Unit, onMade: (fold
             raff.answers.reload("drives")
         }
     }, isBusy = doing.isBusy, trouble = doing.trouble, isEnabled = name.text.isNotBlank() && limit.isLimit()) {
-        if (drive == null) Text(stringResource(R.string.drives_text), color = Look.colours.mute, style = Look.body)
         if (drive?.isShared != false) {
             Field(stringResource(R.string.name), name, keyboard = rememberKeyboard(isName = true))
         }
