@@ -1142,13 +1142,16 @@ nonisolated struct TagName: Codable, Hashable, Sendable {
 }
 
 nonisolated struct ServerTask: Codable, Hashable, Sendable {
-    /// So many are done, since nothing was left the last time.
+    /// So many it did, since nothing was left the last time.
     var done: Int
     /// So many files it could not read.
     var failed: Int
     /// So many files are waiting for it.
     var left: Int
+    /// How much of the work is done, from 0 to 1. Long files are more work, so this is not `done` of all.
+    var part: Double?
     var perMinute: Double?
+    var secondsLeft: Double?
     /// Why nothing goes on right now.
     var trouble: String?
 }

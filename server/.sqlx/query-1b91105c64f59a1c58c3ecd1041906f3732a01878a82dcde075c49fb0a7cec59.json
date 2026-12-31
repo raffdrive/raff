@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select count(*) as \"files!\",\n             coalesce(sum(greatest($1, least($2, bytes))), 0)::bigint as \"work!\"\n           from (\n             select bytes from contents where looked = 'done' and not is_learned\n             order by id limit 1000000\n           ) waiting",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "files!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "work!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "1b91105c64f59a1c58c3ecd1041906f3732a01878a82dcde075c49fb0a7cec59"
+}

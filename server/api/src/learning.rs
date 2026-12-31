@@ -112,9 +112,13 @@ impl Work<'_> {
         let is_patient =
             self.learned.elapsed() < PATIENCE && looking::next(&self.db, &[]).await?.is_some();
         let (began, mut files, mut learned) = (Instant::now(), Vec::new(), Vec::new());
+        let (mut new, mut work, mut known) = (0, 0, 0);
         for mut content in some {
             let about = match content.about.take() {
-                Some(about) => about,
+                Some(about) => {
+                    known += content.work();
+                    about
+                }
                 None if is_patient || began.elapsed() > A_WHILE => break,
                 None => {
                     self.looking.learning.begin();
@@ -122,6 +126,8 @@ impl Work<'_> {
                         *self.failed.entry(content.id).or_default() += 1;
                     })?;
                     self.learned = Instant::now();
+                    new += 1;
+                    work += content.work();
                     about
                 }
             };
@@ -141,7 +147,8 @@ impl Work<'_> {
             self.meanings.remove(&gone).await?;
         }
         self.failed.retain(|id, _| !done.contains(id));
-        self.looking.learning.done(learned.len());
+        self.looking.learning.known(known);
+        self.looking.learning.done(new, work);
         Ok(Now::Busy)
     }
 

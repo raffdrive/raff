@@ -2,7 +2,7 @@
 
 use std::mem;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use axkit::prelude::*;
 use raff_db::looking::{self, Failed};
@@ -26,6 +26,11 @@ struct Now {
     /// The first of the files that it does without a pause, and how many since then.
     began: Option<Instant>,
     done: u32,
+    /// How long that took, until the last of them.
+    took: Duration,
+    /// How much work these were. And all others, which took no time because it knew them already.
+    work: i64,
+    known: i64,
     trouble: Option<String>,
 }
 
@@ -38,10 +43,17 @@ impl Progress {
         self.now().began.get_or_insert_with(Instant::now);
     }
 
-    pub fn done(&self, files: usize) {
+    /// `work`: in the same measure as what is left.
+    pub fn done(&self, files: usize, work: i64) {
         let mut now = self.now();
         now.done = now.done.saturating_add(u32::try_from(files).unwrap_or(u32::MAX));
+        now.work += work;
+        now.took = now.began.map_or(Duration::ZERO, |began| began.elapsed());
         now.trouble = None;
+    }
+
+    pub fn known(&self, work: i64) {
+        self.now().known += work;
     }
 
     /// Nothing is left to do.
@@ -54,13 +66,21 @@ impl Progress {
         mem::replace(&mut *self.now(), Now { trouble: Some(why), ..Now::default() }).done > 0
     }
 
-    pub fn show(&self, left: i64, failed: i64) -> Task {
+    pub fn show(&self, left: i64, work: i64, failed: i64) -> Task {
         let now = self.now();
-        let seconds = now.began.map_or(0.0, |began| began.elapsed().as_secs_f64());
+        let seconds = now.took.as_secs_f64();
         // After a few files, nobody knows how fast it is.
-        let per_minute = (now.done > 10 && left > 0 && seconds > 1.0)
-            .then(|| f64::from(now.done) / seconds * 60.0);
-        Task { left, done: now.done, per_minute, failed, trouble: now.trouble.clone() }
+        let is_known = now.done > 10 && left > 0 && seconds > 1.0;
+        let over = now.work + now.known;
+        Task {
+            left,
+            done: now.done,
+            part: (over > 0 && left > 0).then(|| over as f64 / (over + work) as f64),
+            per_minute: is_known.then(|| f64::from(now.done) / seconds * 60.0),
+            seconds_left: is_known.then(|| work as f64 / now.work as f64 * seconds),
+            failed,
+            trouble: now.trouble.clone(),
+        }
     }
 }
 
@@ -69,9 +89,12 @@ impl Progress {
 pub struct Task {
     /// So many files are waiting for it.
     left: i64,
-    /// So many are done, since nothing was left the last time.
+    /// So many it did, since nothing was left the last time.
     done: u32,
+    /// How much of the work is done, from 0 to 1. Long files are more work, so this is not `done` of all.
+    part: Option<f64>,
     per_minute: Option<f64>,
+    seconds_left: Option<f64>,
     /// So many files it could not read.
     failed: i64,
     /// Why nothing goes on right now.
@@ -112,24 +135,27 @@ async fn tasks(
 ) -> ApiResult<Json<Tasks>> {
     let mut tasks = Tasks { scanning: None, looking: None, learning: None, reading: None };
     if scanner.scanner.is_some() {
-        tasks.scanning = Some(scanner.progress.show(scanning::left(&db).await?, 0));
+        let left = scanning::left(&db).await?;
+        tasks.scanning = Some(scanner.progress.show(left, left, 0));
     }
     if looking.search().is_some() {
         let (left, failed) = looking::left(&db).await?;
-        tasks.looking = Some(looking.progress.show(left, failed));
+        tasks.looking = Some(looking.progress.show(left, left, failed));
     }
     if looking.meanings().is_some() {
+        let left = learning::left(&db).await?;
         tasks.learning = Some(TaskWithSwitch {
             is_on: learning::is_on(&db).await?,
             is_fixed: env.meaning.is_some(),
-            task: looking.learning.show(learning::left(&db).await?, 0),
+            task: looking.learning.show(left.files, left.work, 0),
         });
     }
     if looking.letters().is_some() {
+        let left = reading::left(&db).await?;
         tasks.reading = Some(TaskWithSwitch {
             is_on: reading::is_on(&db).await?,
             is_fixed: env.read_pictures.is_some(),
-            task: looking.reading.show(reading::left(&db).await?, 0),
+            task: looking.reading.show(left, left, 0),
         });
     }
     Ok(Json(tasks))
@@ -195,4 +221,26 @@ async fn failed(State(db): State<Db>, _: Admin) -> ApiResult<Json<Vec<Failed>>> 
 async fn try_again(State(db): State<Db>, _: Admin) -> ApiResult<StatusCode> {
     looking::try_again(&db).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn long_files_take_longer() {
+        let progress = Progress::default();
+        progress.known(1_000);
+        progress.now().began = Instant::now().checked_sub(Duration::from_mins(1));
+        progress.done(60, 9_000);
+        // Most of the files are done, but only a quarter of the work.
+        let task = progress.show(20, 30_000, 0);
+        assert_eq!(task.part, Some(0.25));
+        assert_eq!(task.per_minute.map(f64::round), Some(60.0));
+        assert_eq!(task.seconds_left.map(f64::round), Some(200.0));
+
+        progress.rest();
+        let task = progress.show(20, 30_000, 0);
+        assert_eq!((task.part, task.seconds_left), (None, None));
+    }
 }

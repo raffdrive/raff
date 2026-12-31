@@ -199,7 +199,7 @@ impl Work {
             }
             if !seen.is_empty() {
                 self.write_down(&seen).await?;
-                self.progress.done(seen.len());
+                self.progress.done(seen.len(), seen.len() as i64);
                 busy.retain(|id| seen.iter().all(|seen| seen.id != *id));
                 seen.clear();
             }

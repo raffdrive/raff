@@ -3248,7 +3248,7 @@
       "Task": {
         "properties": {
           "done": {
-            "description": "So many are done, since nothing was left the last time.",
+            "description": "So many it did, since nothing was left the last time.",
             "format": "int32",
             "minimum": 0,
             "type": "integer"
@@ -3263,7 +3263,22 @@
             "format": "int64",
             "type": "integer"
           },
+          "part": {
+            "description": "How much of the work is done, from 0 to 1. Long files are more work, so this is not `done` of all.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "perMinute": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "secondsLeft": {
             "format": "double",
             "type": [
               "number",
@@ -3282,7 +3297,9 @@
           "done",
           "failed",
           "left",
+          "part",
           "perMinute",
+          "secondsLeft",
           "trouble"
         ],
         "type": "object"

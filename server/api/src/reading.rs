@@ -74,7 +74,7 @@ impl Work<'_> {
         };
         let Some(text) = text else { return Ok(true) };
         self.looking.keep_writing(&self.db, drive, &content, &text).await?;
-        self.looking.reading.done(1);
+        self.looking.reading.done(1, 1);
         Ok(true)
     }
 

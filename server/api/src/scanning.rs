@@ -97,7 +97,7 @@ impl Scanning {
                 if !is_there {
                     return Ok(false);
                 }
-                self.progress.done(1);
+                self.progress.done(1, 1);
             }
         }
     }

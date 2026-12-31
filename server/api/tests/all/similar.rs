@@ -149,6 +149,11 @@ async fn an_admin_turns_it_off() {
     let now = sam.get("/api/admin/tasks").await.1["learning"].clone();
     assert_eq!((&now["isOn"], &now["isFixed"]), (&json!(false), &json!(false)));
     assert_eq!(now["task"]["left"], 1);
+    // Only the beginning of a huge file is learned, so it is not more work than a long one.
+    let left = raff_db::learning::left(&lit.db).await.unwrap();
+    assert_eq!((left.files, left.work), (1, 900));
+    testing::run(&lit.db, "update contents set bytes = 5000000000 where not is_learned").await;
+    assert_eq!(raff_db::learning::left(&lit.db).await.unwrap().work, 180_000);
     assert_eq!(lit.ida.similar("text=Kuchen+backen").await, [""; 0]);
 
     // What it learned before is still there.

@@ -6,6 +6,10 @@ use uuid::Uuid;
 use crate::{Db, settings};
 
 const NAME: &str = "learning";
+/// So many bytes of a file count for the time that it takes: at least one piece of a text, and at most
+/// all those that the helper learns, see its pieces.rs.
+const LEAST: i64 = 900;
+const MOST: i64 = 200 * LEAST;
 
 /// Does it learn at all, and find anything by that? Until an admin says no.
 pub async fn is_on(db: impl PgExecutor<'_>) -> Result<bool> {
@@ -22,8 +26,22 @@ pub struct Unlearned {
     pub id: i64,
     pub drive: Uuid,
     pub hash: Vec<u8>,
+    bytes: i64,
     /// This model said it before: about the same bytes in another drive, or before a restore.
     pub about: Option<Vec<u8>>,
+}
+
+impl Unlearned {
+    pub fn work(&self) -> i64 {
+        self.bytes.clamp(LEAST, MOST)
+    }
+}
+
+/// What is not learned yet.
+#[derive(Debug, Clone, Copy)]
+pub struct Left {
+    pub files: i64,
+    pub work: i64,
 }
 
 /// Some of the newest ones. What is known goes first, and then the small ones: a long table can take a
@@ -31,7 +49,7 @@ pub struct Unlearned {
 pub async fn next(db: impl PgExecutor<'_>, model: &str) -> Result<Vec<Unlearned>> {
     query_as!(
         Unlearned,
-        r#"select c.id, c.drive_id as drive, c.hash, m.about as "about?"
+        r#"select c.id, c.drive_id as drive, c.hash, c.bytes, m.about as "about?"
            from (
              select id, drive_id, hash, bytes from contents where looked = 'done' and not is_learned
              order by id desc limit 200
@@ -50,12 +68,18 @@ pub async fn is_waiting(db: impl PgExecutor<'_>) -> Result<bool> {
     one.fetch_optional(db).await.map(|one| one.is_some())
 }
 
-/// So many are left. After a million, nobody counts any more.
-pub async fn left(db: impl PgExecutor<'_>) -> Result<i64> {
-    query_scalar!(
-        r#"select count(*) as "count!" from (
-             select from contents where looked = 'done' and not is_learned order by id limit 1000000
-           ) waiting"#
+/// So many are left, and so much work. After a million, nobody counts any more.
+pub async fn left(db: impl PgExecutor<'_>) -> Result<Left> {
+    query_as!(
+        Left,
+        r#"select count(*) as "files!",
+             coalesce(sum(greatest($1, least($2, bytes))), 0)::bigint as "work!"
+           from (
+             select bytes from contents where looked = 'done' and not is_learned
+             order by id limit 1000000
+           ) waiting"#,
+        LEAST,
+        MOST
     )
     .fetch_one(db)
     .await

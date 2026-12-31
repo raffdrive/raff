@@ -53,22 +53,21 @@
   };
 
   /** How many are left, how fast it is, and when it will be done. */
-  function about({ left, perMinute, trouble }: Task, over: string) {
+  function about({ left, perMinute, secondsLeft, trouble }: Task, over: string) {
     if (!left) return over;
     const now = [m.task_left({ count: left })];
-    if (perMinute) {
+    if (perMinute && secondsLeft) {
       now.push(
         perMinute < 1 ? m.task_slow() : m.task_speed({ count: count(Math.round(perMinute)) }),
       );
-      now.push(m.upload_left({ time: roughly((left / perMinute) * 60) }));
+      now.push(m.upload_left({ time: roughly(secondsLeft) }));
     } else if (!trouble) now.push(m.task_started());
     return line(now);
   }
 </script>
 
-{#snippet bar({ done, left }: Task, name: string)}
-  {#if left && done}
-    {const part = $derived(done / (done + left))}
+{#snippet bar({ part }: Task, name: string)}
+  {#if part}
     <li class="-mt-1 ps-9.25 pb-3.5"><Mosaic label={name} {part} /></li>
   {/if}
 {/snippet}

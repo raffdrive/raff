@@ -136,15 +136,23 @@ test("what Raff does in the background", async ({ page, browser }) => {
   await expect(dialog).toBeHidden();
 
   const scanning = { left: 1, done: 0, perMinute: 0, failed: 0, trouble: "It does not answer." };
-  let looking: object = { left: 900, done: 300, perMinute: 60, failed: 0 };
+  // Long files are left, so half of the files is only a quarter of the work.
+  let looking: object = {
+    left: 900,
+    done: 900,
+    part: 0.25,
+    perMinute: 60,
+    secondsLeft: 45 * 60,
+    failed: 0,
+  };
   await page.route("/api/admin/tasks", (route) => route.fulfill({ json: { scanning, looking } }));
   const virus = tasks.getByRole("listitem").filter({ hasText: "Virus scanner" });
   await expect(virus).toContainText("1 file left");
   await expect(tasks.getByText("It does not answer.")).toBeVisible();
-  await expect(tasks.getByText("900 files left · 60 per minute · 15 minutes left")).toBeVisible();
+  await expect(tasks.getByText("900 files left · 60 per minute · 45 minutes left")).toBeVisible();
   await expect(tasks.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25");
   await checkScreen(page);
-  looking = { left: 900, done: 11, perMinute: 0.2, failed: 0 };
+  looking = { left: 900, done: 11, perMinute: 0.2, secondsLeft: 270_000, failed: 0 };
   await expect(tasks.getByText("less than 1 per minute · 3 days left")).toBeVisible();
   looking = { left: 900, done: 1, failed: 0 };
   await expect(tasks.getByText("900 files left · just started")).toBeVisible();

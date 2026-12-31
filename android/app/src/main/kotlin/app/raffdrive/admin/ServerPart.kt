@@ -298,7 +298,7 @@ private fun about(task: Task?, over: String): String {
                 } else {
                     stringResource(R.string.task_speed, NumberFormat.getInstance().format(speed.roundToLong()))
                 }
-                val rest = words.roughly((left / speed * 60).roundToLong())
+                val rest = words.roughly((task.secondsLeft ?: 0.0).roundToLong())
                 parts += stringResource(R.string.upload_left, rest)
             }
         }
@@ -308,8 +308,8 @@ private fun about(task: Task?, over: String): String {
 
 @Composable
 private fun Bar(task: Task) {
-    if (task.left > 0 && task.done > 0) {
-        val part = task.done.toFloat() / (task.done + task.left)
+    val part = task.part?.toFloat() ?: 0f
+    if (part > 0) {
         Mosaic(Modifier.fillMaxWidth().padding(start = 72.dp, end = 16.dp, top = 4.dp, bottom = 8.dp)) { part }
     }
 }
