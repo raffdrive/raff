@@ -1,5 +1,6 @@
 //! The server: web addresses and nothing else. No SQL, and it never looks inside a file.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use axkit::axum::Router;
@@ -239,7 +240,12 @@ pub fn server(
         })
         // After the time limit of all others: a big file takes as long as it takes.
         .layer(|all| all.merge(network::routes()))
-        .state(Player { disk: disk.clone(), looking: looking.clone(), turns: turns.clone() })
+        .state(Player {
+            disk: disk.clone(),
+            looking: looking.clone(),
+            turns: turns.clone(),
+            known: Arc::default(),
+        })
         .layer(|all| all.layer(axkit::axum::middleware::from_fn(languages::speak)))
         .state(turns)
         .state(db)

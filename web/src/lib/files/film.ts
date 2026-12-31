@@ -269,10 +269,15 @@ function fromPieces(
   }
 
   let jumped: ReturnType<typeof setTimeout>;
+  let lastJump = -Infinity;
   function jump() {
     isUsed = true;
     clearTimeout(jumped);
-    jumped = setTimeout(check, 150); // somebody may still be pulling
+    // Somebody who pulls at the time line jumps many times.
+    const isPulled = performance.now() - lastJump < 300;
+    lastJump = performance.now();
+    if (isPulled) jumped = setTimeout(check, 150);
+    else check();
   }
   media.addEventListener("seeking", jump, { signal });
   media.addEventListener("timeupdate", check, { signal });
