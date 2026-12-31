@@ -144,3 +144,18 @@ fn it_needs_little_memory() {
     assert!(kilobytes < 120_000, "{line}");
     println!("{line}");
 }
+
+/// With one thread, a small server needs a night for a thousand long texts. All of them let everybody
+/// else go first.
+#[test]
+fn it_learns_with_several_cores() {
+    let (_folder, helper) = some_files();
+    let threads = std::fs::read_dir(format!("/proc/{}/task", helper.program.id())).unwrap();
+    let nice = threads.map(|it| {
+        let about = std::fs::read_to_string(it.unwrap().path().join("stat")).unwrap();
+        about.rsplit(") ").next().unwrap().split(' ').nth(16).unwrap().to_owned()
+    });
+    let cores = std::thread::available_parallelism().unwrap().get();
+    assert_eq!(nice.filter(|it| it == "10").count(), (cores / 2).clamp(1, 4));
+    helper.end();
+}
