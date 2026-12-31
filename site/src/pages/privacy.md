@@ -44,6 +44,8 @@ It sets no cookies and counts nobody. If you switch between light and dark, only
 
 If you get the app from Google Play or the App Store, Google and Apple know that. They show us how many people have the app and, if you allowed that on your phone, reports of crashes. We do not see who you are.
 
+To test the Android app, you join a Google Group. We see the name and email address you join with, and use them only for the test. Google runs the group, with its own privacy policy. You can leave at any time.
+
 ## Questions, and changes
 
 Write to [hello@raffdrive.app](mailto:hello@raffdrive.app). We use your email only to answer you. You can ask us what we have about you, and have it corrected or deleted. You can also complain to the data protection authority of your country.

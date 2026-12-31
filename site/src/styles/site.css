@@ -180,6 +180,10 @@ h3 { font-size: 1.15rem; font-weight: 600; }
 .under { display: grid; gap: 1.75rem 3.5rem; margin-top: 2.5rem; }
 .under dd { max-width: 34ch; margin-top: 0.3rem; }
 
+.apps { display: grid; gap: 2.5rem 3.5rem; margin-top: clamp(3rem, 6vw, 5rem); padding-top: 2.5rem; border-top: 1px solid var(--line); }
+.apps p { margin-top: 0.3rem; color: var(--mute); }
+.apps .after { margin-top: 1.25rem; }
+
 /* Phones, as wide as the page says. Every measure is a part of that width: 1cqw is 4.27 px of an iPhone 15 Pro. */
 .phone { container-type: inline-size; aspect-ratio: 427 / 886; }
 .phone.android { aspect-ratio: 434 / 850; }
@@ -250,6 +254,7 @@ details p { max-width: 60ch; padding-bottom: 1.5rem; color: var(--mute); }
   .front { z-index: 1; width: 21cqw; margin-left: -12cqw; }
   .leaning { display: block; width: 10cqw; margin-left: 2.4cqw; }
   .hits { grid-template-columns: repeat(2, 1fr); min-height: 13rem; }
+  .apps { grid-template-columns: 2fr 1fr; }
   .under { grid-template-columns: repeat(3, 1fr); text-align: center; }
   .under dd { margin-inline: auto; }
 }

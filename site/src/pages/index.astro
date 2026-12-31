@@ -17,7 +17,7 @@ import SpeedRace from "@/components/SpeedRace.astro";
 import Shot from "@/components/Shot.astro";
 import Tile from "@/components/Tile.astro";
 import Layout from "@/layouts/Layout.astro";
-import { doc, GITHUB } from "@/lib/links";
+import { ANDROID_TEST, doc, GITHUB, TESTERS } from "@/lib/links";
 ---
 
 <Layout
@@ -107,6 +107,20 @@ import { doc, GITHUB } from "@/lib/links";
         <dd>Photos, films, music, PDFs and Office files.</dd>
       </div>
     </dl>
+    <div class="apps" id="apps">
+      <div>
+        <h3>Android</h3>
+        <p>Open to testers. Use the same Google account for both steps.</p>
+        <div class="after">
+          <a href={TESTERS} class="button small">1. Join the test group</a>
+          <a href={ANDROID_TEST} class="button small">2. Get the app</a>
+        </div>
+      </div>
+      <div>
+        <h3>iPhone</h3>
+        <p>Coming soon to the App Store.</p>
+      </div>
+    </div>
     </div>
   </section>
 
