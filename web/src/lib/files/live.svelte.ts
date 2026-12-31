@@ -39,8 +39,10 @@ async function ask() {
   try {
     let hasMore = true;
     while (hasMore) {
-      const news = await whatChanged({ after: place });
-      place = news.next;
+      const after = place;
+      const news = await whatChanged({ after });
+      // The first folder can say in the meantime where to begin. What changed since then is new too.
+      if (after || !place) place = news.next;
       hasMore = news.hasMore;
       if (news.unseen !== live.unseen) {
         live.unseen = news.unseen;

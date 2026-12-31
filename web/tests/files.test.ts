@@ -25,6 +25,18 @@ async function withFiles(browser: Browser) {
   return page;
 }
 
+test("what changes while the page opens is not missed", async ({ browser }) => {
+  const page = await withFiles(browser);
+  // The folder is there already, and the first question about changes is still on its way.
+  await page.route("/api/changes", async (route) => {
+    await expect(line(page, "Budget.txt")).toBeVisible();
+    await putFiles(page, { "Late.txt": "late" });
+    await route.continue();
+  });
+  await page.reload();
+  await expect(line(page, "Late.txt")).toBeVisible();
+});
+
 test("rename, star, delete and bring back", async ({ browser }) => {
   const page = await withFiles(browser);
   const dialog = page.getByRole("dialog");
