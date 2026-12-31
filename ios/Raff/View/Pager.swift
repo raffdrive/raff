@@ -29,6 +29,8 @@ struct Pager<Page: View>: UIViewControllerRepresentable {
             view.backgroundColor = .clear
         }
         @available(*, unavailable) required dynamic init?(coder: NSCoder) { nil }
+        // Without this line here and below, Swift 6.2 crashes when it builds the app for the store.
+        nonisolated deinit {}
     }
 
     final class Turner: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
@@ -38,6 +40,7 @@ struct Pager<Page: View>: UIViewControllerRepresentable {
         private var isTurning = false
 
         init(_ now: Pager) { self.now = now }
+        nonisolated deinit {}
 
         func screen(_ id: String) -> Screen {
             if let known = screens[id] { return known }
