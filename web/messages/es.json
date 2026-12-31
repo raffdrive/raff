@@ -143,7 +143,7 @@
   "disconnect": "Desconectar",
   "prove_title": "Confirma tu identidad",
   "prove_text": "Para hacer este cambio, tienes que iniciar sesión otra vez.",
-  "prove_sso": "El SSO te traerá de vuelta aquí. Después, pulsa otra vez el botón.",
+  "prove_close": "Identidad confirmada. Ya puedes cerrar esta ventana.",
   "prove_done": "Identidad confirmada. Pulsa otra vez el botón para terminar.",
   "invited_title": "Tu invitación",
   "invited_hello": "Hola, {name}",

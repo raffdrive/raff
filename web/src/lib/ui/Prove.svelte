@@ -65,7 +65,6 @@
             why="confirm"
             to="{page.url.pathname}?proved"
           />
-          <p class="text-small text-mute">{m.prove_sso()}</p>
         {/if}
       </div>
     {/snippet}

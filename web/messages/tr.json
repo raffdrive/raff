@@ -143,7 +143,7 @@
   "disconnect": "Bağlantıyı kes",
   "prove_title": "Siz olduğunuzu doğrulayın",
   "prove_text": "Bu değişiklik için bir kez daha giriş yapmanız gerekiyor.",
-  "prove_sso": "SSO sizi buraya geri getirir. Ardından düğmeye tekrar basın.",
+  "prove_close": "Doğrulandı. Bu pencereyi kapatabilirsiniz.",
   "prove_done": "Doğrulandı. Tamamlamak için düğmeye tekrar basın.",
   "invited_title": "Davetiniz",
   "invited_hello": "Merhaba {name}",

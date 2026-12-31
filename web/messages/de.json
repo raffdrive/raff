@@ -143,7 +143,7 @@
   "disconnect": "Trennen",
   "prove_title": "Bestätige, dass du es bist",
   "prove_text": "Für diese Änderung musst du dich noch einmal anmelden.",
-  "prove_sso": "Das SSO bringt dich hierher zurück. Klick dann noch einmal auf den Button.",
+  "prove_close": "Bestätigt. Du kannst dieses Fenster schließen.",
   "prove_done": "Bestätigt. Klick noch einmal auf den Button, um es abzuschließen.",
   "invited_title": "Deine Einladung",
   "invited_hello": "Hallo {name}",

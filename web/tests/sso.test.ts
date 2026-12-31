@@ -46,10 +46,12 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await nora.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expectTrouble(nora, "Nothing was changed");
   await nora.getByRole("button", { name: "Add a passkey" }).click();
+  // It opens beside the page. After it, what she wanted goes on by itself.
+  const opened = nora.waitForEvent("popup");
   await nora.getByRole("dialog").getByRole("button", { name: "Continue with Dex" }).click();
-  await atTheSso(nora);
-  await expect(nora.getByText("Press the button again to finish")).toBeVisible();
-  await nora.getByRole("button", { name: "Add a passkey" }).click();
+  const beside = await opened;
+  await atTheSso(beside);
+  await expect.poll(() => beside.isClosed()).toBe(true);
   await expect(nora.getByRole("button", { name: /^Remove: Passkey/ })).toBeVisible();
   await nora.getByRole("button", { name: "Disconnect" }).click();
   await expect(

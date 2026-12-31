@@ -143,7 +143,7 @@
   "disconnect": "Disconnect",
   "prove_title": "Confirm it's you",
   "prove_text": "This change needs you to log in once more.",
-  "prove_sso": "The SSO brings you back here. Then press the button again.",
+  "prove_close": "Confirmed. You can close this window.",
   "prove_done": "Confirmed. Press the button again to finish.",
   "invited_title": "Your invitation",
   "invited_hello": "Hello {name}",

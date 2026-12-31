@@ -17,6 +17,9 @@ use crate::oidc::{Oidc, Trip, Trouble, Visitor};
 use crate::people::use_link;
 use crate::step::{self, Step};
 
+/// This page only says that they proved who they are, and closes itself.
+const PROVED: &str = "/proved";
+
 /// Why somebody goes to the SSO.
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -189,6 +192,8 @@ async fn come_back(
             let page = match why {
                 Why::LogIn => "/login",
                 Why::SetUp => "/setup",
+                // This one is in a window of its own, beside the page that waits for it.
+                Why::Confirm if to == PROVED => PROVED,
                 Why::Connect | Why::Confirm => "/settings",
             };
             Ok((jar, Redirect::to(&format!("{page}?problem={problem:?}"))))
