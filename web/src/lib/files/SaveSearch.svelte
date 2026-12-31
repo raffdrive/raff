@@ -49,7 +49,6 @@
     <!-- svelte-ignore a11y_autofocus (it is the only thing to do here) -->
     <Field
       label={m.name()}
-      hint={id ? undefined : m.search_save_text()}
       autocomplete="off"
       required
       maxlength={50}

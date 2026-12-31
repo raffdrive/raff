@@ -1,5 +1,8 @@
 <script lang="ts">
+  import X from "@lucide/svelte/icons/x";
   import { type Snippet, tick } from "svelte";
+  import { m } from "#lib/texts.ts";
+  import IconButton from "./IconButton.svelte";
 
   let {
     title,
@@ -7,6 +10,7 @@
     onopen,
     kind = "middle",
     stays = false,
+    hasX = false,
     isWide = false,
     children,
   }: {
@@ -22,6 +26,8 @@
     kind?: "menu" | "drawer" | "side" | "middle";
     /** Only its own button closes it. For something that nobody sees a second time. */
     stays?: boolean;
+    /** For a window where every press counts at once, so no button at its end would do anything. */
+    hasX?: boolean;
     /** Two columns on a bigger screen. */
     isWide?: boolean;
     children: Snippet<[leave: () => void]>;
@@ -109,6 +115,7 @@
           ? "tablet:absolute tablet:inset-y-3 tablet:end-3 tablet:max-h-none tablet:w-95 tablet:bg-panel tablet:transition-[translate] tablet:starting:translate-x-6 rtl:tablet:starting:-translate-x-6"
           : ["w-[min(100%-2rem,28rem)]", isWide && "desktop:w-[min(100%-2rem,52rem)]"],
       (kind === "drawer" || kind === "side") && "max-tablet:w-full",
+      hasX && "relative",
     ]}
   >
     {#if isDrawer}
@@ -119,6 +126,7 @@
       class={[
         "shrink-0 px-6 pt-6 pb-2 text-subtitle font-semibold wrap-anywhere",
         isDrawer && "max-tablet:pt-3",
+        hasX && "pe-16",
         kind === "menu" && "tablet:sr-only",
         kind === "side" && "sr-only", // the name stands in it, beside its icon
       ]}
@@ -126,5 +134,11 @@
       {title}
     </h2>
     {@render children(() => void leave())}
+    {#if hasX}
+      <!-- Last, so the keyboard begins in the first field. -->
+      <span class="absolute end-3 top-4">
+        <IconButton icon={X} label={m.close()} onclick={onclose} />
+      </span>
+    {/if}
   </div>
 </dialog>

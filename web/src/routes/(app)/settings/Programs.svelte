@@ -9,7 +9,7 @@
 
   let { email }: { email: string } = $props();
 
-  // The same lines as under the devices, which also say if something went wrong.
+  // The devices say it if something went wrong.
   const devices = createDevices();
   let isOpen = $state(false);
 </script>
@@ -18,7 +18,7 @@
   {#each devices.data?.filter(isProgram) as device (device.id)}
     <DeviceRow {device} />
   {/each}
-  <Row icon={Network} name={m.program_add()} text={m.program_add_text()}>
+  <Row icon={Network} name={m.program_add()}>
     <Button look="plain" aria-label={m.program_add()} onclick={() => (isOpen = true)}>
       {m.connect()}
     </Button>

@@ -50,7 +50,7 @@
       <div class="grid gap-2">
         <Check
           label={m.is_admin()}
-          hint={isMe ? m.not_yourself() : m.is_admin_hint()}
+          hint={isMe ? m.not_yourself() : undefined}
           disabled={isMe}
           bind:checked={data.isAdmin}
         />

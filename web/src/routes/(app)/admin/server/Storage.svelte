@@ -19,6 +19,7 @@
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
+  import Parts from "#lib/ui/Parts.svelte";
   import Row from "#lib/ui/Row.svelte";
   import Section from "#lib/ui/Section.svelte";
   import { day } from "#lib/when.ts";
@@ -78,18 +79,19 @@
   <!-- By itself, because it takes longer. -->
   <Loaded name="own-storage" query={own} rows={1}>
     {#snippet children({ database, words, meanings, previews })}
+      {const parts = $derived([
+        { name: m.storage_database(), bytes: database, colour: "bg-accent" },
+        { name: m.storage_words(), bytes: words, colour: "bg-second" },
+        { name: m.task_learning(), bytes: meanings, colour: "bg-number" },
+        { name: m.storage_previews(), bytes: previews, colour: "bg-mute" },
+      ])}
       <ul>
         <Row
           icon={Database}
           name={m.storage_own()}
-          text={m.storage_own_text({
-            all: size(database + words + meanings + previews),
-            database: size(database),
-            words: size(words),
-            meanings: size(meanings),
-            previews: size(previews),
-          })}
+          text={size(database + words + meanings + previews)}
         />
+        <li class="ps-9.25 pb-3.5"><Parts {parts} /></li>
       </ul>
     {/snippet}
   </Loaded>

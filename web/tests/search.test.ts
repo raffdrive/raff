@@ -26,7 +26,6 @@ test("search finds a part of a name everywhere", async ({ browser, isMobile }) =
   await expect(page.getByRole("link", { name: "Search without quotes" })).toHaveCount(0);
   await field.fill("ea");
   await expect(page.getByText("No name begins with “ea”")).toBeVisible();
-  await expect(page.getByText(/With three letters/)).toBeVisible();
   await field.fill("sea");
   await expect(line(page, "Sea.txt")).toBeVisible();
   await page.reload();
@@ -133,8 +132,13 @@ test("search finds what is written in a file", async ({ browser, isMobile }) => 
   await page.route(/search\/inside/, async (route) =>
     route.fulfill({ json: { files: [], unread: 1234 } }),
   );
-  await field.fill("harbour master");
-  await expect(page.getByText("1,234 new files are not read yet")).toBeVisible();
+  const unread = page.getByText("1,234 new files are not read yet");
+  await field.fill('"lighthouse keeper"');
+  await expect(unread).toBeVisible();
+  // Whoever found something does not need to know.
+  await field.fill("plan");
+  await expect(line(page, "Plan.txt")).toBeVisible();
+  await expect(unread).toHaveCount(0);
   await page.unroute(/search\/inside/);
   await page.route(/search\/(inside|similar)/, async (route) => route.fulfill({ status: 500 }));
   await field.fill("harbours");
@@ -396,20 +400,18 @@ test("a saved search keeps itself up to date", async ({ browser }) => {
   await expect(page.getByRole("heading", { name: "All boats" })).toBeVisible();
   await page.getByRole("button", { name: "More options for All boats" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
-  await checkScreen(page);
-  await dialog.getByRole("button", { name: "Remove" }).click();
   await expect(page).toHaveURL(/\/search$/);
   await expect(saved).toHaveCount(0);
+  await expect(page.getByText("Saved search “All boats” removed")).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(saved, "as it was").toHaveText(["All boats"]);
+  await expect(page.getByRole("row"), "nothing is asked any more").toHaveCount(0);
+  await checkScreen(page);
 });
 
-test("what was changed around the same days, and days of my own", async ({ browser }) => {
+test("days of my own", async ({ browser }) => {
   const { page } = await newPerson(browser);
   await putFiles(page, { "Boat.pdf": PDF, "Sea.txt": "a" });
-  await page.goto("/");
-  await choose(page, "Sea.txt", "Details");
-  await page.getByRole("link", { name: "Around the same days" }).click();
-  await expect(page).toHaveURL(/date=\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d/);
-  await expect(page.getByRole("row")).toHaveCount(2);
   await page.goto("/search?text=sea&date=last-year");
   await expect(page.getByText("Nothing fits all of this")).toBeVisible();
   await chip(page, "Last year").click();

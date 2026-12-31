@@ -38,7 +38,7 @@
 <Row
   icon={Smartphone}
   name={m.codes()}
-  text={isOn ? m.codes_on({ left }) : m.codes_off()}
+  text={isOn ? m.codes_on({ left }) : undefined}
   error={prepare.error}
 >
   {#if isOn}

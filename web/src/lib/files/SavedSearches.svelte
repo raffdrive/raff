@@ -8,6 +8,7 @@
     createMySearches,
     getMySearchesQueryKey,
     removeSearch,
+    saveSearch,
     type SavedSearch,
   } from "#lib/api/index.ts";
   import { client } from "#lib/client.ts";
@@ -32,33 +33,36 @@
   $effect(() => {
     if (all.data) localStorage.setItem(MEMORY, String(all.data.length > 0));
   });
-  let changing = $state.raw<{ one: SavedSearch; isGoing?: boolean }>();
+  let changing = $state.raw<SavedSearch>();
 
   /** What can be done with one of them. */
   export function open(one: SavedSearch, at: Element | { x: number; y: number }) {
-    const rename = { icon: Pencil, text: m.rename(), run: () => (changing = { one }) };
-    const forget = {
-      icon: Trash,
-      text: m.remove(),
-      isDanger: true,
-      run: () => (changing = { one, isGoing: true }),
-    };
+    const rename = { icon: Pencil, text: m.rename(), run: () => (changing = one) };
+    const forget = { icon: Trash, text: m.remove(), isDanger: true, run: () => void remove(one) };
     menu.now = { at, title: one.name, entries: [[rename], [forget]] };
   }
 
+  const again = () => client.invalidateQueries({ queryKey: getMySearchesQueryKey() });
+
   /** It goes away at once, and comes back if the server says no. */
-  async function remove({ id }: SavedSearch) {
-    changing = undefined;
+  async function remove({ id, name, filters }: SavedSearch) {
     const before = client.getQueryData<SavedSearch[]>(getMySearchesQueryKey());
     client.setQueryData<SavedSearch[]>(getMySearchesQueryKey(), (known) =>
       known?.filter((one) => one.id !== id),
     );
     if (page.url.searchParams.get("saved") === id) void goto("/search", { replace: true });
-    await removeSearch(id).catch((error: Error) => {
+    const back = () => saveSearch({ name, filters }).then(again, (error: Error) => tell({ error }));
+    try {
+      await removeSearch(id);
+      tell({
+        text: m.search_removed({ name }),
+        action: { text: m.undo(), run: () => void back() },
+      });
+    } catch (error) {
       client.setQueryData(getMySearchesQueryKey(), before);
-      tell({ error });
-    });
-    void client.invalidateQueries({ queryKey: getMySearchesQueryKey() });
+      tell({ error: error as Error });
+    }
+    void again();
   }
 </script>
 
@@ -103,20 +107,8 @@
     </Skeleton>
   </div>
 {/if}
-{#if changing?.isGoing}
-  {const { one } = $derived(changing)}
-  {#await import("#lib/ui/Confirm.svelte") then { default: Confirm }}
-    <Confirm
-      title={m.search_remove({ name: one.name })}
-      text={m.search_remove_text()}
-      yes={m.remove()}
-      onyes={() => remove(one)}
-      onclose={() => (changing = undefined)}
-    />
-  {/await}
-{:else if changing}
-  {const { one } = $derived(changing)}
+{#if changing}
   {#await import("./SaveSearch.svelte") then { default: SaveSearch }}
-    <SaveSearch id={one.id} name={one.name} onclose={() => (changing = undefined)} />
+    <SaveSearch id={changing.id} name={changing.name} onclose={() => (changing = undefined)} />
   {/await}
 {/if}

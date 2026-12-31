@@ -89,7 +89,7 @@
   // While they type, the last answer stays until the next one is there. But "nothing" was only the
   // answer to the last question.
   const names = $derived.by(() => {
-    if (asked.like) return [];
+    if (asked.like || !isAsked) return [];
     return found.isPlaceholderData && !found.data?.length ? undefined : found.data;
   });
   /** Those that are not above already. */
@@ -215,8 +215,6 @@
       <Trouble text={m.inside_trouble()} />
       <Button onclick={() => inside.refetch()}>{m.try_again()}</Button>
     </div>
-  {:else if unread}
-    <p class={["text-mute", classes]} role="status">{m.inside_unread({ count: unread })}</p>
   {:else if texts.length && inside.data?.hasMore}
     <p class={["text-mute", classes]}>{m.inside_more()}</p>
   {/if}
@@ -318,7 +316,7 @@
       again={trouble.refetch}
     >
       {#if isAsked}
-        {#if isShort && !ways.length}<p>{m.search_short_text()}</p>{/if}
+        {#if unread}<p role="status">{m.inside_unread({ count: unread })}</p>{/if}
         {@render note("mt-2 justify-center")}
       {/if}
       {#snippet action()}

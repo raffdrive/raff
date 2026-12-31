@@ -13,11 +13,7 @@
   {#snippet children({ server, newest })}
     {const newer = $derived(newest?.forServer ? newest : undefined)}
     <ul>
-      <Row
-        icon={Server}
-        name="Raff {server}"
-        text={newer ? m.version_newer(newer) : newest ? m.version_newest() : undefined}
-      >
+      <Row icon={Server} name="Raff {server}" text={newer && m.version_newer(newer)}>
         {#if newer}
           <Button look="plain" href={newer.link}>{m.whats_new()}</Button>
         {/if}

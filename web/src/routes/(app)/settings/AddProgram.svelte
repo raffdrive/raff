@@ -98,7 +98,6 @@
   </Dialog>
 {:else}
   <Dialog title={m.network()} onclose={close}>
-    {#if !isSafe}<p class="mb-3">{m.program_no_https()}</p>{/if}
     <Form
       button={m.go_on()}
       busy={add.isPending}

@@ -1,7 +1,7 @@
 import { Refused } from "#lib/ask.ts";
 import { m } from "#lib/texts.ts";
 
-/** What to tell a person when something did not work: what happened, and what they can do. */
+/** What to tell a person when something did not work, if they do not know it: what they can do. */
 export function explain(error: Error): string {
   if (error instanceof DOMException && error.name !== "TimeoutError") {
     // Only passkeys end up here. The browser does not say more, on purpose.
@@ -9,7 +9,8 @@ export function explain(error: Error): string {
     return m.problem_passkey();
   }
   if (!(error instanceof Refused)) return m.problem_no_answer();
-  if (error.status === 428) return m.problem_not_proved();
+  // They were asked whether it is them, and closed the question.
+  if (error.status === 428) return "";
   if (error.status === 429) return m.problem_too_many_tries();
   if (error.status === 507) return m.upload_no_room();
   // With these two, Raff knows why: another server does not answer, or too many want the same.

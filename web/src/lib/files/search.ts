@@ -26,16 +26,6 @@ export const isNarrow = (asked: Asked) => all.some((one) => asked[one]);
 /** For a search that begins anew. */
 export const nothing = Object.fromEntries(["text", ...all].map((one) => [one, ""]));
 
-/** From three days before until three days after, for what belongs together. */
-export function daysAround(date: string): string {
-  const day = (more: number) => {
-    const then = new Date(date);
-    then.setDate(then.getDate() + more);
-    return then.toLocaleDateString("sv"); // "2026-03-14", as in the address
-  };
-  return `${day(-3)}..${day(3)}`;
-}
-
 type Change = Partial<Record<Filter | "text", string>>;
 
 /** The search that is open with something else in it, or a new one. */

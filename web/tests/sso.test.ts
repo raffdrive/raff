@@ -26,12 +26,13 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
 
   const nora = await newBrowser(browser);
   await nora.goto("/settings");
+  await expect(nora.getByRole("button", { name: "Continue with Dex" })).toBeVisible();
   await checkScreen(nora);
   await nora.getByRole("button", { name: "Continue with Dex" }).click();
   await atTheSso(nora);
   await expect(nora).toHaveURL("/settings");
   await expect(nora.getByText(email())).toBeVisible();
-  await expect(nora.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(nora.getByRole("button", { name: "Disconnect" })).toBeVisible();
   await checkScreen(nora);
 
   // It is her only way in, so it has to stay.
@@ -44,7 +45,8 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await nora.getByRole("button", { name: "Add a passkey" }).click();
   await checkScreen(nora);
   await nora.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
-  await expectTrouble(nora, "Nothing was changed");
+  await expect(nora.getByRole("dialog"), "and nothing more is said about it").toHaveCount(0);
+  await expect(nora.getByRole("alert").filter({ hasText: /log in again|prove/i })).toHaveCount(0);
   await nora.getByRole("button", { name: "Add a passkey" }).click();
   // It opens beside the page. After it, what she wanted goes on by itself.
   const opened = nora.waitForEvent("popup");
@@ -55,13 +57,13 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await expect(nora.getByRole("button", { name: /^Remove: Passkey/ })).toBeVisible();
   await nora.getByRole("button", { name: "Disconnect" }).click();
   await expect(
-    nora.getByText("Connected", { exact: true }),
+    nora.getByRole("button", { name: "Disconnect" }),
     "now there is another way in",
-  ).toBeHidden();
+  ).toHaveCount(0);
 
   await nora.getByRole("button", { name: "Connect Dex" }).click();
   await atTheSso(nora);
-  await expect(nora.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(nora.getByRole("button", { name: "Disconnect" })).toBeVisible();
 });
 
 test("the way back from the SSO works only in the browser that left", async ({ browser }) => {

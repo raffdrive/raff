@@ -10,9 +10,9 @@ pub struct Letter {
     pub title: String,
     lines: Vec<String>,
     /// The words on the button, and where it leads.
-    button: (String, String),
+    button: Option<(String, String)>,
     /// Why they get it.
-    end: String,
+    end: Option<String>,
     /// Where they choose that they get no more of these.
     choose: Option<String>,
     language: Language,
@@ -23,24 +23,45 @@ const MOST: usize = 20;
 
 impl Letter {
     pub fn text(&self) -> String {
-        let Self { title, lines, button: (words, link), end, choose, .. } = self;
-        let choose = choose.as_deref().unwrap_or_default();
-        let lines = lines.join("\n");
-        format!("{title}\n\n{lines}\n\n{words}:\n{link}\n\n--\n{end}\n{choose}\n")
+        let mut all = format!("{}\n", self.title);
+        if !self.lines.is_empty() {
+            let _ = write!(all, "\n{}\n", self.lines.join("\n"));
+        }
+        if let Some((words, link)) = &self.button {
+            let _ = write!(all, "\n{words}:\n{link}\n");
+        }
+        if let Some(end) = &self.end {
+            let choose = self.choose.as_deref().unwrap_or_default();
+            let _ = write!(all, "\n--\n{end}\n{choose}\n");
+        }
+        all
     }
 
     /// The simplest that looks right in every mail program, also in the dark.
     pub fn html(&self) -> String {
-        let Self { title, lines, button: (words, link), end, choose, .. } = self;
-        let end = match choose {
-            Some(link) => format!("<a href=\"{}\" style=\"color:inherit\">{end}</a>", safe(link)),
-            None => end.clone(),
-        };
         let mut all = String::new();
-        for line in lines {
+        for line in &self.lines {
             let _ = write!(all, "<p style=\"margin:0 0 12px\">{}</p>", safe(line));
         }
-        let (title, link) = (safe(title), safe(link));
+        if let Some((words, link)) = &self.button {
+            let _ = write!(
+                all,
+                "<p style=\"margin:24px 0\"><a href=\"{}\" style=\"display:inline-block;\
+                 padding:12px 20px;border-radius:10px;background:#1c3f94;color:#ffffff;\
+                 text-decoration:none;font-weight:600\">{words}</a></p>",
+                safe(link)
+            );
+        }
+        if let Some(end) = &self.end {
+            let end = match &self.choose {
+                Some(link) => {
+                    format!("<a href=\"{}\" style=\"color:inherit\">{end}</a>", safe(link))
+                }
+                None => end.clone(),
+            };
+            let _ = write!(all, "<p style=\"margin:0;font-size:13px;opacity:.7\">{end}</p>");
+        }
+        let title = safe(&self.title);
         let (language, direction) = (self.language.name(), self.language.direction());
         format!(
             "<!doctype html><html lang=\"{language}\" dir=\"{direction}\"><meta charset=\"utf-8\">\
@@ -48,10 +69,7 @@ impl Letter {
              <body style=\"margin:0;padding:24px;font:16px/1.5 system-ui,sans-serif\">\
              <div style=\"max-width:520px;margin:0 auto\">\
              <h1 style=\"margin:0 0 16px;font-size:20px;line-height:1.3\">{title}</h1>{all}\
-             <p style=\"margin:24px 0\"><a href=\"{link}\" style=\"display:inline-block;\
-             padding:12px 20px;border-radius:10px;background:#1c3f94;color:#ffffff;\
-             text-decoration:none;font-weight:600\">{words}</a></p>\
-             <p style=\"margin:0;font-size:13px;opacity:.7\">{end}</p></div></body></html>"
+             </div></body></html>"
         )
     }
 }
@@ -62,16 +80,9 @@ fn safe(text: &str) -> String {
 }
 
 /// To see whether the mail server works.
-pub fn test(language: Language, address: &str) -> Letter {
-    let say = |text| language.say(text, &[]);
-    Letter {
-        title: say("Emails from Raff work"),
-        lines: vec![say("From now on Raff sends invitations and notifications from this address.")],
-        button: (say("Open Raff"), address.into()),
-        end: say("An admin of Raff asked for this email."),
-        choose: None,
-        language,
-    }
+pub fn test(language: Language) -> Letter {
+    let title = language.say("Email works", &[]);
+    Letter { title, lines: vec![], button: None, end: None, choose: None, language }
 }
 
 /// `by` invites somebody, or helps them to get in again.
@@ -83,8 +94,8 @@ pub fn invitation(language: Language, by: &str, link: &str) -> Letter {
             say("Raff is the place for your files. With this link you choose how you log in."),
             say("It works once, and for a week."),
         ],
-        button: (say("Open the invitation"), link.into()),
-        end: say("If you do not know what this is about, you can ignore this email."),
+        button: Some((say("Open the invitation"), link.into())),
+        end: Some(say("If you do not know what this is about, you can ignore this email.")),
         choose: None,
         language,
     }
@@ -100,8 +111,10 @@ pub fn new_link(language: Language, by: &str, link: &str) -> Letter {
             say("After that your old password, passkeys and devices do not work any more."),
             say("It works once, and for a week."),
         ],
-        button: (say("Open the link"), link.into()),
-        end: say("If you did not ask for it, you can ignore this email. Nothing changes then."),
+        button: Some((say("Open the link"), link.into())),
+        end: Some(say(
+            "If you did not ask for it, you can ignore this email. Nothing changes then.",
+        )),
         choose: None,
         language,
     }
@@ -185,9 +198,9 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
             server(),
         ),
     };
-    let end = word("You can choose in the settings of Raff which emails you get.");
+    let end = Some(word("You can choose in the settings of Raff which emails you get."));
     let choose = Some(format!("{address}/settings#notifications"));
-    Letter { title, lines, button: (word(words), link), end, choose, language }
+    Letter { title, lines, button: Some((word(words), link)), end, choose, language }
 }
 
 #[cfg(test)]
@@ -207,5 +220,11 @@ mod tests {
         let arabic = invitation(Language::named("ar").unwrap(), "Ida", "https://a.example");
         assert!(arabic.html().contains("<html lang=\"ar\" dir=\"rtl\">"));
         assert!(arabic.title.contains("Ida") && !arabic.title.contains("invites"));
+    }
+
+    #[test]
+    fn a_test_says_one_thing() {
+        assert_eq!(test(Language::ENGLISH).text(), "Email works\n");
+        assert!(!test(Language::ENGLISH).html().contains("<a "));
     }
 }

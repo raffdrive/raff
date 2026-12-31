@@ -12,7 +12,7 @@ import {
 } from "./screens.ts";
 
 const dialogOf = (page: Page) => page.getByRole("dialog");
-const done = (page: Page) => dialogOf(page).getByRole("button", { name: "Done" }).click();
+const done = (page: Page) => dialogOf(page).getByRole("button", { name: "Close" }).click();
 
 test("two people and one folder, both looking at it", async ({ browser }) => {
   const [{ page: ida }, { page: leo, email }] = [

@@ -35,7 +35,7 @@
     `${person.name} ${person.email}`.toLocaleLowerCase().includes(typed.trim().toLocaleLowerCase());
 </script>
 
-<Dialog title={name} {onclose}>
+<Dialog title={name} {onclose} hasX>
   <FindSomebody
     label={m.group_members()}
     known={members.data?.map((person) => person.id) ?? []}
@@ -72,7 +72,6 @@
     <Button look="plain" onclick={() => (asking = "rename")}>{m.group_rename()}</Button>
     <Button look="plainDanger" onclick={() => (asking = "remove")}>{m.group_remove()}</Button>
   </div>
-  <div class="mt-3 grid"><Button look="main" onclick={onclose}>{m.done()}</Button></div>
 </Dialog>
 {#if asking === "rename"}
   <Name {group} onclose={() => (asking = undefined)} />

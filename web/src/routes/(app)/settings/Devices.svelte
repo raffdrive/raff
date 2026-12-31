@@ -6,6 +6,7 @@
   import Loaded from "#lib/ui/Loaded.svelte";
   import More from "#lib/ui/More.svelte";
   import DeviceRow from "./DeviceRow.svelte";
+  import { isProgram } from "./program.ts";
 
   const devices = createDevices();
   const endOthers = createEndOtherDevices();
@@ -20,7 +21,8 @@
 <Loaded name="devices" query={devices} rows={2}>
   {#snippet children(devices)}
     <ul>
-      {#each devices as device (device.id)}
+      <!-- Programs stand under "Network drive". -->
+      {#each devices.filter((it) => !isProgram(it)) as device (device.id)}
         <DeviceRow {device} />
       {/each}
       {#if devices.length > 2}

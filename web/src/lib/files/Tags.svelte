@@ -4,7 +4,6 @@
   import { client } from "#lib/client.ts";
   import { locale } from "#lib/locale.ts";
   import { m } from "#lib/texts.ts";
-  import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
@@ -61,7 +60,7 @@
 </script>
 
 <!-- Every press counts at once, so there is nothing to save. -->
-<Dialog title={m.tags_title({ count: items.length, name: items[0]!.name })} {onclose}>
+<Dialog title={m.tags_title({ count: items.length, name: items[0]!.name })} {onclose} hasX>
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -105,5 +104,4 @@
       </Loaded>
     </div>
   </form>
-  <div class="mt-4 grid"><Button look="main" onclick={onclose}>{m.done()}</Button></div>
 </Dialog>

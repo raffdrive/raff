@@ -5,12 +5,9 @@
   import Eye from "@lucide/svelte/icons/eye";
   import Link from "@lucide/svelte/icons/link";
   import Lock from "@lucide/svelte/icons/lock";
-  import ShieldCheck from "@lucide/svelte/icons/shield-check";
-  import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
   import Star from "@lucide/svelte/icons/star";
   import TagIcon from "@lucide/svelte/icons/tag";
   import Users from "@lucide/svelte/icons/users";
-  import { page } from "$app/state";
   import { line, m } from "#lib/texts.ts";
   import { short } from "#lib/when.ts";
   import type { Line } from "./actions.ts";
@@ -28,8 +25,6 @@
   } = $props();
 
   const tags = $derived(place.tagsOf(item).map(({ name }) => name));
-
-  const checks = $derived(page.data.scansFiles && !item.isFolder && !item.scan);
 </script>
 
 {#snippet state(Icon: typeof Link, text: string, isHidden = isShort)}
@@ -55,10 +50,6 @@
 {/if}
 {#if item.scan === "infected"}
   <span class="font-medium text-danger">{@render state(Bug, m.state_virus())}</span>
-{:else if checks}
-  {@render state(ShieldCheck, m.state_checking())}
-{:else if item.scan === "not_scannable"}
-  {@render state(ShieldQuestion, m.state_not_checked())}
 {/if}
 {#if item.isStarred}{@render state(Star, m.state_starred(), true)}{/if}
 {#if place.about === "links" && item.link}

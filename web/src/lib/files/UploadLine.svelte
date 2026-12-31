@@ -4,6 +4,7 @@
   import Pause from "@lucide/svelte/icons/pause";
   import Play from "@lucide/svelte/icons/play";
   import X from "@lucide/svelte/icons/x";
+  import { untrack } from "svelte";
   import { line, m } from "#lib/texts.ts";
   import Button from "#lib/ui/Button.svelte";
   import Confirm from "#lib/ui/Confirm.svelte";
@@ -15,6 +16,8 @@
   import { roughly } from "#lib/when.ts";
   import { live } from "./live.svelte.ts";
   import { uploads } from "./uploads.svelte.ts";
+
+  let { folder }: { /** The one that is open, if it is one. */ folder?: string } = $props();
 
   let isStopping = $state(false);
   let showsFailed = $state(false);
@@ -63,6 +66,24 @@
     return () => clearTimeout(time);
   });
 
+  // Most uploads are over in a moment. Nobody has to read about those.
+  let isLong = $state(false);
+  $effect(() => {
+    if (!uploads.isBusy) return;
+    const time = setTimeout(() => (isLong = true), 500);
+    return () => {
+      clearTimeout(time);
+      isLong = false;
+    };
+  });
+  // Whoever still has the folder open sees the files in it. Only a screen reader needs the words.
+  let isSeen = $state(false);
+  $effect.pre(() => {
+    const isWhole = !failed && !same && !uploads.skipped && !uploads.isWithoutEmpty;
+    const isOver = uploads.isOver;
+    isSeen = isOver && isWhole && untrack(() => uploads.to.every((id) => id === folder));
+  });
+
   function close() {
     if (uploads.isOver) uploads.clear();
     else isStopping = true;
@@ -72,7 +93,9 @@
 <!-- Closing the page would stop it. The browser asks with its own words. -->
 <svelte:window onbeforeunload={(event) => uploads.isBusy && event.preventDefault()} />
 
-{#if uploads.isShown}
+{#if uploads.isOver && isSeen}
+  <p class="sr-only" role="status">{text}</p>
+{:else if uploads.isOver || isLong}
   <section
     aria-label={m.upload()}
     class="border-t border-line bg-paper px-4 pt-1 pb-3.5 transition-opacity tablet:px-8 starting:opacity-0"
@@ -162,18 +185,17 @@
       <div class="-mx-3 grid">
         {#each
           [
-            { how: "newVersion", name: m.taken_new_version(), text: m.taken_new_version_hint() },
-            { how: "keepBoth", name: m.taken_both(), text: m.taken_both_hint() },
-            { how: "skip", name: m.taken_skip(), text: m.taken_skip_hint() },
-          ] as const as { how, name, text } (how)
+            { how: "newVersion", name: m.taken_new_version() },
+            { how: "keepBoth", name: m.taken_both() },
+            { how: "skip", name: m.taken_skip() },
+          ] as const as { how, name } (how)
         }
           <button
             type="button"
             onclick={() => answer(how)}
-            class="rounded-control px-3 py-2.5 text-start hover:bg-soft"
+            class="min-h-11.5 rounded-control px-3 py-2.5 text-start font-semibold text-accent hover:bg-soft"
           >
-            <span class="block font-semibold text-accent">{name}</span>
-            <span class="block text-mute">{text}</span>
+            {name}
           </button>
         {/each}
       </div>

@@ -48,7 +48,9 @@ test("everybody chooses what comes by mail", async ({ browser }) => {
   const { page } = await newPerson(browser);
   await goTo(page, "Settings");
   const news = page.getByRole("region", { name: "Notifications" });
-  await expect(news).toContainText("an admin has to set up an email server first");
+  // Nobody but an admin can do something about it.
+  await expect(news).toContainText("On this device");
+  await expect(news).not.toContainText("email");
 
   await page.route("/api/news/mails", async (route) => {
     if (route.request().method() !== "GET") return route.continue();

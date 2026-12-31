@@ -61,6 +61,14 @@ export const detailsIn = (page: Page) =>
     .getByRole("complementary", { name: "Details" })
     .or(page.getByRole("dialog", { name: /^Details of/ }));
 
+/** On the phone they have no button that can be seen. */
+export async function closeDetails(page: Page) {
+  const details = detailsIn(page);
+  if (page.viewportSize()!.width < 640) await page.keyboard.press("Escape");
+  else await details.getByRole("button", { name: "Close" }).click();
+  await expect(details).toHaveCount(0);
+}
+
 /** Something went wrong, and the screen says so. */
 export async function expectTrouble(page: Page, text: string) {
   await expect(page.getByRole("alert").filter({ hasText: text })).toBeVisible();

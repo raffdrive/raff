@@ -26,7 +26,6 @@
 </script>
 
 <Dialog title={m.prove_title()} onclose={() => done(false)}>
-  <p class="mb-5 text-mute">{m.prove_text()}</p>
   <Loaded name="prove" query={ways}>
     {#snippet shape()}
       <span class="bone h-3 w-24"></span>
@@ -63,7 +62,7 @@
           <SsoButtons
             all={sso.filter(({ id }) => mine.includes(id))}
             why="confirm"
-            to="{page.url.pathname}?proved"
+            to={page.url.pathname}
           />
         {/if}
       </div>

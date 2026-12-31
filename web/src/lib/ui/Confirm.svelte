@@ -16,7 +16,7 @@
     onclose,
   }: {
     title: string;
-    text: string;
+    text?: string;
     /** What happens, in a word or two. */
     yes: string;
     no?: string;
@@ -30,8 +30,8 @@
 
 <!-- Before something that cannot be taken back, or that takes long. -->
 <Dialog {title} {onclose}>
-  <p class="text-mute">{text}</p>
-  <div class="mt-5 grid gap-4">
+  {#if text}<p class="text-mute">{text}</p>{/if}
+  <div class={["grid gap-4", text ? "mt-5" : "mt-3"]}>
     <Trouble {error} />
     <div class="flex flex-wrap gap-3 *:flex-1">
       <Button onclick={onclose}>{no}</Button>

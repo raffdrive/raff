@@ -6,9 +6,10 @@
   import { chosenDrive } from "#lib/files/drive.svelte.ts";
   import WhichDrive from "#lib/files/WhichDrive.svelte";
   import { m } from "#lib/texts.ts";
-  import { size, usedOf } from "#lib/size.ts";
+  import { usedOf } from "#lib/size.ts";
   import Loaded from "#lib/ui/Loaded.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";
+  import Parts from "#lib/ui/Parts.svelte";
   import Title from "#lib/ui/Title.svelte";
 
   const drives = createMyDrives();
@@ -43,7 +44,6 @@
   });
   const used = $derived(storage.data?.usedBytes ?? 0);
   /** Somebody can be above their limit. */
-  const whole = $derived(Math.max(drive?.limitBytes ?? 0, used, 1));
   const free = $derived(drive?.limitBytes && Math.max(drive.limitBytes - used, 0));
   const about = $derived(usedOf({ usedBytes: used, limitBytes: drive?.limitBytes }));
 </script>
@@ -63,51 +63,11 @@
               <span class="mt-3 bone h-3 rounded-full"></span>
               <span class="mt-4 bone h-4 w-3/5"></span>
             {/snippet}
-            {#snippet children({ versionBytes, trashBytes })}
+            {#snippet children({ versionBytes })}
               <h2 class="text-subtitle font-semibold">{about}</h2>
-              <div
-                class="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full bg-track"
-                aria-hidden="true"
-              >
-                {#each parts.filter(({ bytes }) => bytes) as { name, bytes, colour } (name)}
-                  <div class="{colour} min-w-1" style:width="{(bytes / whole) * 100}%"></div>
-                {/each}
-              </div>
-              <ul class="mt-3 flex flex-wrap gap-x-6 gap-y-1.5">
-                {#each parts as { name, bytes, colour, href } (name)}
-                  <li class="flex items-center gap-2">
-                    <span
-                      class="size-3 shrink-0 rounded-progress {colour}"
-                      aria-hidden="true"
-                    ></span>
-                    {#if href}
-                      <a
-                        {href}
-                        class="reach rounded-icon font-semibold text-accent hover:underline"
-                      >
-                        {name}
-                      </a>
-                    {:else}
-                      {name}
-                    {/if}
-                    <span class="text-mute">{size(bytes)}</span>
-                  </li>
-                {/each}
-                {#if free !== null && free !== undefined}
-                  <li class="flex items-center gap-2">
-                    <span
-                      class="size-3 shrink-0 rounded-progress bg-track"
-                      aria-hidden="true"
-                    ></span>
-                    {m.storage_free()} <span class="text-mute">{size(free)}</span>
-                  </li>
-                {/if}
-              </ul>
-              {#if versionBytes || trashBytes}
-                <p class="mt-3 max-w-[65ch] text-mute">
-                  {#if versionBytes}{m.old_versions_text()}{/if}
-                  {#if trashBytes}{m.storage_trash_text()}{/if}
-                </p>
+              <div class="mt-3"><Parts {parts} {free} /></div>
+              {#if versionBytes}
+                <p class="mt-3 max-w-[65ch] text-mute">{m.old_versions_text()}</p>
               {/if}
             {/snippet}
           </Loaded>

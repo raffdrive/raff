@@ -167,7 +167,7 @@ test("groups and shared drives", async ({ page, browser }) => {
   await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
   await expect(dialog.getByRole("button", { name: "Remove Ida" })).toBeVisible();
   await checkScreen(page);
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(group).toContainText("1 person");
 
   await page.goto("/admin/drives");
@@ -181,7 +181,7 @@ test("groups and shared drives", async ({ page, browser }) => {
   await dialog.getByLabel("Add people or groups").fill(`Family ${id}`);
   await dialog.getByRole("list", { name: "People and groups found" }).getByRole("button").click();
   await expect(dialog.getByText(`Family ${id}`)).toBeVisible();
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
 
   await goTo(ida, "Shared");
   const place = ida.getByRole("link", { name: `Studio ${id}` });

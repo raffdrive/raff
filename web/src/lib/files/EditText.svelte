@@ -142,7 +142,6 @@
 {#if question === "leave"}
   <Confirm
     title={m.edit_leave()}
-    text={m.edit_leave_text()}
     yes={m.edit_discard()}
     no={m.edit_go_on()}
     onyes={giveUp}

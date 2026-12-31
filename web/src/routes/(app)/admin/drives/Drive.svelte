@@ -94,7 +94,6 @@
   </Dialog>
 {:else}
   <Dialog title={drive?.name ?? m.drive_add()} {onclose}>
-    {#if !drive}<p class="-mt-2 mb-4 text-mute">{m.drives_text()}</p>{/if}
     <Form
       button={drive ? m.save() : m.add()}
       busy={saving.isPending}

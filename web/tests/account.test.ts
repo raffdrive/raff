@@ -138,7 +138,8 @@ test("before something important, Raff asks again who it is", async ({ browser }
   await expect(dialog.getByLabel("Password", { exact: true })).toBeVisible();
   await checkScreen(page);
   await page.keyboard.press("Escape");
-  await expect(page.getByText("Nothing was changed")).toBeVisible();
+  await expect(dialog, "and nothing more is said about it").toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: /./ })).toHaveCount(0);
 
   await page.getByRole("button", { name: "Set up" }).click();
   await dialog.getByLabel("Password", { exact: true }).fill("not the password");

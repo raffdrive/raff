@@ -114,7 +114,7 @@
         {/snippet}
       </Empty>
     {:else if known}
-      <Empty title={m.empty_title()} text={m.empty_text_view()} />
+      <Empty title={m.empty_title()} />
     {:else}
       <Empty title={m.folder_gone()} error={folder.error} again={folder.refetch}>
         {m.folder_gone_text()}

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Link from "@lucide/svelte/icons/link";
   import User from "@lucide/svelte/icons/user";
   import Users from "@lucide/svelte/icons/users";
   import X from "@lucide/svelte/icons/x";
@@ -13,7 +12,6 @@
     type Somebody,
   } from "#lib/api/index.ts";
   import { m } from "#lib/texts.ts";
-  import Button from "#lib/ui/Button.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import FindSomebody from "#lib/ui/FindSomebody.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
@@ -57,7 +55,7 @@
     give.mutate({ id, data: { person, group, level: next } });
 </script>
 
-<Dialog title={isDrive ? m.people_of({ name }) : m.share_title({ name })} {onclose}>
+<Dialog title={isDrive ? m.people_of({ name }) : m.share_title({ name })} {onclose} hasX>
   <FindSomebody
     label={m.share_with()}
     known={access.data?.map(({ person, group }) => person ?? group) ?? []}
@@ -76,19 +74,14 @@
   <Loaded name="access" query={access} rows={1}>
     {#snippet children(access)}
       <ul>
-        {#each access as line (line.id)}
+        {#each access.filter((it) => !isLink(it)) as line (line.id)}
           {const isMe = $derived(line.person === page.data.me?.id)}
-          {const isPublic = $derived(isLink(line))}
           <Row
-            icon={isPublic ? Link : line.group ? Users : User}
-            name={
-              isPublic ? m.anyone_with_link() : isMe ? m.name_you({ name: line.name }) : line.name
-            }
+            icon={line.group ? Users : User}
+            name={isMe ? m.name_you({ name: line.name }) : line.name}
             text={line.isHere || line.level === "owner" ? undefined : m.share_above()}
           >
-            {#if isPublic}
-              <span class="px-3 text-mute">{words[line.level]}</span>
-            {:else if line.level === "owner" || !line.isHere}
+            {#if line.level === "owner" || !line.isHere}
               <span class="px-3 text-mute">{words[line.level] ?? m.level_owner()}</span>
             {:else}
               <Select
@@ -110,5 +103,4 @@
   </Loaded>
 
   {#if !isDrive}<PublicLink {id} />{/if}
-  <div class="mt-5 grid"><Button look="main" onclick={onclose}>{m.done()}</Button></div>
 </Dialog>

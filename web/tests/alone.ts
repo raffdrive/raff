@@ -34,7 +34,7 @@ test("SSO only: one button, and no other way in", async ({ page, browser }) => {
   await page.goto("/settings");
   await page.getByRole("button", { name: "Connect Dex" }).click();
   await atTheSso(page, "sam@example.com");
-  await expect(page.getByText("Connected", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Disconnect" })).toBeVisible();
   await page.goto("/admin/server");
   await page.getByRole("button", { name: "Turn on: SSO only" }).click();
   await dialog.getByRole("button", { name: "Turn on" }).click();

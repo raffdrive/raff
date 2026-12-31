@@ -29,7 +29,7 @@
   let showsFailed = $state(false);
   const failed = createFailed(() => ({ query: { enabled: showsFailed } }));
   const again = createTryAgain();
-  /** What is waiting takes long, so nobody begins or ends it by mistake. */
+  /** What is waiting takes long, so nobody begins it by mistake. */
   let turning = $state<"learning" | "reading">();
   const choices = {
     learning: {
@@ -40,8 +40,6 @@
       turn: createTurnLearning(),
       start: m.task_learning_start(),
       startText: m.task_learning_start_text,
-      stop: m.task_learning_stop(),
-      stopText: m.task_learning_stop_text,
     },
     reading: {
       icon: ScanText,
@@ -51,8 +49,6 @@
       turn: createTurnReading(),
       start: m.task_reading_start(),
       startText: m.task_reading_start_text,
-      stop: m.task_reading_stop(),
-      stopText: m.task_reading_stop_text,
     },
   };
 
@@ -79,7 +75,7 @@
 
 <!-- One that an admin can turn on and off. -->
 {#snippet choice({ isOn, isFixed, task }: TaskWithSwitch, id: "learning" | "reading")}
-  {const { icon, name, done, off, turn, start, startText, stop, stopText } = $derived(choices[id])}
+  {const { icon, name, done, off, turn, start, startText } = $derived(choices[id])}
   {const turnTo = $derived(() =>
     turn.mutate({ data: { isOn: !isOn } }, { onSettled: () => (turning = undefined) }),
   )}
@@ -95,7 +91,7 @@
         look="plain"
         aria-label="{isOn ? m.turn_off() : m.turn_on()}: {name}"
         busy={turn.isPending}
-        onclick={() => (task.left ? (turning = id) : turnTo())}
+        onclick={() => (task.left && !isOn ? (turning = id) : turnTo())}
       >
         {isOn ? m.turn_off() : m.turn_on()}
       </Button>
@@ -104,9 +100,9 @@
   {#if isOn}{@render bar(task, name)}{/if}
   {#if turning === id}
     <Confirm
-      title={isOn ? stop : start}
-      text={(isOn ? stopText : startText)({ count: count(task.left) })}
-      yes={isOn ? m.turn_off() : m.turn_on()}
+      title={start}
+      text={startText({ count: count(task.left) })}
+      yes={m.turn_on()}
       look="main"
       busy={turn.isPending}
       onyes={turnTo}

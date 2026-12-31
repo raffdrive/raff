@@ -154,7 +154,6 @@
           {:else if isZip(item)}
             <Button onclick={() => void goto(hrefOf("zip", item.id))}>{m.open()}</Button>
           {/if}
-          <Button onclick={() => (showsDetails = true)}>{m.details()}</Button>
           <Button look="main" onclick={() => download([item], source)}>
             <Download size={18} strokeWidth={1.75} aria-hidden="true" />
             {m.download()}
@@ -196,7 +195,7 @@
         {#snippet empty()}
           <Empty
             title={folder.error ? m.folder_gone() : m.empty_title()}
-            text={folder.error ? folder.error.message : m.empty_text_view()}
+            text={folder.error?.message}
             error={folder.error}
             again={folder.refetch}
           />

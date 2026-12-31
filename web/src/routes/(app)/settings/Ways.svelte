@@ -42,7 +42,7 @@
           <Codes isOn={ways.hasCodes} left={ways.recoveryCodesLeft} />
         {/if}
         {#if passkeysWork() || ways.passkeys.length}
-          <Row icon={Fingerprint} name={m.passkeys()} text={m.passkeys_text()} error={add.error}>
+          <Row icon={Fingerprint} name={m.passkeys()} error={add.error}>
             {#if passkeysWork()}
               <Button
                 look="plain"
@@ -78,10 +78,11 @@
       {/if}
       {#each sso as { id, name } (id)}
         {const isMine = $derived(ways.sso.includes(id))}
+        {const mayDisconnect = $derived(!onlySso || ways.sso.length > 1)}
         <Row
           icon={Building}
           {name}
-          text={isMine ? m.connected() : m.not_connected()}
+          text={isMine && !mayDisconnect ? m.connected() : undefined}
           error={
             disconnect.variables?.id === id
               ? disconnect.error
@@ -99,7 +100,7 @@
             >
               {m.connect()}
             </Button>
-          {:else if !onlySso || ways.sso.length > 1}
+          {:else if mayDisconnect}
             <Button
               look="plain"
               aria-label="{m.disconnect()}: {name}"

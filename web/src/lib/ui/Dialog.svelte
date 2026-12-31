@@ -10,6 +10,7 @@
     onclose: () => void;
     kind?: "drawer" | "middle";
     stays?: boolean;
+    hasX?: boolean;
     isWide?: boolean;
     children: Snippet;
   } = $props();

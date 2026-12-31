@@ -40,7 +40,7 @@
   });
   const countries = new Intl.DisplayNames(locale, { type: "region" });
   const where = $derived.by(() => {
-    if (!place?.town) return m.photo_far();
+    if (!place?.town) return "";
     const { name, country, kilometres } = place.town;
     const town = line([name, countries.of(country) ?? country], ", ");
     return kilometres > 15 ? m.photo_near({ town }) : town;
@@ -107,7 +107,7 @@
           <circle r="0.13" class="fill-accent stroke-paper" stroke-width="0.04" />
         </svg>
         <span class="block bg-paper px-3 py-2">
-          <bdi class="block font-medium">{where}</bdi>
+          {#if where}<bdi class="block font-medium">{where}</bdi>{/if}
           <span class="flex items-center gap-1.5 text-accent">
             {m.photo_open_map()}
             <ExternalLink size={15} strokeWidth={1.75} aria-hidden="true" />

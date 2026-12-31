@@ -73,7 +73,6 @@
             <bdi class="font-medium">{somebody.name}</bdi>
             <span class="block text-small text-mute">{somebody.email ?? m.group()}</span>
           </span>
-          <span class="font-semibold text-accent" aria-hidden="true">{m.add()}</span>
         </button>
       </li>
     {:else}

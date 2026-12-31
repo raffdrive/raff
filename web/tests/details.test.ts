@@ -1,5 +1,14 @@
 import { type Browser, expect, type Page } from "@playwright/test";
-import { checkScreen, choose, detailsIn, line, newPerson, putFiles, test } from "./screens.ts";
+import {
+  checkScreen,
+  choose,
+  closeDetails,
+  detailsIn,
+  line,
+  newPerson,
+  putFiles,
+  test,
+} from "./screens.ts";
 
 /** The details of a file stand at the end of the screen, wherever somebody asks for them. */
 const panelOf = (page: Page) => page.getByRole("complementary", { name: "Details" });
@@ -118,7 +127,6 @@ test("beside an open file they stay while somebody goes on", async ({ browser, i
   await page.getByRole("menuitem", { name: "Details" }).click();
   await expect(panel.getByRole("heading", { name: "Budget.txt" })).toBeVisible();
   await expect(file).toHaveCount(1);
-  await expect(panel.getByText("1 version")).toBeVisible();
   await expect(panel.getByText("Only you")).toBeVisible();
   const text = (await file.getByText("twelve").boundingBox())!;
   expect(text.x + text.width).toBeLessThanOrEqual((await panel.boundingBox())!.x);
@@ -172,7 +180,7 @@ test("what happened to a file and to a folder", async ({ browser }) => {
   await choose(page, "Money.txt", "Share");
   await dialog.getByRole("button", { name: "Create a link" }).click();
   await expect(dialog.getByText("Not yet")).toBeVisible();
-  await dialog.getByRole("button", { name: "Done" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
 
   await choose(page, "Money.txt", "Details");
   const details = detailsIn(page);
@@ -183,7 +191,7 @@ test("what happened to a file and to a folder", async ({ browser }) => {
   await expect(lines.nth(1)).toContainText("Renamed from Budget.txt to Money.txt");
   await expect(lines.nth(2)).toContainText("Added");
   await checkScreen(page);
-  await details.getByRole("button", { name: "Close" }).click();
+  await closeDetails(page);
   await choose(page, "Money.txt", "Move to bin");
   await expect(line(page, "Money.txt")).toHaveCount(0);
 

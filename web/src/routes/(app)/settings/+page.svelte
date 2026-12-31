@@ -2,16 +2,14 @@
   import Languages from "@lucide/svelte/icons/languages";
   import Keyboard from "@lucide/svelte/icons/keyboard";
   import Check from "@lucide/svelte/icons/check";
-  import HardDrive from "@lucide/svelte/icons/hard-drive";
   import CircleUser from "@lucide/svelte/icons/circle-user";
   import { tick } from "svelte";
   import { page } from "$app/state";
-  import { createLogout, createMyDrives, createStart } from "#lib/api/index.ts";
+  import { createLogout, createStart } from "#lib/api/index.ts";
   import { choices } from "#lib/choices.svelte.ts";
   import { help } from "#lib/help.svelte.ts";
   import { m } from "#lib/texts.ts";
   import { explainSso } from "#lib/problem.ts";
-  import { usedOf } from "#lib/size.ts";
   import PushSwitch from "#lib/PushSwitch.svelte";
   import Button from "#lib/ui/Button.svelte";
   import OneOf from "#lib/ui/OneOf.svelte";
@@ -36,9 +34,6 @@
   const logout = createLogout(() => ({
     mutation: { onSuccess: () => location.assign("/login") },
   }));
-  const drives = createMyDrives();
-  const mine = $derived(drives.data?.find(({ isMine }) => isMine));
-  const used = $derived(mine && usedOf(mine));
   const themes = [
     { value: "blue", name: m.theme_blue() },
     { value: "green", name: m.theme_green() },
@@ -78,14 +73,6 @@
       <Button look="plain" busy={logout.isPending} onclick={() => logout.mutate()}>
         {m.log_out()}
       </Button>
-    </Row>
-  </ul>
-</Section>
-
-<Section title={m.storage()}>
-  <ul>
-    <Row icon={HardDrive} name={used || m.my_files()}>
-      <Button look="plain" href="/storage">{m.show()}</Button>
     </Row>
   </ul>
 </Section>

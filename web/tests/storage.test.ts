@@ -13,8 +13,7 @@ test("what takes the space", async ({ browser, isMobile }) => {
   await choose(page, "Old.bin", "Move to bin");
   await expect(line(page, "Old.bin")).toHaveCount(0);
 
-  await goTo(page, "Settings");
-  await page.getByRole("link", { name: "Show" }).click();
+  await goTo(page, "Storage");
   await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible();
   const parts = page.getByRole("region", { name: "What takes the space" });
   await expect(parts.getByRole("heading")).toContainText("551 kB used");

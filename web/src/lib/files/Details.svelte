@@ -1,5 +1,9 @@
 <script lang="ts">
+  import Bug from "@lucide/svelte/icons/bug";
   import Download from "@lucide/svelte/icons/download";
+  import Shield from "@lucide/svelte/icons/shield";
+  import ShieldCheck from "@lucide/svelte/icons/shield-check";
+  import ShieldQuestion from "@lucide/svelte/icons/shield-question-mark";
   import Users from "@lucide/svelte/icons/users";
   import X from "@lucide/svelte/icons/x";
   import { page } from "$app/state";
@@ -18,7 +22,6 @@
   import { kindOf } from "./kinds.ts";
   import PhotoFacts from "./PhotoFacts.svelte";
   import Picture from "./Picture.svelte";
-  import { daysAround, nothing, searchFor } from "./search.ts";
 
   let {
     item,
@@ -73,17 +76,14 @@
     if (names.length > 3) return m.you_and_others({ count: names.length });
     return new Intl.ListFormat(locale).format([m.you(), ...names]);
   });
-  const check = $derived(
-    item.scan === "clean"
-      ? m.check_clean()
-      : item.scan === "infected"
-        ? m.check_virus()
-        : item.scan === "not_scannable"
-          ? m.check_impossible()
-          : page.data.scansFiles
-            ? m.check_waiting()
-            : "",
-  );
+  const check = $derived.by(() => {
+    if (item.scan === "clean")
+      return { icon: ShieldCheck, text: m.check_clean(), look: "text-second" };
+    if (item.scan === "infected") return { icon: Bug, text: m.check_virus(), look: "text-danger" };
+    if (item.scan === "not_scannable")
+      return { icon: ShieldQuestion, text: m.check_impossible(), look: "" };
+    return page.data.scansFiles ? { icon: Shield, text: m.check_waiting(), look: "" } : undefined;
+  });
 </script>
 
 {#snippet fact(name: string, value: string)}
@@ -97,7 +97,8 @@
     <h2 class="min-w-0 flex-1 text-subtitle font-semibold wrap-anywhere">
       <bdi>{item.name}</bdi>
     </h2>
-    <span class="-my-1.5 -me-2 shrink-0 self-start max-tablet:hidden">
+    <!-- On the phone it is pulled down, and only a screen reader finds the button. -->
+    <span class="-my-1.5 -me-2 shrink-0 self-start max-tablet:sr-only">
       <IconButton icon={X} label={m.close()} onclick={onclose} />
     </span>
   </div>
@@ -155,14 +156,6 @@
           {item.changedBy
             ? m.when_by({ when: exactly(item.changedAt), name: item.changedBy })
             : exactly(item.changedAt)}
-          {#if !place.isVisitor}
-            <a
-              href={searchFor({ ...nothing, date: daysAround(item.changedAt) })}
-              class="reach mt-0.5 block w-fit rounded-icon font-semibold text-accent hover:underline"
-            >
-              {m.days_around()}
-            </a>
-          {/if}
         </dd>
         {#if !item.isFolder || item.bytes}{@render fact(m.size(), size(item.bytes))}{/if}
         {#if home}
@@ -174,20 +167,6 @@
             >
               <bdi>{home.name}</bdi>
             </a>
-          </dd>
-        {/if}
-        {#if !item.isFolder && !place.isVisitor}
-          <dt class="text-mute">{m.versions()}</dt>
-          <dd class="min-h-[1.4em]">
-            {#if versions.data}
-              <button
-                type="button"
-                class="reach rounded-icon font-semibold text-accent hover:underline"
-                onclick={() => place.ask("versions", [item])}
-              >
-                {m.versions_count({ count: versions.data.length })}
-              </button>
-            {/if}
           </dd>
         {/if}
         {#if !place.isVisitor}
@@ -229,7 +208,27 @@
             {seenBy}
           </dd>
         {/if}
-        {#if check && !item.isFolder && !place.isVisitor}{@render fact(m.virus_check(), check)}{/if}
+        {#if check && !item.isFolder && !place.isVisitor}
+          {const { icon: Icon, text, look } = $derived(check)}
+          <dt class="text-mute">{m.virus_check()}</dt>
+          <dd class={["flex gap-1.5", look]}>
+            <Icon size={18} strokeWidth={1.75} class="mt-px shrink-0" aria-hidden="true" />
+            {text}
+          </dd>
+        {/if}
+        {#if versions.data && versions.data.length > 1}
+          <!-- Below what is there from the start, because it comes a moment later. -->
+          <dt class="text-mute">{m.versions()}</dt>
+          <dd>
+            <button
+              type="button"
+              class="reach rounded-icon font-semibold text-accent hover:underline"
+              onclick={() => place.ask("versions", [item])}
+            >
+              {m.versions_count({ count: versions.data.length })}
+            </button>
+          </dd>
+        {/if}
         {#if kindOf(item) === "picture" && !item.isFolder && !place.isVisitor}
           <!-- Last, because it comes a moment later, and nothing may move for it. -->
           <PhotoFacts {item} {isSettled} />

@@ -69,6 +69,8 @@ class Uploads {
   /** How many folders come with the files, and how many of them were not there before. */
   folders = $state(0);
   newFolders = $state(0);
+  /** The folders that somebody chose for them. */
+  to = $state.raw<string[]>([]);
   /** The browser gave only files, so nobody knows whether there were empty folders. */
   isWithoutEmpty = $state(false);
   /** From 0 to 1. */
@@ -117,6 +119,7 @@ class Uploads {
     const { signal } = this.#cancelled;
     this.#adding += 1;
     this.isReading = true;
+    this.to = [...this.to, folder];
     const uploads: Upload[] = [];
     const folders = new Set<string>();
     let count = 0;
@@ -261,6 +264,7 @@ class Uploads {
   clear() {
     this.all = this.done = this.skipped = this.#adding = 0;
     this.folders = this.newFolders = 0;
+    this.to = [];
     this.isWithoutEmpty = false;
     this.#load = this.#arrived = NOTHING;
     this.failed = [];

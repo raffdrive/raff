@@ -62,8 +62,7 @@
 {/snippet}
 
 <section class="mt-5">
-  <h3 class="font-semibold">{m.public_link()}</h3>
-  <p class="mt-0.5 mb-3 text-mute">{m.public_link_text()}</p>
+  <h3 class="mb-3 font-semibold">{m.public_link()}</h3>
   <Loaded name="public link" query={link}>
     {#snippet shape()}<span class="bone h-11.5 rounded-control"></span>{/snippet}
     {#snippet children(link)}

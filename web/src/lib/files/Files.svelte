@@ -446,7 +446,7 @@
     setTimeout(() => (isKeeping = false));
     const these = picked.items;
     clipboard.now = { items: these, isCut, at };
-    const words = { count: these.length, name: these[0]!.name, keys: keysOf("paste").join("+") };
+    const words = { count: these.length, name: these[0]!.name };
     tell({ text: isCut ? m.ready_to_move(words) : m.ready_to_paste(words) });
   }
 

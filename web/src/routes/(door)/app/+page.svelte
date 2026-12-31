@@ -55,8 +55,8 @@
   {/if}
   <ul class="mt-4 mb-7">
     <Row icon={CircleUser} name={data.me?.name ?? ""} text={data.me?.email} />
-    <Row icon={Smartphone} name={phone} text={isProof ? undefined : m.app_text()} />
-    <Row icon={Server} name={location.host} text={m.app_server()} />
+    <Row icon={Smartphone} name={phone} />
+    <Row icon={Server} name={location.host} />
   </ul>
   <div class="grid gap-3">
     {#if !isSomebodyElse}

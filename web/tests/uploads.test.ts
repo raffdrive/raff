@@ -62,8 +62,35 @@ test("files, and what happens if a name is taken", async ({ browser }, info) => 
   await choose(page, "Notes.md", "Versions");
   await expect(page.getByRole("dialog").getByRole("listitem")).toHaveCount(2);
   await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+  // One of the two was there already, so there is something to read.
   await page.getByRole("region", { name: "Upload" }).getByRole("button", { name: "Close" }).click();
   await expect(page.getByRole("region", { name: "Upload" })).toHaveCount(0);
+});
+
+test("the line at the bottom is only there for what takes a while", async ({ browser }, info) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "Photos/Sea.txt": "blue" });
+  await page.reload();
+  const bar = page.getByRole("region", { name: "Upload" });
+  const device = await onDevice(info, { "Budget.txt": "twelve", "Notes.md": "old" });
+  const answer = Promise.withResolvers<void>();
+  await page.route(/\/folders\/.+\/files$/, async (route) => {
+    await answer.promise;
+    await route.continue();
+  });
+  await upload(page, "Upload files", [join(device, "Budget.txt"), join(device, "Notes.md")]);
+  await page.waitForTimeout(200);
+  await expect(bar).toHaveCount(0, { timeout: 1 });
+  await expect(bar).toBeVisible();
+  await checkScreen(page);
+  await line(page, "Photos").getByRole("link").click();
+  await expect(page.getByRole("heading", { name: "Photos", level: 1 })).toBeVisible();
+  answer.resolve();
+  // Somewhere else, nobody sees that they are there now.
+  await expect(bar.getByText("2 files uploaded")).toBeVisible();
+  await checkScreen(page);
+  await bar.getByRole("button", { name: "Close" }).click();
+  await expect(bar).toHaveCount(0);
 });
 
 test("files and folders dropped onto the page", async ({ browser, isMobile }, info) => {
@@ -152,7 +179,7 @@ test("empty folders come too", async ({ browser, isMobile }, info) => {
   };
   await drop("Trip");
   await expect(page.getByText("1 file uploaded")).toBeVisible();
-  await expect(page.getByText("4 new folders")).toBeVisible();
+  await expect(line(page, "Trip")).toBeVisible();
   const answer = Promise.withResolvers<void>();
   await page.route(/\/tree$/, (route) => answer.promise.then(() => route.continue()));
   await drop("Plans");
@@ -201,8 +228,8 @@ test("without a connection it waits, and goes on by itself", async ({ browser },
   await expect.poll(progress(page)).toBeGreaterThan(30);
   network.breaks();
   // Only after it asked twice, a few seconds apart.
-  await expect(page.getByText("Offline", { exact: true })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Raff goes on by itself")).toBeVisible();
+  const bar = page.getByRole("region", { name: "Upload" });
+  await expect(bar.getByText("Offline")).toBeVisible({ timeout: 15_000 });
   expect(await progress(page)(), "what is there still counts").toBeGreaterThan(30);
   await checkScreen(page);
   // By now it tries again only every few seconds.

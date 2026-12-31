@@ -5,6 +5,7 @@
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import Folder from "@lucide/svelte/icons/folder";
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
+  import HardDrive from "@lucide/svelte/icons/hard-drive";
   import Link from "@lucide/svelte/icons/link";
   import PanelLeft from "@lucide/svelte/icons/panel-left";
   import Plus from "@lucide/svelte/icons/plus";
@@ -143,10 +144,12 @@
   }
 
   function showMore({ currentTarget: at }: { currentTarget: Element }) {
+    const storage = { icon: HardDrive, text: m.storage(), href: "/storage" };
     const settings = { icon: Settings, text: m.settings(), href: "/settings" };
     const others = places.slice(ON_PHONE);
     const entries = [
       ...others.map(({ icon, name: text, href }) => ({ icon, text, href })),
+      storage,
       settings,
     ];
     menu.now = { at, title: m.more_places(), entries: [entries] };
@@ -203,6 +206,15 @@
         <span class="hidden truncate desktop:group-data-[wide=true]:inline">{name}</span>
       </a>
     {/each}
+    <!-- The wide side bar shows below how much is used. -->
+    <a
+      href="/storage"
+      aria-current={isHere("/storage") ? "page" : undefined}
+      class="place group/place max-tablet:hidden desktop:group-data-[wide=true]:hidden"
+    >
+      {@render mark(HardDrive)}
+      {m.storage()}
+    </a>
     <button
       type="button"
       aria-haspopup="menu"
@@ -326,7 +338,7 @@
           {/if}
         </div>
       </div>
-      <UploadLine />
+      <UploadLine folder={isFolder ? target : undefined} />
     </div>
   </div>
 </div>

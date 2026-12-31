@@ -27,7 +27,7 @@
     >
       <Field label={m.name()} autocomplete="off" maxlength={200} required bind:value={data.name} />
       <Field label={m.email()} type="email" autocomplete="off" required bind:value={data.email} />
-      <Check label={m.is_admin()} hint={m.is_admin_hint()} bind:checked={data.isAdmin} />
+      <Check label={m.is_admin()} bind:checked={data.isAdmin} />
     </Form>
   {/if}
 </Dialog>

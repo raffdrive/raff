@@ -7,6 +7,9 @@
   import Mosaic from "./Mosaic.svelte";
 
   const notice = $derived(notices.now);
+  const words = $derived(
+    [notice?.text, notice?.error && explain(notice.error)].filter(Boolean).join(" "),
+  );
   let isRead = $state(false);
 
   // Whoever has the mouse or the keyboard on it is still reading. What went wrong stays longer.
@@ -22,7 +25,7 @@
   role={notice?.error ? "alert" : "status"}
   class="pointer-events-none absolute inset-x-4 bottom-4 z-20 grid max-tablet:bottom-22 justify-items-center"
 >
-  {#if notice}
+  {#if notice && words}
     <!-- svelte-ignore a11y_no_static_element_interactions (it only waits a little longer) -->
     <div
       onpointerenter={() => (isRead = true)}
@@ -32,9 +35,7 @@
       class="pointer-events-auto flex max-w-140 items-center gap-1 rounded-control bg-ink ps-4 text-paper shadow-float transition starting:translate-y-2 starting:opacity-0"
     >
       <div class="flex-1 py-3">
-        <p class="wrap-anywhere">
-          {[notice.text, notice.error && explain(notice.error)].filter(Boolean).join(" ")}
-        </p>
+        <p class="wrap-anywhere">{words}</p>
         {#if notice.isGoingOn}
           <div class="mt-2.5"><Mosaic label={notice.text ?? ""} part={notice.part} isOnInk /></div>
         {/if}

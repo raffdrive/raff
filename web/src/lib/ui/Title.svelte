@@ -1,7 +1,6 @@
 <script lang="ts">
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import type { Snippet } from "svelte";
-  import { page } from "$app/state";
   import type { Crumb } from "#lib/files/folder.ts";
   import { m } from "#lib/texts.ts";
 
@@ -68,7 +67,3 @@
   </div>
   {@render children?.()}
 </div>
-<!-- Back from the SSO, where they proved who they are. What they wanted to do is not done yet. -->
-{#if page.url.searchParams.has("proved")}
-  <p role="status" class="mt-4 max-w-160 rounded-control bg-panel p-3">{m.prove_done()}</p>
-{/if}

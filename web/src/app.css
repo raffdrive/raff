@@ -75,7 +75,7 @@
 
 /* One place of the app: its icon with a short word below. In the wide side bar its whole name. */
 @utility place {
-  @apply flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-small outline-offset-[-3px] aria-[current=page]:font-semibold max-tablet:aria-[current=page]:text-ink tablet:h-15.5 tablet:flex-none tablet:gap-1 tablet:outline-bar-ink tablet:hover:bg-bar-ink/10 tablet:aria-[current=page]:bg-bar-on tablet:aria-[current=page]:text-bar-on-ink tablet:aria-[current=page]:outline-bar-on-ink desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body;
+  @apply flex h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-small outline-offset-[-3px] aria-[current=page]:font-semibold max-tablet:aria-[current=page]:text-ink tablet:h-[clamp(3.125rem,7.4dvh,3.875rem)] tablet:flex-none tablet:gap-1 tablet:outline-bar-ink tablet:hover:bg-bar-ink/10 tablet:aria-[current=page]:bg-bar-on tablet:aria-[current=page]:text-bar-on-ink tablet:aria-[current=page]:outline-bar-on-ink desktop:group-data-[wide=true]:h-11 desktop:group-data-[wide=true]:flex-row desktop:group-data-[wide=true]:justify-start desktop:group-data-[wide=true]:gap-3 desktop:group-data-[wide=true]:px-3 desktop:group-data-[wide=true]:text-body;
 }
 /* A button that is only an icon. The icon never grows, so with very large letters the words beside it
    get the room. */

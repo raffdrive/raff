@@ -45,7 +45,7 @@
   </Loaded>
 </Section>
 
-<Section title={m.sso()} text={m.sso_text()}>
+<Section title={m.sso()}>
   <Loaded name="sso" query={sso} rows={2}>
     {#snippet children(now)}
       <ul>
@@ -82,9 +82,6 @@
     {/snippet}
   </Loaded>
 </Section>
-{#if sso.data?.fixed || sso.data?.onlyIsFixed}
-  <p class="mt-3 max-w-160 px-4 text-small text-mute">{m.sso_fixed_text()}</p>
-{/if}
 
 <Mail email={data.me.email} />
 

@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import {
   checkScreen,
   choose,
+  closeDetails,
   detailsIn,
   goTo,
   line,
@@ -20,9 +21,6 @@ test("a public link to a folder, with a password and an end", async ({ browser }
   await choose(page, "Photos", "Share");
   const dialog = dialogOf(page);
   await dialog.getByRole("button", { name: "Create a link" }).click();
-  await expect(
-    dialog.getByRole("listitem").filter({ hasText: "Anyone with the link" }),
-  ).toBeVisible();
   const link = (await dialog.getByLabel("Public link", { exact: true }).textContent())!.trim();
   await checkScreen(page);
 
@@ -90,6 +88,7 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await dialogOf(page).getByRole("button", { name: "Set up: Password" }).click();
   await dialogOf(page).getByLabel("Password", { exact: true }).fill("olive tree");
   await dialogOf(page).getByRole("button", { name: "Save" }).click();
+  await expect(dialogOf(page).getByRole("button", { name: "Remove: Password" })).toBeVisible();
   // This answer comes late, and must not close what was opened since.
   const late = Promise.withResolvers<void>();
   await page.route("**/link", async (route) => {
@@ -107,7 +106,7 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await save.click();
   const shown = dialogOf(page).getByLabel("Public link", { exact: true });
   const link = (await shown.textContent())!.trim();
-  await dialogOf(page).getByRole("button", { name: "Done" }).click();
+  await dialogOf(page).getByRole("button", { name: "Close" }).click();
   await goTo(page, "Links");
   await expect(line(page, "Letter.txt")).toContainText(/Until \w+ 15, \d{4}/);
   await checkScreen(page);
@@ -120,7 +119,7 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await choose(page, "Letter.txt", "Details");
   await detailsIn(page).getByRole("button", { name: "Copy link" }).click();
   await expect.poll(copied).toBe(link);
-  await detailsIn(page).getByRole("button", { name: "Close" }).click();
+  await closeDetails(page);
 
   const visitor = await newBrowser(browser);
   await visitor.goto(link);
@@ -132,12 +131,9 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await visitor.getByRole("menuitem", { name: "Details" }).click();
   await expect(details.getByText("1 kB")).toBeVisible();
   await checkScreen(visitor);
-  await details.getByRole("button", { name: "Close" }).click();
+  await closeDetails(visitor);
   await visitor.keyboard.press("Escape");
   await expect(visitor.getByRole("heading", { name: "Letter.txt" })).toBeVisible();
-  await visitor.getByRole("button", { name: "Details" }).click();
-  await expect(details.getByText("1 kB")).toBeVisible();
-  await details.getByRole("button", { name: "Close" }).click();
   await checkScreen(visitor);
   await visitor.goto(link.replace(/#.*/, ""));
   await expect(visitor.getByText("This link does not work")).toBeVisible();

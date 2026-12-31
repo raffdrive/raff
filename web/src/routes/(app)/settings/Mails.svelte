@@ -39,8 +39,8 @@
         {/each}
       </fieldset>
       <Trouble error={choose.error} />
-    {:else}
-      <p class="py-4 text-mute">{isAdmin ? m.mails_not_yet_admin() : m.mails_not_yet()}</p>
+    {:else if isAdmin}
+      <p class="py-4 text-mute">{m.mails_not_yet_admin()}</p>
     {/if}
   {/snippet}
 </Loaded>

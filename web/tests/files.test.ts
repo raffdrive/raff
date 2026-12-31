@@ -2,6 +2,7 @@ import { type Browser, expect, type Locator } from "@playwright/test";
 import {
   checkScreen,
   choose,
+  closeDetails,
   detailsIn,
   goTo,
   line,
@@ -191,7 +192,7 @@ test("everything with the keyboard", async ({ browser, isMobile }) => {
   await keys.press("Shift+ArrowDown");
   await expect(line(page, "Notes.md")).toHaveAttribute("aria-selected", "true");
   await keys.press("Control+c");
-  await expect(page.getByText(/2 copied\. Paste them with/)).toBeVisible();
+  await expect(page.getByText("2 copied", { exact: true })).toBeVisible();
   await line(page, "Copies").getByRole("link").click();
   await expect(page.getByText("This folder is empty")).toBeVisible();
   await keys.press("Control+v");
@@ -477,7 +478,7 @@ test("everything about the open folder", async ({ browser }) => {
   const details = detailsIn(page);
   await expect(details.getByText("Who has access")).toBeVisible();
   await expect(details.getByRole("button", { name: "Open", exact: true })).toHaveCount(0);
-  await details.getByRole("button", { name: "Close" }).click();
+  await closeDetails(page);
   await more("Pictures").click();
   await page.getByRole("menuitem", { name: "Move to bin" }).click();
   await expect(line(page, "Budget.txt"), "the folder above").toBeVisible();

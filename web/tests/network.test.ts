@@ -6,7 +6,6 @@ test("a program opens the files, until it is removed", async ({ browser, playwri
   await page.goto("/settings#programs");
   await page.getByRole("button", { name: "Connect a computer or program" }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("has no https")).toBeVisible();
   await expect(dialog.getByLabel("Name")).toHaveValue(/^(Files on .+)?$/);
   await dialog.getByLabel("Name").fill("Files on my laptop");
   await checkScreen(page);
@@ -31,10 +30,10 @@ test("a program opens the files, until it is removed", async ({ browser, playwri
   await checkScreen(page);
   const password = (await dialog.getByLabel("Password", { exact: true }).textContent())!.trim();
   await dialog.getByRole("button", { name: "Done" }).click();
-  // Where it was connected, and in the list of everything that is logged in.
+  // Only there, and not once more under the devices.
   const network = page.locator("#programs");
   await expect(network.getByText("Not used yet")).toBeVisible();
-  await expect(page.locator("#devices").getByText("Not used yet")).toBeVisible();
+  await expect(page.locator("#devices").getByText("Files on my laptop")).toHaveCount(0);
 
   const program = await playwright.request.newContext({
     baseURL: page.url(),
