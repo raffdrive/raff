@@ -396,18 +396,11 @@ private nonisolated func isList(_ id: String) -> Bool { isTag(id) || Lists(rawVa
         return way
     }
 
-    /// Where it is, from the top. The folders that this device does not know, the server does.
-    func placeOf(_ item: Entry) async -> [String] {
-        guard let folder = item.folder else { return [t("shared")] }
-        var way = await wayTo(folder)
-        func drive() -> Drive? { drives.first { $0.folder == way.first?.id } }
-        var isWhole = drive() != nil
-        if !isWhole, let answer: Folder = try? await api().get("folders/\(folder)", ["most": "1"]) {
-            (way, isWhole) = (answer.way, true)
-        }
-        // Whoever got a folder from somebody else does not see what is above it.
-        guard let top = drive() else { return (isWhole ? [t("shared")] : []) + way.map(\.name) }
-        return [top.isMine ? t("my_files") : top.name] + way.dropFirst().map(\.name)
+    /// The name of a folder. What this device does not know, the server does.
+    func nameOf(_ folder: String) async -> String? {
+        var name = await wayTo(folder).last?.name
+        if name == nil, let answer: Folder = try? await api().get("folders/\(folder)", ["most": "1"]) { name = answer.way.last?.name }
+        return name?.isEmpty == true ? t("my_files") : name
     }
 
     /// Everything in a folder and below it, each with the way to it: `Day 1/Morning`. What is not known yet, it asks.

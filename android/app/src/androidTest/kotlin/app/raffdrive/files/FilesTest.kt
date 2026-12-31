@@ -7,7 +7,6 @@ import app.raffdrive.api.models.Drive
 import app.raffdrive.api.models.Level
 import app.raffdrive.net.Api
 import app.raffdrive.net.Refused
-import app.raffdrive.store.Entry
 import app.raffdrive.store.Store
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
@@ -76,15 +75,10 @@ class FilesTest {
         raff.recent = listOf("ticket")
         files.load(Lists.Recent)
         val ticket = files.these(listOf("ticket")).single()
-        suspend fun place(item: Entry) = files.placeOf(item, "My files", "Shared with me")
-        assertEquals(listOf("My files", "Trips", "Rome"), place(ticket))
-        // Somebody else shared it, and only it.
-        assertEquals(listOf("Shared with me"), place(ticket.copy(folder = null)))
-        // Or a folder above it.
-        raff.items["trips"] = raff.items.getValue("trips").copy(folder = null)
-        assertEquals(listOf("Shared with me", "Trips", "Rome"), place(ticket))
+        assertEquals("Rome", files.nameOf(ticket.folder!!))
+        assertEquals("my own top one has none", "", files.nameOf("top"))
         raff.isLost = true
-        assertFalse("Shared with me" in place(ticket.copy(folder = "never seen")))
+        assertNull(files.nameOf("never seen"))
     }
 
     @Test fun aFolderIsThereWithoutAskingAgain() = runBlocking {

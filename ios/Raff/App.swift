@@ -65,6 +65,8 @@ let raff = Raff()
 
     func open(_ place: Place) {
         viewing = nil
+        // My files are where the first tab begins.
+        if case .folder(let id, _) = place, id == login.account?.folder { (tab, ways[.files]) = (.files, []); return }
         guard ways[tab, default: []].last != place else { return }
         ways[tab, default: []].append(place)
     }

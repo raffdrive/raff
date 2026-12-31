@@ -124,7 +124,8 @@ struct VersionSheet: View {
 /// Everything that Raff knows about a file, and what happened to it.
 struct DetailSheet: View {
     let item: Entry
-    @State private var place: String?
+    /// The name of the folder it is in.
+    @State private var home: String?
     @State private var showsActivity = false
     @Environment(\.dismiss) private var close
 
@@ -140,7 +141,8 @@ struct DetailSheet: View {
             if showsActivity { ActivityPart(item: item) } else { facts }
         }
         .navigationTitle(item.name)
-        .task(id: item.folder) { place = await raff.files.placeOf(item).joined(separator: " / ") }
+        // Whoever got only this file from somebody else cannot see where it is.
+        .task(id: item.folder) { if let folder = item.folder { home = await raff.files.nameOf(folder) } else { home = t("shared") } }
         .task { if item.level.may(.manage) { await raff.answers.access(item.id).load() } }
         .task(id: item.version) { if !item.isFolder { await raff.answers.versions(item.id).load() } }
         .task(id: item.version) { if item.what == .picture { await raff.answers.photo(item.id, item.version).load() } }
@@ -156,7 +158,11 @@ struct DetailSheet: View {
             LabeledContent(t("changed"), value: item.changedBy.map { t("when_by", day, $0) } ?? day)
             Button(t("days_around")) { go(.search(Wanted.around(item.changedAt))) }
             if !item.isFolder { LabeledContent(t("size"), value: Words.size(item.bytes)) }
-            fact("place", place)
+            if let home {
+                LabeledContent(t("place")) {
+                    Button(home) { if let folder = item.folder { go(.folder(id: folder, name: home)) } else { go(.list(.shared)) } }
+                }
+            } else { fact("place", nil) }
             if !item.isFolder {
                 let answer = raff.answers.versions(item.id)
                 fact("versions", answer.now.map { t("versions_count", $0.count) } ?? answer.trouble.map { _ in "–" })

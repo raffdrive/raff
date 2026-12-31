@@ -1,5 +1,6 @@
 package app.raffdrive.files
 
+import android.content.res.Resources
 import android.icu.text.ListFormatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -25,12 +26,14 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.raffdrive.Place
 import app.raffdrive.R
+import app.raffdrive.Raff
 import app.raffdrive.api.models.Access
 import app.raffdrive.api.models.Level
 import app.raffdrive.api.models.Scan
@@ -111,14 +114,14 @@ private enum class Side { Details, Activity }
 fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
     val raff = LocalContext.current.raff
     val words = LocalWords.current
+    val resources = LocalResources.current
     val mayShare = may(item.level, Level.manage)
     val versions = remember(item.id) { raff.answers.versions(item.id) }
     val access = remember(item.id) { raff.answers.access(item.id) }
     LaunchedEffect(item.version) { if (!item.isFolder) versions.load() }
     LaunchedEffect(access) { if (mayShare) access.load() }
-    val myFiles = stringResource(R.string.my_files)
-    val shared = stringResource(R.string.shared)
-    val place by produceState("", item.folder) { value = words.line(raff.files.placeOf(item, myFiles, shared), " / ") }
+    val mine = LocalAccount.current.folder
+    val home by produceState<Pair<String, Place>?>(null, item.folder) { value = raff.homeOf(item, mine, resources) }
     var side by rememberSaveable { mutableStateOf(Side.Details) }
     var height by remember { mutableStateOf(ROW * 3) }
     val density = LocalDensity.current
@@ -147,7 +150,9 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
                 close { raff.actions.toOpen.value = Place.Search(Wanted.around(item.changedAt)) }
             }
             if (!item.isFolder) Fact(stringResource(R.string.size), words.size(item.bytes))
-            Fact(stringResource(R.string.place), place)
+            Fact(stringResource(R.string.place), home?.first.orEmpty()) {
+                home?.let { (_, place) -> close { raff.actions.toOpen.value = place } }
+            }
             if (!item.isFolder) {
                 val count = versions.now?.size
                 Fact(
@@ -174,6 +179,14 @@ fun Details(item: Entry, onClose: () -> Unit, ask: (Question) -> Unit) {
             if (item.what == Kind.Picture) PhotoFacts(item)
         }
     }
+}
+
+/** The folder it is in, and how it is called. Without a network, nobody may know it. */
+private suspend fun Raff.homeOf(item: Entry, mine: String, words: Resources): Pair<String, Place>? {
+    // Whoever got only this file from somebody else cannot see where it is.
+    val folder = item.folder ?: return words.getString(R.string.shared) to Place.Files(Lists.Shared)
+    if (folder == mine) return words.getString(R.string.my_files) to Place.Mine
+    return files.nameOf(folder)?.let { it to Place.Folder(folder, it) }
 }
 
 /** One line keeps its place also while its answer is on its way, so nothing jumps. */

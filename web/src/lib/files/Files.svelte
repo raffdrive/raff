@@ -15,7 +15,7 @@
   import { clipboard } from "./clipboard.svelte.ts";
   import Details from "./Details.svelte";
   import { type About, entriesFor, may, type Part, type Place, type Question } from "./entries.ts";
-  import { nameOfTop, sorted } from "./folder.ts";
+  import { type Crumb, crumbOf, sorted } from "./folder.ts";
   import Head from "./Head.svelte";
   import { isZip, kindOf } from "./kinds.ts";
   import { Picked } from "./picked.svelte.ts";
@@ -230,10 +230,13 @@
     },
   });
 
-  const drives = createMyDrives(() => ({ query: { enabled: at === undefined && !isVisitor } }));
-  function homeOf({ folder }: Line) {
-    if (!folder || at !== undefined) return undefined;
-    return folder.name || nameOfTop(folder.id, drives.data);
+  const drives = createMyDrives(() => ({ query: { enabled: !isVisitor } }));
+  function homeOf({ folder }: Line): Crumb | undefined {
+    if (isVisitor || isTrash) return undefined;
+    if (folder) return crumbOf(folder, drives.data);
+    // Lines of the open folder do not say where they are. The others are in one that is not shared.
+    if (folder === undefined && at) return crumbOf({ id: at, name });
+    return { href: "/shared", name: m.shared() };
   }
 
   /** A file opens on top of this list, which stays as it is. */
@@ -258,6 +261,8 @@
   // After a file is closed, the arrow keys go on where they were.
   let grid = $state<HTMLElement>();
   afterNavigate(({ from, to }) => {
+    // A link in the details can lead to the very list they are over.
+    if (question?.what === "details") question = undefined;
     const [before, now] = [from, to].map((it) => it?.url.searchParams.has("open"));
     if (before && !now) grid?.focus({ preventScroll: true });
   });

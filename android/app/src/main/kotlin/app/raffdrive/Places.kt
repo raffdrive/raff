@@ -189,6 +189,11 @@ class Ways(
     }
 
     fun go(place: Place) {
+        // My files are where the first of them begins.
+        if (place == Place.Mine) {
+            if (here != 0) change(0)
+            return change(0)
+        }
         onMove()
         // Two quick presses open it once.
         if (stacks[here].last() != place) stacks[here].add(place)

@@ -372,6 +372,26 @@ class WholeAppTest {
         see(By.text("Added"))
     }
 
+    @Test fun theDetailsLeadToTheFolder() {
+        val name = own("Where")
+        val folder = server.folder(name)
+        server.file(folder, "map.txt", "Here".toByteArray())
+        server.file(folder, "other.txt", "There".toByteArray())
+        press(name)
+        press("map.txt")
+        see(By.text("Here"))
+        phone.pressBack()
+        press("Recent")
+        more("map.txt")
+        press("Details")
+        press(By.text(name).clickable(false).hasParent(By.clickable(true).hasDescendant(By.text("Location"))))
+        // Only its folder has this one too.
+        see(By.text("other.txt"))
+        more("map.txt")
+        press("Details")
+        see(By.text("Location"))
+    }
+
     @Test fun sharesWithEverybody() {
         val name = own("Share")
         server.file(server.folder(name), "plan.txt", "Our plan".toByteArray())

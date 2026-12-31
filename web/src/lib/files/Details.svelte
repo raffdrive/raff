@@ -165,7 +165,17 @@
           {/if}
         </dd>
         {#if !item.isFolder || item.bytes}{@render fact(m.size(), size(item.bytes))}{/if}
-        {#if home}{@render fact(m.place(), home)}{/if}
+        {#if home}
+          <dt class="text-mute">{m.place()}</dt>
+          <dd>
+            <a
+              href={home.href}
+              class="reach block w-fit max-w-full rounded-icon font-semibold text-accent wrap-anywhere hover:underline"
+            >
+              <bdi>{home.name}</bdi>
+            </a>
+          </dd>
+        {/if}
         {#if !item.isFolder && !place.isVisitor}
           <dt class="text-mute">{m.versions()}</dt>
           <dd class="min-h-[1.4em]">

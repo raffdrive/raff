@@ -18,7 +18,7 @@
   import Empty, { isNo } from "./Empty.svelte";
   import { entriesFor, type Place } from "./entries.ts";
   import Files from "./Files.svelte";
-  import { type Crumb, nameOfTop } from "./folder.ts";
+  import { type Crumb, crumbOf } from "./folder.ts";
   import SearchLink from "./SearchLink.svelte";
   import ViewSwitch from "./ViewSwitch.svelte";
   import { insideOf, linesOf } from "./zip.ts";
@@ -56,9 +56,7 @@
   const crumbs = $derived.by((): Crumb[] => {
     const outside = (known?.way ?? []).map((one): Crumb => {
       if (link) return { href: `/s?folder=${one.id}${page.url.hash}`, name: one.name };
-      const isMine = one.id === page.data.me?.folder;
-      const name = one.name || nameOfTop(one.id, drives.data);
-      return { href: isMine ? "/" : `/folder/${one.id}`, name, folder: one.id };
+      return crumbOf(one, drives.data);
     });
     const above = names.map((name, index) => ({
       href: hrefOf(names.slice(0, index).join("/") + (index ? "/" : "")),
@@ -68,7 +66,8 @@
   });
   const isGone = $derived(inside.error instanceof Refused && inside.error.status === 404);
   const name = $derived(names.at(-1) ?? zip?.name);
-  const home = $derived(known?.way.at(-1)?.id);
+  const above = $derived(known?.way.at(-1));
+  const home = $derived(above?.id);
 
   /** The same menu as for its line in the folder above. */
   function showMenu(where: Element, item: Line, place: Place) {
@@ -79,6 +78,7 @@
       source: from,
       isVisitor: !!link,
       opened: item.id,
+      homeOf: () => (above && !link ? crumbOf(above, drives.data) : undefined),
       lineOf: () => zip,
       ask: (what, items) => place.ask(what, items, here),
     };

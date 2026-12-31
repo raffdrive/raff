@@ -5,6 +5,7 @@ import {
   type QueryState,
 } from "@tanstack/svelte-query";
 import {
+  type Above,
   type Drive,
   type Folder,
   type Found,
@@ -191,6 +192,13 @@ export interface Crumb {
 /** The top folder of a drive has no name of its own. */
 export const nameOfTop = (id: string, drives: Drive[] = []) =>
   drives.find(({ folder, isMine }) => folder === id && !isMine)?.name ?? m.my_files();
+
+/** A folder as a link. */
+export const crumbOf = ({ id, name }: Above, drives?: Drive[]): Crumb => ({
+  href: id === page.data.me?.folder ? "/" : `/folder/${id}`,
+  name: name || nameOfTop(id, drives),
+  folder: id,
+});
 
 export type Sort = "name" | "changedAt" | "bytes";
 const names = new Intl.Collator(undefined, { numeric: true });

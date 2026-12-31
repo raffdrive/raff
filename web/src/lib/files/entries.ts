@@ -30,6 +30,7 @@ import {
   type Source,
   unpack,
 } from "./actions.ts";
+import type { Crumb } from "./folder.ts";
 import { hasWords, isZip } from "./kinds.ts";
 import { names, nothing, searchFor } from "./search.ts";
 
@@ -65,8 +66,8 @@ export interface Place {
   hrefOf: (item: Line) => string;
   /** Your own words on it, in their order. */
   tagsOf: (item: Line) => Tag[];
-  /** The name of the folder it is in, in a list where that is not the open one. */
-  homeOf: (item: Line) => string | undefined;
+  /** The folder it is in, as a link. Nothing where nobody can go there. */
+  homeOf: (item: Line) => Crumb | undefined;
   open: (item: Line) => void;
   /** One of its lines as it is now, if they are not those of the list. */
   lineOf?: (id: string) => Line | undefined;

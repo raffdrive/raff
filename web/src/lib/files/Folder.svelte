@@ -15,7 +15,7 @@
   import Empty, { isNo } from "./Empty.svelte";
   import { entriesFor, may, type Place } from "./entries.ts";
   import Files from "./Files.svelte";
-  import { type Crumb, folderOf, guess, nameOfTop } from "./folder.ts";
+  import { type Crumb, crumbOf, folderOf, guess } from "./folder.ts";
   import SearchLink from "./SearchLink.svelte";
   import ViewSwitch from "./ViewSwitch.svelte";
 
@@ -40,13 +40,10 @@
   const mine = $derived(page.data.me?.folder);
   // Whoever comes from a list knows the name already.
   const way = $derived((isGone ? undefined : (known ?? guess(id)))?.way ?? []);
-  const nameOf = (one: { id: string; name: string }) => one.name || nameOfTop(one.id, drives.data);
-  const name = $derived(id === mine ? m.my_files() : way.length ? nameOf(way.at(-1)!) : undefined);
-  const crumbs = $derived.by(() => {
-    const above = way.slice(0, -1).map((one): Crumb => {
-      const href = one.id === mine ? "/" : `/folder/${one.id}`;
-      return { href, name: nameOf(one), folder: one.id };
-    });
+  const folders = $derived(way.map((one) => crumbOf(one, drives.data)));
+  const name = $derived(id === mine ? m.my_files() : folders.at(-1)?.name);
+  const crumbs = $derived.by((): Crumb[] => {
+    const above = folders.slice(0, -1);
     const isMine = id === mine || !way.length || way[0]!.id === mine;
     return isMine ? above : [{ href: "/shared", name: m.shared() }, ...above];
   });

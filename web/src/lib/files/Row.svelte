@@ -15,7 +15,7 @@
 
   const isShared = $derived(place.about === "shared");
   /** Where it is, if that is not the open folder, or who it is from. */
-  const from = $derived(isShared ? item.sharedBy : place.homeOf(item));
+  const from = $derived(isShared ? item.sharedBy : !place.at && place.homeOf(item)?.name);
   const date = $derived(short(dateOf(item, place)));
   /** Only where it is about the space, a folder has a size too. */
   const bytes = $derived(item.isFolder && !item.bytes ? "" : size(item.bytes));

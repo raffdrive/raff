@@ -32,7 +32,6 @@
     at: undefined,
     level: undefined,
     hrefOf: (item) => (isZip(item) ? `/zip/${item.id}` : `/recent?open=${item.id}`),
-    homeOf: ({ folder }) => folder?.name || m.my_files(),
     open: (item) => void goto(here.hrefOf(item), { state: { isOnTop: true } }),
     lineOf: (id) => recent.data?.find((item) => item.id === id),
     ask: (what, items) => place.ask(what, items, here),
@@ -90,7 +89,7 @@
                   <span class="min-w-0">
                     <bdi class="block truncate font-medium">{item.name}</bdi>
                     <bdi class="block truncate text-small text-mute">
-                      {here.homeOf(item)}
+                      {here.homeOf(item)?.name}
                     </bdi>
                   </span>
                 </a>

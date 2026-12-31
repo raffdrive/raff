@@ -225,6 +225,9 @@ The button is first in the top bar, always in the same spot next to the sidebar.
 ### Upload line
 One row of small tiles that fills from the reading start, with two short lines above it: how many of how many and how long is left, and below that smaller how much of how much and how fast. What is there still counts while it is paused or offline. Never more than one row of tiles. Screen readers get a normal progress bar with the same numbers.
 
+### Where a file is
+The details of a file or folder always name the folder it is in, wherever somebody opened them, and a press goes there. The name alone is enough.
+
 ### File states
 Shown in the row as icon plus words: checking for viruses, shared with a count, public, virus found, not checked. What is on its way stands together in one line at the bottom: how much of it is done, how long it still takes, and what did not work with "Try again".
 

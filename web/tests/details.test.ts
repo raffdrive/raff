@@ -74,6 +74,40 @@ test("quick access has them in the same place", async ({ browser, isMobile }) =>
   await expect(panel).toHaveCount(0);
 });
 
+test("they say where a file is, and lead there", async ({ browser, isMobile }) => {
+  const page = await withFiles(browser);
+  await putFiles(page, { "Trips/Rome/Tickets.txt": "two" });
+  await page.reload();
+  const details = detailsIn(page);
+  const place = (name: string) => details.getByRole("link", { name, exact: true });
+
+  // In its own folder too. On a phone they lie over the list, and the way there is free.
+  await page.getByRole("link", { name: "Trips" }).first().click();
+  await choose(page, "Rome", "Details");
+  await place("Trips").click();
+  if (isMobile) await expect(details).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Trips", level: 1 })).toBeVisible();
+
+  await page.getByRole("link", { name: "Rome" }).first().click();
+  await page.getByRole("link", { name: "Tickets.txt" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Tickets.txt" })).toBeVisible();
+
+  // From a list of files that are in many folders, and while the file is open.
+  await page.goto("/recent");
+  await choose(page, "Tickets.txt", "Details");
+  await expect(place("Rome")).toBeVisible();
+  await page.reload();
+  await page.getByRole("link", { name: "Tickets.txt" }).first().click();
+  const file = page.getByRole("dialog", { name: "Tickets.txt", exact: true });
+  await file.getByRole("button", { name: /^More options/ }).click();
+  await page.getByRole("menuitem", { name: "Details" }).click();
+  await checkScreen(page);
+  await place("Rome").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Rome", level: 1 })).toBeVisible();
+  await expect(line(page, "Tickets.txt")).toBeVisible();
+});
+
 test("beside an open file they stay while somebody goes on", async ({ browser, isMobile }) => {
   test.skip(isMobile, "there they come from below");
   const page = await withFiles(browser);
