@@ -66,16 +66,34 @@ ADD --chmod=444 --checksum=sha256:21368419e6c016c31db55d316d59e11c128e1913e6e6fe
 ADD --chmod=444 --checksum=sha256:5371ee1ddaa7983cc62d0818d99e982b6804638c85e4f960d59a574094e172e5 https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.onnx /cyrillic.onnx
 ADD --chmod=444 --checksum=sha256:5c76cc91fa98410178a09f498db10050d0ec1634a660053d3005ab7be581f501 https://huggingface.co/PaddlePaddle/cyrillic_PP-OCRv5_mobile_rec_onnx/resolve/2cef88145434beb8afa9dd82d77d799eb1ad7b29/inference.yml /cyrillic.yml
 
-FROM rust:1.99.0-slim-trixie AS server
-WORKDIR /raff
-COPY server server
-COPY --from=web /web/build web/build
-# The two caches make the second build much faster. They are not part of the result. Cargo only
-# compares times, so everything of ours gets a new one: an older version must not reuse a newer one.
-RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/raff/server/target \
-    find server web/build -path server/target -prune -o -type f -exec touch {} + && \
-    cd server && cargo build --release --locked --bin raff --bin raff-helper && \
-    cp target/release/raff target/release/raff-helper /usr/local/bin/
+# Which libraries we use, without our own code. It stays the same until one of them changes.
+FROM rust:1.99.0-slim-trixie AS recipe
+COPY --from=lukemathwalker/cargo-chef:0.1.78-rust-1.99.0-slim-trixie /usr/local/cargo/bin/cargo-chef /usr/local/cargo/bin/
+WORKDIR /raff/server
+COPY server ./
+RUN cargo chef prepare --recipe-path /recipe.json
+
+# They take most of the time, so they are a step of their own, and a release only compiles our code.
+# This step also leaves empty programs with the names of ours. `touch` below, because Cargo compares times
+# and would take an empty one for a finished one.
+FROM rust:1.99.0-slim-trixie AS libraries
+COPY --from=recipe /usr/local/cargo/bin/cargo-chef /usr/local/cargo/bin/
+WORKDIR /raff/server
+COPY --from=recipe /recipe.json /
+RUN cargo chef cook --release --locked --recipe-path /recipe.json --bin raff --bin raff-helper
+
+# Putting this one together takes longer than all the rest of our code. It does not know the version of
+# Raff, so most releases do not change it.
+FROM libraries AS helper
+COPY server/helper/src helper/src
+COPY server/helper/tests/files/letter.pdf /
+RUN touch helper/src/main.rs && cargo build --release --locked --bin raff-helper && \
+    target/release/raff-helper read 500 </letter.pdf | grep --quiet lighthouse
+
+FROM libraries AS server
+COPY server ./
+COPY --from=web /web/build ../web/build
+RUN touch api/src/main.rs && cargo build --release --locked --bin raff
 RUN mkdir /data
 
 # Nothing but our programs: no shell, no package manager, not root.
@@ -84,7 +102,8 @@ COPY --from=ffmpeg /build/ffmpeg-8.1.4/ffmpeg /build/ffmpeg-8.1.4/ffprobe /usr/l
 COPY --from=fonts /all/ /
 COPY --from=meaning / /usr/local/share/raff/meaning/
 COPY --from=letters / /usr/local/share/raff/letters/
-COPY --from=server /usr/local/bin/raff /usr/local/bin/raff-helper /usr/local/bin/
+COPY --from=helper /raff/server/target/release/raff-helper /usr/local/bin/
+COPY --from=server /raff/server/target/release/raff /usr/local/bin/
 COPY --from=server --chown=nonroot:nonroot /data /data
 ENV RAFF__DATA=/data
 VOLUME /data

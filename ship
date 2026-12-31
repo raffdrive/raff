@@ -4,7 +4,8 @@
 #   ./ship pictures       makes the pictures anew
 #   ./ship stores         sends texts and pictures to both. One of them: ./ship stores android
 #   ./ship stores --try   Google only says whether it would take them. Apple cannot do that
-#   ./ship android        builds the app and gives it to Google Play, for the testers of our team
+#   ./ship android        builds the app and gives it to Google Play, for the testers of our team.
+#                         ./ship android Raff.aab takes one that is already built
 #   ./ship ios            builds the app and gives it to TestFlight. Needs a Mac. With --try it only builds
 #   ./ship signing        once a year: what an app for the iPhone is signed with
 # The keys come from Infisical, if they are not there already. The first time: infisical login && infisical init
@@ -45,15 +46,21 @@ case ${1:-} in
     [[ " $* " == *" android "* ]] || lane ios page "try:$try"
     ;;
   android)
-    with_keys "${android[@]}"
+    if [[ -n ${2:-} ]]; then
+      app=$(realpath "$2")
+      with_keys "${google[@]}"
+    else
+      with_keys "${android[@]}"
+      RAFF_KEYSTORE=$(mktemp)
+      RAFF_BUILD=$(number)
+      export RAFF_KEYSTORE RAFF_BUILD
+      trap 'rm -f "$RAFF_KEYSTORE"' EXIT
+      base64 --decode <<<"$RAFF_KEYSTORE_BASE64" >"$RAFF_KEYSTORE"
+      (cd android && ./gradlew --quiet --no-configuration-cache bundleRelease)
+      app=$PWD/android/app/build/outputs/bundle/release/app-release.aab
+    fi
     bun stores/texts.ts write
-    RAFF_KEYSTORE=$(mktemp)
-    RAFF_BUILD=$(number)
-    export RAFF_KEYSTORE RAFF_BUILD
-    trap 'rm -f "$RAFF_KEYSTORE"' EXIT
-    base64 --decode <<<"$RAFF_KEYSTORE_BASE64" >"$RAFF_KEYSTORE"
-    (cd android && ./gradlew --quiet --no-configuration-cache bundleRelease)
-    lane android app "aab:$PWD/android/app/build/outputs/bundle/release/app-release.aab"
+    lane android app "aab:$app"
     ;;
   ios)
     with_keys "${ios[@]}"

@@ -30,7 +30,9 @@ allow_attributes_without_reason = "deny"
 
 [profile.release]
 strip = "symbols"
-lto = "thin"
+# Optimising across all libraries at once made every build of the helper take 220 seconds instead of 29,
+# and nothing got faster by it.
+lto = false
 
 # These know every part of every document. Small is better than a little faster.
 [profile.release.package]
