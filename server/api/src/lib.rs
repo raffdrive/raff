@@ -263,3 +263,4 @@ pub fn server(
         .state(oidc);
     Ok(server)
 }
+// Measuring how long the next version takes.
