@@ -42,6 +42,7 @@ struct NewsScreen: View {
                 ForEach(all, id: \.id) { one in
                     if one.leads { Button { raff.open(one) } label: { row(one) }.buttonStyle(.plain) } else { row(one) }
                 }
+                .listRowBackground(Look.paper).listRowSeparatorTint(Look.line)
                 if let next = (older.last ?? first).next {
                     Button(t("show_more")) { work { older.append(try await raff.answers.newsAfter(next)) } }
                 }
