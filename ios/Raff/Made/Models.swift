@@ -1177,6 +1177,7 @@ nonisolated struct Tasks: Codable, Hashable, Sendable {
 nonisolated enum Topic: String, Known {
     case shares
     case logins
+    case viruses
     case server
     case unknown
 }

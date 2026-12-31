@@ -13,6 +13,8 @@ pub struct Letter {
     button: (String, String),
     /// Why they get it.
     end: String,
+    /// Where they choose that they get no more of these.
+    choose: Option<String>,
     language: Language,
 }
 
@@ -21,13 +23,19 @@ const MOST: usize = 20;
 
 impl Letter {
     pub fn text(&self) -> String {
-        let Self { title, lines, button: (words, link), end, .. } = self;
-        format!("{title}\n\n{}\n\n{words}:\n{link}\n\n--\n{end}\n", lines.join("\n"))
+        let Self { title, lines, button: (words, link), end, choose, .. } = self;
+        let choose = choose.as_deref().unwrap_or_default();
+        let lines = lines.join("\n");
+        format!("{title}\n\n{lines}\n\n{words}:\n{link}\n\n--\n{end}\n{choose}\n")
     }
 
     /// The simplest that looks right in every mail program, also in the dark.
     pub fn html(&self) -> String {
-        let Self { title, lines, button: (words, link), end, .. } = self;
+        let Self { title, lines, button: (words, link), end, choose, .. } = self;
+        let end = match choose {
+            Some(link) => format!("<a href=\"{}\" style=\"color:inherit\">{end}</a>", safe(link)),
+            None => end.clone(),
+        };
         let mut all = String::new();
         for line in lines {
             let _ = write!(all, "<p style=\"margin:0 0 12px\">{}</p>", safe(line));
@@ -61,6 +69,7 @@ pub fn test(language: Language, address: &str) -> Letter {
         lines: vec![say("From now on Raff sends invitations and notifications from this address.")],
         button: (say("Open Raff"), address.into()),
         end: say("An admin of Raff asked for this email."),
+        choose: None,
         language,
     }
 }
@@ -76,6 +85,7 @@ pub fn invitation(language: Language, by: &str, link: &str) -> Letter {
         ],
         button: (say("Open the invitation"), link.into()),
         end: say("If you do not know what this is about, you can ignore this email."),
+        choose: None,
         language,
     }
 }
@@ -92,6 +102,7 @@ pub fn new_link(language: Language, by: &str, link: &str) -> Letter {
         ],
         button: (say("Open the link"), link.into()),
         end: say("If you did not ask for it, you can ignore this email. Nothing changes then."),
+        choose: None,
         language,
     }
 }
@@ -175,7 +186,8 @@ pub fn news(address: &str, first: &ToMail, others: &[ToMail]) -> Letter {
         ),
     };
     let end = word("You can choose in the settings of Raff which emails you get.");
-    Letter { title, lines, button: (word(words), link), end, language }
+    let choose = Some(format!("{address}/settings#notifications"));
+    Letter { title, lines, button: (word(words), link), end, choose, language }
 }
 
 #[cfg(test)]

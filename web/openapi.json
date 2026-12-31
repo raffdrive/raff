@@ -3369,6 +3369,7 @@
         "enum": [
           "shares",
           "logins",
+          "viruses",
           "server"
         ],
         "type": "string"

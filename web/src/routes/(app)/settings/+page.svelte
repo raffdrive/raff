@@ -103,7 +103,7 @@
   <Programs email={me.email} />
 </Section>
 
-<Section title={m.news()}>
+<Section id="notifications" title={m.news()}>
   <div class="py-2"><PushSwitch person={me.id} /></div>
   <Mails isAdmin={me.isAdmin} />
 </Section>

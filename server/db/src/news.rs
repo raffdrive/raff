@@ -250,7 +250,9 @@ pub enum Topic {
     Shares,
     /// A new device.
     Logins,
-    /// Viruses, and for admins whatever is wrong with this Raff.
+    /// A file has a virus.
+    Viruses,
+    /// For admins: whatever is wrong with this Raff.
     Server,
 }
 
@@ -286,7 +288,8 @@ pub struct ToMail {
 }
 
 /// What nobody saw for half a minute, in the order for one mail about all that belongs together. What
-/// is shared can wait for the rest. After a day it is too late.
+/// is shared can wait for the rest. After a day it is too late. Many files can have a virus one after
+/// the other, so about those there is one mail in 20 minutes at most.
 pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
     query_as!(
         ToMail,
@@ -307,7 +310,11 @@ pub async fn to_mail(db: impl PgExecutor<'_>) -> Result<Vec<ToMail>> {
              and w.at between now() - interval '1 day' and now() - interval '30 seconds'
              and (w.kind <> 'shared' or n.id is not null)
              and case w.kind when 'shared' then 'shares' when 'new_device' then 'logins'
-                   else 'server' end <> all(p.quiet)
+                   when 'virus' then 'viruses' else 'server' end <> all(p.quiet)
+             and not (w.kind = 'virus' and exists (
+               select from news
+               where person_id = p.id and kind = 'virus' and mailed_at > now() - interval '20 minutes'
+             ))
            order by w.kind = 'shared', p.id, w.kind, w.by_id, w.id limit 500"#
     )
     .fetch_all(db)

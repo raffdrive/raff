@@ -9,10 +9,11 @@
 
   const mails = createMyMails();
   const choose = createChooseMails();
-  const topics = $derived<{ topic: Topic; label: string; hint?: string }[]>([
+  const topics = $derived<{ topic: Topic; label: string }[]>([
     { topic: "shares", label: m.mails_shares() },
     { topic: "logins", label: m.mails_logins() },
-    { topic: "server", label: isAdmin ? m.mails_server() : m.mails_virus() },
+    { topic: "viruses", label: m.mails_virus() },
+    ...(isAdmin ? [{ topic: "server" as const, label: m.mails_server() }] : []),
   ]);
   // What they just chose shows at once, and goes back if the server does not take it.
   const quiet = $derived(
@@ -30,7 +31,9 @@
   {#snippet children({ isPossible })}
     {#if isPossible}
       <fieldset class="grid py-2">
-        <legend class="pt-3 text-mute">{m.mails_about()}</legend>
+        <legend class="w-full border-t border-line pt-4 pb-1 text-name font-medium">
+          {m.mail()}
+        </legend>
         {#each topics as { topic, label } (topic)}
           <Check {label} bind:checked={() => !quiet.includes(topic), () => flip(topic)} />
         {/each}

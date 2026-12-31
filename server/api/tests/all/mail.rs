@@ -7,6 +7,7 @@ use axkit::axum::http::StatusCode;
 use raff_api::mail::{MailServer, Post, Security};
 use raff_api::telling::Telling;
 use raff_core::vault::Vault;
+use raff_db::news::{self, NewsKind};
 use raff_db::{Db, testing};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -230,4 +231,31 @@ async fn news_come_by_mail_if_nobody_saw_them() {
     testing::run(&db, "update people set mail_after = now()").await;
     fake.tell(&db).await;
     assert_eq!(fake.take().len(), 1);
+}
+
+/// Somebody can have thousands of them, found one after the other.
+#[tokio::test]
+async fn many_viruses_are_few_mails() {
+    let (mut sam, _, _, db, _) = three().await;
+    let fake = Fake::start().await;
+    let found = async |name: &str| {
+        news::trouble(&db, NewsKind::Virus, json!({ "name": name })).await.unwrap();
+        assert!(fake.tell(&db).await);
+        fake.take()
+    };
+    let [mail] = &found("first").await[..] else { panic!("not one mail") };
+    assert!(mail.contains("first") && mail.contains("/settings#notifications"), "{mail}");
+    assert_eq!(found("second").await.len(), 0, "the 20 minutes are not over");
+    testing::run(&db, "update news set mailed_at = mailed_at - interval '20 minutes'").await;
+    let [mail] = &found("third").await[..] else { panic!("not one mail") };
+    assert!(mail.contains("2 files have a virus"), "{mail}");
+
+    // Without those, an admin still hears about the server.
+    sam.must("PUT", "/api/news/mails", json!({ "quiet": ["viruses"] })).await;
+    testing::run(&db, "update news set mailed_at = mailed_at - interval '20 minutes'").await;
+    assert_eq!(found("fourth").await.len(), 0);
+    news::trouble(&db, NewsKind::ScannerGone, json!({})).await.unwrap();
+    fake.tell(&db).await;
+    let [mail] = &fake.take()[..] else { panic!("not one mail") };
+    assert!(mail.contains("The virus scanner does not answer"), "{mail}");
 }

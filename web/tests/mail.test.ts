@@ -68,4 +68,6 @@ test("everybody chooses what comes by mail", async ({ browser }) => {
   await page.reload();
   await expect(shares).not.toBeChecked();
   await expect(news.getByLabel("A new device logs in as me")).toBeChecked();
+  await expect(news.getByLabel("A file has a virus")).toBeChecked();
+  await expect(news.getByLabel("There is a problem with the server")).toHaveCount(0);
 });
