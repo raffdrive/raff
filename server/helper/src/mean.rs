@@ -126,9 +126,11 @@ pub fn run(model: &Path, folder: &Path, tasks: impl BufRead, mut out: impl Write
     let reader = index.reader()?;
     // Whoever asks does not wait for others. Reading new files does.
     let quick = Arc::new(ThreadPool::with_num_threads(2));
-    let slow = thread::spawn(|| {
+    // It gets half of a small computer, and with more than four threads it is not faster.
+    let threads = (thread::available_parallelism()?.get() / 2).clamp(1, 4);
+    let slow = thread::spawn(move || {
         limits::not_in_a_hurry().map_err(|it| it.to_string())?;
-        Ok::<_, String>(Arc::new(ThreadPool::with_num_threads(1)))
+        Ok::<_, String>(Arc::new(ThreadPool::with_num_threads(threads)))
     });
     let slow = slow.join().map_err(|_| "no thread")??;
     let mut all = All { model, meanings: None, fields, writer, reader, quick, slow };
