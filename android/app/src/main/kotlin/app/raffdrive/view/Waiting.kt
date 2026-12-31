@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.raffdrive.R
 import app.raffdrive.files.pictureOf
@@ -31,6 +32,7 @@ import app.raffdrive.ui.LocalWords
 import app.raffdrive.ui.Look
 import app.raffdrive.ui.Mosaic
 import app.raffdrive.ui.Skeleton
+import app.raffdrive.ui.breathing
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.delay
@@ -55,7 +57,8 @@ fun Waiting(item: Entry?, coming: Coming? = null, slow: String? = null) {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         val picture = item?.let { known(it, Modifier.fillMaxWidth()) }
         if (!isSlow) return@Box
-        if (coming != null) {
+        val reason = slow.takeIf { isVerySlow }
+        if (coming != null || reason != null) {
             val words = LocalWords.current
             val back = Look.colours.night.copy(alpha = 0.8f)
             Column(
@@ -63,13 +66,12 @@ fun Waiting(item: Entry?, coming: Coming? = null, slow: String? = null) {
                 Arrangement.spacedBy(10.dp),
                 Alignment.CenterHorizontally
             ) {
-                Mosaic(Modifier.fillMaxWidth(), isOnDark = true) { coming.here.toFloat() / coming.all.coerceAtLeast(1) }
-                val text = stringResource(R.string.upload_size, words.size(coming.here), words.size(coming.all))
-                Text(text, color = Color.White, style = Look.small)
+                Mosaic(Modifier.fillMaxWidth().breathing(coming == null), isOnDark = true) {
+                    coming?.run { here.toFloat() / all.coerceAtLeast(1) } ?: 1f
+                }
+                val text = coming?.run { stringResource(R.string.upload_size, words.size(here), words.size(all)) }
+                Text(text ?: reason.orEmpty(), color = Color.White, style = Look.small, textAlign = TextAlign.Center)
             }
-        } else if (isVerySlow && slow != null) {
-            val back = Look.colours.night.copy(alpha = 0.8f)
-            Text(slow, Modifier.padding(32.dp).background(back, Look.control).padding(20.dp, 16.dp), Color.White)
         } else if (picture != true) {
             Skeleton(Modifier.padding(24.dp)) {
                 Box(Modifier.fillMaxWidth().height(280.dp).background(Color.White.copy(alpha = 0.14f), Look.control))

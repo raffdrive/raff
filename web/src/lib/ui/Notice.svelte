@@ -4,6 +4,7 @@
   import { m } from "#lib/texts.ts";
   import { explain } from "#lib/problem.ts";
   import IconButton from "./IconButton.svelte";
+  import Mosaic from "./Mosaic.svelte";
 
   const notice = $derived(notices.now);
   let isRead = $state(false);
@@ -30,9 +31,14 @@
       onfocusout={() => (isRead = false)}
       class="pointer-events-auto flex max-w-140 items-center gap-1 rounded-control bg-ink ps-4 text-paper shadow-float transition starting:translate-y-2 starting:opacity-0"
     >
-      <p class={["flex-1 py-3 wrap-anywhere", notice.isGoingOn && "breathing"]}>
-        {[notice.text, notice.error && explain(notice.error)].filter(Boolean).join(" ")}
-      </p>
+      <div class="flex-1 py-3">
+        <p class="wrap-anywhere">
+          {[notice.text, notice.error && explain(notice.error)].filter(Boolean).join(" ")}
+        </p>
+        {#if notice.isGoingOn}
+          <div class="mt-2.5"><Mosaic label={notice.text ?? ""} part={notice.part} isOnInk /></div>
+        {/if}
+      </div>
       {#if notice.action}
         {const action = $derived(notice.action!)}
         <button

@@ -142,8 +142,11 @@ export async function copy(items: Line[], to: { id: string; name: string }) {
   const copies: Copied[] = [];
   const stop = tellWhile(() =>
     items.length > 1
-      ? m.copying_some({ ...about, done: copies.length })
-      : m.copying_to({ name: first.name, folder: to.name }),
+      ? {
+          text: m.copying_some({ ...about, done: copies.length }),
+          part: copies.length / items.length,
+        }
+      : { text: m.copying_to({ name: first.name, folder: to.name }) },
   );
   const failed = await each(items, async ({ id }) => {
     copies.push(await copyItem(id, { folder: to.id }, LONG));
@@ -173,7 +176,7 @@ export const unpacking = new SvelteSet<string>();
 export async function unpack({ id, name }: Line) {
   if (unpacking.has(id)) return;
   unpacking.add(id);
-  const stop = tellWhile(() => m.unpacking({ name }));
+  const stop = tellWhile(() => ({ text: m.unpacking({ name }) }));
   const done = await unpackZip(id, LONG).catch((error: Error) => error);
   stop();
   unpacking.delete(id);

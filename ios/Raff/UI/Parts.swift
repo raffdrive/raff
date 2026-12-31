@@ -19,7 +19,7 @@ struct Mosaic: View {
                 canvas.fill(Path(roundedRect: box, cornerRadius: 1.5), with: .color(track))
                 var part = box
                 part.size.width = width * filled
-                canvas.fill(Path(roundedRect: part, cornerRadius: 1.5), with: .color(index % 4 == 3 ? other : full))
+                canvas.fill(Path(roundedRect: part, cornerRadius: 1.5), with: .color(index % 3 == 2 ? other : full))
             }
         }
         .frame(height: 7).flipsForRightToLeftLayoutDirection(true).animation(.linear(duration: 0.25), value: done)

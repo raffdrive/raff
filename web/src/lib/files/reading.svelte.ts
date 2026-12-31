@@ -4,6 +4,8 @@ import type { Line } from "./actions.ts";
 export class Reading {
   /** Its first page can be seen, or it asks for its password. Until then, something stands for it. */
   isReady = $state(false);
+  /** So much of the file is here already, in bytes. */
+  coming = $state.raw<{ here: number; all: number }>();
   isSearching = $state(false);
   page = $state.raw<{ number: number; count: number }>();
   /** A search found these words in it, on this page. It opens there, with the words marked. */

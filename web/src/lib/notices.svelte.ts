@@ -9,6 +9,8 @@ export interface Notice {
   onclose?: () => void;
   /** It goes on right now. Then it stays until somebody tells how it ended. */
   isGoingOn?: boolean;
+  /** How much of that is done, from 0 to 1, if somebody knows. */
+  part?: number;
 }
 
 class Notices {
@@ -25,13 +27,14 @@ export function tell(notice: Notice) {
  * Tells what goes on, until the answer is called. Most of the time it takes no moment at all, and
  * then nobody has to read about it.
  */
-export function tellWhile(text: () => string): () => void {
+export function tellWhile(about: () => { text: string; part?: number }): () => void {
   let isClosed = false;
   let mine: Notice | undefined;
   const show = () => {
     const isFree = !notices.now || notices.now === mine;
-    if (isClosed || !isFree || (notices.now && mine?.text === text())) return;
-    mine = { text: text(), isGoingOn: true, onclose: () => (isClosed = true) };
+    const now = about();
+    if (isClosed || !isFree || (notices.now && mine?.text === now.text)) return;
+    mine = { ...now, isGoingOn: true, onclose: () => (isClosed = true) };
     tell(mine);
   };
   const clock = setInterval(show, 500);

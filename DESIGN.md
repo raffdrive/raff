@@ -104,7 +104,7 @@ The list is the product, so everything else steps back. Anyone who knows Google 
 
 **Key Characteristics:**
 - One strong blue, white paper, and a little gold.
-- Tile shapes only as file icons and in the upload line, never as wallpaper.
+- Tile shapes only as file icons and for progress, never as wallpaper.
 - Two switches that are always one press away: list or tiles, slim or wide sidebar.
 - Light and dark are equals. Every colour exists in both.
 
@@ -117,7 +117,7 @@ The working name must not become part of the look, because it will change. The s
 - **One main button.** Only one filled blue button per screen. In lists the buttons are only words, because many boxes shout.
 - **At once.** What is known shows at once, and the server is asked behind it. What comes next is loaded before anybody asks. Small changes show right away and go back if the server says no. Only what protects an account waits.
 - **Say what is going on.** Whatever takes more than a moment shows how much is left, how fast it is and how long it still takes. If something waits or did not work, a plain sentence says why, and what helps.
-- **No circles.** Nothing ever turns in a circle. What is missing shows as a skeleton: grey shapes with the size and place of what comes. Nothing blinks, nothing jumps.
+- **No circles.** Nothing ever turns in a circle, and no plain bar fills. How far something is shows as one row of tiles, see *Tiles for progress*. What is missing shows as a skeleton: grey shapes with the size and place of what comes. Nothing blinks, nothing jumps.
 - **What belongs together stands together.** A list has one kind of thing in it. Several settings of one thing get a page or a heading of their own, and the list above has one line for them that says how it is.
 - **Only what is of use now.** A panel, a column or a hint without anything to say is not there, and the list gets its room.
 - **Everybody.** Every screen works with a keyboard, a screen reader, letters twice the size, right to left, light and dark.
@@ -131,7 +131,7 @@ Every colour has a dark partner with the same name plus `-dark`.
 
 ### Secondary
 - **Brass** (`gold`): the add button on the phone, the account badge, the storage bar and the count on the bell. Nowhere else.
-- **Glaze Green** (`second`): every third tile in the upload line, and the older versions where it shows what takes the space. Also what stands in quotes in program code.
+- **Glaze Green** (`second`): every third tile of progress, and the older versions where it shows what takes the space. Also what stands in quotes in program code.
 
 ### Neutral
 - **Skeletons** use `line`, the same grey as the lines between rows.
@@ -188,7 +188,7 @@ Flat. Depth comes from paper, panel and the blue sidebar. Only two things float:
 
 ## Shapes
 
-Gently rounded, and rounder as things get bigger: 2px for upload tiles, 6px for icons, 10px for buttons and rows, 16px for panels. Icons are Lucide, 1.75px lines. File icons are white shapes on a coloured square.
+Gently rounded, and rounder as things get bigger: 2px for progress tiles, 6px for icons, 10px for buttons and rows, 16px for panels. Icons are Lucide, 1.75px lines. File icons are white shapes on a coloured square.
 
 ## Components
 
@@ -222,8 +222,11 @@ The button is first in the top bar, always in the same spot next to the sidebar.
 - **Slim** (104px): icon above a short word. **Wide** (240px): icon, full name, storage used and account name.
 - The list gets narrower, and no button jumps to another place. Remembered on that device.
 
+### Tiles for progress
+One row of small tiles that fills from the reading start, for everything that takes a while: uploads, opening a file, the virus scanner, copying. If nobody knows how much is left, all tiles are filled and breathe. Words beside them always say what goes on. Never more than one row. Screen readers get a normal progress bar with the same numbers.
+
 ### Upload line
-One row of small tiles that fills from the reading start, with two short lines above it: how many of how many and how long is left, and below that smaller how much of how much and how fast. What is there still counts while it is paused or offline. Never more than one row of tiles. Screen readers get a normal progress bar with the same numbers.
+Two short lines above the tiles: how many of how many and how long is left, and below that smaller how much of how much and how fast. What is there still counts while it is paused or offline.
 
 ### Where a file is
 The details of a file or folder always name the folder it is in, wherever somebody opened them, and a press goes there. The name alone is enough.

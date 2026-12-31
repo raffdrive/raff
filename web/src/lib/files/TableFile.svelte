@@ -7,7 +7,7 @@
   import Skeleton from "#lib/ui/Skeleton.svelte";
   import type { Reading } from "./reading.svelte.ts";
   import SearchBar from "./SearchBar.svelte";
-  import Slow from "./Slow.svelte";
+  import Coming from "./Coming.svelte";
   import { find, lettersOf, placesOf } from "./table.ts";
 
   let {
@@ -197,7 +197,7 @@
         </span>
       {/each}
     </Skeleton>
-    <Slow />
+    <Coming isMade />
   </div>
 {:else if isEmpty}
   <p class="grid min-h-0 flex-1 place-content-center p-6 text-center text-mute">

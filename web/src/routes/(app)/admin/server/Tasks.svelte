@@ -19,6 +19,7 @@
   import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import Loaded from "#lib/ui/Loaded.svelte";
+  import Mosaic from "#lib/ui/Mosaic.svelte";
   import Row from "#lib/ui/Row.svelte";
   import Section from "#lib/ui/Section.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
@@ -72,20 +73,7 @@
 {#snippet bar({ done, left }: Task, name: string)}
   {#if left && done}
     {const part = $derived(done / (done + left))}
-    <!-- Between two lines, so nothing moves when it comes and goes. -->
-    <li class="relative">
-      <div
-        role="progressbar"
-        aria-label={name}
-        aria-valuenow={Math.floor(part * 100)}
-        class="absolute start-9.25 end-0 bottom-0.5 h-1.5 overflow-hidden rounded-[2px] bg-track"
-      >
-        <div
-          class="h-full origin-left bg-accent transition-transform duration-1000 ease-linear rtl:origin-right"
-          style:transform="scaleX({part})"
-        ></div>
-      </div>
-    </li>
+    <li class="-mt-1 ps-9.25 pb-3.5"><Mosaic label={name} {part} /></li>
   {/if}
 {/snippet}
 

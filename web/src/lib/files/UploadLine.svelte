@@ -9,6 +9,7 @@
   import Confirm from "#lib/ui/Confirm.svelte";
   import Dialog from "#lib/ui/Dialog.svelte";
   import IconButton from "#lib/ui/IconButton.svelte";
+  import Mosaic from "#lib/ui/Mosaic.svelte";
   import Row from "#lib/ui/Row.svelte";
   import { size } from "#lib/size.ts";
   import { roughly } from "#lib/when.ts";
@@ -61,11 +62,6 @@
     const time = setTimeout(() => uploads.clear(), same || uploads.isWithoutEmpty ? 12_000 : 6000);
     return () => clearTimeout(time);
   });
-
-  // One row of tiles, as many as there is room for.
-  let width = $state(0);
-  const count = $derived(Math.max(1, Math.floor((width + 3) / 13)));
-  const filled = $derived(Math.floor(part * count));
 
   function close() {
     if (uploads.isOver) uploads.clear();
@@ -132,23 +128,7 @@
         <IconButton icon={X} label={uploads.isOver ? m.close() : m.upload_stop()} onclick={close} />
       </span>
     </div>
-    <div
-      bind:clientWidth={width}
-      role="progressbar"
-      aria-label={m.upload()}
-      aria-valuenow={Math.floor(part * 100)}
-      aria-valuetext={uploads.isOver ? text : line([text, sizes], ", ")}
-      class="flex h-2.5 gap-0.75 overflow-hidden"
-    >
-      {#each { length: count }, index}
-        <span
-          class={[
-            "size-2.5 shrink-0 rounded-progress transition-colors",
-            index >= filled ? "bg-track" : index % 3 === 2 ? "bg-second" : "bg-accent",
-          ]}
-        ></span>
-      {/each}
-    </div>
+    <Mosaic label={m.upload()} {part} text={uploads.isOver ? text : line([text, sizes], ", ")} />
   </section>
 {/if}
 

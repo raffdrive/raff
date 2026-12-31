@@ -195,6 +195,27 @@ test("a picture gets bigger and smaller", async ({ browser, isMobile }) => {
   await expect(dialog.getByText("100 %")).toBeAttached();
 });
 
+test("tiles say how much of a file is here", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  const rest = Buffer.alloc(3_000_000, "%");
+  await putFiles(page, { "large.pdf": Buffer.concat([Buffer.from(pdf(["At last"])), rest]) });
+  await page.goto("/");
+  const chrome = await page.context().newCDPSession(page);
+  const slow = { offline: false, latency: 20, uploadThroughput: -1 };
+  await chrome.send("Network.emulateNetworkConditions", { ...slow, downloadThroughput: 600_000 });
+  await line(page, "large.pdf").getByRole("link").click();
+  const dialog = page.getByRole("dialog");
+  const tiles = dialog.getByRole("progressbar", { name: "Loading" });
+  await expect(tiles).toHaveAttribute("aria-valuetext", /^[\d.]+ .?B of 3 MB$/);
+  const now = async () => Number(await tiles.getAttribute("aria-valuenow"));
+  const first = await now();
+  await expect.poll(now, "it goes on").toBeGreaterThan(first);
+  await checkScreen(page);
+  await chrome.send("Network.emulateNetworkConditions", { ...slow, downloadThroughput: -1 });
+  await expect(dialog.getByText("At last")).toBeVisible();
+  await expect(tiles).toHaveCount(0);
+});
+
 test("a long PDF: pages, zoom and search", async ({ browser, isMobile }) => {
   const { page } = await newPerson(browser);
   const words = Array.from({ length: 40 }, (_, n) =>

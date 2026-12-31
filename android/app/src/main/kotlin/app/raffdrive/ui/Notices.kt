@@ -3,6 +3,7 @@ package app.raffdrive.ui
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -33,7 +34,7 @@ import kotlinx.coroutines.launch
 class Notice(
     val text: String,
     val action: String? = null,
-    /** It stays and breathes until something else is said. */
+    /** It stays, with tiles that breathe, until something else is said. */
     val isGoingOn: Boolean = false,
     val act: () -> Unit = {}
 )
@@ -98,8 +99,11 @@ fun NoticeLine(notices: Notices, modifier: Modifier = Modifier) {
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically
     ) {
-        val room = Modifier.weight(1f).padding(vertical = 10.dp).breathing(notice.isGoingOn)
-        Text(notice.text, room, Look.colours.paper, style = Look.body)
+        Column(Modifier.weight(1f).padding(vertical = 10.dp), Arrangement.spacedBy(8.dp)) {
+            Text(notice.text, color = Look.colours.paper, style = Look.body)
+            val room = Modifier.fillMaxWidth().padding(end = 12.dp)
+            if (notice.isGoingOn) Mosaic(room.breathing(), isOnInk = true) { 1f }
+        }
         if (notice.action != null) {
             Button(notice.action, look = ButtonLook.OnInk) {
                 notices.now.value = null

@@ -44,6 +44,8 @@
     iccUrl: "/pdf/iccs/",
     standardFontDataUrl: "/pdf/standard_fonts/",
   });
+  loading.onProgress = ({ loaded, total }: { loaded: number; total: number }) =>
+    (reading.coming = { here: loaded, all: total });
   const ended = new AbortController();
   onDestroy(() => {
     ended.abort();

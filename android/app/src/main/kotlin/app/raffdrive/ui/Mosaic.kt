@@ -17,10 +17,13 @@ import kotlin.math.roundToInt
  * done, for uploads and wherever other apps let a circle turn.
  */
 @Composable
-fun Mosaic(modifier: Modifier = Modifier, isOnDark: Boolean = false, done: () -> Float) {
+fun Mosaic(modifier: Modifier = Modifier, isOnDark: Boolean = false, isOnInk: Boolean = false, done: () -> Float) {
     val colours = Look.colours
-    val track = if (isOnDark) Color.White.copy(alpha = 0.22f) else colours.track
-    val inks = if (isOnDark) Color.White to colours.gold else colours.accent to colours.second
+    val (track, first, second) = when {
+        isOnDark -> Triple(Color.White.copy(alpha = 0.22f), Color.White, colours.gold)
+        isOnInk -> Triple(colours.paper.copy(alpha = 0.25f), colours.paper, colours.paper.copy(alpha = 0.6f))
+        else -> Triple(colours.track, colours.accent, colours.second)
+    }
     Canvas(modifier.height(7.dp)) {
         val gap = 3.dp.toPx()
         val count = (size.width / 23.dp.toPx()).roundToInt().coerceAtLeast(1)
@@ -34,7 +37,7 @@ fun Mosaic(modifier: Modifier = Modifier, isOnDark: Boolean = false, done: () ->
             drawRoundRect(track, corner, shape, round)
             // The one that is on its way comes slowly, so also a big file shows that it moves.
             val part = (filled - tile).coerceIn(0f, 1f)
-            val ink = if (tile % 3 == 2) inks.second else inks.first
+            val ink = if (tile % 3 == 2) second else first
             if (part > 0) drawRoundRect(ink, corner, shape, round, alpha = part)
         }
     }

@@ -28,6 +28,7 @@
   import { size } from "#lib/size.ts";
   import IconButton from "#lib/ui/IconButton.svelte";
   import { download, type Line, mine } from "./actions.ts";
+  import Coming from "./Coming.svelte";
   import Details from "./Details.svelte";
   import { entriesFor, may, type Place } from "./entries.ts";
   import FileIcon from "./FileIcon.svelte";
@@ -38,7 +39,6 @@
   import Picture from "./Picture.svelte";
   import { largeOf, smallOf } from "./pictures.ts";
   import SidePanel from "./SidePanel.svelte";
-  import Slow from "./Slow.svelte";
   import { MOST } from "./text.ts";
   import TableFile from "./TableFile.svelte";
   import TextFile from "./TextFile.svelte";
@@ -483,7 +483,7 @@
           {/await}
           {#if !reading.isReady}
             <FirstPage src={smallOf(item, place.source)} isSlide={isSlides(item)} />
-            {#if kind === "doc"}<Slow />{/if}
+            <Coming coming={reading.coming} isMade={kind === "doc"} />
           {/if}
         {:else if kind === "text"}
           <TextFile
