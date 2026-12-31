@@ -31,14 +31,17 @@ Nothing gets to people without that button.
 
 ## The keys
 
-They are in Infisical, and nowhere in this project. `./ship secrets` copies those that a release needs to GitHub, into an environment called `release`.
+They are in Infisical, and nowhere in this project. Infisical hands the folder `GitHub` to GitHub by itself, into the environment `release`, which only a version tag may use.
 
-| Name | What it is |
-| --- | --- |
-| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Lets fastlane into Google Play |
-| `RAFF_KEYSTORE_BASE64`, `RAFF_KEYSTORE_PASSWORD` | Signs the app for Android. Never lose it |
-| `APPSTORE_KEY`, `APPSTORE_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPLE_TEAM_ID` | Lets fastlane into App Store Connect, and signs the app for the iPhone |
-| `REVIEW_SERVER`, `REVIEW_USER`, `REVIEW_PASSWORD` | A Raff for the people at Apple who try the app. Only for `./ship stores` |
+| Folder | Name | What it is |
+| --- | --- | --- |
+| `GitHub` | `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | Lets fastlane into Google Play |
+| `GitHub` | `RAFF_KEYSTORE_BASE64`, `RAFF_KEYSTORE_PASSWORD` | Signs the app for Android. Never lose it |
+| `GitHub` | `APPSTORE_UPLOAD_KEY`, `APPSTORE_UPLOAD_KEY_ID`, `APPSTORE_ISSUER_ID`, `APPLE_TEAM_ID` | Hands the app to TestFlight. Role "Developer", so it cannot release anything |
+| `GitHub` | `APPLE_CERTIFICATE_BASE64`, `APPLE_CERTIFICATE_PASSWORD` | Signs the app for the iPhone. After a year: `./ship signing` |
+| `Cloudflare` | `APPLE_KEY`, `APPLE_KEY_ID`, `APPLE_TEAM`, `TICKET_KEY` | For the [relay](../relay/README.md) |
+| at the top | `APPSTORE_KEY`, `APPSTORE_KEY_ID` | Changes the page in the App Store, and makes certificates. Role "Admin", so it never goes to GitHub |
+| at the top | `REVIEW_SERVER`, `REVIEW_USER`, `REVIEW_PASSWORD` | A Raff for the people at Apple who try the app. Only for `./ship stores` |
 
 ## Only by hand, once
 

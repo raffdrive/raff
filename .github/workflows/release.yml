@@ -185,7 +185,9 @@ jobs:
       - run: ./ship ios
         env:
           RAFF_BUILD: ${{ needs.version.outputs.build }}
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
-          APPSTORE_KEY: ${{ secrets.APPSTORE_KEY }}
-          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_UPLOAD_KEY: ${{ secrets.APPSTORE_UPLOAD_KEY }}
+          APPSTORE_UPLOAD_KEY_ID: ${{ secrets.APPSTORE_UPLOAD_KEY_ID }}

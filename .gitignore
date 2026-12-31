@@ -22,4 +22,5 @@ android/settings-gradle.lockfile
 relay/worker-configuration.d.ts
 compare/files/
 stores/out/
+stores/fastlane/report.xml
 .infisical.json
