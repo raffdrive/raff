@@ -36,7 +36,7 @@ struct Places: View {
                 .tabItem { Label(t("more_places"), systemImage: Icon.places) }.tag(Tab.more)
         }
         .tint(Look.accent)
-        .modifier(UploadQuestions())
+        .modifier(GoingCapsule()).modifier(AroundUploads())
         .fullScreenCover(item: $raff.viewing) { Viewer(viewing: $0) }
         .sheet(item: Binding { asked } set: { raff.asked = $0 }) { AskedSheet(asked: $0).sheeted() }
         // The list of news is there before somebody opens it.
@@ -58,8 +58,11 @@ private struct Way<Content: View>: View {
                 .navigationDestination(for: Place.self, destination: { screen($0).safeAreaPadding(.bottom, below) })
         }
         // It stays where it is when somebody goes on, and nothing hides behind it.
-        .overlay(alignment: .bottom) { GoingLines().onGeometryChange(for: Double.self) { $0.size.height } action: { below = $0 } }
-        .noticed()
+        .overlay(alignment: .bottom) {
+            if !GoingCapsule.isThere {
+                GoingLines().onGeometryChange(for: Double.self) { $0.size.height } action: { new in withAnimation(.snappy) { below = new } }
+            }
+        }
     }
 
     @ViewBuilder private func screen(_ place: Place) -> some View {
@@ -81,26 +84,51 @@ private struct Way<Content: View>: View {
     }
 }
 
-/// What goes on right now, above the bar at the bottom.
+/// What goes on right now: a strip on the bar at the bottom, one line for each.
 private struct GoingLines: View {
     var body: some View {
         VStack(spacing: 0) {
-            if raff.login.isTooOld != nil {
-                Line(icon: Icon.offline, text: t("server_too_old"))
-            } else if raff.files.isOffline {
-                Line(icon: Icon.offline, text: t("offline"))
-            }
+            NoticeBar()
+            if let trouble { TroubleLine(text: trouble).padding(.vertical, 8).background(.bar) }
             UploadLine()
         }
-        .animation(.default, value: raff.files.isOffline)
+        .animation(.snappy, value: raff.files.isOffline).animation(.snappy, value: raff.uploads.hasLine)
+    }
+}
+
+/// What is wrong with the way to the server, if anything is.
+private var trouble: String? { raff.login.isTooOld != nil ? t("server_too_old") : raff.files.isOffline ? t("offline") : nil }
+
+private struct TroubleLine: View {
+    let text: String
+    var body: some View {
+        Label(text, systemImage: Icon.offline).font(.footnote).foregroundStyle(Look.mute).frame(maxWidth: .infinity).padding(.horizontal, 16)
+    }
+}
+
+/// Under glass the bar at the bottom floats, and iOS has a capsule above it for what goes on. It has room for one thing.
+private struct GoingCapsule: ViewModifier {
+    static var isThere: Bool {
+        #if compiler(>=6.2) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) { return true }
+        #endif
+        return false
     }
 
-    private struct Line: View {
-        let icon: String, text: String
-        var body: some View {
-            Label(text, systemImage: icon).font(.footnote).foregroundStyle(Look.mute)
-                .frame(maxWidth: .infinity).padding(.vertical, 8).padding(.horizontal, 16).background(.bar)
-        }
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2) && !targetEnvironment(macCatalyst)
+        if #available(iOS 26.1, *) {
+            content.tabViewBottomAccessory(isEnabled: raff.notices.shown != nil || raff.uploads.hasLine || trouble != nil) {
+                if let notice = raff.notices.shown {
+                    NoticeText(notice: notice, isSmall: true)
+                } else if raff.uploads.hasLine {
+                    UploadLine(isSmall: true)
+                } else if let trouble { TroubleLine(text: trouble).lineLimit(2) }
+            }
+        } else { content }
+        #else
+        content
+        #endif
     }
 }
 

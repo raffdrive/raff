@@ -123,7 +123,7 @@ private struct Page: View {
             if item.scan == .infected {
                 Nothing(t("state_virus"), t("virus_text"))
             } else if item.scan == .not_scannable, !isTrusted, item.changedBy != raff.login.account?.name {
-                Nothing(title: t("state_not_checked"), text: t("not_checked_warning")) {
+                Nothing(title: t("not_checked_warning"), text: nil) {
                     Button(t("open")) { isTrusted = true }.buttonStyle(.bordered)
                 }
             } else {

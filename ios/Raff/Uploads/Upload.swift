@@ -68,6 +68,8 @@ struct Going: Equatable {
     var secondsLeft: Double?
     /// So many files were found, and there may be more.
     var reading: Int?
+    /// The folders that somebody chose for them, as long as the app is open.
+    var to: Set<String> = []
     var isPaused = false
     /// The server does not answer. It goes on by itself.
     var isWaiting = false
@@ -76,6 +78,9 @@ struct Going: Equatable {
     var finished: Int { done + same + skipped + failed }
     /// Everything is done, and only the last sentence is still there.
     var isOver: Bool { isShown && reading == nil && finished >= all }
+
+    /// All of them are where they should be, and there is nothing else to say.
+    var isWhole: Bool { isOver && failed + same + skipped == 0 }
 
     /// From 0 to 1. How long it takes goes by the bytes, and a little for every file, however small.
     var part: Double {

@@ -38,20 +38,26 @@ struct SavedList: View {
 private struct SavedMenu: ViewModifier {
     let one: SavedSearch
     @State private var isNaming = false
-    @State private var isRemoving = false
     @State private var name = ""
 
     func body(content: Content) -> some View {
         content.contextMenu {
             Button(t("rename"), systemImage: Icon.rename) { (name, isNaming) = (one.name, true) }
-            Button(t("remove"), systemImage: Icon.bin, role: .destructive) { isRemoving = true }
+            Button(t("remove"), systemImage: Icon.bin, role: .destructive, action: remove)
         }
         .naming(t("rename_title", one.name), isOn: $isNaming, text: $name, yes: t("rename")) {
             work { try await raff.search.change(one, name: name) }
         }
-        .confirmationDialog(t("search_remove", one.name), isPresented: $isRemoving, titleVisibility: .visible) {
-            Button(t("remove"), role: .destructive) { work { try await raff.search.remove(one) } }
-        } message: { Text(t("search_remove_text")) }
+    }
+
+    /// It goes away at once, and can come back.
+    private func remove() {
+        work {
+            try await raff.search.remove(one)
+            raff.notices.tell(t("search_removed", one.name), t("undo")) {
+                work { try await raff.search.save(one.name, Wanted.of(one.filters)) }
+            }
+        }
     }
 }
 
@@ -68,9 +74,11 @@ struct SaveButton: View {
         let all = raff.search.saved
         let saved = all.first { Wanted.of($0.filters) == wanted }
         let before = all.first { $0.id == last }
-        Button(t("search_save"), systemImage: saved == nil ? Icon.saveSearch : "bookmark.fill") {
-            if before == nil { begin() } else { isAsking = true }
+        Button { if before == nil { begin() } else { isAsking = true } } label: {
+            Label(t("search_save"), systemImage: saved == nil ? Icon.saveSearch : "bookmark.fill").labelStyle(.iconOnly)
+                .foregroundStyle(Look.accent).frame(width: 48, height: 44).contentShape(.rect)
         }
+        .buttonStyle(.plain)
         .disabled(saved != nil || !wanted.isAsked)
         .onChange(of: [saved?.id, "\(wanted.isAsked)"], initial: true) { if saved != nil || !wanted.isAsked { last = saved?.id } }
         .confirmationDialog(t("search_save"), isPresented: $isAsking, titleVisibility: .visible) {

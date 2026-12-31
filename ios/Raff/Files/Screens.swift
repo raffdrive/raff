@@ -70,7 +70,7 @@ struct FolderScreen: View {
                     FileList(listing: listing, trouble: trouble, picked: $picked, refresh: { try? await raff.files.load(id) }) {
                         if name == nil, !raff.search.saved.isEmpty { SavedSearches() }
                     } empty: {
-                        Nothing(t("empty_title"), t(canAdd ? "empty_text_add" : "empty_text"))
+                        Nothing(t("empty_title"))
                     }
                     .overlay(alignment: .bottomTrailing) { if canAdd, !editing.isEditing { AddButton(folder: id) } }
                 }

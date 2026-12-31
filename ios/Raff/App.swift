@@ -71,6 +71,13 @@ let raff = Raff()
         ways[tab, default: []].append(place)
     }
 
+    /// The folder that is open, if it is one.
+    var folder: String? {
+        guard let place = ways[tab, default: []].last else { return tab == .files ? login.account?.folder : nil }
+        if case .folder(let id, _) = place { return id }
+        return nil
+    }
+
     /// Nobody stays in a folder that they have just deleted.
     func leave(_ gone: Set<String>) {
         for (tab, way) in ways {

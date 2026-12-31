@@ -89,8 +89,7 @@ struct StorageScreen: View {
                     if parts.trashBytes > 0 {
                         Button(t("trash_empty")) { raff.open(.bin(drive: drive.id)) }.foregroundStyle(Look.accent)
                     }
-                    let hints = [parts.versionBytes > 0 ? t("old_versions_text") : nil, parts.trashBytes > 0 ? t("storage_trash_text") : nil].compactMap { $0 }
-                    if !hints.isEmpty { Text(hints.joined(separator: " ")).font(.footnote).foregroundStyle(Look.mute) }
+                    if parts.versionBytes > 0 { Text(t("old_versions_text")).font(.footnote).foregroundStyle(Look.mute) }
                 } else {
                     Bones {
                         VStack(alignment: .leading, spacing: 14) {

@@ -64,11 +64,12 @@ struct ShareSheet: View {
 
     @ViewBuilder private func seen(_ access: Answer<[Access]>) -> some View {
         if let lines = access.now {
-            ForEach(lines, id: \.id) { line in
+            // The public link stands below, by itself.
+            ForEach(lines.filter { !$0.isLink }, id: \.id) { line in
                 let isMe = line.person == raff.login.account?.id
-                let name = line.isLink ? t("anyone_with_link") : isMe ? t("name_you", line.name) : line.name
-                let label = RowLabel(line.isLink ? Icon.link : line.group != nil ? Icon.shared : "person", name, line.isHere || line.level == .owner ? nil : t("share_above"))
-                if line.isLink || !line.isHere || line.level == .owner {
+                let name = isMe ? t("name_you", line.name) : line.name
+                let label = RowLabel(line.group != nil ? Icon.shared : "person", name, line.isHere || line.level == .owner ? nil : t("share_above"))
+                if !line.isHere || line.level == .owner {
                     LabeledContent { Text(line.level.name) } label: { label }
                 } else {
                     Beside {
@@ -184,7 +185,7 @@ private struct PublicLinkPart: View {
                     Button(t("save")) { save(password: password) }.disabled(password.count < 6)
                     Button(t("cancel"), role: .cancel) {}
                 } message: { Text(t("link_password_hint")) }
-        } footer: { Text(t("public_link_text")) }
+        }
     }
 
     /// What is not said stays as it is.

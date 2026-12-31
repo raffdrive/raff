@@ -138,7 +138,13 @@ struct SearchView: View {
             List {
                 Section {
                     FilterBar(wanted: $wanted, about: about, isSaid: hits?.trouble != nil) { tries += 1 }.id("top")
-                    if hits != nil { CountLine(wanted: $wanted, about: hits?.isWhole == true && hits?.isEmpty == true ? nil : about, hasSimilar: !similar.isEmpty) }
+                    if hits != nil {
+                        // Not in the bar at the top: on an iPhone that one is gone while somebody searches.
+                        HStack(spacing: 0) {
+                            CountLine(wanted: $wanted, about: hits?.isWhole == true && hits?.isEmpty == true ? nil : about, hasSimilar: !similar.isEmpty)
+                            SaveButton(wanted: wanted, narrow: about?.wanted == wanted ? about?.narrow : nil)
+                        }
+                    }
                 }
                 .listRowInsets(.init()).listRowSeparator(.hidden).listRowBackground(Look.paper)
                 if let hits {
@@ -178,7 +184,6 @@ struct SearchView: View {
             // Something else, another list. It begins at its top again.
             .onChange(of: finding.wanted) { scroll.scrollTo("top", anchor: .top) }
         }
-        .toolbar { ToolbarItem(placement: .primaryAction) { SaveButton(wanted: wanted, narrow: about?.wanted == wanted ? about?.narrow : nil) } }
         .task { try? await raff.search.load() }
         .onChange(of: raff.files.isOffline) {
             let missed = about?.trouble != nil || finding.hits?.trouble != nil || finding.hits?.insideTrouble == true
@@ -332,7 +337,7 @@ private struct NothingFound: View {
             let narrow = about?.narrow
             let ways = (narrow?.active ?? []).filter { $0.without > 0 && (!text.isEmpty || wanted.filters.count > 1) }
             let isShort = Finding.isShort(text)
-            Nothing(title: title(text, isShort, hasWays: !ways.isEmpty), text: isShort && !text.isEmpty && ways.isEmpty ? t("search_short_text") : nil) {
+            Nothing(title: title(text, isShort, hasWays: !ways.isEmpty)) {
                 VStack(spacing: 10) {
                     if text.contains(/["“”„«][^"“”„«»]+["“”»]/) {
                         Button(t("search_no_quotes")) {
@@ -373,7 +378,8 @@ private struct Note: View {
             if hits.trouble != nil || hits.insideTrouble {
                 Text(hits.trouble.map(explain) ?? t("inside_trouble")).foregroundStyle(Look.danger)
                 Button(t("try_again"), action: again).buttonStyle(.bordered)
-            } else if hits.unread > 0 {
+            } else if hits.unread > 0, hits.isEmpty {
+                // It only matters to whoever did not find it.
                 Text(t("inside_unread", hits.unread))
             } else if hits.hasMoreInside {
                 Text(t("inside_more"))

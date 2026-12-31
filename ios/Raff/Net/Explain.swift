@@ -22,7 +22,8 @@ func explain(_ error: any Error) -> String {
     }
 }
 
-/// Somebody left the screen while it was asking. That is no trouble.
+/// Somebody left the screen while it was asking, or did not want to show who they are. That is no trouble.
 nonisolated func isCancelled(_ error: any Error) -> Bool {
-    error is CancellationError || (error as? URLError)?.code == .cancelled
+    if case Trouble.refused(status: 428, _) = error { return true }
+    return error is CancellationError || (error as? URLError)?.code == .cancelled
 }

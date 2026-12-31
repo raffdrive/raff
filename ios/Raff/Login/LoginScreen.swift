@@ -14,7 +14,6 @@ struct LoginScreen: View {
                 Logo().frame(width: 56, height: 56).padding(.bottom, 12)
                 if raff.login.account == nil {
                     Text(t("server_title")).font(.title.bold())
-                    Text(t("server_text")).foregroundStyle(Look.mute)
                 } else {
                     Text(t("logged_out")).font(.title2.bold())
                 }

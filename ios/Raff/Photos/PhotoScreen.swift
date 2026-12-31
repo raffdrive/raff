@@ -45,11 +45,11 @@ struct PhotoScreen: View {
                 if going.failed > 0 {
                     trouble(t("upload_failed", going.failed), t("try_again")) { raff.uploads.tryAgain() }
                 }
-            } footer: { Text(t(choice.isOn && !isGoing ? "photos_next" : "photos_hint")) }
+            }
             if choice.isOn {
                 Section {
                     Toggle(isOn: Binding { choice.onlyWifi } set: { isOn in photos.change { $0.onlyWifi = isOn } }) {
-                        RowLabel("wifi", t("photos_wifi"), t("photos_wifi_hint"))
+                        RowLabel("wifi", t("photos_wifi"))
                     }
                     if let folder = choice.folder {
                         Button { (next, isPlacing) = (choice, true) } label: {
@@ -181,7 +181,6 @@ private struct ChooseAlbums: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(some.isEmpty ? t("photos_choose") : t("photos_count", count)).font(.headline).opacity(photos.albums == nil ? 0 : 1)
-                    if isStart { Text(t(raff.photos.choice.onlyWifi ? "photos_how_wifi" : "photos_how")).font(.footnote).foregroundStyle(Look.mute) }
                     MainButton(t(isStart ? raff.photos.choice.folder == nil ? "go_on" : "photos_start" : "save")) {
                         // With the whole library, what is not there yet counts later too.
                         onDone(some.contains(where: \.isAll) ? nil : chosen)
@@ -233,11 +232,11 @@ private struct ChoosePlace: View {
                             Button {
                                 if let there { take(PhotoChoice.Place(id: there.id, name: usual)) } else { create(mine, usual) }
                             } label: {
-                                RowLabel(there == nil ? Icon.newFolder : Icon.files, there == nil ? t("photos_create", usual) : usual, t(there == nil ? "photos_create_hint" : "photos_there_hint"))
+                                RowLabel(there == nil ? Icon.newFolder : Icon.files, there == nil ? t("photos_create", usual) : usual, there == nil ? nil : t("photos_there_hint"))
                             }
                             .disabled(isBusy)
                         } else { RowBones(count: 1).listRowInsets(.init()) }
-                        NavigationLink(value: Elsewhere()) { RowLabel(Icon.move, t("photos_elsewhere"), t("photos_elsewhere_hint")) }
+                        NavigationLink(value: Elsewhere()) { RowLabel(Icon.move, t("photos_elsewhere")) }
                         if let trouble { Text(trouble).foregroundStyle(Look.danger) }
                     } footer: { if now != nil { Text(t("photos_stays")) } }
                 }

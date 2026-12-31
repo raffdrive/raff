@@ -30,9 +30,10 @@ struct PlainTests {
         #expect(!Wanted(filters: [.in: "abc"]).isAsked)
     }
 
-    @Test func whatBelongsTogetherIsThreeDaysAround() {
-        let day = Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: 1, hour: 12))!
-        #expect(Wanted.around(day).filters[.date] == "2026-02-26..2026-03-04")
+    @Test func theDaysOfASearchAreThoseOfThisPlace() {
+        let days = [1, 4].map { Calendar.current.date(from: DateComponents(year: 2026, month: 3, day: $0, hour: 12))! }
+        #expect(Wanted.days(days[0], days[1]) == "2026-03-01..2026-03-04")
+        #expect(Wanted.days(days[0], days[0]) == "2026-03-01")
     }
 
     /// The example of the standard itself, RFC 8291.

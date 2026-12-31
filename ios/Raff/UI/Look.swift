@@ -109,7 +109,7 @@ let isPad = UIDevice.current.userInterfaceIdiom == .pad
 enum Icon {
     static let files = "folder", shared = "person.2", recent = "clock", places = "ellipsis", more = "ellipsis"
     static let search = "magnifyingglass", saveSearch = "bookmark", similar = "text.magnifyingglass", add = "plus"
-    static let star = "star", unstar = "star.slash", link = "link", checking = "checkmark.shield", notChecked = "questionmark.diamond"
+    static let star = "star", unstar = "star.slash", link = "link", clean = "checkmark.shield", unchecked = "shield", notChecked = "questionmark.diamond"
     static let virus = "ladybug", password = "lock", expired = "calendar.badge.exclamationmark", expires = "calendar.badge.clock"
     static let tiles = "square.grid.2x2", list = "list.bullet", versions = "clock.arrow.circlepath", copy = "doc.on.doc"
     static let failed = "exclamationmark.triangle", newFolder = "folder.badge.plus", photos = "photo.on.rectangle"

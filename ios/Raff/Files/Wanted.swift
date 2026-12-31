@@ -42,13 +42,6 @@ nonisolated struct Wanted: Hashable, Codable, Sendable {
         return wanted
     }
 
-    /// From three days before until three days after, for what belongs together.
-    static func around(_ day: Date) -> Wanted {
-        let calendar = Calendar.current
-        let ends = [-3, 3].compactMap { calendar.date(byAdding: .day, value: $0, to: day) }
-        return Wanted(filters: [.date: days(ends[0], ends[1])])
-    }
-
     static func days(_ from: Date, _ until: Date) -> String {
         let words = [from, until].map { $0.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day()) }
         return words[0] == words[1] ? words[0] : "\(words[0])..\(words[1])"

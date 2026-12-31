@@ -156,24 +156,25 @@ struct DetailSheet: View {
         Section {
             let day = Words.long(item.changedAt)
             LabeledContent(t("changed"), value: item.changedBy.map { t("when_by", day, $0) } ?? day)
-            Button(t("days_around")) { go(.search(Wanted.around(item.changedAt))) }
             if !item.isFolder { LabeledContent(t("size"), value: Words.size(item.bytes)) }
             if let home {
                 LabeledContent(t("place")) {
                     Button(home) { if let folder = item.folder { go(.folder(id: folder, name: home)) } else { go(.list(.shared)) } }
                 }
             } else { fact("place", nil) }
-            if !item.isFolder {
-                let answer = raff.answers.versions(item.id)
-                fact("versions", answer.now.map { t("versions_count", $0.count) } ?? answer.trouble.map { _ in "–" })
-            }
             LabeledContent(t("tags"), value: raff.files.names(of: item).nonEmpty?.joined(separator: ", ") ?? "–")
             if item.level.may(.manage) {
                 let answer = raff.answers.access(item.id)
                 let names = answer.now?.map { $0.isLink ? t("anyone_with_link") : $0.person == raff.login.account?.id ? t("you") : $0.name }
                 fact("seen_by", names?.formatted(.list(type: .and)) ?? answer.trouble.map { _ in "–" })
             }
-            if !item.isFolder, let check { LabeledContent(t("virus_check"), value: check) }
+            if !item.isFolder, let (icon, text, ink) = check {
+                LabeledContent(t("virus_check")) { Text("\(Image(systemName: icon)) \(text)").foregroundStyle(ink) }
+            }
+            // Below what is there from the start, because it comes a moment later.
+            if !item.isFolder, let count = raff.answers.versions(item.id).now?.count, count > 1 {
+                LabeledContent(t("versions"), value: t("versions_count", count))
+            }
         }
         if item.what == .picture { PhotoPart(item: item) }
     }
@@ -183,12 +184,12 @@ struct DetailSheet: View {
         if let value { LabeledContent(t(name), value: value) } else { LabeledContent(t(name)) { Bones { Bone(width: 96) } } }
     }
 
-    private var check: String? {
+    private var check: (icon: String, text: String, ink: Color)? {
         switch item.scan {
-        case .clean: t("check_clean")
-        case .infected: t("check_virus")
-        case .not_scannable: t("check_impossible")
-        default: raff.login.account?.scansFiles == true ? t("check_waiting") : nil
+        case .clean: (Icon.clean, t("check_clean"), Look.second)
+        case .infected: (Icon.virus, t("check_virus"), Look.danger)
+        case .not_scannable: (Icon.notChecked, t("check_impossible"), Look.mute)
+        default: raff.login.account?.scansFiles == true ? (Icon.unchecked, t("check_waiting"), Look.mute) : nil
         }
     }
 

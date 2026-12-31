@@ -6,7 +6,19 @@ import UIKit
 /// Everything that is on its way to the server. What waits stands in the store, so it goes on where it stopped
 /// after a lost network, a closed app or a restart of the iPhone.
 @Observable final class Uploads {
-    private(set) var now = Going()
+    private(set) var now = Going() {
+        didSet {
+            if now.isOver == oldValue.isOver { return }
+            isSeen = now.isWhole && !now.to.isEmpty && now.to.allSatisfy { $0 == raff.folder }
+        }
+    }
+    /// It is over, and whoever still has the folder open sees the files in it.
+    private(set) var isSeen = false
+    /// Most uploads are over in a moment. Nobody has to read about those.
+    var isLong = false
+    var hasLine: Bool { now.isShown && (now.isOver ? !isSeen : isLong) }
+    /// Somebody looks at the list of all of them.
+    var showsAll = false
     /// Somebody pressed the cross and is asked first.
     var isStopping = false
     private(set) var photos = Going()
@@ -148,6 +160,7 @@ import UIKit
             defer { grace.end() }
             await clearIfOver()
             now.reading = 0
+            now.to.insert(folder)
             defer { now.reading = nil }
             for index in 0..<count where !Task.isCancelled {
                 do {
@@ -531,6 +544,7 @@ import UIKit
     func clearIfOver() async {
         guard now.isOver else { return }
         try? await store.base.write { try $0.execute(sql: "delete from uploads where batch = 'mine' and step in ('done', 'same', 'skipped')") }
+        now.to = []
         await count()
     }
 

@@ -106,7 +106,7 @@ private struct VersionRows: View {
                     Text(t("whats_new"))
                 }
             }
-        } else { RowLabel(icon, name, newest == nil ? now : t("version_newest", now)) }
+        } else { RowLabel(icon, name, now) }
     }
 }
 

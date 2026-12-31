@@ -69,10 +69,6 @@ struct Marks: View {
         let item = line.item
         if item.scan == .infected {
             mark(Icon.virus, t("state_virus"), text: t("state_virus")).foregroundStyle(Look.danger)
-        } else if !item.isFolder, item.scan == nil, raff.login.account?.scansFiles == true {
-            mark(Icon.checking, t("state_checking"), text: isShort ? nil : t("state_checking"))
-        } else if item.scan == .not_scannable {
-            mark(Icon.notChecked, t("state_not_checked"), text: isShort ? nil : t("state_not_checked"))
         }
         if let tags = raff.files.names(of: item).nonEmpty {
             mark(Icon.tag, tags.joined(separator: ", "), text: isShort ? nil : tags[0] + (tags.count > 1 ? " +\(tags.count - 1)" : ""))
