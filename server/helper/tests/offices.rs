@@ -35,7 +35,14 @@ fn letters_and_slides_have_their_pages() {
 
 #[test]
 fn the_first_page_as_a_small_picture() {
-    for name in ["trip.docx", "trip.pptx", "../../../../web/tests/files/costs.xlsx"] {
+    for name in [
+        "trip.docx",
+        "trip.pptx",
+        "../../../../web/tests/files/costs.xlsx",
+        "trip.doc",
+        "old.xls",
+        "trip.odt",
+    ] {
         let small = made("cover", sample(name)).unwrap();
         assert!(small.starts_with(b"s") && small.get(5..9) == Some(b"RIFF"), "{name}");
     }
