@@ -330,6 +330,14 @@
     picked.only(item.id);
   }
 
+  /** The middle button opens another tab. On a name that is a link, and the browser does it. */
+  function onauxclick(event: MouseEvent) {
+    const item = lineOf(event);
+    if (event.button !== 1 || !item || isTrash || isOn(event, "open")) return;
+    event.preventDefault();
+    window.open(hrefOf(item), "_blank", "noopener");
+  }
+
   /** A click on nothing. */
   function unselect({ target }: MouseEvent) {
     if ((target as Element).closest("[data-id], a, button, aside, dialog")) return;
@@ -635,6 +643,8 @@
           class="group/list scroll-my-[100dvh] outline-none"
           onfocus={() => active < 0 && (picked.active = all[0]?.id)}
           {onclick}
+          {onauxclick}
+          onmousedown={(event) => event.button === 1 && event.preventDefault() /* or it scrolls */}
           ondblclick={(event) => {
             if (clicked && !isOn(event, "menu") && !isOn(event, "pick")) open(clicked);
           }}

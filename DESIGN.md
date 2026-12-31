@@ -228,6 +228,9 @@ One row of small tiles that fills from the reading start, with two short lines a
 ### Where a file is
 The details of a file or folder always name the folder it is in, wherever somebody opened them, and a press goes there. The name alone is enough.
 
+### Links on the web
+Whatever opens a file or a folder is a link. The middle button opens it in another tab, also beside its name.
+
 ### File states
 Shown in the row as icon plus words: checking for viruses, shared with a count, public, virus found, not checked. What is on its way stands together in one line at the bottom: how much of it is done, how long it still takes, and what did not work with "Try again".
 

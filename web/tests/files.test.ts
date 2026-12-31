@@ -563,3 +563,29 @@ test("a folder that somebody else changes while it is still loading", async ({ b
   await expect(line(page, "0 new.txt"), "and it stays").toBeVisible();
   expect(begun, "it did not begin again").toBe(0);
 });
+
+test("the middle button opens another tab", async ({ browser, isMobile }) => {
+  test.skip(isMobile, "a finger has none");
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "Trips/Rome.txt": "two", "Notes.txt": "three" });
+  await page.goto("/");
+  const inTab = async (press: () => Promise<void>) => {
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), press()]);
+    return tab;
+  };
+  for (const isTiles of [false, true]) {
+    if (isTiles) await page.getByRole("button", { name: "Show as tiles" }).click();
+    const besideName = { button: "middle", position: { x: 180, y: 40 } } as const;
+    const folder = await inTab(() => line(page, "Trips").click(besideName));
+    await expect(folder.getByRole("heading", { name: "Trips", level: 1 })).toBeVisible();
+    const file = await inTab(() => line(page, "Notes.txt").click(besideName));
+    await expect(file.getByRole("dialog", { name: "Notes.txt" }).getByText("three")).toBeVisible();
+    const named = await inTab(() =>
+      page.getByRole("link", { name: "Notes.txt" }).last().click({ button: "middle" }),
+    );
+    await expect(named.getByRole("dialog", { name: "Notes.txt" })).toBeVisible();
+    await Promise.all([folder, file, named].map((tab) => tab.close()));
+  }
+  await expect(page.getByRole("row", { selected: true }), "here nothing changes").toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/");
+});
