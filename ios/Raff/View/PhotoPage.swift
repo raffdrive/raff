@@ -42,41 +42,40 @@ struct PhotoPage: View {
         trouble = nil
         let pipeline = ImagePipeline.shared
         if let small = picture(of: item), let known = pipeline.cache[small]?.image, image == nil { image = known }
-        do {
-            if let here = raff.copies.have(item), item.isDrawn, let whole = await draw(here) {
-                image = whole
-            } else if let large = picture(of: item, isLarge: true) {
-                image = try await pipeline.image(for: large)
-            } else if item.isDrawn {
-                if let whole = await draw(try await raff.copies.get(item) { part = $0 }) { image = whole } else { throw Trouble.unreadable }
-            } else if let small = picture(of: item) {
-                image = try await pipeline.image(for: small)
-            }
-        } catch { if image == nil, !isCancelled(error) { trouble = error } }
+        do { image = try await sharp(item) { part = $0 } } catch { if image == nil, !isCancelled(error) { trouble = error } }
     }
+}
 
-    /// As large as somebody can see it, even if a camera made it much larger.
-    @concurrent private nonisolated func draw(_ file: URL) async -> UIImage? {
-        let how: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 4096,
-        ]
-        guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
-        if CGImageSourceGetCount(source) > 1, file.pathExtension.lowercased() == "gif" { return moving(source) }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, how as CFDictionary).map { UIImage(cgImage: $0) }
-    }
+/// The picture as sharp as somebody can see it.
+func sharp(_ item: Entry, tell: @escaping @MainActor @Sendable (Double) -> Void = { _ in }) async throws -> UIImage {
+    if let here = raff.copies.have(item), item.isDrawn, let whole = await draw(here) { return whole }
+    if let large = picture(of: item, isLarge: true) { return try await ImagePipeline.shared.image(for: large) }
+    if item.isDrawn, let whole = await draw(try await raff.copies.get(item, tell: tell)) { return whole }
+    if let small = picture(of: item) { return try await ImagePipeline.shared.image(for: small) }
+    throw Trouble.unreadable
+}
 
-    private nonisolated func moving(_ source: CGImageSource) -> UIImage? {
-        let count = min(CGImageSourceGetCount(source), 300)
-        var time = 0.0
-        let all = (0..<count).compactMap { index -> UIImage? in
-            let about = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
-            let gif = about?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
-            time += max(gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0.1, 0.02)
-            return CGImageSourceCreateImageAtIndex(source, index, nil).map { UIImage(cgImage: $0) }
-        }
-        return UIImage.animatedImage(with: all, duration: time)
+/// As large as somebody can see it, even if a camera made it much larger.
+@concurrent private nonisolated func draw(_ file: URL) async -> UIImage? {
+    let how: [CFString: Any] = [
+        kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+        kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: 4096,
+    ]
+    guard let source = CGImageSourceCreateWithURL(file as CFURL, nil) else { return nil }
+    if CGImageSourceGetCount(source) > 1, file.pathExtension.lowercased() == "gif" { return moving(source) }
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, how as CFDictionary).map { UIImage(cgImage: $0) }
+}
+
+private nonisolated func moving(_ source: CGImageSource) -> UIImage? {
+    let count = min(CGImageSourceGetCount(source), 300)
+    var time = 0.0
+    let all = (0..<count).compactMap { index -> UIImage? in
+        let about = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
+        let gif = about?[kCGImagePropertyGIFDictionary] as? [CFString: Any]
+        time += max(gif?[kCGImagePropertyGIFUnclampedDelayTime] as? Double ?? 0.1, 0.02)
+        return CGImageSourceCreateImageAtIndex(source, index, nil).map { UIImage(cgImage: $0) }
     }
+    return UIImage.animatedImage(with: all, duration: time)
 }
 
 /// Moves and grows like the pictures in Photos.

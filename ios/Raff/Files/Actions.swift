@@ -51,11 +51,17 @@ final class Actions {
     func copy(_ items: [Entry], to folder: String, _ name: String) {
         Task {
             var copies: [Copied] = []
-            let text = items.count == 1 ? t("copying", items[0].name, name) : t("copying_some", 0, items.count, name)
-            let failed = await notices.tellWhile(text) {
-                await files.each(items) {
-                    // A folder with very many files takes the server a while.
-                    copies.append(try await self.api().patient(minutes: 10).post("items/\($0.id)/copy", CopyInto(folder: folder)))
+            // A folder with very many files takes the server a while.
+            let one: @MainActor @Sendable (Entry) async throws -> Void = {
+                copies.append(try await self.api().patient(minutes: 10).post("items/\($0.id)/copy", CopyInto(folder: folder)))
+            }
+            let failed: [String: any Error]
+            if items.count == 1 {
+                failed = await notices.tellWhile(t("copying", items[0].name, name)) { await files.each(items, one) }
+            } else {
+                let says = { (part: Double) in t("copying_some", Int((part * Double(items.count)).rounded()), items.count, name) }
+                failed = await notices.tellPart(says(0), says: says) { tell in
+                    await files.each(items) { try await one($0); tell(Double(copies.count) / Double(items.count)) }
                 }
             }
             Task { try? await files.askNow() }
@@ -68,6 +74,31 @@ final class Actions {
                     try? await self.files.askNow()
                 }
             }
+        }
+    }
+
+    /// Gives back the ID of what the picture became: the same one, or a new one beside it.
+    func edit(_ item: Entry, _ edit: Edit) async -> String? {
+        do {
+            // As long as the server takes at most: a large picture, or one that waits for others.
+            let became: Edited = try await api().patient(minutes: 5).post("files/\(item.id)/edit", edit)
+            try? await files.askNow()
+            if became.id != item.id {
+                notices.tell(t("edit_saved_beside"))
+                return became.id
+            }
+            // The new one is there before the old one goes, so nothing blinks.
+            if let new = await files.these([item.id]).first { _ = try? await sharp(new) }
+            notices.tell(t("edit_saved"), t("undo")) {
+                work {
+                    try await self.api().tell("POST", "files/\(item.id)/versions/\(edit.version)/restore")
+                    try? await self.files.askNow()
+                }
+            }
+            return item.id
+        } catch {
+            notices.tell(explain(error))
+            return nil
         }
     }
 

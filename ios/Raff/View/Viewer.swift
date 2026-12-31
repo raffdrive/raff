@@ -27,7 +27,10 @@ extension Raff {
 struct Viewer: View {
     let viewing: Viewing
     @State private var items: [Entry]
+    /// Of all of them, also of those that are not known yet.
+    @State private var ids: [String]
     @State private var here: String?
+    @State private var editing: Entry?
     @State private var isBare = false
     /// A picture that is larger than the screen moves itself, and not the page.
     @State private var isHeld = false
@@ -37,6 +40,7 @@ struct Viewer: View {
     init(viewing: Viewing) {
         self.viewing = viewing
         _items = State(initialValue: viewing.items)
+        _ids = State(initialValue: viewing.items.map(\.id))
         _here = State(initialValue: viewing.first)
     }
 
@@ -73,6 +77,10 @@ struct Viewer: View {
                                 raff.actions.star([item], !item.isStarred)
                             }
                             Spacer()
+                            if item.isEditable {
+                                Button(t("edit_picture"), systemImage: Icon.edit) { editing = item }
+                                Spacer()
+                            }
                             Button(t("remove_file"), systemImage: Icon.bin) { remove(item) }.disabled(!item.level.may(.edit))
                         }
                     }
@@ -82,9 +90,9 @@ struct Viewer: View {
         .statusBarHidden(isBare).noticed().tint(Look.accent)
         // Pictures, films and music lie on black, so everything around them is dark too.
         .preferredColorScheme(item?.isMedia == true ? .dark : raff.choices.now.theme.scheme)
-        .task {
+        .task(id: ids) {
             if viewing.isInside { return }
-            for await new in raff.files.follow(these: viewing.items.map(\.id)) where !new.isEmpty { items = new }
+            for await new in raff.files.follow(these: ids) where !new.isEmpty { items = new }
         }
         .task(id: here) {
             isHeld = false
@@ -93,6 +101,22 @@ struct Viewer: View {
             if let here, !viewing.isInside { raff.files.wasOpened(here) }
         }
         .sheet(item: Binding { asked } set: { raff.asked = $0 }) { AskedSheet(asked: $0).sheeted() }
+        .fullScreenCover(item: $editing) { old in
+            EditPhoto(item: old) { became in
+                editing = nil
+                if became != old.id { show(became, after: old.id) }
+            }
+        }
+    }
+
+    /// It could only be saved beside the old one, so that is the next one now.
+    private func show(_ new: String, after old: String) {
+        Task {
+            guard let item = await raff.files.these([new]).first, let index = items.firstIndex(where: { $0.id == old }) else { return }
+            items.insert(item, at: index + 1)
+            ids = items.map(\.id)
+            here = new
+        }
     }
 
     private func remove(_ item: Entry) {
@@ -132,6 +156,7 @@ private struct Page: View {
                     PhotoPage(item: item, isBare: $isBare, isHeld: $isHeld).ignoresSafeArea()
                 case .video, .sound: FilmPage(item: item, isHere: isHere, edges: edges, isBare: $isBare).ignoresSafeArea()
                 case .text: Loaded(item: item) { TextPage(item: item, file: $0, mark: mark) }
+                case .sheet where !OtherPage.papers.contains(endingOf(item.name)): TablePage(item: item, mark: mark)
                 case .pdf: Loaded(item: item) { PdfPage(file: $0, mark: mark) }
                 default: Loaded(item: item) { OtherPage(item: item, file: $0) }
                 }

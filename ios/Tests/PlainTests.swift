@@ -36,6 +36,33 @@ struct PlainTests {
         #expect(Wanted.days(days[0], days[0]) == "2026-03-01")
     }
 
+    @Test func aPictureTurnsWithItsPart() {
+        var changes = PhotoChanges()
+        changes.part = Part(left: 0.1, top: 0.2, right: 0.5, bottom: 0.6)
+        let before = changes
+        for _ in 0..<4 { changes.turn(1) }
+        #expect(abs(changes.part.left - 0.1) < 1e-9 && abs(changes.part.bottom - 0.6) < 1e-9 && changes.turns == 0)
+        changes = before
+        changes.turn(1)
+        #expect(changes.left(of: CGSize(width: 400, height: 300), 1) == CGSize(width: 120, height: 160))
+        // To the right and then in the mirror is the same as in the mirror and then to the left.
+        changes.mirror()
+        #expect(changes.isMirrored && changes.turns == 3)
+        #expect(changes.edit("v", CGSize(width: 400, height: 300)).width == nil)
+    }
+
+    @Test func aPartStaysInItsPicture() {
+        let size = CGSize(width: 300, height: 300)
+        let part = Part(left: 0.2, top: 0.2, right: 0.8, bottom: 0.8)
+        #expect(part.handle(at: CGPoint(x: 62, y: 238), in: size) == .init(across: -1, down: 1))
+        #expect(part.handle(at: CGPoint(x: 150, y: 150), in: size) == .init())
+        #expect(part.pulled(.init(across: 1, down: 0), 5, 5) == Part(left: 0.2, top: 0.2, right: 1, bottom: 0.8))
+        #expect(part.pulled(.init(), -5, 0).left == 0)
+        #expect(part.pulled(.init(across: -1, down: 0), 5, 0).width > 0)
+    }
+
+    @Test func columnsHaveLetters() { #expect([0, 25, 26, 701, 702].map(lettersOf) == ["A", "Z", "AA", "ZZ", "AAA"]) }
+
     /// The example of the standard itself, RFC 8291.
     @Test func onlyTheRightKeyOpensAMessage() throws {
         func data(_ text: String) -> Data {

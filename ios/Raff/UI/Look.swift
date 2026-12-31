@@ -115,7 +115,7 @@ enum Icon {
     static let failed = "exclamationmark.triangle", newFolder = "folder.badge.plus", photos = "photo.on.rectangle"
     static let upload = "doc.badge.plus", uploadFolder = "folder", camera = "camera", offline = "icloud.slash"
     static let openWith = "arrow.up.forward.app", rename = "pencil", move = "folder.badge.gearshape", bin = "trash"
-    static let look = "eye", about = "info.circle", send = "square.and.arrow.up", unpack = "shippingbox", kept = "iphone"
+    static let edit = "slider.horizontal.3", look = "eye", about = "info.circle", send = "square.and.arrow.up", unpack = "shippingbox", kept = "iphone"
     static let keptNot = "minus.circle", settings = "gearshape", website = "safari", lock = "faceid", tag = "tag"
     static let computer = "desktopcomputer", network = "network", logOut = "rectangle.portrait.and.arrow.right"
     static let drive = "externaldrive", bell = "bell", admin = "person.badge.shield.checkmark", restore = "arrow.uturn.backward"

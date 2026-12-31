@@ -44,7 +44,7 @@ struct OtherPage: View {
     let file: URL
     @State private var isThere = false
     @State private var isStrange = false
-    private static let papers: Set = ["docx", "doc", "xlsx", "xls", "pptx", "ppt", "pages", "numbers", "key", "rtf"]
+    static let papers: Set = ["docx", "doc", "xlsx", "xls", "pptx", "ppt", "pages", "numbers", "key", "rtf"]
 
     var body: some View {
         if Self.papers.contains(endingOf(item.name)), !isStrange, !hasPassword {

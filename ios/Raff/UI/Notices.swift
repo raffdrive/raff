@@ -30,14 +30,18 @@ import SwiftUI
     /// As long as something takes, it says so.
     func tellWhile<T>(_ text: String, _ work: () async throws -> T) async rethrows -> T { try await tellPart(text) { _ in try await work() } }
 
-    /// With how much of it is done, and a way to stop it.
+    /// With how much of it is done, and a way to stop it. `says` puts that into words too.
     func tellPart<T>(
-        _ text: String, stop: (() -> Void)? = nil, _ work: (@escaping @MainActor @Sendable (Double) -> Void) async throws -> T
+        _ text: String, stop: (() -> Void)? = nil, says: ((Double) -> String)? = nil, _ work: (@escaping @MainActor @Sendable (Double) -> Void) async throws -> T
     ) async rethrows -> T {
         let notice = Notice(text: text, name: stop == nil ? nil : t("cancel"), action: stop, goesOn: true)
         showSoon(notice)
         defer { if now?.id == notice.id { withAnimation { now = nil } } }
-        return try await work { [weak self] part in if self?.now?.id == notice.id { self?.now?.part = part } }
+        return try await work { [weak self] part in
+            guard let self, now?.id == notice.id else { return }
+            now?.part = part
+            if let says { now?.text = says(part) }
+        }
     }
 
     private func show(_ notice: Notice) {
