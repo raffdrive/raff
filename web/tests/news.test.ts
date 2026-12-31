@@ -33,7 +33,9 @@ test("the bell tells when somebody shares something", async ({ browser }) => {
   await expect(bell).toHaveAccessibleName("Notifications");
 
   // What is closed again is gone.
+  const closed = ida.waitForResponse((it) => it.request().method() === "DELETE");
   await ida.getByRole("dialog").getByRole("button", { name: "Remove Ida" }).click();
+  await closed;
   await leo.goto("/notifications");
   await expect(leo.getByText("Nothing new")).toBeVisible();
   await checkScreen(leo);
