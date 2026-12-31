@@ -101,7 +101,6 @@ test("what is written in a scan can be found", async ({ page, browser }) => {
   await turn("Turn off", row.getByText("only found by their words"));
   await checkScreen(page);
   await turn("Turn on", row.getByRole("button", { name: "Turn off" }));
-  await expect(page.getByRole("listitem").filter({ hasText: "Raff itself" })).toContainText(
-    /database \d/,
-  );
+  const database = page.getByRole("listitem").filter({ hasText: "Database" }).last();
+  await expect(database).toContainText(/\d MB/);
 });
