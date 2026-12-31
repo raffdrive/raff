@@ -133,7 +133,6 @@
       >
         <Field
           label={m.mail_from()}
-          hint={m.mail_from_hint()}
           type="email"
           autocomplete="off"
           required

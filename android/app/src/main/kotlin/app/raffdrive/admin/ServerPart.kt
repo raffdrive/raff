@@ -168,7 +168,7 @@ private fun Tasks() {
             }
         }
     }
-    Part(R.string.tasks, R.string.tasks_text)
+    Part(R.string.tasks)
     Loaded(tasks, 2) { now ->
         val scanning = now.scanning
         val looking = now.looking

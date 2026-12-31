@@ -4,12 +4,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +30,6 @@ import app.raffdrive.ui.IconRow
 import app.raffdrive.ui.Icons
 import app.raffdrive.ui.LineIcon
 import app.raffdrive.ui.LocalWords
-import app.raffdrive.ui.Look
 import app.raffdrive.ui.Skeleton
 import app.raffdrive.ui.TopBar
 import app.raffdrive.ui.readable
@@ -53,14 +50,6 @@ fun DevicesScreen(back: () -> Unit) {
             if (answer.trouble != null) Again(answer) else Skeleton { Column { repeat(3) { RowBones(it) } } }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = WindowInsets.navigationBars.asPaddingValues()) {
-                item {
-                    Text(
-                        stringResource(R.string.devices_text),
-                        Modifier.readable().fillMaxWidth().padding(16.dp, 12.dp, 16.dp, 8.dp),
-                        Look.colours.mute,
-                        style = Look.small
-                    )
-                }
                 items(devices.sortedByDescending { it.current }, { it.id }) { one ->
                     Column(Modifier.animateItem().readable()) { DeviceRow(one) { ending = one } }
                 }

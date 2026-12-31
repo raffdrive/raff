@@ -103,7 +103,6 @@
     <string name="news_none_text">Biri sizinle bir şey paylaştığında veya yeni bir cihazdan giriş yapıldığında burada görürsünüz.</string>
 
     <string name="push">Bu cihazda, Raff kapalıyken de</string>
-    <string name="push_text">Anlık bildirim hizmeti yalnızca bir bildirim geldiğini görür, içeriğini göremez.</string>
     <string name="push_offer">Bu cihazda, Raff kapalıyken de bildirim almak ister misiniz?</string>
     <string name="push_forbidden">Bu telefon, Raff\'ın bildirim göstermesine izin vermiyor.</string>
     <string name="push_no_service">Bu telefonda anlık bildirim hizmeti yok. Google Play veya UnifiedPush destekleyen bir uygulama gerekir.</string>
@@ -624,7 +623,6 @@
     <string name="locked">Raff kilitli</string>
     <string name="unlock">Kilidi aç</string>
     <string name="devices">Cihazlar</string>
-    <string name="devices_text">Giriş yaptığınız cihazlar. Bir cihazı kaybettiyseniz oturumunu buradan kapatın.</string>
     <string name="this_device">Bu cihaz</string>
     <string name="used">Son kullanım: %1$s</string>
     <string name="log_out">Çıkış yap</string>
@@ -676,7 +674,6 @@
     <string name="link_new">Yeni bağlantı oluştur</string>
     <string name="link_new_text">Davetini, şifresini veya telefonunu kaybedenler için. Bağlantı kullanıldığında eski şifre, geçiş anahtarları, SSO bağlantıları ve cihazlar geçersiz olur.</string>
     <string name="link_new_save">Önce değişikliklerinizi kaydedin.</string>
-    <string name="groups_text">Aynı anda birçok kişiyle paylaşın.</string>
     <string name="group_add">Yeni grup</string>
     <string name="group_none">Henüz grup yok</string>
     <string name="group_rename">Grubu yeniden adlandır</string>
@@ -730,7 +727,6 @@
     <string name="mail_test">Deneme gönder</string>
     <string name="mail_save">Kaydet ve dene</string>
     <string name="mail_from">Gönderen</string>
-    <string name="mail_from_hint">E-postaların gönderildiği adres.</string>
     <string name="mail_host">E-posta sunucusu</string>
     <string name="mail_port">Bağlantı noktası</string>
     <string name="mail_security">Şifreleme</string>
@@ -744,7 +740,6 @@
     <string name="storage_limit_gb">Sınır (GB)</string>
     <string name="storage_limit_hint">Sınır istemiyorsanız boş bırakın.</string>
     <string name="tasks">Arka plan görevleri</string>
-    <string name="tasks_text">Yeni dosyaların hepsini arka planda işler; kimsenin beklemesi gerekmez.</string>
     <string name="task_scanning">Virüs tarayıcı</string>
     <string name="task_scanning_done">Tüm dosyalar tarandı</string>
     <string name="task_scanning_off">Kapalı. Raff’ı kuran kişi açabilir: nasıl yapılacağı yönergelerde yazıyor.</string>

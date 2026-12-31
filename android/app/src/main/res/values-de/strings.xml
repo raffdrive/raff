@@ -103,7 +103,6 @@
     <string name="news_none_text">Wenn jemand etwas mit dir teilt oder sich ein neues Gerät anmeldet, siehst du es hier.</string>
 
     <string name="push">Auf diesem Gerät, auch wenn Raff geschlossen ist</string>
-    <string name="push_text">Der Push-Dienst sieht nur, dass eine Benachrichtigung kam, nicht was drinsteht.</string>
     <string name="push_offer">Benachrichtigungen auf diesem Gerät einschalten, auch wenn Raff geschlossen ist?</string>
     <string name="push_forbidden">Dieses Handy erlaubt Raff keine Benachrichtigungen.</string>
     <string name="push_no_service">Dieses Handy hat keinen Push-Dienst. Es braucht Google Play oder eine App für UnifiedPush.</string>
@@ -624,7 +623,6 @@
     <string name="locked">Raff ist gesperrt</string>
     <string name="unlock">Entsperren</string>
     <string name="devices">Geräte</string>
-    <string name="devices_text">Hier bist du angemeldet. Hast du ein Gerät verloren? Dann melde es hier ab.</string>
     <string name="this_device">Dieses Gerät</string>
     <string name="used">Zuletzt verwendet: %1$s</string>
     <string name="log_out">Abmelden</string>
@@ -676,7 +674,6 @@
     <string name="link_new">Neuen Link erstellen</string>
     <string name="link_new_text">Wenn Einladung, Passwort oder Handy verloren sind. Sobald der Link benutzt wurde, gelten das alte Passwort, Passkeys, SSO-Verbindungen und Geräte nicht mehr.</string>
     <string name="link_new_save">Speichere zuerst deine Änderungen.</string>
-    <string name="groups_text">Teile mit vielen Personen auf einmal.</string>
     <string name="group_add">Neue Gruppe</string>
     <string name="group_none">Noch keine Gruppen</string>
     <string name="group_rename">Gruppe umbenennen</string>
@@ -730,7 +727,6 @@
     <string name="mail_test">Test senden</string>
     <string name="mail_save">Speichern und testen</string>
     <string name="mail_from">Absender</string>
-    <string name="mail_from_hint">Von dieser Adresse kommen die E-Mails.</string>
     <string name="mail_host">E-Mail-Server</string>
     <string name="mail_port">Port</string>
     <string name="mail_security">Verschlüsselung</string>
@@ -744,7 +740,6 @@
     <string name="storage_limit_gb">Limit in GB</string>
     <string name="storage_limit_hint">Leer lassen für kein Limit.</string>
     <string name="tasks">Hintergrundaufgaben</string>
-    <string name="tasks_text">Sie gehen jede neue Datei durch, und niemand muss darauf warten.</string>
     <string name="task_scanning">Virenscanner</string>
     <string name="task_scanning_done">Alle Dateien sind geprüft</string>
     <string name="task_scanning_off">Aus. Wer Raff installiert hat, kann es einschalten: In der Anleitung steht, wie.</string>

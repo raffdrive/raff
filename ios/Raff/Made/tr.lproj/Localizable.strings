@@ -75,7 +75,6 @@
 "news_none" = "Yeni bir şey yok";
 "news_none_text" = "Biri sizinle bir şey paylaştığında veya yeni bir cihazdan giriş yapıldığında burada görürsünüz.";
 "push" = "Bu cihazda, Raff kapalıyken de";
-"push_text" = "Anlık bildirim hizmeti yalnızca bir bildirim geldiğini görür, içeriğini göremez.";
 "push_offer" = "Bu cihazda, Raff kapalıyken de bildirim almak ister misiniz?";
 "push_forbidden" = "Bu telefon, Raff'ın bildirim göstermesine izin vermiyor.";
 "push_no_service" = "Bu telefonda anlık bildirim hizmeti yok. Google Play veya UnifiedPush destekleyen bir uygulama gerekir.";
@@ -441,7 +440,6 @@
 "locked" = "Raff kilitli";
 "unlock" = "Kilidi aç";
 "devices" = "Cihazlar";
-"devices_text" = "Giriş yaptığınız cihazlar. Bir cihazı kaybettiyseniz oturumunu buradan kapatın.";
 "this_device" = "Bu cihaz";
 "used" = "Son kullanım: %1$@";
 "log_out" = "Çıkış yap";
@@ -486,7 +484,6 @@
 "link_new" = "Yeni bağlantı oluştur";
 "link_new_text" = "Davetini, şifresini veya telefonunu kaybedenler için. Bağlantı kullanıldığında eski şifre, geçiş anahtarları, SSO bağlantıları ve cihazlar geçersiz olur.";
 "link_new_save" = "Önce değişikliklerinizi kaydedin.";
-"groups_text" = "Aynı anda birçok kişiyle paylaşın.";
 "group_add" = "Yeni grup";
 "group_none" = "Henüz grup yok";
 "group_rename" = "Grubu yeniden adlandır";
@@ -540,7 +537,6 @@
 "mail_test" = "Deneme gönder";
 "mail_save" = "Kaydet ve dene";
 "mail_from" = "Gönderen";
-"mail_from_hint" = "E-postaların gönderildiği adres.";
 "mail_host" = "E-posta sunucusu";
 "mail_port" = "Bağlantı noktası";
 "mail_security" = "Şifreleme";
@@ -554,7 +550,6 @@
 "storage_limit_gb" = "Sınır (GB)";
 "storage_limit_hint" = "Sınır istemiyorsanız boş bırakın.";
 "tasks" = "Arka plan görevleri";
-"tasks_text" = "Yeni dosyaların hepsini arka planda işler; kimsenin beklemesi gerekmez.";
 "task_scanning" = "Virüs tarayıcı";
 "task_scanning_done" = "Tüm dosyalar tarandı";
 "task_scanning_off" = "Kapalı. Raff’ı kuran kişi açabilir: nasıl yapılacağı yönergelerde yazıyor.";

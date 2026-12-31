@@ -75,7 +75,6 @@
 "news_none" = "No hay nada nuevo";
 "news_none_text" = "Aquí verás un aviso cuando alguien comparta algo contigo o se inicie sesión en un dispositivo nuevo.";
 "push" = "En este dispositivo, incluso con Raff cerrado";
-"push_text" = "Su servicio de notificaciones push solo ve que llegó una, no lo que dice.";
 "push_offer" = "¿Activar las notificaciones en este dispositivo, incluso con Raff cerrado?";
 "push_forbidden" = "Este teléfono no permite que Raff muestre notificaciones.";
 "push_no_service" = "Este teléfono no tiene servicio de notificaciones push. Necesita Google Play o una app compatible con UnifiedPush.";
@@ -441,7 +440,6 @@
 "locked" = "Raff está bloqueado";
 "unlock" = "Desbloquear";
 "devices" = "Dispositivos";
-"devices_text" = "Dónde tienes la sesión abierta. Si perdiste un dispositivo, cierra su sesión aquí.";
 "this_device" = "Este dispositivo";
 "used" = "Último uso: %1$@";
 "log_out" = "Cerrar sesión";
@@ -486,7 +484,6 @@
 "link_new" = "Crear un enlace nuevo";
 "link_new_text" = "Por si se pierde la invitación, la contraseña o el teléfono. Cuando se use, dejarán de funcionar la contraseña anterior, las llaves de acceso, las conexiones SSO y los dispositivos.";
 "link_new_save" = "Primero guarda los cambios.";
-"groups_text" = "Comparte con muchas personas a la vez.";
 "group_add" = "Nuevo grupo";
 "group_none" = "Todavía no hay grupos";
 "group_rename" = "Cambiar nombre del grupo";
@@ -540,7 +537,6 @@
 "mail_test" = "Enviar una prueba";
 "mail_save" = "Guardar y probar";
 "mail_from" = "Remitente";
-"mail_from_hint" = "La dirección desde la que se envían los correos.";
 "mail_host" = "Servidor de correo";
 "mail_port" = "Puerto";
 "mail_security" = "Cifrado";
@@ -554,7 +550,6 @@
 "storage_limit_gb" = "Límite en GB";
 "storage_limit_hint" = "Déjalo vacío para no poner límite.";
 "tasks" = "Tareas en segundo plano";
-"tasks_text" = "Procesan cada archivo nuevo sin que nadie tenga que esperar.";
 "task_scanning" = "Antivirus";
 "task_scanning_done" = "Todos los archivos están analizados";
 "task_scanning_off" = "Desactivado. Quien instaló Raff puede activarlo: las instrucciones explican cómo.";

@@ -80,8 +80,6 @@ fun Groups(open: (Place) -> Unit) {
 
 @Composable
 private fun AllGroups(open: (Place) -> Unit) {
-    val text = stringResource(R.string.groups_text)
-    Text(text, Modifier.readable().padding(16.dp, 8.dp), Look.colours.mute, style = Look.body)
     Loaded(LocalContext.current.raff.answers.groups(), 3) { groups ->
         LazyColumn(Modifier.fillMaxSize(), rememberListAtTop(groups), belowAdd()) {
             items(groups, { it.id }) { one ->

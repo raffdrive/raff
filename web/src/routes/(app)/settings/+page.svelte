@@ -84,7 +84,7 @@
 
 <Section title={m.storage()}>
   <ul>
-    <Row icon={HardDrive} name={used || m.my_files()} text={m.storage_text()}>
+    <Row icon={HardDrive} name={used || m.my_files()}>
       <Button look="plain" href="/storage">{m.show()}</Button>
     </Row>
   </ul>
@@ -95,7 +95,7 @@
   <Ways {me} sso={now.sso} onlySso={now.onlySso} />
 </Section>
 
-<Section id="devices" title={m.devices()} text={m.devices_text()}>
+<Section id="devices" title={m.devices()}>
   <Devices />
 </Section>
 
@@ -148,7 +148,7 @@
 <div class="pointer-coarse:hidden">
   <Section title={m.keyboard()}>
     <ul>
-      <Row icon={Keyboard} name={m.shortcuts()} text={m.shortcuts_text()}>
+      <Row icon={Keyboard} name={m.shortcuts()}>
         <Button look="plain" onclick={() => (help.isOpen = true)}>{m.show()}</Button>
       </Row>
     </ul>

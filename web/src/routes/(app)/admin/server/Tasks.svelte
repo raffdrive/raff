@@ -115,7 +115,7 @@
   {/if}
 {/snippet}
 
-<Section title={m.tasks()} text={m.tasks_text()}>
+<Section title={m.tasks()}>
   <Loaded name="tasks" query={tasks} rows={2}>
     {#snippet children({ scanning, looking, learning, reading })}
       <ul>

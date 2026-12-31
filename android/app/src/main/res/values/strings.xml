@@ -105,7 +105,6 @@
     <string name="news_none_text">When somebody shares something with you, or a new device logs in, you see it here.</string>
 
     <string name="push">On this device, also when Raff is closed</string>
-    <string name="push_text">Its push service only sees that one came, not what it says.</string>
     <string name="push_offer">Turn on notifications on this device, also when Raff is closed?</string>
     <string name="push_forbidden">This phone does not let Raff show notifications.</string>
     <string name="push_no_service">This phone has no push service. It needs Google Play, or an app for UnifiedPush.</string>
@@ -626,7 +625,6 @@
     <string name="locked">Raff is locked</string>
     <string name="unlock">Unlock</string>
     <string name="devices">Devices</string>
-    <string name="devices_text">Where you are logged in. If you lost a device, log it out here.</string>
     <string name="this_device">This device</string>
     <string name="used">Last used %1$s</string>
     <string name="log_out">Log out</string>
@@ -678,7 +676,6 @@
     <string name="link_new">Create a new link</string>
     <string name="link_new_text">For a lost invitation, password or phone. Once it is used, the old password, passkeys, SSO connections and devices stop working.</string>
     <string name="link_new_save">Save your changes first.</string>
-    <string name="groups_text">Share with many people at once.</string>
     <string name="group_add">New group</string>
     <string name="group_none">No groups yet</string>
     <string name="group_rename">Rename group</string>
@@ -732,7 +729,6 @@
     <string name="mail_test">Send a test</string>
     <string name="mail_save">Save and test</string>
     <string name="mail_from">Sender</string>
-    <string name="mail_from_hint">The address that the emails come from.</string>
     <string name="mail_host">Email server</string>
     <string name="mail_port">Port</string>
     <string name="mail_security">Encryption</string>
@@ -746,7 +742,6 @@
     <string name="storage_limit_gb">Limit in GB</string>
     <string name="storage_limit_hint">Leave empty for no limit.</string>
     <string name="tasks">Background tasks</string>
-    <string name="tasks_text">They work through every new file, and nobody has to wait for them.</string>
     <string name="task_scanning">Virus scanner</string>
     <string name="task_scanning_done">All files are checked</string>
     <string name="task_scanning_off">Off. Whoever installed Raff can switch it on: its instructions say how.</string>

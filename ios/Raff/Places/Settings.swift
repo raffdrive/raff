@@ -131,7 +131,7 @@ struct DevicesScreen: View {
                 } else if let trouble = answer.trouble {
                     TroubleNote(error: trouble) { await answer.load() }
                 } else { RowBones(count: 2).listRowInsets(.init()) }
-            } footer: { Text(t("devices_text")) }
+            }
         }
         .navigationTitle(t("devices")).navigationBarTitleDisplayMode(.inline)
         .pulls { await answer.load() }.task { await answer.load() }

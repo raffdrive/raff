@@ -227,7 +227,7 @@ struct PushSwitch: View {
         let push = raff.push
         if Push.relay != nil {
             Toggle(isOn: Binding { push.turning ?? (push.isOn && !push.isForbidden) } set: { push.turn($0) }) {
-                RowLabel(Icon.bell, t("push"), push.trouble.map(explain) ?? t(push.isForbidden ? "push_forbidden" : "push_text"))
+                RowLabel(Icon.bell, t("push"), push.trouble.map(explain) ?? (push.isForbidden ? t("push_forbidden") : nil))
             }
             .disabled(push.turning != nil)
             if push.isForbidden, let settings = URL(string: UIApplication.openNotificationSettingsURLString) { Button(t("push_settings")) { openURL(settings) } }

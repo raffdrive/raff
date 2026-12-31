@@ -119,7 +119,7 @@ The working name must not become part of the look, because it will change. The s
 - **Say what is going on.** Whatever takes more than a moment shows how much is left, how fast it is and how long it still takes. If something waits or did not work, a plain sentence says why, and what helps.
 - **No circles.** Nothing ever turns in a circle, and no plain bar fills. How far something is shows as one row of tiles, see *Tiles for progress*. What is missing shows as a skeleton: grey shapes with the size and place of what comes. Nothing blinks, nothing jumps.
 - **What belongs together stands together.** A list has one kind of thing in it. Several settings of one thing get a page or a heading of their own, and the list above has one line for them that says how it is.
-- **Only what is of use now.** A panel, a column or a hint without anything to say is not there, and the list gets its room.
+- **Only what is of use now.** A panel, a column or a hint without anything to say is not there, and the list gets its room. A line below a name is only there if people would do something wrong without it, never to explain the name.
 - **Everybody.** Every screen works with a keyboard, a screen reader, letters twice the size, right to left, light and dark.
 
 ## Colors

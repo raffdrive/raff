@@ -107,7 +107,6 @@
     <string name="news_none_text">Quand quelqu’un partage quelque chose avec vous, ou qu’un nouvel appareil se connecte, vous le voyez ici.</string>
 
     <string name="push">Sur cet appareil, même quand Raff est fermé</string>
-    <string name="push_text">Son service push voit seulement qu’une notification arrive, pas ce qu’elle dit.</string>
     <string name="push_offer">Activer les notifications sur cet appareil, même quand Raff est fermé ?</string>
     <string name="push_forbidden">Ce téléphone n’autorise pas Raff à afficher des notifications.</string>
     <string name="push_no_service">Ce téléphone n’a pas de service push. Il lui faut Google Play, ou une application pour UnifiedPush.</string>
@@ -664,7 +663,6 @@
     <string name="locked">Raff est verrouillé</string>
     <string name="unlock">Déverrouiller</string>
     <string name="devices">Appareils</string>
-    <string name="devices_text">Les appareils connectés à votre compte. Si vous en avez perdu un, déconnectez-le ici.</string>
     <string name="this_device">Cet appareil</string>
     <string name="used">Dernière utilisation : %1$s</string>
     <string name="log_out">Déconnexion</string>
@@ -717,7 +715,6 @@
     <string name="link_new">Créer un nouveau lien</string>
     <string name="link_new_text">En cas de perte de l’invitation, du mot de passe ou du téléphone. Dès que le lien est utilisé, l’ancien mot de passe, les clés d’accès, les associations SSO et les appareils ne fonctionnent plus.</string>
     <string name="link_new_save">Enregistrez d’abord vos modifications.</string>
-    <string name="groups_text">Partagez avec plusieurs personnes à la fois.</string>
     <string name="group_add">Nouveau groupe</string>
     <string name="group_none">Aucun groupe pour l’instant</string>
     <string name="group_rename">Renommer le groupe</string>
@@ -771,7 +768,6 @@
     <string name="mail_test">Envoyer un test</string>
     <string name="mail_save">Enregistrer et tester</string>
     <string name="mail_from">Expéditeur</string>
-    <string name="mail_from_hint">L’adresse d’où partent les e-mails.</string>
     <string name="mail_host">Serveur de messagerie</string>
     <string name="mail_port">Port</string>
     <string name="mail_security">Chiffrement</string>
@@ -785,7 +781,6 @@
     <string name="storage_limit_gb">Limite en Go</string>
     <string name="storage_limit_hint">Laissez vide pour ne pas fixer de limite.</string>
     <string name="tasks">Tâches en arrière-plan</string>
-    <string name="tasks_text">Elles traitent chaque nouveau fichier, sans faire attendre personne.</string>
     <string name="task_scanning">Antivirus</string>
     <string name="task_scanning_done">Tous les fichiers sont analysés</string>
     <string name="task_scanning_off">Désactivé. La personne qui a installé Raff peut l’activer : les instructions expliquent comment.</string>

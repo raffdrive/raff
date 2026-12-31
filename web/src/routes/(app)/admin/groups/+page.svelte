@@ -15,8 +15,7 @@
   const group = $derived(groups.data?.find(({ id }) => id === open));
 </script>
 
-<div class="mt-6 flex max-w-160 flex-wrap items-center gap-3">
-  <p class="flex-1 text-mute">{m.groups_text()}</p>
+<div class="mt-6 flex max-w-160 justify-end">
   <Button look="main" onclick={() => (naming = true)}>
     <Plus size={19} strokeWidth={1.75} aria-hidden="true" />
     {m.group_add()}

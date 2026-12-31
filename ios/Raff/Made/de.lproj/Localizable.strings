@@ -75,7 +75,6 @@
 "news_none" = "Nichts Neues";
 "news_none_text" = "Wenn jemand etwas mit dir teilt oder sich ein neues Gerät anmeldet, siehst du es hier.";
 "push" = "Auf diesem Gerät, auch wenn Raff geschlossen ist";
-"push_text" = "Der Push-Dienst sieht nur, dass eine Benachrichtigung kam, nicht was drinsteht.";
 "push_offer" = "Benachrichtigungen auf diesem Gerät einschalten, auch wenn Raff geschlossen ist?";
 "push_forbidden" = "Dieses Handy erlaubt Raff keine Benachrichtigungen.";
 "push_no_service" = "Dieses Handy hat keinen Push-Dienst. Es braucht Google Play oder eine App für UnifiedPush.";
@@ -441,7 +440,6 @@
 "locked" = "Raff ist gesperrt";
 "unlock" = "Entsperren";
 "devices" = "Geräte";
-"devices_text" = "Hier bist du angemeldet. Hast du ein Gerät verloren? Dann melde es hier ab.";
 "this_device" = "Dieses Gerät";
 "used" = "Zuletzt verwendet: %1$@";
 "log_out" = "Abmelden";
@@ -486,7 +484,6 @@
 "link_new" = "Neuen Link erstellen";
 "link_new_text" = "Wenn Einladung, Passwort oder Handy verloren sind. Sobald der Link benutzt wurde, gelten das alte Passwort, Passkeys, SSO-Verbindungen und Geräte nicht mehr.";
 "link_new_save" = "Speichere zuerst deine Änderungen.";
-"groups_text" = "Teile mit vielen Personen auf einmal.";
 "group_add" = "Neue Gruppe";
 "group_none" = "Noch keine Gruppen";
 "group_rename" = "Gruppe umbenennen";
@@ -540,7 +537,6 @@
 "mail_test" = "Test senden";
 "mail_save" = "Speichern und testen";
 "mail_from" = "Absender";
-"mail_from_hint" = "Von dieser Adresse kommen die E-Mails.";
 "mail_host" = "E-Mail-Server";
 "mail_port" = "Port";
 "mail_security" = "Verschlüsselung";
@@ -554,7 +550,6 @@
 "storage_limit_gb" = "Limit in GB";
 "storage_limit_hint" = "Leer lassen für kein Limit.";
 "tasks" = "Hintergrundaufgaben";
-"tasks_text" = "Sie gehen jede neue Datei durch, und niemand muss darauf warten.";
 "task_scanning" = "Virenscanner";
 "task_scanning_done" = "Alle Dateien sind geprüft";
 "task_scanning_off" = "Aus. Wer Raff installiert hat, kann es einschalten: In der Anleitung steht, wie.";

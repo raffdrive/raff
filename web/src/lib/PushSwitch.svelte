@@ -18,7 +18,7 @@
   const hint = $derived.by(() => {
     if (!isSecureContext) return m.push_https();
     if (!push.isPossible) return isApple ? m.push_apple() : m.push_not_here();
-    return push.isForbidden ? m.push_forbidden() : m.push_text();
+    return push.isForbidden ? m.push_forbidden() : undefined;
   });
 </script>
 

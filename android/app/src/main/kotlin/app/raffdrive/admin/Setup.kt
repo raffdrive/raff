@@ -261,7 +261,6 @@ private fun MailDialog(old: MailServer?, onClose: () -> Unit, onSent: () -> Unit
         Field(
             stringResource(R.string.mail_from),
             from,
-            hint = stringResource(R.string.mail_from_hint),
             keyboard = email
         )
         Field(stringResource(R.string.mail_host), host, example = "smtp.example.com", keyboard = plain)

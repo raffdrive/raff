@@ -97,7 +97,7 @@ fun PushRow() {
     MoreRow(
         Icons.bell,
         stringResource(R.string.push),
-        trouble ?: stringResource(if (turning.isForbidden) R.string.push_forbidden else R.string.push_text),
+        trouble ?: if (turning.isForbidden) stringResource(R.string.push_forbidden) else null,
         turning.isOn,
         isTrouble = trouble != null,
         open = turning.press

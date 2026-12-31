@@ -75,7 +75,6 @@
 "news_none" = "Rien de nouveau";
 "news_none_text" = "Quand quelqu’un partage quelque chose avec vous, ou qu’un nouvel appareil se connecte, vous le voyez ici.";
 "push" = "Sur cet appareil, même quand Raff est fermé";
-"push_text" = "Son service push voit seulement qu’une notification arrive, pas ce qu’elle dit.";
 "push_offer" = "Activer les notifications sur cet appareil, même quand Raff est fermé ?";
 "push_forbidden" = "Ce téléphone n’autorise pas Raff à afficher des notifications.";
 "push_no_service" = "Ce téléphone n’a pas de service push. Il lui faut Google Play, ou une application pour UnifiedPush.";
@@ -441,7 +440,6 @@
 "locked" = "Raff est verrouillé";
 "unlock" = "Déverrouiller";
 "devices" = "Appareils";
-"devices_text" = "Les appareils connectés à votre compte. Si vous en avez perdu un, déconnectez-le ici.";
 "this_device" = "Cet appareil";
 "used" = "Dernière utilisation : %1$@";
 "log_out" = "Déconnexion";
@@ -486,7 +484,6 @@
 "link_new" = "Créer un nouveau lien";
 "link_new_text" = "En cas de perte de l’invitation, du mot de passe ou du téléphone. Dès que le lien est utilisé, l’ancien mot de passe, les clés d’accès, les associations SSO et les appareils ne fonctionnent plus.";
 "link_new_save" = "Enregistrez d’abord vos modifications.";
-"groups_text" = "Partagez avec plusieurs personnes à la fois.";
 "group_add" = "Nouveau groupe";
 "group_none" = "Aucun groupe pour l’instant";
 "group_rename" = "Renommer le groupe";
@@ -540,7 +537,6 @@
 "mail_test" = "Envoyer un test";
 "mail_save" = "Enregistrer et tester";
 "mail_from" = "Expéditeur";
-"mail_from_hint" = "L’adresse d’où partent les e-mails.";
 "mail_host" = "Serveur de messagerie";
 "mail_port" = "Port";
 "mail_security" = "Chiffrement";
@@ -554,7 +550,6 @@
 "storage_limit_gb" = "Limite en Go";
 "storage_limit_hint" = "Laissez vide pour ne pas fixer de limite.";
 "tasks" = "Tâches en arrière-plan";
-"tasks_text" = "Elles traitent chaque nouveau fichier, sans faire attendre personne.";
 "task_scanning" = "Antivirus";
 "task_scanning_done" = "Tous les fichiers sont analysés";
 "task_scanning_off" = "Désactivé. La personne qui a installé Raff peut l’activer : les instructions expliquent comment.";
