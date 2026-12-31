@@ -8,7 +8,10 @@ promotion = "Dosyalarınız, fotoğraflarınız ve belgeleriniz kendi sunucunuzd
 title = "Raff Drive: kendi sunucunuz"
 short = "Dosyalarınız, fotoğraflarınız ve belgeleriniz kendi sunucunuzda. Açık kaynak."
 
-news = "İlk sürüm."
+news = """
+• Dosya ayrıntılarında klasörü de görebilir, dokunarak açabilirsiniz
+• Her ekranda daha az yazı, dosyalarınıza daha çok yer
+• Sunucudaki yeni Raff sürümüyle videolar daha hızlı başlar"""
 
 description = """
 Raff Drive, kendi Raff sunucunuzun uygulamasıdır. Dosyalarınız size veya şirketinize ait bir sunucuda kalır, onlara telefonunuzdan ulaşabilirsiniz.

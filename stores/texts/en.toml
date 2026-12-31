@@ -10,7 +10,10 @@ promotion = "Your files, photos and documents on your own server. Open source, w
 title = "Raff Drive: your own server"
 short = "Your files, photos and documents on your own server. Open source."
 
-news = "First release."
+news = """
+• The details of a file show its folder, and a tap opens it
+• Less text on every screen, so there is more room for your files
+• Videos start faster with the new version of Raff on the server"""
 
 # {files}, {lock} and {push} are different on each phone, see below.
 description = """

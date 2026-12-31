@@ -8,7 +8,10 @@ promotion = "Deine Dateien, Fotos und Dokumente auf deinem eigenen Server. Open 
 title = "Raff Drive: dein Server"
 short = "Deine Dateien, Fotos und Dokumente auf deinem eigenen Server. Open Source."
 
-news = "Erste Version."
+news = """
+• In den Details einer Datei siehst du ihren Ordner und öffnest ihn mit einem Tippen
+• Weniger Text in jeder Ansicht, also mehr Platz für deine Dateien
+• Videos starten schneller mit der neuen Raff-Version auf dem Server"""
 
 description = """
 Raff Drive ist die App für deinen eigenen Raff-Server. Deine Dateien bleiben auf einem Server, der dir oder deiner Firma gehört, und du kannst vom Handy aus darauf zugreifen.

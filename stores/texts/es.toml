@@ -8,7 +8,10 @@ promotion = "Tus archivos, fotos y documentos en tu propio servidor. Código abi
 title = "Raff Drive: tu servidor"
 short = "Tus archivos, fotos y documentos en tu propio servidor. Código abierto."
 
-news = "Primera versión."
+news = """
+• Los detalles de un archivo muestran su carpeta, y puedes abrirla con un toque
+• Menos texto en cada pantalla y más espacio para tus archivos
+• Los vídeos empiezan más rápido con la nueva versión de Raff en el servidor"""
 
 description = """
 Raff Drive es la app de tu propio servidor Raff. Tus archivos se quedan en un servidor que es tuyo o de tu empresa, y accedes a ellos desde tu teléfono.

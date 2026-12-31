@@ -14,7 +14,7 @@ settings:
   SWIFT_APPROACHABLE_CONCURRENCY: YES
   SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY: NO
   TARGETED_DEVICE_FAMILY: "1,2"
-  MARKETING_VERSION: "0.1.1"
+  MARKETING_VERSION: "0.1.2"
   CURRENT_PROJECT_VERSION: "1"
   CODE_SIGN_STYLE: Automatic
   # Who signs it is nobody else's business: `ios/local.xcconfig` is not in git.
