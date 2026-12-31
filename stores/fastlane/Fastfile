@@ -28,8 +28,10 @@ end
 platform :android do
   desc "Texts and pictures. With `try:true` Google only looks whether it would take them"
   lane :page do |options|
+    # It wants to know a release that exists, although texts and pictures belong to none.
     supply(
       **google,
+      track: "internal", version_code: google_play_track_version_codes(**google, track: "internal").max,
       metadata_path: "#{OUT}/android",
       skip_upload_apk: true, skip_upload_aab: true, skip_upload_changelogs: true,
       sync_image_upload: true,
@@ -51,18 +53,23 @@ end
 platform :ios do
   desc "Texts and pictures of the next version. Nobody sends it to Apple for review but a person, on their website"
   lane :page do |options|
+    key = apple
+    if options[:try]
+      next_version = Spaceship::ConnectAPI::App.find(APP)&.get_edit_app_store_version
+      next UI.important("Apple cannot only look. What waits there: #{next_version&.version_string}, #{next_version&.app_version_state}")
+    end
     deliver(
-      api_key: apple, app_identifier: APP, app_version: version,
+      api_key: key, app_identifier: APP, app_version: version,
       metadata_path: "#{OUT}/ios", screenshots_path: "#{OUT}/screenshots",
       app_rating_config_path: "#{HERE}/rating.json",
-      app_review_information: {
+      app_review_information: ENV["REVIEW_SERVER"] && {
         demo_user: ENV["REVIEW_USER"], demo_password: ENV["REVIEW_PASSWORD"],
         notes: "Raff Drive needs a Raff server. For your review there is one: #{ENV['REVIEW_SERVER']}\n" \
                "Every server is private: a family or a company runs it for its own people. There is no public network, " \
                "and nobody can find or see the files of others, only what somebody shares with them."
       },
-      sync_screenshots: true, skip_binary_upload: true, submit_for_review: false,
-      run_precheck_before_submit: false, verify_only: options[:try] == true, force: true
+      overwrite_screenshots: true, skip_binary_upload: true, submit_for_review: false,
+      run_precheck_before_submit: false, force: true
     )
   end
 

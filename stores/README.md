@@ -15,7 +15,7 @@ Everything that Google Play and the App Store show about Raff is in this folder,
 ```sh
 ./ship check          # does everything fit? Sends nothing
 ./ship pictures       # after a new screen or caption
-./ship stores --try   # the stores say whether they would take it
+./ship stores --try   # Google says whether it would take it. Apple cannot do that
 ./ship stores         # sends words and pictures
 ```
 
@@ -55,7 +55,7 @@ The stores ask some things only on their websites. These answers fit what the ap
 | Ads | No |
 | Content rating | Utility. No to everything, but yes to "users share content", which here means their own files |
 | Target audience | 18 and over |
-| Data safety, collects data? | Yes: Google also counts what goes to the server of the user. Name, email, photos, videos, audio files, files and documents. Needed for the app to work, not for anything else |
+| Data safety, collects data? | Yes: Google also counts what goes to the server of the user. Name, email, photos, videos, audio files, files and documents, and as "device or other IDs" the address for push messages. Needed for the app to work, not for anything else |
 | Data safety, shares data? | No |
 | Data safety, encrypted on the way? | No. In a home without https it is not |
 | Data safety, can people have it deleted? | Yes, by whoever runs their server |
