@@ -93,7 +93,7 @@ export function sawNews(last: string) {
 export async function askListsAgain(isMine = false) {
   // First whatever is about a deleted file leaves the screen. Otherwise it asks about nothing.
   await tick();
-  const details = /^(trash|\/api\/(drives|items|files|search|tags))/;
+  const details = /^(trash|\/api\/(drives|items|files|search|tags|admin\/storage$))/;
   void client.invalidateQueries({
     predicate: ({ queryKey }) =>
       !isStorage(queryKey) && (isList(queryKey) || details.test(String(queryKey[0]))),

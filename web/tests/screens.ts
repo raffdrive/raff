@@ -43,7 +43,8 @@ export const person = {
 export async function goTo(page: Page, name: string) {
   const places = page.getByRole("navigation", { name: "Places" });
   await places.waitFor();
-  const link = places.getByRole("link", { name, exact: true });
+  // The one to the storage also says how much is used.
+  const link = places.getByRole("link", { name: new RegExp(`^${name}(:|$)`) });
   if (await link.isVisible()) return link.click();
   await places.getByRole("button", { name: "More" }).click();
   await pick(page, name, false);

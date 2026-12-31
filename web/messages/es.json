@@ -276,6 +276,7 @@
   "inside_more": "Hay más archivos con estas palabras. Otra palabra o un filtro ayuda a encontrar el que buscas.",
   "used_of": "{used} de {limit} en uso",
   "used_only": "{used} en uso",
+  "used_and_free": "{used} en uso, {free} libres",
   "offline": "Sin conexión",
   "yesterday": "Ayer",
   "just_now": "ahora mismo",

@@ -276,6 +276,7 @@
   "inside_more": "D’autres fichiers contiennent ces mots. Un mot de plus ou un filtre aide à trouver le bon.",
   "used_of": "{used} utilisés sur {limit}",
   "used_only": "{used} utilisés",
+  "used_and_free": "{used} utilisés, {free} libres",
   "offline": "Hors connexion",
   "yesterday": "Hier",
   "just_now": "à l’instant",

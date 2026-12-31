@@ -275,6 +275,7 @@
   "inside_more": "Bu sözcükleri içeren başka dosyalar da var. Bir sözcük daha eklemek veya filtre kullanmak doğru dosyayı bulmanıza yardımcı olur.",
   "used_of": "{used} / {limit} kullanılıyor",
   "used_only": "{used} kullanılıyor",
+  "used_and_free": "{used} kullanılıyor, {free} boş",
   "offline": "Çevrimdışı",
   "yesterday": "Dün",
   "just_now": "az önce",

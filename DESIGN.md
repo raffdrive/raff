@@ -219,7 +219,7 @@ Everything works without a mouse. Shortcuts are the ones people know from other 
 
 ### Slim or wide sidebar
 The button is first in the top bar, always in the same spot next to the sidebar.
-- **Slim** (104px): icon above a short word. **Wide** (240px): icon, full name, storage used and account name.
+- **Slim** (104px): icon above a short word. **Wide** (240px): icon, full name and account name. Both show below how much storage is used.
 - The list gets narrower, and no button jumps to another place. Remembered on that device.
 
 ### Tiles for progress

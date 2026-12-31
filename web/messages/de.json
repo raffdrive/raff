@@ -275,6 +275,7 @@
   "inside_more": "Weitere Dateien enthalten diese Wörter. Ein zusätzliches Wort oder ein Filter hilft, die richtige Datei zu finden.",
   "used_of": "{used} von {limit} belegt",
   "used_only": "{used} belegt",
+  "used_and_free": "{used} belegt, {free} frei",
   "offline": "Offline",
   "yesterday": "Gestern",
   "just_now": "gerade eben",

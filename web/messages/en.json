@@ -275,6 +275,7 @@
   "inside_more": "More files have these words. Another word or a filter helps to find the right one.",
   "used_of": "{used} of {limit} used",
   "used_only": "{used} used",
+  "used_and_free": "{used} used, {free} free",
   "offline": "Offline",
   "yesterday": "Yesterday",
   "just_now": "just now",

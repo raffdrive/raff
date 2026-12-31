@@ -103,8 +103,8 @@ test("the first screen is small", async ({ page }) => {
   });
   await page.goto("/", { waitUntil: "networkidle" });
   // The whole app with every place, but not the viewer for PDFs. More than this is slow on a phone
-  // outside. Think twice before raising it.
-  expect(requests).toBeLessThan(48);
+  // outside. Think twice before raising it. One is only for admins: how much is free on the disk.
+  expect(requests).toBeLessThan(49);
   const bytes = (await Promise.all(sizes)).reduce((sum, one) => sum + one.responseBodySize, 0);
   expect(bytes / 1000).toBeLessThan(256);
 });

@@ -17,6 +17,7 @@
   import Upload from "@lucide/svelte/icons/upload";
   import Users from "@lucide/svelte/icons/users";
   import { onMount } from "svelte";
+  import { MediaQuery } from "svelte/reactivity";
   import { beforeNavigate, preloadCode, preloadData } from "$app/navigation";
   import { page } from "$app/state";
   import Bell from "#lib/Bell.svelte";
@@ -37,7 +38,7 @@
   import { m } from "#lib/texts.ts";
   import { followPresses, lookAtPush } from "#lib/push.svelte.ts";
   import { waiting } from "#lib/prove.svelte.ts";
-  import { usedOf } from "#lib/size.ts";
+  import StorageBox from "#lib/StorageBox.svelte";
   import Badge from "#lib/ui/Badge.svelte";
   import Button from "#lib/ui/Button.svelte";
   import Logo from "#lib/ui/Logo.svelte";
@@ -61,7 +62,6 @@
   followChanges();
 
   const drives = createMyDrives();
-  const mine = $derived(drives.data?.find(({ isMine }) => isMine));
 
   const places = $derived([
     { href: "/", icon: Folder, name: m.my_files(), short: m.files_short() },
@@ -118,6 +118,8 @@
   // The question belongs to the screen that asked it, unless they leave for the SSO to answer it.
   beforeNavigate(({ willUnload }) => willUnload || prove?.(false));
   const wide = $derived(choices.sideBar === "wide");
+  const isTablet = new MediaQuery("min-width: 600px");
+  const isDesktop = new MediaQuery("min-width: 1100px");
   // Loads all places while nobody waits for them, so each opens at once. The viewer too.
   onMount(followPresses);
   onMount(() => {
@@ -206,15 +208,6 @@
         <span class="hidden truncate desktop:group-data-[wide=true]:inline">{name}</span>
       </a>
     {/each}
-    <!-- The wide side bar shows below how much is used. -->
-    <a
-      href="/storage"
-      aria-current={isHere("/storage") ? "page" : undefined}
-      class="place group/place max-tablet:hidden desktop:group-data-[wide=true]:hidden"
-    >
-      {@render mark(HardDrive)}
-      {m.storage()}
-    </a>
     <button
       type="button"
       aria-haspopup="menu"
@@ -234,22 +227,14 @@
 
     <!-- Always there, also if a low screen has no room for all places. -->
     <div class="sticky bottom-0 mt-auto -mb-5 hidden bg-bar pt-4 pb-5 tablet:block">
-      {#if mine}
-        <a
-          href="/storage"
-          aria-current={isHere("/storage") ? "page" : undefined}
-          class="mb-1 hidden rounded-control px-3 py-3 text-small outline-offset-[-3px] outline-bar-ink hover:bg-bar-ink/10 aria-[current=page]:font-semibold desktop:group-data-[wide=true]:block"
-        >
-          {#if mine.limitBytes}
-            <div class="mb-2 h-1.5 overflow-hidden rounded-full bg-bar-ink/25">
-              <div
-                class="h-full bg-gold"
-                style:width="{Math.min((mine.usedBytes / mine.limitBytes) * 100, 100)}%"
-              ></div>
-            </div>
-          {/if}
-          {usedOf(mine)}
-        </a>
+      {#if isTablet.current}
+        {#key wide && isDesktop.current}
+          <StorageBox
+            isAdmin={(me ?? data.me).isAdmin}
+            isHere={isHere("/storage")}
+            wide={wide && isDesktop.current}
+          />
+        {/key}
       {/if}
       <a
         href="/settings"
