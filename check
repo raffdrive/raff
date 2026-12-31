@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Every automatic check. GitHub runs only the small ones, from this same file.
+# Every automatic check. GitHub runs `web`, `relay`, `site`, `ios`, `backend`, `helper` and `android`, and only what a change needs.
 #   ./check           every change: web, server, android, ios, relay
 #   ./check server    one part, also: heavy, browser, start, backup, libraries, secrets, rules
+#   ./check backend   the quick part of `server`: all that works without the helper. `helper` only looks at the code of that
 #   ./check release   all of them, before a new version
 #   ./check speed     not part of the release: run these two alone, after big changes
 #   ./check safety
@@ -10,7 +11,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-server() (
+# Style and our own rules.
+style() (
   cd server
   if grep -LPz '\n\[lints\]\nworkspace = true\n' ./*/Cargo.toml | grep .; then
     echo "error: this part does not take over the shared rules (lints)"
@@ -21,6 +23,28 @@ server() (
     exit 1
   fi
   cargo fmt --all --check
+)
+
+# Nearly all big libraries belong to the helper. Without it this takes a few minutes, even from zero.
+backend() (
+  style
+  source tests/database.sh
+  cd server
+  export SQLX_OFFLINE=true
+  parts=(-p raff-api -p raff-core -p raff-db)
+  cargo clippy "${parts[@]}" --all-targets --locked -- --deny warnings
+  cargo nextest run --profile backend "${parts[@]}" --locked
+)
+
+helper() (
+  style
+  cd server
+  cargo clippy -p raff-helper --all-targets --locked -- --deny warnings
+)
+
+server() (
+  style
+  cd server
   # sqlx checks every query while building, with what it noted in .sqlx. Is that still right?
   source ../tests/database.sh
   cargo sqlx prepare --workspace --check -- --all-targets --locked

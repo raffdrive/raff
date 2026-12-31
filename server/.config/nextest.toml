@@ -4,6 +4,10 @@ fail-fast = false
 default-filter = 'not (test(/^(films|similar)::/) | binary(speed) | (package(raff-helper) & kind(test)) | test(what_is_written_in_a_scan))'
 slow-timeout = { period = "20s", terminate-after = 2 } # a test that hangs has failed
 
+# What the server does without the helper, for `./check backend`. The parts left out here all look into files.
+[profile.backend]
+default-filter = 'not (test(/^(films|similar|edits|inside|looking)::/) | binary(speed) | test(every_choice_says_how_much_it_finds) | test(a_file_is_what_its_name_or_its_bytes_say) | test(what_is_written_in_a_scan))'
+
 # These read films, photos and long texts, and one of them alone keeps several cores busy.
 [[profile.default.overrides]]
 filter = 'test(/^films::/) | (package(raff-helper) & (binary(reads) | binary(films) | binary(searches)))'

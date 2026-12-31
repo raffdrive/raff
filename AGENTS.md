@@ -37,7 +37,7 @@ Read this first, then [DESIGN.md](DESIGN.md) before you touch a screen. Keep bot
 ## Before you say it is done
 
 - `./check` is green, and the heavier part of what you touched: `./check browser` for the website, `./check heavy` for queries, films, scans and similar files. After changing a query or an address of the API: `./check update`.
-- `./check release` runs everything. Once, before a new version, not after every change. GitHub only runs a small part, for what others send.
+- `./check release` runs everything. Once, before a new version, not after every change. GitHub runs the quick part for every pull request.
 - You used it yourself in a real browser, on a phone and a desktop size, in light and dark, and looked at the pictures.
 - For anything that can lose a file or let somebody in: tests for two things at the same moment, and for a crash in the middle.
 - After big changes: `./check speed` and `./check safety` alone, and a review of everything by somebody who did not write it.

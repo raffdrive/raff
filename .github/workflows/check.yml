@@ -1,10 +1,10 @@
 name: check
-# Everything runs on the computer of whoever writes the code, see AGENTS.md. This is only a small second look
-# at what somebody else sends, and it costs nothing while the project is private.
+# Every pull request, and only the parts that it changed. Nothing runs again on main. What needs the big libraries
+# of the helper, a Mac or a phone is not here: `./check` on the computer where the change was written, see AGENTS.md.
 on:
   workflow_dispatch:
   pull_request:
-    paths: [server/**, web/**, relay/**, site/**, tests/**, check]
+    paths: [server/**, web/**, relay/**, site/**, android/**, ios/**, stores/**, tests/**, check, ship]
 permissions:
   contents: read
 concurrency:
@@ -12,19 +12,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
+  changed:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 2
+    outputs:
+      parts: ${{ steps.changed.outputs.parts }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # so the commit before it is there to compare with
+      - id: changed
+        name: Which parts changed?
+        run: |
+          files=$(git diff --name-only HEAD^)
+          changed() { [[ $GITHUB_EVENT_NAME == workflow_dispatch ]] || grep -qE "^($1)" <<< "$files"; }
+          quick=() parts=()
+          if changed 'web/|stores/|tests/|ship$|check$'; then quick+=(web); fi
+          if changed 'ios/|web/|check$'; then quick+=(ios); fi
+          if changed 'relay/|check$'; then quick+=(relay); fi
+          if changed 'site/|check$'; then quick+=(site); fi
+          if [[ ${quick[*]} ]]; then parts+=("${quick[*]}"); fi
+          if changed 'server/(api|core|db|Cargo|\.)|tests/database|check$'; then parts+=(backend); fi
+          if changed 'server/(helper|Cargo)|check$'; then parts+=(helper); fi
+          if changed 'android/|check$'; then parts+=(android); fi
+          echo "parts=$(jq --compact-output --null-input '$ARGS.positional' --args "${parts[@]}")" | tee -a "$GITHUB_OUTPUT"
+
+  check:
+    needs: changed
+    if: needs.changed.outputs.parts != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changed.outputs.parts) }}
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      PART: ${{ matrix.part }}
+      CARGO_PROFILE_DEV_DEBUG: 0 # nobody uses a debugger there, and it is a lot to write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.0
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - if: matrix.part == 'backend' || matrix.part == 'helper'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: server
-      - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+          key: ${{ matrix.part }}
+      - if: matrix.part == 'backend'
+        uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
         with:
           tool: cargo-nextest@0.9,sqlx-cli@0.9
-      - run: ./check web relay site server
+      - if: matrix.part == 'android'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: ./check $PART
