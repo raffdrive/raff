@@ -51,16 +51,17 @@ The stores ask some things only on their websites. These answers fit what the ap
 
 | Question | Answer |
 | --- | --- |
-| App access | Needs a login: the address, name and password of the review server |
+| App access | Needs a login: the name and password of the review server. Its address goes into the notes |
 | Ads | No |
 | Content rating | Utility. No to everything, but yes to "users share content", which here means their own files |
 | Target audience | 18 and over |
-| Data safety, collects data? | Yes: Google also counts what goes to the server of the user. Name, email, photos, videos, audio files, files and documents, and as "device or other IDs" the address for push messages. Needed for the app to work, not for anything else |
+| Data safety, collects data? | Yes: Google also counts what goes to the server of the user. Name, email, user IDs, photos, videos, all three kinds of audio, files and documents, app interactions (the list of logins and changes), other content of users (tags and saved searches), and as "device or other IDs" the address for push messages. Needed for the app to work, not for anything else |
 | Data safety, shares data? | No |
+| Data safety, can people create an account? | No. They log in with one that whoever runs the server made, or their SSO |
 | Data safety, encrypted on the way? | No. In a home without https it is not |
 | Data safety, can people have it deleted? | Yes, by whoever runs their server |
 | Photo and video permission | Main feature: uploads all new photos of the chosen albums automatically, also while the app is closed |
-| Foreground service, data sync | Shows the progress of uploads and downloads that the person started |
+| Foreground service, data sync | Network processing, other: shows the progress of uploads and downloads that the person started. Photos that upload by themselves do without it, because Google does not allow it for them. [The film](https://raffdrive.app/videos/android-upload.mp4) is in `../site/public/videos` |
 
 **App Store Connect**
 
