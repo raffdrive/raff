@@ -236,9 +236,12 @@ async fn visit_zip(
     State(db): State<Db>,
     State(disk): State<Disk>,
     State(scanning): State<Scanning>,
+    State(limits): State<Limits>,
+    client: Client,
     visitor: Visitor,
     Form(several): Form<Several>,
 ) -> ApiResult<Response> {
+    limits.one_more_visit(client.ip)?;
     let items = files::only_inside(&db, visitor.link.item, &several.item).await?;
     let found = lists::some(&db, visitor.link.person, &items).await?;
     Packer { db, disk, scanning, person: Uuid::nil() }.send(found)
