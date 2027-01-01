@@ -57,18 +57,22 @@ RAFF__HTTP__PROXIES=0   # nothing is in front, so believe nobody who says otherw
 
 ## Share with people outside
 
-If everybody can reach your Raff from the internet, public links just work. If it stays at home, only the links can go outside: give them a port of their own. Put this into `.env`:
+You and your family open Raff over Tailscale, and nobody else can reach it. A friend still opens your link in any browser, without Tailscale and without an account.
+
+Is your Raff on the internet already? Then links just work, and you can skip this.
+
+**1. Give the links their own port.** In `.env`:
 
 ```sh
 RAFF__LINKS__PORT=8481
 RAFF__LINKS__ADDRESS=https://share.example.com   # what people outside open
 ```
 
-Behind that port are the public links and nothing else: no login, no settings, and everything else is a plain 404, also for an admin. Links that you sent before keep working at the address they have.
+Nothing else of your Raff is there, not even a login page.
 
-Now one proxy has to lead `share.example.com` to that port. Use one that leads nowhere else: if the proxy for all of Raff is open to the internet, so is all of Raff. It has to be exactly one, so Raff can tell visitors apart when one of them tries many passwords.
+**2. Lead `share.example.com` to that port.**
 
-**With a tunnel** your router needs no open port. For [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/), make a file `compose.override.yaml` next to `compose.yaml`, and choose `http://raff:8481` as the service for `share.example.com` at Cloudflare. Cloudflare can see what passes through.
+With [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) your router needs no open port, but Cloudflare can see what passes through. The service there is `http://raff:8481`. In `compose.override.yaml`:
 
 ```yaml
 services:
@@ -79,7 +83,7 @@ services:
     restart: unless-stopped
 ```
 
-**With a proxy of your own** the settings are the same as [above](#with-https), only with 8481 instead of 8480. If it does not run in Docker, this `compose.override.yaml` opens the port for it. Leave `RAFF_PORT` as it is, because that one always leads to all of Raff.
+Or with your own proxy, as in [With https](#with-https) but with 8481. If it does not run in Docker, open the port in `compose.override.yaml`:
 
 ```yaml
 services:
@@ -87,9 +91,13 @@ services:
     ports: ["127.0.0.1:8481:8481"] # only for this computer
 ```
 
-The proxy runs on another computer? Write `8481:8481` there, and let only the proxy reach that port.
+**3. Run** `docker compose up --wait`.
 
-At the end, run `docker compose up --wait`. Admin, Server shows the address of public links.
+Good to know:
+
+- Lead the public address only to 8481, and leave `RAFF_PORT` alone: 8480 is all of Raff.
+- Use one proxy, not two in a row, so Raff can tell who is guessing passwords.
+- Links you sent before keep their old address.
 
 ## Your own folder
 
