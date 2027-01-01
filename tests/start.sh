@@ -40,7 +40,8 @@ half=$(compose run --rm -e RAFF__SSO__ADDRESS=https://sso.example.com raff 2>&1 
 [[ $half == *"needs RAFF__SSO__ADDRESS and"* ]] || fail "half an SSO in the settings, and nobody says so: $half"
 echo "ok  settings from environment variables, and it says what is missing"
 
-# A PDF, photos, an old Excel file, a letter and slides. Only the table has no picture.
+# A PDF, photos, an old Excel file, letters and slides. Each has a picture, only the files with a
+# password in the folder "locked" have none.
 files=$(find server/helper/tests/files -type f | wc -l)
 compose run --rm --volume "$PWD/server/helper/tests/files:/import:ro" raff \
   raff import /import sam@example.com 2>&1 | grep -q "$files files are new" || fail "the import does not work"
@@ -52,7 +53,9 @@ for _ in $(seq 100); do
 done
 [[ $inside == *letter.pdf* ]] || fail "the words in a PDF are not found: $inside"
 folder=$(get /api/start | grep -oP '"folder":"\K[^"]+' | head -1)
-[[ $(get "/api/folders/$folder" | grep -o '"hasSmall":true' | wc -l) == $((files - 1)) ]] || fail "no pictures"
+pictures=$(find server/helper/tests/files -maxdepth 1 -type f | wc -l)
+small=$(get "/api/folders/$folder" | grep -o '"hasSmall":true' | wc -l)
+[[ $small == "$pictures" ]] || fail "$small of $pictures have a picture"
 echo "ok  files from a folder, the words in them, and small pictures"
 
 compose kill postgres 2>/dev/null
