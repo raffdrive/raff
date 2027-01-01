@@ -15,6 +15,8 @@ use sha2::{Digest, Sha256};
 use tokio::net::TcpListener;
 
 pub const SECRET: &str = "the secret of Raff";
+/// The client ID for a Raff without a secret. The other one is "raff".
+pub const PUBLIC: &str = "public";
 
 #[derive(Clone)]
 pub struct FakeSso {
@@ -63,7 +65,7 @@ impl FakeSso {
 
         let now = time::OffsetDateTime::now_utc().unix_timestamp();
         let mut says = json!({
-            "iss": self.address, "aud": "raff", "sub": subject, "nonce": asked["nonce"],
+            "iss": self.address, "aud": asked["client_id"], "sub": subject, "nonce": asked["nonce"],
             "iat": now, "exp": now + 60, "email": format!("{subject}@example.com"), "name": subject,
         });
         for (name, value) in lie.as_object().into_iter().flatten() {
@@ -105,7 +107,11 @@ impl FakeSso {
         };
         let password = BASE64_STANDARD.encode(format!("raff:{}", SECRET.replace(' ', "+")));
         let verifier = BASE64_URL_SAFE_NO_PAD.encode(Sha256::digest(&form["code_verifier"]));
-        if headers[header::AUTHORIZATION] != format!("Basic {password}") || verifier != question {
+        let is_raff = match headers.get(header::AUTHORIZATION) {
+            Some(sent) => *sent == format!("Basic {password}"),
+            None => form["client_id"] == PUBLIC && !form.contains_key("client_secret"),
+        };
+        if !is_raff || verifier != question {
             return refused;
         }
         let with = says["key"].as_u64().map_or(1, |key| key as u8);

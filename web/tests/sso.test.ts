@@ -18,7 +18,11 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await dialog.getByLabel("Name").fill("Dex");
   await dialog.getByLabel("Issuer URL").fill("http://dex:5556");
   await dialog.getByLabel("Client ID").fill("raff");
-  await dialog.getByLabel("Client secret").fill("secret");
+  await dialog.getByText("PKCE", { exact: true }).click();
+  await expect(dialog.getByText("a client ID but no secret")).toBeVisible();
+  await expect(dialog.locator("input[type=password]")).toHaveCount(0);
+  await dialog.getByText("Client secret", { exact: true }).click();
+  await dialog.locator("input[type=password]").fill("secret");
   await dialog.getByLabel("Create accounts automatically").check();
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("http://dex:5556")).toBeVisible();

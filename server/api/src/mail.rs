@@ -69,7 +69,7 @@ impl MailServer {
             Security::Starttls => Smtp::starttls_relay(&self.host),
             Security::None => Ok(Smtp::builder_dangerous(&self.host)),
         };
-        let mut smtp = smtp.map_err(|error| Problem::All(Trouble::from(error).0))?;
+        let mut smtp = smtp.map_err(|error| Problem::All(Trouble::from(error).why))?;
         smtp = smtp.port(self.port()).timeout(Some(WAIT));
         if !self.user.is_empty() {
             let password = self.password.clone().unwrap_or_default();
@@ -95,12 +95,12 @@ impl Open {
         let body = MultiPart::alternative_plain_html(letter.text(), letter.html());
         let mail = Message::builder().from(self.from.clone()).to(to).subject(&letter.title);
         let mail = mail.multipart(body);
-        let mail = mail.map_err(|error| Problem::OnlyThis(Trouble::from(error).0))?;
+        let mail = mail.map_err(|error| Problem::OnlyThis(Trouble::from(error).why))?;
         let sent = tokio::time::timeout(2 * WAIT, self.smtp.send(mail)).await;
         match sent {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(error)) if is_about_all(&error) => Err(Problem::All(self.server.why(error))),
-            Ok(Err(error)) => Err(Problem::OnlyThis(Trouble::from(error).0)),
+            Ok(Err(error)) => Err(Problem::OnlyThis(Trouble::from(error).why)),
             Err(_) => Err(Problem::All("The mail server does not answer.".into())),
         }
     }
@@ -111,7 +111,7 @@ impl MailServer {
     fn why(&self, error: lettre::transport::smtp::Error) -> String {
         let (host, port) = (&self.host, self.port());
         let is_login = is_login(&error);
-        let Trouble(why) = error.into();
+        let Trouble { why, .. } = error.into();
         if is_login {
             format!("The mail server does not take this user name and password. {why}")
         } else if why.contains("lookup address") {

@@ -9,9 +9,9 @@ use openidconnect::core::{
     CoreUserInfoClaims,
 };
 use openidconnect::{
-    AuthType, AuthorizationCode, ClientId, ClientSecret, CsrfToken, EndpointMaybeSet,
-    EndpointNotSet, EndpointSet, IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge,
-    PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
+    AuthType, AuthorizationCode, ClientId, ClientSecret, CsrfToken, DiscoveryError,
+    EndpointMaybeSet, EndpointNotSet, EndpointSet, IssuerUrl, Nonce, OAuth2TokenResponse,
+    PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope, TokenResponse,
 };
 use raff_core::vault::Vault;
 use raff_db::sso::Provider;
@@ -52,12 +52,22 @@ pub struct Visitor {
 
 /// What went wrong, with every cause. For the log and for admins.
 #[derive(Debug)]
-pub struct Trouble(pub String);
+pub struct Trouble {
+    pub why: String,
+    /// The SSO cannot be reached. Later it may work again by itself, and everything else may not.
+    pub is_silent: bool,
+}
+
+impl Trouble {
+    pub fn new(why: &str) -> Self {
+        Self { why: why.into(), is_silent: false }
+    }
+}
 
 impl<E: Error + 'static> From<E> for Trouble {
     fn from(error: E) -> Self {
         let causes = successors(Some(&error as &dyn Error), |&e| e.source());
-        Self(causes.map(ToString::to_string).collect::<Vec<_>>().join(": "))
+        Self::new(&causes.map(ToString::to_string).collect::<Vec<_>>().join(": "))
     }
 }
 
@@ -89,18 +99,28 @@ impl Oidc {
     /// Asks the SSO how it works. Always fresh, so nobody has to do anything when its keys change.
     pub async fn about(&self, issuer: &str) -> Result<CoreProviderMetadata, Trouble> {
         let issuer = IssuerUrl::new(issuer.into())?;
-        Ok(CoreProviderMetadata::discover_async(issuer, &self.http).await?)
+        let about = CoreProviderMetadata::discover_async(issuer, &self.http).await;
+        about.map_err(|error| {
+            let is_silent =
+                matches!(error, DiscoveryError::Request(_) | DiscoveryError::Response(..));
+            Trouble { is_silent, ..error.into() }
+        })
     }
 
     async fn client(&self, sso: &Provider, address: &str) -> Result<Client, Trouble> {
         let about = self.about(&sso.issuer).await?;
-        let secret = self.vault.unlock(&format!("sso {}", sso.issuer), &sso.client_secret);
-        let secret = secret.ok_or_else(|| Trouble("its secret needs to be typed again".into()))?;
+        // Without a secret, only PKCE proves that we are the one who asked.
+        let secret = if sso.client_secret.is_empty() {
+            None
+        } else {
+            let secret = self.vault.unlock(&format!("sso {}", sso.issuer), &sso.client_secret);
+            Some(secret.ok_or_else(|| Trouble::new("its secret needs to be typed again"))?)
+        };
         let ways = about.token_endpoint_auth_methods_supported().cloned().unwrap_or_default();
         let only_post = ways.contains(&CoreClientAuthMethod::ClientSecretPost)
             && !ways.contains(&CoreClientAuthMethod::ClientSecretBasic);
-        let (id, secret) = (ClientId::new(sso.client_id.clone()), ClientSecret::new(secret));
-        Ok(CoreClient::from_provider_metadata(about, id, Some(secret))
+        let id = ClientId::new(sso.client_id.clone());
+        Ok(CoreClient::from_provider_metadata(about, id, secret.map(ClientSecret::new))
             .set_redirect_uri(RedirectUrl::new(format!("{address}{CALLBACK}"))?)
             .set_auth_type(if only_post { AuthType::RequestBody } else { AuthType::BasicAuth }))
     }
@@ -141,8 +161,14 @@ impl Oidc {
         let client = self.client(sso, address).await?;
         let answer = client.exchange_code(AuthorizationCode::new(code))?;
         let answer = answer.set_pkce_verifier(trip.verifier).request_async(&self.http).await?;
-        let id = answer.id_token().ok_or_else(|| Trouble("it sent no ID token".into()))?;
-        let claims = id.claims(&client.id_token_verifier(), &trip.nonce)?;
+        let id = answer.id_token().ok_or_else(|| Trouble::new("it sent no ID token"))?;
+        // Some SSOs name others beside us, such as Zitadel the ID of its project. That is fine as
+        // long as they also say that it was us who asked.
+        let verifier = client.id_token_verifier().set_other_audience_verifier_fn(|_| true);
+        let claims = id.claims(&verifier, &trip.nonce)?;
+        if claims.audiences().len() > 1 && claims.authorized_party() != Some(client.client_id()) {
+            return Err(Trouble::new("its ID token is for several, and azp is not our client ID"));
+        }
 
         let mut name = claims.name().and_then(|name| name.get(None)).cloned();
         let mut email = claims.email().cloned();
@@ -157,7 +183,7 @@ impl Oidc {
                     is_checked = is_checked.or(more.email_verified());
                 }
                 // Only somebody new needs an email, so everybody else still gets in.
-                Err(error) => tracing::warn!(sso = sso.name, trouble = Trouble::from(error).0),
+                Err(error) => tracing::warn!(sso = sso.name, trouble = Trouble::from(error).why),
             }
         }
         Ok(Visitor {

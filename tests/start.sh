@@ -37,7 +37,7 @@ echo "ok  set up with the code from the log"
 echo "ok  a new link for an admin who lost their password"
 
 half=$(compose run --rm -e RAFF__SSO__ADDRESS=https://sso.example.com raff 2>&1 || true)
-[[ $half == *"needs all three"* ]] || fail "half an SSO in the settings, and nobody says so: $half"
+[[ $half == *"needs RAFF__SSO__ADDRESS and"* ]] || fail "half an SSO in the settings, and nobody says so: $half"
 echo "ok  settings from environment variables, and it says what is missing"
 
 # A PDF, photos, an old Excel file, a letter and slides. Only the table has no picture.

@@ -13,7 +13,7 @@ pub struct Provider {
     pub name: String,
     pub issuer: String,
     pub client_id: String,
-    /// Locked, see the vault.
+    /// Locked, see the vault. Empty if the SSO gave us none.
     pub client_secret: Vec<u8>,
     pub new_people: bool,
 }
@@ -34,6 +34,8 @@ pub struct SsoDetails {
     /// Its address.
     pub issuer: String,
     pub client_id: String,
+    /// An app can be newer than its Raff, and an older Raff does not say this.
+    pub has_secret: Option<bool>,
     /// Whoever can log in there may use Raff, without an invitation.
     pub new_people: bool,
     pub is_on: bool,
@@ -45,7 +47,7 @@ pub struct Save<'a> {
     pub issuer: &'a str,
     pub name: &'a str,
     pub client_id: &'a str,
-    /// Without one, the old one stays.
+    /// Nothing if the old one stays, and an empty one if the SSO gave us none.
     pub client_secret: Option<&'a [u8]>,
     pub new_people: bool,
     pub is_on: bool,
@@ -84,7 +86,8 @@ pub async fn buttons(db: impl PgExecutor<'_>) -> Result<Vec<SsoButton>> {
 pub async fn list(db: impl PgExecutor<'_>) -> Result<Vec<SsoDetails>> {
     query_as!(
         SsoDetails,
-        r#"select id, name, issuer, client_id, new_people, disabled_at is null as "is_on!",
+        r#"select id, name, issuer, client_id, client_secret <> '' as has_secret, new_people,
+             disabled_at is null as "is_on!",
              (select count(*) from sso_identities where provider_id = p.id) as "people!"
            from sso_providers p
            order by created_at"#

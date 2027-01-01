@@ -493,6 +493,8 @@
 "sso_client" = "ID client";
 "sso_secret" = "Secret client";
 "sso_secret_stays" = "Laissez vide pour garder le secret actuel.";
+"sso_method" = "Méthode d’authentification";
+"sso_pkce_hint" = "Si votre SSO vous a donné un ID client, mais pas de secret.";
 "sso_new_people" = "Créer les comptes automatiquement";
 "sso_new_people_hint" = "Toute personne présente dans ce SSO peut se connecter sans invitation. Pratique pour votre famille ou votre entreprise, mais pas pour Google, où tout le monde a un compte.";
 "sso_is_on" = "Activé";

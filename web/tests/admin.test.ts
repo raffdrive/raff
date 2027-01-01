@@ -109,7 +109,7 @@ test("the address, and an SSO that does not answer", async ({ page }) => {
   await dialog.getByLabel("Issuer URL").fill("http://localhost:1/");
   await expect(dialog.getByText("Without https")).toBeVisible();
   await dialog.getByLabel("Client ID").fill("raff");
-  await dialog.getByLabel("Client secret").fill("secret");
+  await dialog.locator("input[type=password]").fill("secret");
   await checkScreen(page);
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert").filter({ hasText: /./ })).toBeVisible();

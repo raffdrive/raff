@@ -85,6 +85,9 @@ struct SaveSso {
     client_id: String,
     /// Only needed for a new SSO, or to change it.
     client_secret: Option<String>,
+    /// The SSO gave us none, because PKCE is enough for it.
+    #[serde(default)]
+    without_secret: bool,
     new_people: bool,
     is_on: bool,
 }
@@ -112,7 +115,7 @@ async fn save_sso(
         let locked = oidc.lock(&issuer, secret);
         locked.ok_or_else(|| ApiError::internal("cannot lock the secret of an SSO"))
     });
-    let secret = secret.transpose()?;
+    let secret = if new.without_secret { Some(vec![]) } else { secret.transpose()? };
     let client_id = new.client_id.trim();
     if client_id.is_empty() || client_id.contains(char::is_control) {
         return Err(ApiError::bad_request("Please type the client ID."));
@@ -148,8 +151,8 @@ pub async fn find(oidc: &Oidc, typed: &str) -> ApiResult<String> {
     if oidc.about(&with_slash).await.is_ok() {
         return Ok(with_slash);
     }
-    tracing::info!(address = typed, trouble = trouble.0, "there is no SSO here");
-    let why = trouble.0.rsplit(": ").next().unwrap_or_default();
+    tracing::info!(address = typed, trouble = trouble.why, "there is no SSO here");
+    let why = trouble.why.rsplit(": ").next().unwrap_or_default();
     Err(ApiError::bad_request(format!("There is no SSO at this address. ({why})")))
 }
 

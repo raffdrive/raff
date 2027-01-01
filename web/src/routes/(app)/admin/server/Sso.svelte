@@ -7,6 +7,7 @@
   import Dialog from "#lib/ui/Dialog.svelte";
   import Field from "#lib/ui/Field.svelte";
   import Form from "#lib/ui/Form.svelte";
+  import OneOf from "#lib/ui/OneOf.svelte";
 
   let { sso, address, onclose }: { sso?: SsoDetails; address: string; onclose: () => void } =
     $props();
@@ -21,6 +22,11 @@
     newPeople: old?.newPeople ?? false,
     isOn: old?.isOn ?? true,
   });
+  let method = $state(old?.hasSecret === false ? "pkce" : "secret");
+  const methods = [
+    { value: "secret", name: m.sso_secret() },
+    { value: "pkce", name: "PKCE" },
+  ];
   let removing = $state(false);
   const save = createSaveSso();
   const remove = createRemoveSso();
@@ -47,7 +53,13 @@
         error={save.error}
         onsend={() =>
           save.mutate(
-            { data: { ...data, clientSecret: data.clientSecret || undefined } },
+            {
+              data: {
+                ...data,
+                clientSecret: data.clientSecret || undefined,
+                withoutSecret: method === "pkce",
+              },
+            },
             { onSuccess: onclose },
           )
         }
@@ -70,14 +82,19 @@
           required
           bind:value={data.clientId}
         />
-        <Field
-          label={m.sso_secret()}
-          hint={old ? m.sso_secret_stays() : undefined}
-          type="password"
-          autocomplete="off"
-          required={!old}
-          bind:value={data.clientSecret}
-        />
+        <OneOf label={m.sso_method()} options={methods} bind:value={method} />
+        {#if method === "pkce"}
+          <p class="text-small text-mute">{m.sso_pkce_hint()}</p>
+        {:else}
+          <Field
+            label={m.sso_secret()}
+            hint={old && old.hasSecret !== false ? m.sso_secret_stays() : undefined}
+            type="password"
+            autocomplete="off"
+            required={!old || old.hasSecret === false}
+            bind:value={data.clientSecret}
+          />
+        {/if}
         <div class="grid gap-2">
           <Check
             label={m.sso_new_people()}

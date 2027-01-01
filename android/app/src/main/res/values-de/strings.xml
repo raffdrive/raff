@@ -683,6 +683,8 @@
     <string name="sso_client">Client-ID</string>
     <string name="sso_secret">Client-Secret</string>
     <string name="sso_secret_stays">Leer lassen, um das aktuelle zu behalten.</string>
+    <string name="sso_method">Authentifizierungsmethode</string>
+    <string name="sso_pkce_hint">Wenn dein SSO dir eine Client-ID, aber kein Secret gegeben hat.</string>
     <string name="sso_new_people">Konten automatisch erstellen</string>
     <string name="sso_new_people_hint">Wer ein Konto in diesem SSO hat, kann sich ohne Einladung anmelden. Gut für Familie oder Firma, aber nicht für Google, wo alle ein Konto haben.</string>
     <string name="sso_is_on">Aktiviert</string>

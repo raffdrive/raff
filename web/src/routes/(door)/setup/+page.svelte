@@ -41,7 +41,7 @@
 <h1 class="text-title font-semibold">{m.setup_title()}</h1>
 <p class="mt-2 text-mute">{m.setup_text()}</p>
 <div class="mt-7 grid gap-3">
-  <Trouble text={explainSso(page.url.searchParams.get("problem"), data.onlySso)} />
+  <Trouble text={explainSso(page.url, data)} />
   {#if data.onlySso}
     <div class="mb-2">{@render code()}</div>
   {:else}

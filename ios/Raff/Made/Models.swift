@@ -974,6 +974,8 @@ nonisolated struct SaveSso: Codable, Hashable, Sendable {
     var issuer: String
     var name: String
     var newPeople: Bool
+    /// The SSO gave us none, because PKCE is enough for it.
+    var withoutSecret: Bool?
 }
 
 nonisolated struct SavedSearch: Codable, Hashable, Sendable {
@@ -1048,6 +1050,8 @@ nonisolated struct SsoButton: Codable, Hashable, Sendable {
 /// For admins.
 nonisolated struct SsoDetails: Codable, Hashable, Sendable {
     var clientId: String
+    /// An app can be newer than its Raff, and an older Raff does not say this.
+    var hasSecret: Bool?
     var id: String
     var isOn: Bool
     /// Its address.

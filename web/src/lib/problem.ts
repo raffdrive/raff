@@ -1,3 +1,4 @@
+import type { SsoButton } from "#lib/api/index.ts";
 import { Refused } from "#lib/ask.ts";
 import { m } from "#lib/texts.ts";
 
@@ -18,16 +19,22 @@ export function explain(error: Error): string {
   return error.message || m.problem_server();
 }
 
-/** What happened at the SSO. The server puts one of these words into the address. */
-export function explainSso(word: string | null, onlySso = false): string | undefined {
+/** What happened at the SSO. The server puts one of these words into the address, and which SSO. */
+export function explainSso(
+  { searchParams }: { searchParams: Pick<URLSearchParams, "get"> },
+  { sso, onlySso }: { sso: SsoButton[]; onlySso: boolean },
+): string | undefined {
+  const word = searchParams.get("problem");
+  const name = sso.find(({ id }) => id === searchParams.get("sso"))?.name ?? m.sso();
   const words: Record<string, () => string> = {
     TooLate: m.sso_too_late,
     Refused: m.sso_refused,
-    Broken: m.sso_broken,
+    Silent: () => m.sso_silent({ name }),
+    Broken: () => m.sso_broken({ name }),
     NotInvited: m.sso_not_invited,
     NoEmail: m.sso_no_email,
     EmailTaken: onlySso ? m.sso_email_taken_only : m.sso_email_taken,
     OtherPerson: m.sso_other_person,
   };
-  return word ? (words[word] ?? m.sso_broken)() : undefined;
+  return word ? (words[word] ?? words.Broken!)() : undefined;
 }

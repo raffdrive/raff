@@ -495,6 +495,8 @@
 "sso_client" = "Client ID";
 "sso_secret" = "Client secret";
 "sso_secret_stays" = "Leave empty to keep the current one.";
+"sso_method" = "Authentication method";
+"sso_pkce_hint" = "For an SSO that gave you a client ID but no secret.";
 "sso_new_people" = "Create accounts automatically";
 "sso_new_people_hint" = "Everyone in this SSO can log in without an invitation. Good for your family or company, not for Google, where everyone has an account.";
 "sso_is_on" = "Enabled";

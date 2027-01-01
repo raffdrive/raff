@@ -25,7 +25,7 @@
   const isProof = /^\/app\?.*\bprove=/.test(to);
   const title = isProof ? m.prove_title() : m.log_in();
   const onSuccess = () => goto(inside);
-  const problem = $derived(explainSso(page.url.searchParams.get("problem"), data.onlySso));
+  const problem = $derived(explainSso(page.url, data));
 
   const login = createLogin(() => ({
     mutation: { onSuccess: ({ needsCode }) => (needsCode ? undefined : onSuccess()) },
