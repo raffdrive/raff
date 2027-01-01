@@ -14,7 +14,7 @@ use raff_api::newest::Newest;
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
 use raff_api::trash::KeepDays;
-use raff_api::{Env, Storage, env, push};
+use raff_api::{Env, Ports, Storage, env, push};
 use raff_core::cache::Cache;
 use raff_core::disk::{Disk, cannot_use};
 use raff_core::{helper::Helper, key, password, scanner::Scanner, vault::Vault};
@@ -39,6 +39,7 @@ struct Config {
     mail: MailServer,
     push: push::Rules,
     search: env::Search,
+    links: env::Links,
     /// Look for a newer version once a day, so the settings can say it.
     updates: bool,
     telemetry: telemetry::Config,
@@ -57,6 +58,7 @@ impl Default for Config {
             mail: MailServer::default(),
             push: push::Rules::default(),
             search: env::Search::default(),
+            links: env::Links::default(),
             updates: true,
             telemetry: telemetry::Config::default(),
         }
@@ -187,6 +189,7 @@ async fn main() -> Result<(), String> {
             return Err(format!("use: {}", words.join(", or ")));
         }
     }
+    let links = config.links.clone().check()?;
     let update = raff_db::update(&db).await;
     update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
     config.sso.start(&db).await?;
@@ -217,6 +220,7 @@ async fn main() -> Result<(), String> {
         scanning: Scanning::with((!scanner.is_empty()).then_some(Scanner(scanner))),
         looking,
     };
+    let port = links.port;
     let proxies = Proxies(config.http.proxies);
     let env = Env {
         sso: config.sso,
@@ -224,9 +228,16 @@ async fn main() -> Result<(), String> {
         push: config.push,
         search: config.search,
         newest: if config.updates { Newest::at_home() } else { Newest::default() },
+        links,
     };
-    let server = raff_api::server(db, vault, storage, proxies, code, env)?;
-    server.serve(config.http.address).await
+    let Ports { mut everything, links } = raff_api::server(db, vault, storage, proxies, code, env)?;
+    let address = config.http.address;
+    if let Some(port) = port {
+        let address = SocketAddr::new(address.ip(), port);
+        // It hears by itself that Raff stops, and then lets downloads finish.
+        everything = everything.task("links", move |_| links.serve(address));
+    }
+    everything.serve(address).await
 }
 
 /// `raff check`: does the disk have what the database says?

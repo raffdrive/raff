@@ -14,6 +14,8 @@ All of them are environment variables, for example in `.env`. None is needed.
 | `RAFF__SCANNER__CLAMAV` | See [Virus scanner](#virus-scanner) |
 | `RAFF__SEARCH__READ_PICTURES` | `true` reads what is written in scans and photos, `false` never does. If nothing is set, an admin decides |
 | `RAFF__SEARCH__MEANING` | `false` finds files only by their words, and not by what they are about. That saves memory: the program for it needs about 100 MB while it runs. If nothing is set, an admin decides |
+| `RAFF__LINKS__PORT` | A second port with nothing but public links behind it, such as `8481`. See [Share with people outside](install.md#share-with-people-outside) |
+| `RAFF__LINKS__ADDRESS` | What public links begin with, such as `https://share.example.com`. If nothing is set, they begin like all of Raff |
 | `RAFF__UPDATES` | `false` never asks GitHub whether there is a newer version of Raff. Otherwise it does once a day, and the settings show it |
 | `RAFF__MAIL__...` | See [Email](login.md#email) |
 | `RAFF__PUSH__LOCAL` | `true` lets devices use a push service in your own network, such as your own ntfy. Usually Raff sends messages only to the internet |

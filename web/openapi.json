@@ -142,10 +142,18 @@
         "properties": {
           "address": {
             "type": "string"
+          },
+          "links": {
+            "description": "What public links begin with, if an environment variable gives them an address of their own.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
-          "address"
+          "address",
+          "links"
         ],
         "type": "object"
       },
@@ -2292,13 +2300,18 @@
           "needsPassword": {
             "description": "Ask again, with the password. Everything else is empty.",
             "type": "boolean"
+          },
+          "scansFiles": {
+            "description": "A new file is checked for viruses. Until then it does not open.",
+            "type": "boolean"
           }
         },
         "required": [
           "createdBy",
           "id",
           "item",
-          "needsPassword"
+          "needsPassword",
+          "scansFiles"
         ],
         "type": "object"
       },

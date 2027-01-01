@@ -32,6 +32,22 @@ use crate::scanning::Scanning;
 use crate::turns::Somebody;
 use crate::zips::{Packer, Several};
 
+/// The port for public links has these and no others.
+pub const ROUTES: &[&str] = &[
+    "/api/links/open",
+    "/api/links/{link}/zip",
+    "/api/links/{link}/folders/{id}",
+    "/api/links/{link}/files/{id}/content",
+    "/api/links/{link}/files/{id}/picture",
+    "/api/links/{link}/files/{id}/pdf",
+    "/api/links/{link}/files/{id}/table",
+    "/api/links/{link}/files/{id}/film",
+    "/api/links/{link}/files/{id}/scenes",
+    "/api/links/{link}/files/{id}/inside",
+    "/api/links/{link}/files/{id}/inside/zip",
+    "/api/links/{link}/files/{id}/inside/files/{entry}/content",
+];
+
 /// The same answer for a wrong key, a link that was removed, and one that is over.
 fn gone() -> ApiError {
     ApiError::not_found("This link does not work any more. Ask whoever sent it for a new one.")
@@ -142,6 +158,8 @@ struct OpenedLink {
     item: Option<Item>,
     /// The name of who made the link.
     created_by: Option<String>,
+    /// A new file is checked for viruses. Until then it does not open.
+    scans_files: bool,
 }
 
 /// Opens a public link. After that, this browser can use the addresses below for one day.
@@ -150,6 +168,7 @@ async fn open_link(
     State(db): State<Db>,
     State(vault): State<Vault>,
     State(limits): State<Limits>,
+    State(scanning): State<Scanning>,
     client: Client,
     jar: CookieJar,
     Json(open): Json<OpenLink>,
@@ -182,6 +201,7 @@ async fn open_link(
         id: Some(link.id),
         item: Some(without_names(item.item)),
         created_by: Some(link.created_by),
+        scans_files: scanning.scanner.is_some(),
     };
     Ok((jar, Json(opened)))
 }

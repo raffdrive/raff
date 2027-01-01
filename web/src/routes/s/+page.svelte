@@ -46,13 +46,16 @@
 
   const id = $derived(visit.data?.id ?? undefined);
   const item = $derived(visit.data?.item as Line | undefined);
-  const source = $derived(sourceAt(`/api/links/${id}`));
+  const source = $derived({
+    ...sourceAt(`/api/links/${id}`),
+    scansFiles: !!visit.data?.scansFiles,
+  });
 
   const at = $derived(page.url.searchParams.get("folder") ?? item?.id ?? "");
   const folder = createQuery(() => ({
     ...folderOf(at, id),
     enabled: !!id && !!item?.isFolder,
-    refetchInterval: again,
+    refetchInterval: source.scansFiles ? again : false,
   }));
   // The link was removed while they looked. Then what they saw before goes too.
   const known = $derived(isNo(folder.error) ? undefined : folder.data);
@@ -70,13 +73,19 @@
     way.slice(0, -1).map((one) => ({ href: hrefOf("folder", one.id), name: one.name })),
   );
 
-  // One file, and the browser can show it: that is what they came for. Behind it is the way back.
   const open = (file: Line) => void goto(hrefOf("open", file.id), { reset: false });
+  // One file, and the browser can show it: that is what they came for. The address stays the link.
+  const openIt = (isOnTop: boolean) =>
+    void goto(page.url.href, {
+      shallow: true,
+      replace: !isOnTop,
+      state: { isOpen: true, isOnTop },
+    });
   let shown: string | undefined;
   $effect(() => {
     if (!item || item.isFolder || shown === item.id || !isShown(item, source)) return;
     shown = item.id;
-    void goto(hrefOf("open", item.id), { replace: true, reset: false });
+    openIt(false);
   });
   let showsDetails = $state(false);
   const place: Place = $derived({
@@ -92,6 +101,9 @@
     ask: () => (showsDetails = true),
   });
 </script>
+
+<!-- Another link in the same tab. -->
+<svelte:window onhashchange={() => location.reload()} />
 
 <div class="flex min-h-dvh flex-col [--bar:0rem] tablet:flex-row">
   <div
@@ -150,7 +162,7 @@
         </p>
         <div class="mt-5 flex flex-wrap justify-center gap-3">
           {#if isShown(item, source)}
-            <Button onclick={() => open(item)}>{m.open()}</Button>
+            <Button onclick={() => openIt(true)}>{m.open()}</Button>
           {:else if isZip(item)}
             <Button onclick={() => void goto(hrefOf("zip", item.id))}>{m.open()}</Button>
           {/if}
@@ -160,7 +172,7 @@
           </Button>
         </div>
       </div>
-      {#if page.url.searchParams.has("open")}
+      {#if page.state.isOpen}
         <Viewer id={item.id} files={[item]} isWhole {place} />
       {/if}
       {#if showsDetails}

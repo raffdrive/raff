@@ -319,9 +319,9 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "axkit"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34cda94223c77ceb6ea7e1c46a92f8f69b60eac7093467e7b410d5e60f16a6fb"
+checksum = "9b6d99da5eef163baa8d21394334f01d5717e0e3801e3be17d226b4680cb57c9"
 dependencies = [
  "axkit-macros",
  "axum",
@@ -346,9 +346,9 @@ dependencies = [
 
 [[package]]
 name = "axkit-macros"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f99d2fbf80d35d7eb39925588008ec905efaac3b23a4e4bbbc44fc08ef1be76"
+checksum = "217c2ad1972a605b3b1856f153c6de7e49c8631e170d962a60ba714758fb3556"
 dependencies = [
  "proc-macro2",
  "quote",

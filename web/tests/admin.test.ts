@@ -102,6 +102,7 @@ test("a new link for somebody who lost everything", async ({ page, browser }) =>
 test("the address, and an SSO that does not answer", async ({ page }) => {
   await page.goto("/admin/server");
   await expect(page.getByText(new URL(page.url()).origin, { exact: true })).toBeVisible();
+  await expect(page.getByText("http://share.example.com")).toBeVisible();
   await page.getByRole("button", { name: "Add an SSO" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("/api/sso/callback")).toBeVisible();

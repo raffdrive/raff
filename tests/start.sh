@@ -40,6 +40,12 @@ half=$(compose run --rm -e RAFF__SSO__ADDRESS=https://sso.example.com raff 2>&1 
 [[ $half == *"needs all three"* ]] || fail "half an SSO in the settings, and nobody says so: $half"
 echo "ok  settings from environment variables, and it says what is missing"
 
+links=$(compose port raff 8481)
+[[ $(curl -s -o /dev/null -w '%{http_code}' "http://$links/s") == 200 ]] || fail "no page for public links"
+[[ $(curl -s -w '%{http_code}' -b "$cookies" "http://$links/api/start") == 404 ]] ||
+  fail "the port for public links has more than that"
+echo "ok  a second port with public links and nothing else"
+
 # A PDF, photos, an old Excel file, a letter and slides. Only the table has no picture.
 files=$(find server/helper/tests/files -type f | wc -l)
 compose run --rm --volume "$PWD/server/helper/tests/files:/import:ro" raff \

@@ -59,7 +59,13 @@ fun ServerPart() {
     val address = LocalContext.current.raff.answers.address()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).navigationBarsPadding().readable()) {
         Part(R.string.address, R.string.address_text)
-        Loaded(address, 1) { IconRow({ LineIcon(Icons.website) }, it.address) }
+        Loaded(address, 1) {
+            IconRow({ LineIcon(Icons.website) }, it.address)
+            it.links?.let { links ->
+                val hint = LocalWords.current.line(stringResource(R.string.links), stringResource(R.string.is_fixed))
+                IconRow({ LineIcon(Icons.link) }, links, hint = hint)
+            }
+        }
         SsoPart(address.now?.address.orEmpty())
         MailPart()
         Storage()

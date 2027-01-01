@@ -20,8 +20,13 @@ export default defineConfig({
     baseURL: process.env.RAFF_URL ?? "http://localhost:8480",
     trace: "retain-on-failure",
     actionTimeout: patience,
-    // Raff knows the SSO as http://dex:5556, so the browser has to find it there too.
-    launchOptions: { args: [`--host-resolver-rules=MAP dex:5556 ${process.env.RAFF_SSO}`] },
+    // Raff knows the SSO as http://dex:5556, so the browser has to find it there too. And public
+    // links lead to the second port.
+    launchOptions: {
+      args: [
+        `--host-resolver-rules=MAP dex:5556 ${process.env.RAFF_SSO}, MAP share.example.com:80 ${process.env.RAFF_LINKS}`,
+      ],
+    },
   },
   projects: [
     { name: "setup", testMatch: "setup.ts", use: devices["Desktop Chrome"] },

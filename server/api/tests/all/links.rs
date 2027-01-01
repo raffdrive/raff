@@ -5,10 +5,13 @@ use std::collections::BTreeMap;
 use axkit::axum::Router;
 use axkit::axum::body::Body;
 use axkit::axum::http::StatusCode;
+use raff_api::device::Proxies;
+use raff_api::scanning::Scanning;
+use raff_api::{Env, env};
 use raff_db::{Db, testing};
 use serde_json::{Value, json};
 
-use crate::browser::{Browser, PASSWORD};
+use crate::browser::{Browser, PASSWORD, blind, owner, start_ports};
 use crate::folders::{allow, names};
 use crate::sharing::three;
 use crate::zips::{FORM, read};
@@ -139,7 +142,7 @@ async fn a_link_can_have_a_password_and_an_end() {
     let link = ida.link(&trip, json!({ "password": PASSWORD })).await;
     let mut browser = Browser::new(&raff);
     let (_, answer) = browser.open_link(&link, None).await;
-    let nothing = json!({ "needsPassword": true, "id": null, "item": null, "createdBy": null });
+    let nothing = json!({ "needsPassword": true, "id": null, "item": null, "createdBy": null, "scansFiles": false });
     assert_eq!(answer, nothing, "not even its name");
     assert_eq!(browser.open_link(&link, Some("wrong")).await.0, StatusCode::FORBIDDEN);
     assert!(browser.cookies.is_empty());
@@ -250,4 +253,91 @@ async fn a_whole_drive_has_no_link() {
     let mut stranger = Browser::new(&raff);
     let (status, _) = stranger.open_link("https://files.example.com/s#nothing", None).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// Raff with a second port for public links. Nothing is in front of the first one. Sam is the admin,
+/// with a folder "Trip" and a link to it.
+async fn two_ports(rules: Value) -> (Browser, Router, Router, String, [String; 2]) {
+    let db = testing::ready().await;
+    let links = env::Links { port: Some(8481), address: Some("https://share.example.com".into()) };
+    let env = Env { links, ..Env::default() };
+    let (raff, links) = start_ports(&db, env, Scanning::with(None), blind(), Proxies(0)).await;
+    let mut sam = owner(&raff).await;
+    let top = sam.top().await;
+    let saved = sam.upload(&top, &[("Trip/boat.jpg", "boat")]).await;
+    let boat = saved[0]["id"].as_str().unwrap().to_owned();
+    let (_, folder) = sam.get(&format!("/api/folders/{top}")).await;
+    let trip = folder["items"][0]["id"].as_str().unwrap().to_owned();
+    let link = sam.link(&trip, rules).await;
+    (sam, raff, links, link, [trip, boat])
+}
+
+#[tokio::test]
+async fn the_second_port_has_public_links_and_nothing_else() {
+    let (mut sam, raff, links, link, [trip, boat]) = two_ports(no_rules()).await;
+    assert!(link.starts_with("https://share.example.com/s#"), "{link}");
+    let (_, address) = sam.get("/api/admin/address").await;
+    let both =
+        json!({ "address": "https://files.example.com", "links": "https://share.example.com" });
+    assert_eq!(address, both);
+
+    // The same link works at both.
+    for port in [&raff, &links] {
+        let mut stranger = Stranger::with(port, &link).await;
+        assert_eq!(names(&stranger.folder(&trip).await.1["items"]), ["boat.jpg"]);
+        assert_eq!(stranger.file(&boat).await, (StatusCode::OK, "boat".into()));
+        assert_eq!(stranger.zip(&trip).await.0, StatusCode::OK);
+    }
+
+    // Not even an admin finds anything else here, and no answer says what it is.
+    let (_, api) = sam.get("/api/openapi.json").await;
+    let mut admin = Browser::new(&links);
+    admin.cookies = sam.cookies.clone();
+    let paths = api["paths"].as_object().unwrap().iter();
+    let (open, mut closed): (Vec<_>, Vec<_>) = paths
+        .flat_map(|(path, ways)| ways.as_object().unwrap().keys().map(move |way| (way, path)))
+        .map(|(way, path)| (way.to_uppercase(), path.as_str()))
+        .partition(|(_, path)| path.starts_with("/api/links/"));
+    for (method, path) in open {
+        let (status, _, body) = admin.ask(&method, path, &[], Body::empty()).await;
+        assert!(!body.is_empty(), "{method} {path} is not in visitors::ROUTES");
+        assert!(status.is_client_error(), "{method} {path} misses something: {status}");
+    }
+    assert!(closed.len() > 100, "the description is empty");
+    let pages = "/ /login /invited /folder/1 /s/ /s/more /dav /dav/ /healthz /readyz /docs \
+                 /api/openapi.json /api/nothing /api/links //api/start /s/../api/start";
+    closed.extend(pages.split_whitespace().map(|path| ("GET".into(), path)));
+    for (method, path) in closed {
+        let path = path.replace(['{', '}'], "");
+        let (status, headers, body) = admin.ask(&method, &path, &[], Body::empty()).await;
+        assert_eq!((status, &body[..]), (StatusCode::NOT_FOUND, &b""[..]), "{method} {path}");
+        assert!(headers.get("content-type").is_none(), "{method} {path}");
+    }
+}
+
+/// At the second port everybody comes through one proxy, whatever is in front of the first.
+#[tokio::test]
+async fn both_ports_count_wrong_passwords_together() {
+    let (_, raff, links, link, _) = two_ports(json!({ "password": PASSWORD })).await;
+    let mut inside = Browser::new(&raff);
+    let outside = |forwarded_for| {
+        let mut browser = Browser::new(&links);
+        browser.peer = [172, 18, 0, 2].into(); // the proxy
+        browser.forwarded_for = Some(forwarded_for);
+        browser.origin = "https://share.example.com";
+        browser
+    };
+    for n in 0..5 {
+        assert_eq!(inside.open_link(&link, Some("wrong")).await.0, StatusCode::FORBIDDEN);
+        // What somebody writes into the header themselves does not count.
+        let mut same = outside(["203.0.113.7", "198.51.100.9, 203.0.113.7"][n % 2]);
+        assert_eq!(same.open_link(&link, Some("wrong")).await.0, StatusCode::FORBIDDEN);
+    }
+    let mut same = outside("198.51.100.77, 203.0.113.7");
+    for browser in [&mut inside, &mut same] {
+        let (status, _) = browser.open_link(&link, Some(PASSWORD)).await;
+        assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    }
+    let mut other = outside("203.0.113.7, 198.51.100.9");
+    assert_eq!(other.open_link(&link, Some(PASSWORD)).await.0, StatusCode::OK);
 }
