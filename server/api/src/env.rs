@@ -17,6 +17,7 @@ use crate::oidc::Oidc;
 pub struct Sso {
     pub address: String,
     pub client_id: String,
+    /// Empty if the SSO gave us none, because PKCE is enough for it.
     pub client_secret: String,
     /// What people read on the button.
     pub name: Option<String>,
@@ -28,12 +29,15 @@ pub struct Sso {
 impl Sso {
     /// Before anybody can ask for something.
     pub async fn start(&self, db: &Db) -> Result<(), String> {
-        let parts = [&self.address, &self.client_id, &self.client_secret];
-        let missing = parts.iter().filter(|part| part.trim().is_empty()).count();
-        if ![0, parts.len()].contains(&missing) {
-            return Err("an SSO needs all three: RAFF__SSO__ADDRESS, RAFF__SSO__CLIENT_ID and \
-                        RAFF__SSO__CLIENT_SECRET"
+        let [address, id, secret] = [&self.address, &self.client_id, &self.client_secret]
+            .map(|part| !part.trim().is_empty());
+        if address != id || (secret && !id) {
+            return Err("an SSO needs RAFF__SSO__ADDRESS and RAFF__SSO__CLIENT_ID, and \
+                        RAFF__SSO__CLIENT_SECRET if it gave you one"
                 .into());
+        }
+        if id && !secret {
+            tracing::info!("the SSO has no RAFF__SSO__CLIENT_SECRET, so only PKCE is used");
         }
         if let Some(only) = self.only {
             sso::set_only(db, only).await.map_err(|e| e.to_string())?;
@@ -58,12 +62,15 @@ impl Sso {
             Some(known) => known.issuer,
             None => find(oidc, &self.address).await.map_err(|e| e.to_string())?,
         };
-        let secret = oidc.lock(&issuer, self.client_secret.trim());
+        let secret = match self.client_secret.trim() {
+            "" => vec![],
+            secret => oidc.lock(&issuer, secret).ok_or("cannot lock its secret")?,
+        };
         let new = sso::Save {
             issuer: &issuer,
             name: self.name.as_deref().unwrap_or("SSO"),
             client_id: self.client_id.trim(),
-            client_secret: Some(&secret.ok_or("cannot lock its secret")?),
+            client_secret: Some(&secret),
             new_people: self.new_people,
             is_on: true,
         };

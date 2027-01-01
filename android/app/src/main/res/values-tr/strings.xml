@@ -683,6 +683,8 @@
     <string name="sso_client">İstemci kimliği (client ID)</string>
     <string name="sso_secret">İstemci gizli anahtarı (client secret)</string>
     <string name="sso_secret_stays">Mevcut anahtarı korumak için boş bırakın.</string>
+    <string name="sso_method">Kimlik doğrulama yöntemi</string>
+    <string name="sso_pkce_hint">Size istemci kimliği verip gizli anahtar vermeyen bir SSO için.</string>
     <string name="sso_new_people">Hesapları otomatik oluştur</string>
     <string name="sso_new_people_hint">Bu SSO\'daki herkes davet olmadan giriş yapabilir. Aileniz veya şirketiniz için uygundur; herkesin hesabı olan Google için uygun değildir.</string>
     <string name="sso_is_on">Etkin</string>

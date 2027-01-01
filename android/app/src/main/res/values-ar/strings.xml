@@ -847,6 +847,8 @@
     <string name="sso_client">معرّف العميل</string>
     <string name="sso_secret">المفتاح السري للعميل</string>
     <string name="sso_secret_stays">اتركه فارغًا للاحتفاظ بالمفتاح الحالي.</string>
+    <string name="sso_method">طريقة المصادقة</string>
+    <string name="sso_pkce_hint">لخدمة SSO منحتك معرّف العميل من دون سر العميل.</string>
     <string name="sso_new_people">إنشاء الحسابات تلقائيًا</string>
     <string name="sso_new_people_hint">يمكن لكل من لديه حساب في خدمة SSO هذه تسجيل الدخول من دون دعوة. يناسب ذلك عائلتك أو شركتك، لكنه لا يناسب Google، فالجميع لديهم حساب هناك.</string>
     <string name="sso_is_on">مفعّل</string>

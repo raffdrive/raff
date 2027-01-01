@@ -105,6 +105,7 @@ private fun SsoDialog(old: SsoDetails?, address: String, onClose: () -> Unit) {
     val issuer = rememberTextFieldState(old?.issuer.orEmpty())
     val client = rememberTextFieldState(old?.clientId.orEmpty())
     val secret = rememberTextFieldState()
+    var isPkce by rememberSaveable { mutableStateOf(old?.hasSecret == false) }
     var newPeople by rememberSaveable { mutableStateOf(old?.newPeople ?: false) }
     var isOn by rememberSaveable { mutableStateOf(old?.isOn ?: true) }
     var isRemoving by rememberSaveable { mutableStateOf(false) }
@@ -121,7 +122,9 @@ private fun SsoDialog(old: SsoDetails?, address: String, onClose: () -> Unit) {
             onClose()
         }
     }
-    val isFull = listOf(name, issuer, client).all { it.text.isNotBlank() } && (old != null || secret.text.isNotBlank())
+    val hadSecret = old != null && old.hasSecret != false
+    val isSecretFine = isPkce || hadSecret || secret.text.isNotBlank()
+    val isFull = listOf(name, issuer, client).all { it.text.isNotBlank() } && isSecretFine
     Dialog(old?.name ?: stringResource(R.string.sso_add), onClose, stringResource(R.string.save), {
         doing.start(onClose) {
             val new = SaveSso(
@@ -130,7 +133,8 @@ private fun SsoDialog(old: SsoDetails?, address: String, onClose: () -> Unit) {
                 issuer = issuer.text.toString().trim(),
                 name = name.text.toString(),
                 newPeople = newPeople,
-                clientSecret = secret.text.toString().ifBlank { null }
+                clientSecret = secret.text.toString().ifBlank { null },
+                withoutSecret = isPkce
             )
             raff.login.api.patient().put("admin/sso", new)
             raff.answers.sso().load()
@@ -157,9 +161,15 @@ private fun SsoDialog(old: SsoDetails?, address: String, onClose: () -> Unit) {
             Field(stringResource(R.string.sso_issuer), issuer, hint = stringResource(hint), keyboard = plain)
         }
         Field(stringResource(R.string.sso_client), client, keyboard = plain)
-        val stays = if (old == null) null else stringResource(R.string.sso_secret_stays)
-        val hidden = rememberKeyboard(KeyboardType.Password)
-        Field(stringResource(R.string.sso_secret), secret, hint = stays, keyboard = hidden, isHidden = true)
+        Text(stringResource(R.string.sso_method), color = Look.colours.ink, style = Look.body)
+        OneOf(listOf(false to stringResource(R.string.sso_secret), true to "PKCE"), isPkce) { isPkce = it }
+        if (isPkce) {
+            Text(stringResource(R.string.sso_pkce_hint), color = Look.colours.mute, style = Look.body)
+        } else {
+            val stays = if (hadSecret) stringResource(R.string.sso_secret_stays) else null
+            val hidden = rememberKeyboard(KeyboardType.Password)
+            Field(stringResource(R.string.sso_secret), secret, hint = stays, keyboard = hidden, isHidden = true)
+        }
         CheckLine(stringResource(R.string.sso_new_people), stringResource(R.string.sso_new_people_hint), newPeople) {
             newPeople = it
         }

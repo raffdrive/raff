@@ -7,8 +7,9 @@
   import Button from "#lib/ui/Button.svelte";
   import Trouble from "#lib/ui/Trouble.svelte";
 
+  let { data } = $props();
   // The window that was at the SSO. The page that waits for it is still open beside it.
-  const trouble = explainSso(page.url.searchParams.get("problem"));
+  const trouble = $derived(explainSso(page.url, data));
   onMount(() => {
     if (trouble) return;
     tellProved();

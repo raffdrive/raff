@@ -2752,6 +2752,10 @@
           },
           "newPeople": {
             "type": "boolean"
+          },
+          "withoutSecret": {
+            "description": "The SSO gave us none, because PKCE is enough for it.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2951,6 +2955,13 @@
           "clientId": {
             "type": "string"
           },
+          "hasSecret": {
+            "description": "An app can be newer than its Raff, and an older Raff does not say this.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -2977,6 +2988,7 @@
         },
         "required": [
           "clientId",
+          "hasSecret",
           "id",
           "isOn",
           "issuer",
@@ -12184,6 +12196,23 @@
             "description": "Without it, the SSO said no.",
             "in": "query",
             "name": "code",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Why it said no.",
+            "in": "query",
+            "name": "error",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "error_description",
             "required": false,
             "schema": {
               "type": "string"

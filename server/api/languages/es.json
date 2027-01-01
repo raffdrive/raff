@@ -113,6 +113,7 @@
   "The server cannot read it.": "El servidor no puede leerlo.",
   "And {count} more.": "Y {count} más.",
   "{name} does not answer.": "{name} no responde.",
+  "{name} is not set up correctly. The exact reason is in the server log.": "{name} no está bien configurado. El motivo exacto está en el registro del servidor.",
   "{email} is no address for mails.": "{email} no es una dirección de correo.",
   "Nothing answers at {address}.": "Nada responde en {address}.",
   "There is no room left on the disk for small pictures.": "No queda espacio en el disco para las miniaturas.",

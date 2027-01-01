@@ -113,6 +113,7 @@
   "The server cannot read it.": "لا يستطيع الخادم قراءته.",
   "And {count} more.": "و\u2068{count}\u2069 غيرها.",
   "{name} does not answer.": "\u2068{name}\u2069 لا يستجيب.",
+  "{name} is not set up correctly. The exact reason is in the server log.": "إعداد \u2068{name}\u2069 غير صحيح. السبب بالتحديد في سجلّ الخادم.",
   "{email} is no address for mails.": "\u2068{email}\u2069 ليس عنوان بريد إلكتروني.",
   "Nothing answers at {address}.": "لا توجد استجابة من \u2068{address}\u2069.",
   "There is no room left on the disk for small pictures.": "لم تبق مساحة على القرص للصور المصغّرة.",

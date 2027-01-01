@@ -10,7 +10,7 @@ use tokio::time::sleep;
 use uuid::Uuid;
 
 use crate::browser::{Browser, PASSWORD, owner, person, raff};
-use crate::fake_sso::{FakeSso, SECRET};
+use crate::fake_sso::{FakeSso, PUBLIC, SECRET};
 
 const AWAY: &str = "/login?problem=";
 
@@ -43,12 +43,13 @@ pub async fn leave(browser: &mut Browser, id: &str, why: &str) -> Value {
     answer
 }
 
-/// Comes back from the SSO and says where Raff sends them.
+/// Comes back from the SSO and says where Raff sends them. If something is wrong, Raff also says at
+/// which SSO. That one has its own test.
 pub async fn come_back(browser: &mut Browser, query: &str) -> String {
     browser.location.clear();
     let (status, answer) = browser.get(&format!("/api/sso/callback?{query}")).await;
     assert_eq!(status, StatusCode::SEE_OTHER, "{answer}");
-    browser.location.clone()
+    browser.location.split("&sso=").next().unwrap().to_owned()
 }
 
 pub async fn round_trip(
@@ -128,6 +129,9 @@ async fn lies_do_not_get_in() {
     let (raff, _db, sso, _owner, id) = with_sso().await;
     let lies = [
         ("for another program", json!({ "aud": "photos" })),
+        ("for two others", json!({ "aud": ["photos", "music"], "azp": "raff" })),
+        ("for another one, and we may see it", json!({ "aud": ["raff", "music"], "azp": "music" })),
+        ("for two, and it does not say who asked", json!({ "aud": ["raff", "music"] })),
         ("from another SSO", json!({ "iss": "https://sso.example.com" })),
         ("from another login", json!({ "nonce": "something else" })),
         ("too old", json!({ "exp": 1_700_000_000, "iat": 1_600_000_000 })),
@@ -142,6 +146,48 @@ async fn lies_do_not_get_in() {
         assert_eq!(come_back(&mut browser, &query).await, format!("{AWAY}Broken"), "{what}");
         assert_eq!(me(&mut browser).await, Value::Null, "{what}");
     }
+}
+
+/// Zitadel always adds the ID of its project.
+#[tokio::test]
+async fn an_answer_can_be_for_others_too_if_we_asked_for_it() {
+    let (raff, _db, sso, _owner, id) = with_sso().await;
+    let mut ida = Browser::new(&raff);
+    let question = leave(&mut ida, &id, "logIn").await;
+    let both = json!({ "aud": ["raff", "123456789012345678"], "azp": "raff" });
+    assert_eq!(come_back(&mut ida, &sso.log_in(&question, "ida", both)).await, "/photos");
+}
+
+/// Some SSOs give no secret to a program that uses PKCE.
+#[tokio::test]
+async fn an_sso_without_a_secret() {
+    let (raff, _db, sso, mut owner, id) = with_sso().await;
+    assert_eq!(owner.get("/api/admin/sso").await.1["all"][0]["hasSecret"], true);
+    save(&mut owner, &sso, json!({ "clientId": PUBLIC, "withoutSecret": true })).await;
+    let mut ida = Browser::new(&raff);
+    assert_eq!(round_trip(&mut ida, &sso, &id, "logIn", "ida").await, "/photos");
+    assert_eq!(owner.get("/api/admin/sso").await.1["all"][0]["hasSecret"], false);
+
+    // An app from before does not know about this. It changes the rest, and there is still none.
+    save(&mut owner, &sso, json!({ "clientId": PUBLIC })).await;
+    assert_eq!(round_trip(&mut ida, &sso, &id, "logIn", "ida").await, "/photos");
+
+    save(&mut owner, &sso, json!({ "clientSecret": SECRET })).await;
+    assert_eq!(round_trip(&mut ida, &sso, &id, "logIn", "ida").await, "/photos");
+}
+
+#[tokio::test]
+async fn it_says_who_did_not_answer_and_who_was_not_understood() {
+    let (raff, db, sso, mut owner, id) = with_sso().await;
+    save(&mut owner, &sso, json!({ "clientSecret": "a wrong one" })).await;
+    let mut ida = Browser::new(&raff);
+    round_trip(&mut ida, &sso, &id, "logIn", "ida").await;
+    assert_eq!(ida.location, format!("{AWAY}Broken&sso={id}"));
+
+    let question = leave(&mut ida, &id, "logIn").await;
+    run(&db, "update sso_providers set issuer = 'http://127.0.0.1:1'").await;
+    come_back(&mut ida, &sso.log_in(&question, "ida", json!({}))).await;
+    assert_eq!(ida.location, format!("{AWAY}Silent&sso={id}"));
 }
 
 #[tokio::test]
@@ -349,7 +395,8 @@ async fn admins_look_after_it() {
     }
     let (_, all) = owner.get("/api/admin/sso").await;
     assert_eq!(all["all"].as_array().unwrap().len(), 1);
-    assert!(!all.to_string().to_lowercase().contains("secret"));
+    let all = all.to_string().replace("hasSecret", "");
+    assert!(!all.to_lowercase().contains("secret"));
 
     // Switched off, nobody can log in with it. Whoever is logged in stays.
     let mut ida = Browser::new(&raff);

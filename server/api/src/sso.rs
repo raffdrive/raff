@@ -56,7 +56,9 @@ enum Problem {
     TooLate,
     /// The SSO said no.
     Refused,
-    /// The SSO does not answer, or not correctly. The log says why.
+    /// The SSO does not answer.
+    Silent,
+    /// They logged in there, but something is not set up correctly. The log says what.
     Broken,
     /// The SSO knows them, but Raff does not.
     NotInvited,
@@ -138,15 +140,23 @@ async fn leave(
     let left = oidc.leave(&provider, &address, state.clone(), again).await;
     let (url, trip) = left.map_err(|trouble| {
         note(&provider, &trouble);
-        ApiError::new(StatusCode::BAD_GATEWAY, format!("{} does not answer.", provider.name))
+        let name = &provider.name;
+        ApiError::new(
+            StatusCode::BAD_GATEWAY,
+            if trouble.is_silent {
+                format!("{name} does not answer.")
+            } else {
+                format!("{name} is not set up correctly. The exact reason is in the server log.")
+            },
+        )
     })?;
     let invitation = invitation.map(|key| key::fingerprint(&key));
     let away = Step::Sso(Away { provider: id, why, address, session, to, invitation, trip });
     Ok((step::start(&db, jar, &client, state, away).await?, Json(Left { url })))
 }
 
-fn note(provider: &Provider, Trouble(trouble): &Trouble) {
-    tracing::warn!(sso = provider.name, trouble, "the SSO does not work");
+fn note(provider: &Provider, trouble: &Trouble) {
+    tracing::warn!(sso = provider.name, trouble = trouble.why, "the login with the SSO failed");
 }
 
 #[derive(Deserialize, IntoParams)]
@@ -156,6 +166,9 @@ struct Back {
     state: String,
     /// Without it, the SSO said no.
     code: Option<String>,
+    /// Why it said no.
+    error: Option<String>,
+    error_description: Option<String>,
     /// Who sends them. Not every SSO says it.
     iss: Option<String>,
 }
@@ -182,7 +195,7 @@ async fn come_back(
         }
         (jar, _) => return Ok((jar, Redirect::to("/login?problem=TooLate"))),
     };
-    let (why, to) = (away.why, away.to.clone());
+    let (why, to, provider) = (away.why, away.to.clone(), away.provider);
     match arrive(&db, &oidc, &client, me.as_ref(), away, back).await? {
         Ok((person, proof)) if matches!(why, Why::LogIn | Why::SetUp) => {
             Ok((log_in(db.begin().await?, jar, &client, person, proof).await?, Redirect::to(&to)))
@@ -196,7 +209,7 @@ async fn come_back(
                 Why::Confirm if to == PROVED => PROVED,
                 Why::Connect | Why::Confirm => "/settings",
             };
-            Ok((jar, Redirect::to(&format!("{page}?problem={problem:?}"))))
+            Ok((jar, Redirect::to(&format!("{page}?problem={problem:?}&sso={provider}"))))
         }
     }
 }
@@ -211,13 +224,17 @@ async fn arrive(
     back: Back,
 ) -> ApiResult<Result<(Uuid, Proof), Problem>> {
     let Some(sso) = sso::find(db, away.provider).await? else { return Ok(Err(Problem::Refused)) };
+    if let Some(error) = back.error {
+        let trouble = [Some(error), back.error_description].into_iter().flatten();
+        note(&sso, &Trouble::new(&trouble.collect::<Vec<_>>().join(": ")));
+    }
     let from_another = back.iss.is_some_and(|iss| iss != sso.issuer);
     let Some(code) = back.code.filter(|_| !from_another) else { return Ok(Err(Problem::Refused)) };
     let visitor = match oidc.come_back(&sso, &away.address, away.trip, code).await {
         Ok(visitor) => visitor,
         Err(trouble) => {
             note(&sso, &trouble);
-            return Ok(Err(Problem::Broken));
+            return Ok(Err(if trouble.is_silent { Problem::Silent } else { Problem::Broken }));
         }
     };
     // That took a moment. Is this SSO still on, and may it still bring new people?

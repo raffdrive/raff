@@ -724,6 +724,8 @@
     <string name="sso_client">ID de cliente</string>
     <string name="sso_secret">Secreto de cliente</string>
     <string name="sso_secret_stays">Déjalo vacío para mantener el actual.</string>
+    <string name="sso_method">Método de autenticación</string>
+    <string name="sso_pkce_hint">Si tu SSO te dio un ID de cliente, pero no un secreto.</string>
     <string name="sso_new_people">Crear cuentas automáticamente</string>
     <string name="sso_new_people_hint">Todas las personas de este SSO pueden iniciar sesión sin invitación. Va bien para tu familia o empresa, pero no para Google, donde cualquiera tiene una cuenta.</string>
     <string name="sso_is_on">Activado</string>

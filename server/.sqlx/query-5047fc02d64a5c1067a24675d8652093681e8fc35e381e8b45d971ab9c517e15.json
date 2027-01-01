@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "select id, name, issuer, client_id, new_people, disabled_at is null as \"is_on!\",\n             (select count(*) from sso_identities where provider_id = p.id) as \"people!\"\n           from sso_providers p\n           order by created_at",
+  "query": "select id, name, issuer, client_id, client_secret <> '' as has_secret, new_people,\n             disabled_at is null as \"is_on!\",\n             (select count(*) from sso_identities where provider_id = p.id) as \"people!\"\n           from sso_providers p\n           order by created_at",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,12 @@
       },
       {
         "ordinal": 4,
+        "name": "has_secret",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
         "name": "new_people",
         "type_info": "Bool",
         "origin": {
@@ -59,13 +65,13 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "is_on!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 6,
+        "ordinal": 7,
         "name": "people!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -79,10 +85,11 @@
       false,
       false,
       false,
+      null,
       false,
       null,
       null
     ]
   },
-  "hash": "01173082d56725bf7cdb6471fb7e346efe4b273456db2af50fb1fd686f32f455"
+  "hash": "5047fc02d64a5c1067a24675d8652093681e8fc35e381e8b45d971ab9c517e15"
 }

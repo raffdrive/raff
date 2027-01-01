@@ -78,7 +78,7 @@
 </Section>
 
 <Section title={m.logging_in()}>
-  <Trouble text={explainSso(page.url.searchParams.get("problem"))} />
+  <Trouble text={explainSso(page.url, now)} />
   <Ways {me} sso={now.sso} onlySso={now.onlySso} />
 </Section>
 

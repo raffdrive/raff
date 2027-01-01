@@ -4,13 +4,19 @@ People log in with a password, a passkey, an authenticator app, or the SSO of yo
 
 ## Log in with your SSO
 
-Admin, Server, "Add an SSO". It shows the address that your SSO wants to know (redirect URL). Then Raff needs three things: the address of the SSO, a client ID and a client secret.
+Admin, Server, "Add an SSO". It shows the address that your SSO wants to know (redirect URL). Then Raff needs its address and a client ID, and one of these two:
+
+- **Client secret.** The best choice if your SSO gives you one. Raff uses PKCE as well, by itself.
+- **PKCE.** For an SSO that gives you no secret, for example an app of the type "PKCE" in Zitadel or a "public" client elsewhere.
+
+For people both are the same, and how long they stay logged in is up to Raff, not to the SSO.
 
 | SSO | Its address |
 | --- | --- |
 | Kanidm | `https://idm.example.com/oauth2/openid/raff` |
 | Keycloak | `https://sso.example.com/realms/NAME` |
 | Authentik | `https://sso.example.com/application/o/raff/` |
+| Zitadel | `https://sso.example.com`, without anything behind it. Make an app of the type "Web", with the method "PKCE" or "Code" |
 | Google | `https://accounts.google.com` |
 | Another one | whatever it calls issuer. It has to speak OpenID Connect |
 
@@ -21,7 +27,7 @@ Admin, Server, "Add an SSO". It shows the address that your SSO wants to know (r
 ```sh
 RAFF__SSO__ADDRESS=https://idm.example.com/oauth2/openid/raff
 RAFF__SSO__CLIENT_ID=raff
-RAFF__SSO__CLIENT_SECRET=...
+RAFF__SSO__CLIENT_SECRET=...  # without this line: PKCE
 RAFF__SSO__NAME=Kanidm        # what the button says
 RAFF__SSO__NEW_PEOPLE=true    # everybody there gets an account, without an invitation
 RAFF__SSO__ONLY=true          # no passwords, authenticator apps or passkeys
