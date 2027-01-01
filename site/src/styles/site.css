@@ -84,6 +84,13 @@ p, dd { text-wrap: pretty; }
 .say { display: grid; gap: 1.5rem 4rem; }
 .say .lede { margin-top: 0; }
 
+/* Only browsers on iPhones and iPads know -webkit-touch-callout. */
+.on-iphone { display: none; margin-top: 1.5rem; }
+@supports (-webkit-touch-callout: none) {
+  .button.on-android { display: none; }
+  .on-iphone { display: block; }
+}
+
 /* The word raff. One unit of its letters is --u wide, and only the bar in the middle grows with the page. */
 .raff { --u: 0.115px; margin-top: 2.5rem; }
 .written { display: flex; margin-top: calc(var(--u) * -960); fill: var(--gold); }
@@ -181,7 +188,9 @@ h3 { font-size: 1.15rem; font-weight: 600; }
 .under dd { max-width: 34ch; margin-top: 0.3rem; }
 
 .apps { display: grid; gap: 2.5rem 3.5rem; margin-top: clamp(3rem, 6vw, 5rem); padding-top: 2.5rem; border-top: 1px solid var(--line); }
-.apps p { margin-top: 0.3rem; color: var(--mute); }
+.apps { scroll-margin-top: 1rem; }
+.apps p { max-width: 50ch; margin-top: 0.3rem; color: var(--mute); }
+.apps .small { margin-top: 1.25rem; font-size: 0.9rem; }
 .apps .after { margin-top: 1.25rem; }
 
 /* Phones, as wide as the page says. Every measure is a part of that width: 1cqw is 4.27 px of an iPhone 15 Pro. */

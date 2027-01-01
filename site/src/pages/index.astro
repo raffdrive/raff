@@ -9,7 +9,6 @@ import photosLight from "@/assets/pictures/iphone-photos.webp";
 import shareDark from "@/assets/pictures/android-share-dark.webp";
 import shareLight from "@/assets/pictures/android-share.webp";
 import Commands from "@/components/Commands.astro";
-import GitHubIcon from "@/components/GitHubIcon.astro";
 import Phone from "@/components/Phone.astro";
 import RaffShelf from "@/components/RaffShelf.astro";
 import SearchShelf from "@/components/SearchShelf.astro";
@@ -32,9 +31,10 @@ import { ANDROID_TEST, doc, GITHUB, TESTERS } from "@/lib/links";
           Raff Drive is a file server you run yourself, for a family or a company. Use it in any browser, or with the
           apps for Android and iPhone.
         </p>
+        <p class="on-iphone">The iPhone app is coming soon to the App Store.</p>
         <div class="mt-7 flex flex-wrap items-center gap-3">
-          <a href="#install" class="button">Install it</a>
-          <a href={GITHUB} class="button quiet"><GitHubIcon /> See the code</a>
+          <a href="#apps" class="button on-android">Get the Android app</a>
+          <a href="#install" class="button quiet">Set up a server</a>
         </div>
       </div>
     </div>
@@ -110,12 +110,16 @@ import { ANDROID_TEST, doc, GITHUB, TESTERS } from "@/lib/links";
     </dl>
     <div class="apps" id="apps">
       <div>
-        <h3>Android</h3>
-        <p>Open to testers. Use the same Google account for both steps.</p>
+        <h3>Help us get Raff on Google Play</h3>
+        <p>
+          Google only lists a new app after 12 people have tested it for 14 days in a row. It would help us a
+          lot if you joined the test.
+        </p>
         <div class="after">
-          <a href={TESTERS} class="button small">1. Join the test group</a>
-          <a href={ANDROID_TEST} class="button small">2. Get the app</a>
+          <a href={TESTERS} class="button">1. Join the test</a>
+          <a href={ANDROID_TEST} class="button">2. Get the app</a>
         </div>
+        <p class="small">You can also <a href={`${GITHUB}/releases/latest`}>download the APK</a> directly.</p>
       </div>
       <div>
         <h3>iPhone</h3>
@@ -194,8 +198,8 @@ import { ANDROID_TEST, doc, GITHUB, TESTERS } from "@/lib/links";
   <section class="band" id="install">
     <div class="wrap split wide-right">
       <div>
-        <h2>Install it with Docker</h2>
-        <p class="body">You need no settings file to start.</p>
+        <h2>Set up your server</h2>
+        <p class="body">Run it with Docker. You need no settings file to start.</p>
         <p class="body">
           After the last line, open <strong>localhost:8480</strong> and type the code from the log. Is it a rented server, or do you want to
           reach Raff from anywhere? Then <a href={doc("install.md#with-https")}>set up https</a> first and open it there.
