@@ -51,7 +51,7 @@
   tabindex="-1"
   {onkeydown}
   class={[
-    "w-95 shrink-0 overflow-y-auto outline-none transition-[opacity,translate] starting:translate-x-6 starting:opacity-0 rtl:starting:-translate-x-6",
+    "w-95 shrink-0 overflow-y-auto outline-none transition-[opacity,translate] starting:[translate:1.5rem] starting:opacity-0 rtl:starting:[translate:-1.5rem]",
     classes,
   ]}
 >

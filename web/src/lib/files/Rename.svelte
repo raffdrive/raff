@@ -31,9 +31,10 @@
     if (!error) onclose();
   }
 
-  /** Without the ending, because nobody wants to change that. */
-  function selectName({ currentTarget }: { currentTarget: HTMLInputElement }) {
-    currentTarget.setSelectionRange(0, item.isFolder ? name.length : split(name)[0].length);
+  /** Without the ending, because nobody wants to change that. Safari puts the cursor somewhere itself, a moment after the focus. */
+  function selectName({ currentTarget: field }: { currentTarget: HTMLInputElement }) {
+    const end = item.isFolder ? name.length : split(name)[0].length;
+    requestAnimationFrame(() => field.setSelectionRange(0, end));
   }
 </script>
 

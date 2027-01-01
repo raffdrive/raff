@@ -96,8 +96,8 @@
   class={[
     "fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-hidden overscroll-contain bg-transparent text-ink outline-none transition backdrop:bg-shade backdrop:opacity-(--part,1) backdrop:transition-opacity starting:backdrop:opacity-0",
     isDrawer
-      ? "max-tablet:snap-y max-tablet:snap-mandatory max-tablet:overflow-y-auto max-tablet:[scrollbar-width:none] max-tablet:starting:translate-y-full tablet:grid tablet:place-items-center tablet:starting:opacity-0"
-      : "grid place-items-center starting:translate-y-2 starting:opacity-0",
+      ? "max-tablet:snap-y max-tablet:snap-mandatory max-tablet:overflow-y-auto max-tablet:[scrollbar-width:none] max-tablet:starting:[translate:0_100%] tablet:grid tablet:place-items-center tablet:starting:opacity-0"
+      : "grid place-items-center starting:[translate:0_0.5rem] starting:opacity-0",
     (kind === "menu" || kind === "side") && "tablet:backdrop:bg-transparent",
     isLeaving && "max-tablet:translate-y-full max-tablet:backdrop:opacity-0",
   ]}
@@ -112,7 +112,7 @@
       kind === "menu"
         ? "tablet:absolute tablet:max-w-[min(20rem,100vw-var(--x,0px)-0.5rem)] tablet:min-w-[min(13rem,100vw-var(--x,0px)-0.5rem)] tablet:top-(--y) tablet:left-(--x)"
         : kind === "side"
-          ? "tablet:absolute tablet:inset-y-3 tablet:end-3 tablet:max-h-none tablet:w-95 tablet:bg-panel tablet:transition-[translate] tablet:starting:translate-x-6 rtl:tablet:starting:-translate-x-6"
+          ? "tablet:absolute tablet:inset-y-3 tablet:end-3 tablet:max-h-none tablet:w-95 tablet:bg-panel tablet:transition-[translate] tablet:starting:[translate:1.5rem] rtl:tablet:starting:[translate:-1.5rem]"
           : ["w-[min(100%-2rem,28rem)]", isWide && "desktop:w-[min(100%-2rem,52rem)]"],
       (kind === "drawer" || kind === "side") && "max-tablet:w-full",
       hasX && "relative",

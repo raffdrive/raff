@@ -32,7 +32,7 @@
       onpointerleave={() => (isRead = false)}
       onfocusin={() => (isRead = true)}
       onfocusout={() => (isRead = false)}
-      class="pointer-events-auto flex max-w-140 items-center gap-1 rounded-control bg-ink ps-4 text-paper shadow-float transition starting:translate-y-2 starting:opacity-0"
+      class="pointer-events-auto flex max-w-140 items-center gap-1 rounded-control bg-ink ps-4 text-paper shadow-float transition starting:[translate:0_0.5rem] starting:opacity-0"
     >
       <div class="flex-1 py-3">
         <p class="wrap-anywhere">{words}</p>

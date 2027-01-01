@@ -76,6 +76,10 @@ web() (
     echo "error: Raff draws this itself, see DESIGN.md: Select, Calendar, Confirm"
     exit 1
   fi
+  if grep -rnE 'starting:(rtl:)?-?(translate|scale|rotate)-' src --include=*.svelte; then
+    echo "error: Safari leaves this out, and it does not move there. Write starting:[translate:0_1rem]"
+    exit 1
+  fi
   bun install --frozen-lockfile
   bun run format --check
   bun themes.ts --check
