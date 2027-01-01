@@ -54,7 +54,7 @@
       maxlength={50}
       dir="auto"
       autofocus
-      onfocus={({ currentTarget }) => currentTarget.select()}
+      onfocus={({ currentTarget }) => requestAnimationFrame(() => currentTarget.select())}
       bind:value={() => name, (now) => (typed = now)}
     />
   </Form>

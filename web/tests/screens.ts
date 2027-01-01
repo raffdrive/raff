@@ -108,6 +108,7 @@ export async function newBrowser(browser: Browser) {
     extraHTTPHeaders: ownAddress(),
   });
   const page = await context.newPage();
+  if (browser.browserType().name() !== "chromium") return page; // the others have no finger to lend
   const chrome = await context.newCDPSession(page);
   await chrome.send("WebAuthn.enable");
   await chrome.send("WebAuthn.addVirtualAuthenticator", {
