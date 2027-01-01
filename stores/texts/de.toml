@@ -9,9 +9,11 @@ title = "Raff Drive: dein Server"
 short = "Deine Dateien, Fotos und Dokumente auf deinem eigenen Server. Open Source."
 
 news = """
-• In den Details einer Datei siehst du ihren Ordner und öffnest ihn mit einem Tippen
-• Weniger Text in jeder Ansicht, also mehr Platz für deine Dateien
-• Videos starten schneller mit der neuen Raff-Version auf dem Server"""
+• LibreOffice-Dateien ohne eine andere App öffnen
+• PDFs und Office-Dateien öffnen, die mit einem Passwort geschützt sind
+• Alte Office-Dateien und LibreOffice-Dateien zeigen ein kleines Bild ihrer ersten Seite
+
+Dafür braucht dein Server Raff 0.1.3."""
 
 description = """
 Raff Drive ist die App für deinen eigenen Raff-Server. Deine Dateien bleiben auf einem Server, der dir oder deiner Firma gehört, und du kannst vom Handy aus darauf zugreifen.
@@ -22,7 +24,7 @@ Ohne Server funktioniert diese App nicht. Der Server ist kostenlos und Open Sour
 Deine Dateien
 • Dateien und ganze Ordner hochladen, herunterladen, verschieben, umbenennen und teilen
 • Dateien nach Namen oder nach dem Text darin finden: PDFs, Office-Dateien, Scans und Fotos
-• Fotos, Filme, Musik, PDFs und Dokumente ohne eine andere App öffnen
+• Fotos, Filme, Musik, PDFs, Office- und LibreOffice-Dateien ohne eine andere App öffnen
 • Dateien auf dem Handy speichern und offline nutzen
 • {files}
 • Ältere Versionen zurückholen und gelöschte Dateien aus dem Papierkorb wiederherstellen

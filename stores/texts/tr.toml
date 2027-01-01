@@ -9,9 +9,11 @@ title = "Raff Drive: kendi sunucunuz"
 short = "Dosyalarınız, fotoğraflarınız ve belgeleriniz kendi sunucunuzda. Açık kaynak."
 
 news = """
-• Dosya ayrıntılarında klasörü de görebilir, dokunarak açabilirsiniz
-• Her ekranda daha az yazı, dosyalarınıza daha çok yer
-• Sunucudaki yeni Raff sürümüyle videolar daha hızlı başlar"""
+• LibreOffice dosyalarını başka bir uygulama olmadan açın
+• Şifreyle korunan PDF'leri ve Office dosyalarını açın
+• Eski Office dosyaları ile LibreOffice dosyalarında ilk sayfanın küçük bir resmi gösterilir
+
+Bunun için sunucunuzda Raff 0.1.3 gerekir."""
 
 description = """
 Raff Drive, kendi Raff sunucunuzun uygulamasıdır. Dosyalarınız size veya şirketinize ait bir sunucuda kalır, onlara telefonunuzdan ulaşabilirsiniz.
@@ -22,7 +24,7 @@ Uygulama sunucu olmadan çalışmaz. Sunucu ücretsiz ve açık kaynaktır, evde
 Dosyalarınız
 • Dosyaları ve klasörleri yükleyin, indirin, taşıyın, yeniden adlandırın ve paylaşın
 • Dosyaları adına veya içindeki metne göre bulun: PDF'ler, Office dosyaları, taramalar ve fotoğraflar
-• Fotoğrafları, filmleri, müzikleri, PDF'leri ve belgeleri başka bir uygulama olmadan açın
+• Fotoğrafları, filmleri, müzikleri, PDF'leri, Office ve LibreOffice dosyalarını başka bir uygulama olmadan açın
 • Dosyaları telefonunuzda saklayıp çevrimdışı kullanın
 • {files}
 • Eski sürümleri geri getirin, silinen dosyaları çöp kutusundan geri yükleyin

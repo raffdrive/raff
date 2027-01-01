@@ -11,9 +11,11 @@ title = "Raff Drive: your own server"
 short = "Your files, photos and documents on your own server. Open source."
 
 news = """
-• The details of a file show its folder, and a tap opens it
-• Less text on every screen, so there is more room for your files
-• Videos start faster with the new version of Raff on the server"""
+• Open LibreOffice files without another app
+• Open PDFs and Office files that are locked with a password
+• Old Office files and LibreOffice files show a small picture of their first page
+
+Your server needs Raff 0.1.3 for this."""
 
 # {files}, {lock} and {push} are different on each phone, see below.
 description = """
@@ -25,7 +27,7 @@ This app does not work without one. The server is free and open source, and runs
 Your files
 • Upload, download, move, rename and share files and whole folders
 • Find files by name or by the text inside them: PDFs, Office files, scans and photos
-• Open photos, films, music, PDFs and documents without another app
+• Open photos, films, music, PDFs, Office and LibreOffice files without another app
 • Keep files on your phone to use them offline
 • {files}
 • Go back to older versions, and restore deleted files from the bin
