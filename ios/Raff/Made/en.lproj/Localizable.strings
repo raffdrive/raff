@@ -121,7 +121,9 @@
 "not_checked_warning" = "This file could not be checked for viruses. Only open it if you trust who sent it.";
 "virus_text" = "A virus was found in this file, so it stays closed. You can delete it.";
 "pdf_page" = "Page %1$lld of %2$lld";
-"pdf_locked" = "This file is locked with a password. Another app can ask you for it.";
+"pdf_locked" = "This file is locked with a password";
+"pdf_locked_old_phone" = "This file is locked with a password. Another app can ask you for it.";
+"pdf_wrong_password" = "This password is wrong.";
 "text_more" = "This is only the beginning. Open the file in another app to see all of it.";
 "pages_slow" = "Getting it ready. That can take a moment.";
 "table_empty" = "This sheet is empty.";

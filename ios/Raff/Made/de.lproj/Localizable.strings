@@ -119,7 +119,9 @@
 "not_checked_warning" = "Diese Datei konnte nicht auf Viren geprüft werden. Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat.";
 "virus_text" = "In dieser Datei wurde ein Virus gefunden, deshalb lässt sie sich nicht öffnen. Du kannst sie löschen.";
 "pdf_page" = "Seite %1$lld von %2$lld";
-"pdf_locked" = "Diese Datei ist mit einem Passwort geschützt. In einer anderen App kannst du es eingeben.";
+"pdf_locked" = "Diese Datei ist mit einem Passwort geschützt";
+"pdf_locked_old_phone" = "Diese Datei ist mit einem Passwort geschützt. In einer anderen App kannst du es eingeben.";
+"pdf_wrong_password" = "Dieses Passwort ist falsch.";
 "text_more" = "Das ist nur der Anfang. Öffne die Datei in einer anderen App, um alles zu sehen.";
 "pages_slow" = "Wird vorbereitet. Das kann einen Moment dauern.";
 "table_empty" = "Dieses Tabellenblatt ist leer.";

@@ -64,8 +64,10 @@ val Entry.isPage get() = what in setOf(Kind.Pdf, Kind.Doc, Kind.Sheet)
 /** Something that can be read, and so be about the same as another one. */
 val Entry.hasWords get() = !isFolder && (isPage || what == Kind.Text)
 
+private val readByServer = setOf("doc", "docx", "docm", "odt", "rtf", "ppt", "pptx", "pptm", "odp")
+
 /** What the server can make a PDF of. */
-val Entry.isOffice get() = what == Kind.Doc && endingOf(name) in setOf("doc", "docx", "docm", "ppt", "pptx", "pptm")
+val Entry.isOffice get() = what == Kind.Doc && endingOf(name) in readByServer
 
 /** Apple keeps its tables to itself. */
 val Entry.isTable get() = what == Kind.Sheet && endingOf(name) != "numbers"

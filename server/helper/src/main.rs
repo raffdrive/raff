@@ -15,6 +15,8 @@
 //!   lines, as JSON in gzip.
 //! - `raff-helper pdf <megabytes> < file` writes a document of Office as a PDF, and `cover` only a
 //!   small picture of its first page.
+//! - For `table` and `pdf`, `PASSWORD` in the environment opens a file that is locked. If it is missing
+//!   or wrong, the helper ends with 3.
 //! - `raff-helper zip <megabytes> list <folder> < zip` says what is in this folder of a zip. `file`
 //!   with its number writes one file of it, `some` with a list writes a new zip, and `all` writes
 //!   everything, one after the other.
@@ -26,6 +28,7 @@ use std::error::Error;
 use std::fs::{self, File};
 use std::io::{self, BufWriter};
 use std::os::fd::AsFd;
+use std::process::ExitCode;
 
 mod about;
 mod documents;
@@ -47,6 +50,7 @@ mod scan;
 mod scenes;
 mod splitter;
 mod table;
+mod unlock;
 mod words;
 mod xml;
 mod zips;
@@ -62,7 +66,16 @@ fn input() -> io::Result<File> {
     Ok(File::from(io::stdin().as_fd().try_clone_to_owned()?))
 }
 
-fn main() -> Result<()> {
+/// How it ends if somebody has to be asked for the password.
+const LOCKED: u8 = 3;
+
+fn main() -> ExitCode {
+    let Err(error) = work() else { return ExitCode::SUCCESS };
+    eprintln!("Error: {error:?}");
+    if error.is::<unlock::Locked>() { ExitCode::from(LOCKED) } else { ExitCode::FAILURE }
+}
+
+fn work() -> Result<()> {
     let words: Vec<String> = std::env::args().skip(1).collect();
     match words.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["read", megabytes] => {
@@ -97,16 +110,21 @@ fn main() -> Result<()> {
         }
         ["table", megabytes, sheet, most] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
-            table::table(&input()?, sheet.parse()?, most.parse()?, io::stdout().lock())
+            table::table(
+                &mut unlock::open(input()?)?,
+                sheet.parse()?,
+                most.parse()?,
+                io::stdout().lock(),
+            )
         }
         ["pdf", megabytes] => {
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS))?;
-            office::pdf(&input()?, io::stdout().lock())
+            office::pdf(&mut unlock::open(input()?)?, io::stdout().lock())
         }
         ["cover", megabytes] => {
             limits::not_in_a_hurry()?;
             limits::only_what_is_open(megabytes.parse()?, Some(SECONDS / 2))?;
-            office::cover(&input()?, io::stdout().lock())
+            office::cover(&mut input()?, io::stdout().lock())
         }
         // It works as long as somebody watches.
         ["play", megabytes, from, film] => {

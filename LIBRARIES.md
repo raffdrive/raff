@@ -34,6 +34,13 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `webp` | Writes them small | Google's own code; the ones written in Rust only write big files |
 | `hayro` | Draws the first page of a PDF | 1,115 of 1,134 test files, no crash. The one of Chrome is C++ and hung twice |
 | `ooxmlsdk-pdf` | Makes a PDF of a letter or slides, and a picture of their first page | 29 of 31 pages like LibreOffice, which is 600 MB. Very young, so the version is fixed and it runs in the locked helper |
+| `oficrab-odf` | Makes a PDF of a letter or slides of LibreOffice, and a picture of their first page | Our test files look nearly the same as in LibreOffice itself. As young as the one above, so the same is true for it |
+| `oficrab-rtf` | The same for RTF, and its words | Same project |
+| `oficrab-core` | What a document is made of | Same project |
+| `oficrab-layout` | Puts it on pages | Same project |
+| `oficrab-pdf` | Writes the PDF | Same project |
+| `msoffice-crypto` | Opens Word, Excel and PowerPoint files with their password | Already inside `office_oxide`. The one that more people use cannot open old Excel files |
+| `odf-crypto` | Opens LibreOffice files with their password | By the same author |
 | `tantivy` | Finds words in all files | Years of work, as fast as the big ones, and it is a library, not one more server to run |
 | `rten` | Works out what a text is about, and reads scans, with the models below | All in Rust. The one that most use, `ort`, brings a big C++ library of Microsoft with it |
 | `rten-tensor` | Hands it the numbers | Same project |

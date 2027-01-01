@@ -119,7 +119,9 @@
 "not_checked_warning" = "Ce fichier n’a pas pu être analysé par l’antivirus. Ne l’ouvrez que si vous faites confiance à la personne qui l’a envoyé.";
 "virus_text" = "Un virus a été détecté dans ce fichier : il ne peut pas être ouvert. Vous pouvez le supprimer.";
 "pdf_page" = "Page %1$lld sur %2$lld";
-"pdf_locked" = "Ce fichier est protégé par un mot de passe. Une autre application peut vous le demander.";
+"pdf_locked" = "Ce fichier est protégé par un mot de passe";
+"pdf_locked_old_phone" = "Ce fichier est protégé par un mot de passe. Une autre application peut vous le demander.";
+"pdf_wrong_password" = "Ce mot de passe est incorrect.";
 "text_more" = "Ce n’est que le début. Ouvrez le fichier dans une autre application pour voir la suite.";
 "pages_slow" = "Préparation en cours. Cela peut prendre un moment.";
 "table_empty" = "Cette feuille est vide.";

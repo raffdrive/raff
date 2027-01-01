@@ -158,7 +158,9 @@
     <string name="not_checked_warning">Ce fichier n’a pas pu être analysé par l’antivirus. Ne l’ouvrez que si vous faites confiance à la personne qui l’a envoyé.</string>
     <string name="virus_text">Un virus a été détecté dans ce fichier : il ne peut pas être ouvert. Vous pouvez le supprimer.</string>
     <string name="pdf_page">Page %1$,d sur %2$,d</string>
-    <string name="pdf_locked">Ce fichier est protégé par un mot de passe. Une autre application peut vous le demander.</string>
+    <string name="pdf_locked">Ce fichier est protégé par un mot de passe</string>
+    <string name="pdf_locked_old_phone">Ce fichier est protégé par un mot de passe. Une autre application peut vous le demander.</string>
+    <string name="pdf_wrong_password">Ce mot de passe est incorrect.</string>
     <string name="text_more">Ce n’est que le début. Ouvrez le fichier dans une autre application pour voir la suite.</string>
     <string name="pages_slow">Préparation en cours. Cela peut prendre un moment.</string>
     <string name="table_empty">Cette feuille est vide.</string>

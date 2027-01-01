@@ -4,11 +4,12 @@
 use std::io;
 
 use axkit::axum::body::{Body, Bytes};
-use axkit::axum::http::{HeaderValue, header};
+use axkit::axum::http::{HeaderValue, StatusCode, header};
 use axkit::axum::response::Response;
 use axkit::prelude::*;
 use futures_util::stream;
 use raff_core::cache::Size;
+use raff_core::helper::Nothing;
 use raff_db::files::Stored;
 use tokio_util::io::ReaderStream;
 
@@ -36,7 +37,7 @@ impl Player {
         stored: &Stored,
         (size, is_kept): (Size, bool),
         (one, others): (Turn, Vec<Turn>),
-        work: impl Future<Output = io::Result<Option<Vec<u8>>>> + Send + 'static,
+        work: impl Future<Output = io::Result<Result<Vec<u8>, Nothing>>> + Send + 'static,
     ) -> ApiResult<Response> {
         let (cache, disk) = (self.looking.cache.clone(), self.disk.clone());
         let (hash, path) = (stored.hash.clone(), stored.path.clone());
@@ -46,8 +47,8 @@ impl Player {
             let _until_the_end = others;
             let made = work.await?.map(Bytes::from);
             match &made {
-                None if is_kept => cache.give_up(&hash, size),
-                Some(made) if is_kept && cache.has_room()? => {
+                Err(Nothing::Cannot) if is_kept => cache.give_up(&hash, size),
+                Ok(made) if is_kept && cache.has_room()? => {
                     cache.save(&hash, size, made.clone()).await?;
                     // Somebody deleted the file meanwhile, and nothing of it may stay.
                     if !disk.has(&path) {
@@ -59,7 +60,10 @@ impl Player {
             Ok::<_, io::Error>((made, one))
         });
         let (made, one) = made.await.map_err(ApiError::internal)??;
-        let made = made.ok_or_else(cannot)?;
+        let made = made.map_err(|why| match why {
+            Nothing::Locked => locked(),
+            Nothing::Cannot => cannot(),
+        })?;
         let bytes = made.len() as u64;
         // It is in memory until the last piece is on its way, so their turn lasts as long.
         let pieces = stream::unfold((made, one), async |(mut left, one)| {
@@ -83,6 +87,10 @@ fn answer(size: Size, bytes: u64, body: Body) -> Response {
         headers.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
     }
     answer
+}
+
+pub fn locked() -> ApiError {
+    ApiError::new(StatusCode::LOCKED, "This file is locked with a password.")
 }
 
 fn cannot() -> ApiError {

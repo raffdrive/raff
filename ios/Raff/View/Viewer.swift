@@ -1,3 +1,4 @@
+import PDFKit
 import SwiftUI
 
 /// Where a search found something in a file.
@@ -157,7 +158,8 @@ private struct Page: View {
                 case .video, .sound: FilmPage(item: item, isHere: isHere, edges: edges, isBare: $isBare).ignoresSafeArea()
                 case .text: Loaded(item: item) { TextPage(item: item, file: $0, mark: mark) }
                 case .sheet where !OtherPage.papers.contains(endingOf(item.name)): TablePage(item: item, mark: mark)
-                case .pdf: Loaded(item: item) { PdfPage(file: $0, mark: mark) }
+                case .pdf: Loaded(item: item) { file in PdfPage(mark: mark) { PDFDocument(url: file) } }
+                case .doc where MadePage.papers.contains(endingOf(item.name)): MadePage(item: item, mark: mark)
                 default: Loaded(item: item) { OtherPage(item: item, file: $0) }
                 }
             }
@@ -203,7 +205,9 @@ struct Loaded<Content: View>: View {
 
 struct Loading: View {
     let item: Entry
-    let part: Double
+    /// So much of it is here. Nothing if the server has to make it first.
+    let part: Double?
+    @State private var isSlow = false
     var body: some View {
         VStack(spacing: 20) {
             if let request = picture(of: item, isLarge: item.hasLarge) {
@@ -211,9 +215,14 @@ struct Loading: View {
             } else {
                 FileIcon(item, size: 72)
             }
-            Mosaic(done: part).frame(width: 220)
-            Text(t("upload_size", Words.size(Int(Double(item.bytes) * part)), Words.size(item.bytes)))
-                .font(.footnote.monospacedDigit()).foregroundStyle(Look.mute)
+            if let part {
+                Mosaic(done: part).frame(width: 220)
+                Text(t("upload_size", Words.size(Int(Double(item.bytes) * part)), Words.size(item.bytes)))
+                    .font(.footnote.monospacedDigit()).foregroundStyle(Look.mute)
+            } else if isSlow {
+                Text(t("pages_slow")).font(.footnote).foregroundStyle(Look.mute).multilineTextAlignment(.center)
+            }
         }
+        .task { isSlow = (try? await Task.sleep(for: .seconds(3))) != nil }
     }
 }

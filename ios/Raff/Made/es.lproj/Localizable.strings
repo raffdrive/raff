@@ -119,7 +119,9 @@
 "not_checked_warning" = "No se pudo analizar este archivo en busca de virus. Ábrelo solo si confías en quien lo envió.";
 "virus_text" = "Se detectó un virus en este archivo, así que no se puede abrir. Puedes eliminarlo.";
 "pdf_page" = "Página %1$lld de %2$lld";
-"pdf_locked" = "Este archivo está protegido con contraseña. Otra app puede pedírtela.";
+"pdf_locked" = "Este archivo está protegido con contraseña";
+"pdf_locked_old_phone" = "Este archivo está protegido con contraseña. Otra app puede pedírtela.";
+"pdf_wrong_password" = "Esta contraseña no es correcta.";
 "text_more" = "Esto es solo el principio. Abre el archivo en otra app para verlo completo.";
 "pages_slow" = "Preparando el archivo. Puede tardar un momento.";
 "table_empty" = "Esta hoja está vacía.";

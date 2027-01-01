@@ -153,7 +153,9 @@
     <string name="not_checked_warning">Bu dosyada virüs taraması yapılamadı. Yalnızca gönderene güveniyorsanız açın.</string>
     <string name="virus_text">Bu dosyada virüs bulunduğu için dosya açılamaz. Dosyayı silebilirsiniz.</string>
     <string name="pdf_page">Sayfa %1$,d / %2$,d</string>
-    <string name="pdf_locked">Bu dosya şifreyle korunuyor. Başka bir uygulama şifreyi sorabilir.</string>
+    <string name="pdf_locked">Bu dosya şifreyle korunuyor</string>
+    <string name="pdf_locked_old_phone">Bu dosya şifreyle korunuyor. Başka bir uygulama şifreyi sorabilir.</string>
+    <string name="pdf_wrong_password">Bu şifre yanlış.</string>
     <string name="text_more">Bu yalnızca başlangıcı. Tamamını görmek için dosyayı başka bir uygulamada açın.</string>
     <string name="pages_slow">Hazırlanıyor. Bu biraz sürebilir.</string>
     <string name="table_empty">Bu sayfa boş.</string>

@@ -2,14 +2,14 @@
 //! found before a crash still counts. If the last part is missing, the helper died.
 
 use std::fs::File;
-use std::io::Write;
-use std::os::unix::fs::FileExt;
+use std::io::{Read, Seek, Write};
+use std::sync::Arc;
 
 use image::ImageFormat;
 
 use crate::Result;
 use crate::documents::{self, Found, NEXT_PAGE};
-use crate::pictures::{self, LARGE, NoPicture, Picture};
+use crate::pictures::{self, LARGE, NoPicture, Picture, again};
 
 /// Enough to tell what kind of file it is.
 const START: usize = 8 * 1024;
@@ -20,6 +20,7 @@ const SOON_THERE: u64 = 500 * 1024;
 pub enum Part {
     /// What it is, whatever its name says. If it comes twice, the last one is right.
     Kind = b'k' as isize,
+    /// If it comes twice, the last one is right here too.
     Text = b't' as isize,
     /// A picture for a row or a tile.
     Small = b's' as isize,
@@ -46,6 +47,8 @@ pub enum Kind {
     Film,
     /// It can have a picture.
     Sound,
+    /// RTF: letters of WordPad and many other programs.
+    Rich,
     Text,
     Other,
 }
@@ -61,10 +64,11 @@ pub fn read(file: &File, out: impl Write) -> Result<()> {
     }
 }
 
-pub fn kind_of(file: &File) -> Result<Kind> {
-    let mut start = vec![0; START];
-    let bytes = file.read_at(&mut start, 0)?;
-    start.truncate(bytes);
+/// Whoever reads it next starts at its beginning.
+pub fn kind_of(mut file: impl Read + Seek) -> Result<Kind> {
+    let mut start = Vec::with_capacity(START);
+    again(&mut file)?.take(START as u64).read_to_end(&mut start)?;
+    file.rewind()?;
     Ok(kind(&start))
 }
 
@@ -92,6 +96,7 @@ impl Kind {
             Self::Photo(_) | Self::Heic => "picture",
             Self::Film => "video",
             Self::Sound => "sound",
+            Self::Rich => "doc",
             Self::Text => "text",
             Self::OldOffice | Self::Other => return None,
         })
@@ -105,7 +110,7 @@ impl<Out: Write> Answer<Out> {
         }
         match kind {
             Kind::Pdf => {
-                let pdf = documents::whole(file)?;
+                let pdf = Arc::new(documents::whole(file)?);
                 // A plan of a house can be too much to draw, and then its words are still there.
                 let words = self.words(|found| documents::pdf(&pdf, found));
                 self.send(Part::Small, &pictures::page(&pdf)?.small()?)?;
@@ -113,6 +118,11 @@ impl<Out: Write> Answer<Out> {
             }
             Kind::OldOffice => self.words(|found| documents::old_office(file, found)),
             Kind::Zip => self.words(|found| documents::zip(file, found)),
+            Kind::Rich => {
+                // With the signs between the words, in case that it is too much for the library.
+                self.words(|found| documents::plain(file, found))?;
+                self.send(Part::Text, documents::rich(file)?.as_bytes())
+            }
             Kind::Text => self.words(|found| documents::plain(file, found)),
             Kind::Photo(format) => {
                 let (large, small) = pictures::photo(file, *format)?.both()?;
@@ -170,9 +180,10 @@ pub fn send(mut out: impl Write, part: Part, bytes: &[u8]) -> Result<()> {
 fn kind(start: &[u8]) -> Kind {
     let is_control = |byte: &u8| matches!(byte, 0..=8 | 11 | 14..=26 | 28..=31);
     match start {
-        _ if start.windows(5).take(1024).any(|bytes| bytes == b"%PDF-") => Kind::Pdf,
         [0xd0, 0xcf, 0x11, 0xe0, ..] => Kind::OldOffice,
-        [b'P', b'K', 3, 4, ..] => Kind::Zip,
+        [b'{', b'\\', b'r', b't', b'f', ..] => Kind::Rich,
+        [b'P', b'K', 3, 4, ..] => Kind::Zip, // the first file in it can be a PDF
+        _ if start.windows(5).take(1024).any(|bytes| bytes == b"%PDF-") => Kind::Pdf,
         [_, _, _, _, b'f', b't', b'y', b'p', brand @ ..] => match brand {
             [b'h', b'e', b'i' | b'v', ..] | [b'm', b'i', b'f', b'1', ..] => Kind::Heic,
             [b'a', b'v', b'i', b'f', ..] => Kind::Heic,

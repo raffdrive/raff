@@ -6,7 +6,7 @@ import android.os.ParcelFileDescriptor;
 /** What the app asks the process that reads PDFs. */
 interface PdfPages {
     /** How many pages it has. Less than one means that it cannot be read, and why. */
-    int open(in ParcelFileDescriptor file);
+    int open(in ParcelFileDescriptor file, @nullable String password);
 
     /** How high a page is if it is one wide. */
     float height(int page);

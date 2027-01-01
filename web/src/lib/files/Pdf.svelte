@@ -8,7 +8,13 @@
 </script>
 
 <script lang="ts">
-  import { AnnotationMode, getDocument, GlobalWorkerOptions, PasswordResponses } from "pdfjs-dist";
+  import {
+    AnnotationMode,
+    getDocument,
+    GlobalWorkerOptions,
+    PasswordResponses,
+    ResponseException,
+  } from "pdfjs-dist";
   import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
   import {
     EventBus,
@@ -19,10 +25,8 @@
     PDFViewer,
   } from "pdfjs-dist/web/pdf_viewer.mjs";
   import { onDestroy } from "svelte";
-  import { Refused } from "#lib/ask.ts";
-  import { m } from "#lib/texts.ts";
-  import Field from "#lib/ui/Field.svelte";
-  import Form from "#lib/ui/Form.svelte";
+  import { withPassword } from "./actions.ts";
+  import Locked from "./Locked.svelte";
   import type { Reading } from "./reading.svelte.ts";
   import SearchBar from "./SearchBar.svelte";
   import type { Zoom } from "./zoom.svelte.ts";
@@ -36,16 +40,7 @@
 
   GlobalWorkerOptions.workerSrc = worker;
   // svelte-ignore state_referenced_locally (another file is another viewer)
-  const loading = getDocument({
-    url: src,
-    // For letters and pictures that are not inside the file. They come only when one needs them.
-    wasmUrl: "/pdf/wasm/",
-    cMapUrl: "/pdf/cmaps/",
-    iccUrl: "/pdf/iccs/",
-    standardFontDataUrl: "/pdf/standard_fonts/",
-  });
-  loading.onProgress = ({ loaded, total }: { loaded: number; total: number }) =>
-    (reading.coming = { here: loaded, all: total });
+  let loading = load();
   const ended = new AbortController();
   onDestroy(() => {
     ended.abort();
@@ -55,12 +50,42 @@
   /** It is locked. This goes on with what somebody typed. */
   let unlock = $state.raw<(password: string) => void>();
   let isWrong = $state(false);
-  let password = $state("");
-  loading.onPassword = (send: (password: string) => void, reason: number) => {
-    isWrong = reason === PasswordResponses.INCORRECT_PASSWORD;
-    unlock = send;
+  let isOpening = $state(false);
+  function askFor(next: typeof unlock, wasWrong: boolean) {
+    [unlock, isWrong, isOpening] = [next, wasWrong, false];
     reading.isReady = true;
-  };
+  }
+
+  /** The browser opens a PDF with a password itself. For every other document, the server does. */
+  function load(password?: string) {
+    const task = getDocument({
+      url: src,
+      httpHeaders: withPassword(password),
+      // For letters and pictures that are not inside the file. They come only when one needs them.
+      wasmUrl: "/pdf/wasm/",
+      cMapUrl: "/pdf/cmaps/",
+      iccUrl: "/pdf/iccs/",
+      standardFontDataUrl: "/pdf/standard_fonts/",
+    });
+    task.onProgress = ({ loaded, total }: { loaded: number; total: number }) =>
+      (reading.coming = { here: loaded, all: total });
+    task.onPassword = (send: (password: string) => void, reason: number) =>
+      askFor(send, reason === PasswordResponses.INCORRECT_PASSWORD);
+    task.promise
+      .then((pdf) => {
+        unlock = undefined;
+        reading.isReady = false;
+        viewer.setDocument(pdf);
+        links.setDocument(pdf, null);
+      })
+      .catch((error: unknown) => {
+        if (task.destroyed) return;
+        if (!(error instanceof ResponseException) || error.status !== 423) return onfail();
+        void task.destroy(); // the next try is a new one
+        askFor((next) => (loading = load(next)), !!password);
+      });
+    return task;
+  }
 
   let isThere = $state(false);
   /** Nothing while it looks for them. */
@@ -120,14 +145,6 @@
     };
     bus.on("updatefindmatchescount", count);
     bus.on("updatefindcontrolstate", count);
-    loading.promise
-      .then((pdf) => {
-        unlock = undefined;
-        reading.isReady = false;
-        viewer.setDocument(pdf);
-        links.setDocument(pdf, null);
-      })
-      .catch(() => loading.destroyed || onfail());
 
     const measure = () => {
       const page = viewer.pagesCount && viewer.getPageView(0);
@@ -149,9 +166,6 @@
       drawingDelay: 300, // until then, the pages that are there get bigger
     });
   }
-
-  // "autofocus" does nothing where a dialog already has the keyboard.
-  const focus = (field: HTMLElement) => field.focus();
 
   let words: string[] = [];
   const search = (more: { type?: string; findPrevious?: boolean } = {}) =>
@@ -190,25 +204,13 @@
     <div class="pdfViewer"></div>
   </div>
   {#if unlock}
-    <div class="absolute inset-0 grid overflow-y-auto bg-panel p-6">
-      <div class="m-auto w-full max-w-90">
-        <h3 class="mb-5 text-subtitle font-semibold">{m.pdf_locked()}</h3>
-        <Form
-          button={m.open()}
-          busy={false}
-          error={isWrong ? new Refused(403, m.pdf_wrong_password()) : null}
-          onsend={() => unlock?.(password)}
-        >
-          <Field
-            label={m.password()}
-            type="password"
-            autocomplete="off"
-            required
-            {@attach focus}
-            bind:value={password}
-          />
-        </Form>
-      </div>
-    </div>
+    <Locked
+      {isWrong}
+      busy={isOpening}
+      onsend={(password) => {
+        isOpening = true;
+        unlock?.(password);
+      }}
+    />
   {/if}
 </div>

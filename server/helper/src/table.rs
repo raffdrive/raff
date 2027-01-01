@@ -2,7 +2,6 @@
 //! What does not fit is left out, and the answer says so.
 
 use std::collections::HashMap;
-use std::fs::File;
 use std::io::{BufReader, Read, Seek, Write};
 
 use calamine::{
@@ -18,6 +17,7 @@ use crate::Result;
 use crate::documents::decoded;
 use crate::pictures::again;
 use crate::read::{Kind, kind_of};
+use crate::unlock::Input;
 
 /// So many lines somebody can look at. A browser cannot scroll much further either.
 const ROWS: usize = 200_000;
@@ -71,12 +71,12 @@ struct Column {
     texts: usize,
 }
 
-pub fn table(file: &File, sheet: usize, most: usize, mut out: impl Write) -> Result<()> {
-    let table = match kind_of(file)? {
+pub fn table(file: &mut dyn Input, sheet: usize, most: usize, mut out: impl Write) -> Result<()> {
+    let table = match kind_of(&mut *file)? {
         Kind::Zip => {
-            if let Ok(book) = Xlsx::new(BufReader::new(again(file)?)) {
+            if let Ok(book) = Xlsx::new(BufReader::new(again(&mut *file)?)) {
                 excel(book, sheet, most)?
-            } else if let Ok(book) = Xlsb::new(BufReader::new(again(file)?)) {
+            } else if let Ok(book) = Xlsb::new(BufReader::new(again(&mut *file)?)) {
                 other(book, sheet, most)?
             } else {
                 other(Ods::new(BufReader::new(again(file)?))?, sheet, most)?
@@ -185,7 +185,7 @@ impl Table {
 }
 
 /// The usual kind. It says how each number looks, and is read piece by piece.
-fn excel(mut book: Xlsx<BufReader<&File>>, sheet: usize, most: usize) -> Result<Table> {
+fn excel(mut book: Xlsx<impl Read + Seek>, sheet: usize, most: usize) -> Result<Table> {
     let (mut table, name) = Table::of(&book, sheet, most)?;
     let date_system =
         if book.has_1904_epoch() { DateSystem::Date1904 } else { DateSystem::Date1900 };
@@ -275,7 +275,7 @@ fn general(number: f64) -> String {
 }
 
 /// Values with something between them. The first lines show what that is.
-fn plain(file: &File, rows: usize) -> Result<Table> {
+fn plain(file: &mut dyn Input, rows: usize) -> Result<Table> {
     let mut bytes = Vec::new();
     // Whatever comes after so many letters is cut anyway.
     let most = LETTERS as u64 * 2;

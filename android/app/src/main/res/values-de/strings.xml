@@ -153,7 +153,9 @@
     <string name="not_checked_warning">Diese Datei konnte nicht auf Viren geprüft werden. Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat.</string>
     <string name="virus_text">In dieser Datei wurde ein Virus gefunden, deshalb lässt sie sich nicht öffnen. Du kannst sie löschen.</string>
     <string name="pdf_page">Seite %1$,d von %2$,d</string>
-    <string name="pdf_locked">Diese Datei ist mit einem Passwort geschützt. In einer anderen App kannst du es eingeben.</string>
+    <string name="pdf_locked">Diese Datei ist mit einem Passwort geschützt</string>
+    <string name="pdf_locked_old_phone">Diese Datei ist mit einem Passwort geschützt. In einer anderen App kannst du es eingeben.</string>
+    <string name="pdf_wrong_password">Dieses Passwort ist falsch.</string>
     <string name="text_more">Das ist nur der Anfang. Öffne die Datei in einer anderen App, um alles zu sehen.</string>
     <string name="pages_slow">Wird vorbereitet. Das kann einen Moment dauern.</string>
     <string name="table_empty">Dieses Tabellenblatt ist leer.</string>

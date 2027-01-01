@@ -35,11 +35,11 @@ fn read_file(file: File, megabytes: u32) -> (Vec<(char, Vec<u8>)>, std::process:
     (parts, answer.status)
 }
 
-/// One part of a complete answer.
+/// One part of a complete answer. If it comes twice, the last one counts.
 fn part(bytes: &[u8], wanted: char) -> Option<Vec<u8>> {
     let mut parts = read(bytes);
     assert_eq!(parts.pop(), Some(('.', vec![])));
-    parts.into_iter().find(|(part, _)| *part == wanted).map(|(_, bytes)| bytes)
+    parts.into_iter().rfind(|(part, _)| *part == wanted).map(|(_, bytes)| bytes)
 }
 
 /// The last word counts.
@@ -370,4 +370,34 @@ fn the_first_page_of_a_pdf() {
     assert_eq!(small.dimensions(), (512, 341));
     assert_eq!(small.get_pixel(5, 5).0, [255, 255, 255]);
     assert!(small.pixels().any(|pixel| pixel[0] < 50), "no letters");
+}
+
+#[test]
+fn a_letter_in_rtf() {
+    let letter = br"{\rtf1\ansi Summer \b trip\b0\par It says %PDF-1.4}";
+    assert_eq!(
+        (kind(letter).as_str(), words(letter).as_str()),
+        ("doc", "Summer trip It says %PDF-1.4")
+    );
+    // Without a word, the signs are not taken for words.
+    assert_eq!(words(br"{\rtf1\ansi }"), "");
+    // Too many lines for the library and this little memory. The words can be found anyway.
+    let long = format!(r"{{\rtf1\ansi {}}}", r"lighthouse\par ".repeat(200_000));
+    let mut file = tempfile::tempfile().unwrap();
+    file.write_all(long.as_bytes()).unwrap();
+    file.rewind().unwrap();
+    let (parts, status) = read_file(file, 60);
+    assert!(!status.success());
+    let words = parts.into_iter().rfind(|(part, _)| *part == 't').unwrap().1;
+    assert!(String::from_utf8(words).unwrap().contains("lighthouse"));
+}
+
+/// Nothing is made smaller in many of them, so the PDF begins right after its name.
+#[test]
+fn a_pdf_in_a_zip() {
+    let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+    let as_it_is = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("letter.pdf", as_it_is).unwrap();
+    zip.write_all(&pdf("hello")).unwrap();
+    assert_eq!(kind(&zip.finish().unwrap().into_inner()), "zip");
 }

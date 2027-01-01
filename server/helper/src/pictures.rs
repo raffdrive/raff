@@ -150,7 +150,7 @@ fn big_jpeg(file: &File) -> Result<DynamicImage> {
 }
 
 /// From its beginning.
-pub fn again(mut file: &File) -> Result<&File> {
+pub fn again<F: Seek>(mut file: F) -> Result<F> {
     file.rewind()?;
     Ok(file)
 }

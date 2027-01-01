@@ -23,6 +23,9 @@ pub const PATIENCE: Duration = Duration::from_mins(2);
 /// many pictures. It never says more at once.
 const MOST: u64 = 64 * 1024 * 1024;
 
+/// How the helper ends if somebody has to be asked for the password.
+const LOCKED: i32 = 3;
+
 /// The program, next to our own.
 #[derive(Debug, Clone)]
 pub struct Helper(PathBuf);
@@ -50,6 +53,15 @@ pub struct Inside {
     pub exactly: String,
     /// With more memory it may see more.
     pub needs_more: bool,
+}
+
+/// Why nothing could be made of a file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Nothing {
+    /// It needs a password, or another one.
+    Locked,
+    /// It is something else, or cannot be read.
+    Cannot,
 }
 
 /// How a film or a song can be played. It gets all of this back when somebody wants to see it.
@@ -109,8 +121,31 @@ impl Helper {
     /// It gets nothing but the open file, and where its own programs are.
     fn give(&self, job: &str, file: File, megabytes: u32, more: &[&str]) -> io::Result<Job> {
         let mut helper = self.command(job);
-        helper.arg(megabytes.to_string()).args(more).stdin(file);
-        helper.process_group(0).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map(Job)
+        helper.arg(megabytes.to_string()).args(more);
+        begin(helper, file)
+    }
+
+    /// Makes something out of a document that a browser can show. Its password is in the
+    /// environment: everybody on this computer can see the words after the name of a program.
+    async fn make(
+        &self,
+        job: &str,
+        file: File,
+        megabytes: u32,
+        more: &[&str],
+        password: Option<&str>,
+    ) -> io::Result<Result<Vec<u8>, Nothing>> {
+        let mut helper = self.command(job);
+        helper.arg(megabytes.to_string()).args(more);
+        if let Some(password) = password {
+            helper.env("PASSWORD", password);
+        }
+        let (answer, status) = listen(begin(helper, file)?).await?;
+        Ok(match status.and_then(|status| status.code()) {
+            Some(0) => Ok(answer),
+            Some(LOCKED) => Err(Nothing::Locked),
+            _ => Err(Nothing::Cannot),
+        })
     }
 
     /// An error means that it could not even start.
@@ -175,23 +210,26 @@ impl Helper {
         Ok(Some(webp).filter(|webp| !webp.is_empty()))
     }
 
-    /// One sheet of a table, or so many lines of it, as JSON in gzip. Nothing if it is no table, or has no such sheet.
+    /// One sheet of a table, or so many lines of it, as JSON in gzip.
     pub async fn table(
         &self,
         file: File,
         megabytes: u32,
-        sheet: u32,
-        most: u32,
-    ) -> io::Result<Option<Vec<u8>>> {
-        let job = self.give("table", file, megabytes, &[&sheet.to_string(), &most.to_string()])?;
-        let (answer, status) = listen(job).await?;
-        Ok(status.is_some_and(|status| status.success()).then_some(answer))
+        (sheet, most): (u32, u32),
+        password: Option<&str>,
+    ) -> io::Result<Result<Vec<u8>, Nothing>> {
+        let more = [&*sheet.to_string(), &*most.to_string()];
+        self.make("table", file, megabytes, &more, password).await
     }
 
-    /// A document of Office as a PDF. Nothing if it is none, or cannot be read.
-    pub async fn pdf(&self, file: File, megabytes: u32) -> io::Result<Option<Vec<u8>>> {
-        let (answer, status) = listen(self.give("pdf", file, megabytes, &[])?).await?;
-        Ok(status.is_some_and(|status| status.success()).then_some(answer))
+    /// A document of Word, PowerPoint or LibreOffice as a PDF.
+    pub async fn pdf(
+        &self,
+        file: File,
+        megabytes: u32,
+        password: Option<&str>,
+    ) -> io::Result<Result<Vec<u8>, Nothing>> {
+        self.make("pdf", file, megabytes, &[], password).await
     }
 
     /// A small picture of its first page.
@@ -239,7 +277,12 @@ impl Drop for Job {
     }
 }
 
-/// All that it says, and how it ended. Nothing if it took too long.
+fn begin(mut helper: Command, file: File) -> io::Result<Job> {
+    helper.stdin(file).process_group(0);
+    helper.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map(Job)
+}
+
+/// All that it says, and how it ended. Nothing if it took too long or said too much.
 async fn listen(helper: Job) -> io::Result<(Vec<u8>, Option<ExitStatus>)> {
     listen_for(helper, PATIENCE).await
 }
@@ -251,12 +294,12 @@ async fn listen_for(
     let (mut out, mut answer) = (helper.out(), Vec::new());
     let read = async {
         let Some(out) = &mut out else { return Ok(0) };
-        out.take(MOST).read_to_end(&mut answer).await
+        out.take(MOST + 1).read_to_end(&mut answer).await
     };
-    let is_in_time = matches!(timeout(patience, read).await, Ok(Ok(_)));
+    let is_all = matches!(timeout(patience, read).await, Ok(Ok(bytes)) if bytes as u64 <= MOST);
     helper.stop(); // if it says too much
     let status = helper.wait().await?;
-    Ok((answer, is_in_time.then_some(status)))
+    Ok((answer, is_all.then_some(status)))
 }
 
 /// Every part is a letter, a length in four bytes, and so many bytes. The last one says whether

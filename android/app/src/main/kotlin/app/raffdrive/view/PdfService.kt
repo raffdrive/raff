@@ -7,17 +7,19 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.pdf.LoadParams
 import android.graphics.pdf.PdfRenderer
 import android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY
 import android.net.Uri
+import android.os.Build
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.util.LruCache
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
-import java.io.File
 import java.io.IOException
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
@@ -32,7 +34,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class PdfService : Service() {
     private val open = ConcurrentHashMap<Uri, Reader>()
 
-    // Every file has its own address, so every file has its own reader.
+    // Every time that somebody opens one it has its own address, so it has its own reader.
     override fun onBind(intent: Intent) = Reader().also { open[intent.data!!] = it }
 
     override fun onUnbind(intent: Intent): Boolean {
@@ -43,11 +45,18 @@ class PdfService : Service() {
     class Reader : PdfPages.Stub() {
         private var pdf: PdfRenderer? = null
 
-        @Synchronized override fun open(file: ParcelFileDescriptor): Int = try {
-            PdfRenderer(file).also { pdf = it }.pageCount
+        @Synchronized override fun open(file: ParcelFileDescriptor, password: String?): Int = try {
+            val reader = if (password != null && Build.VERSION.SDK_INT >= 35) {
+                PdfRenderer(file, LoadParams.Builder().setPassword(password).build())
+            } else {
+                PdfRenderer(file)
+            }
+            reader.also { pdf = it }.pageCount
         } catch (_: SecurityException) {
+            file.close()
             LOCKED
         } catch (_: Exception) {
+            file.close()
             BROKEN
         }
 
@@ -74,8 +83,8 @@ class PdfService : Service() {
     }
 }
 
-/** This one wants a password. */
-class Locked : IOException()
+/** This one wants a password, or another one. */
+class Locked(val wasWrong: Boolean) : IOException()
 
 class Broken : IOException()
 
@@ -112,7 +121,7 @@ class Pdf private constructor(private val context: Context, private val there: S
     fun close() = context.unbindService(there)
 
     companion object {
-        suspend fun open(context: Context, file: File, id: String): Pdf {
+        suspend fun open(context: Context, file: ParcelFileDescriptor, password: String?): Pdf {
             val answer = CompletableDeferred<PdfPages?>()
             val there = object : ServiceConnection {
                 override fun onServiceConnected(name: ComponentName, binder: IBinder) {
@@ -123,23 +132,20 @@ class Pdf private constructor(private val context: Context, private val there: S
                     answer.complete(null)
                 }
             }
-            val intent = Intent(context, PdfService::class.java).setData("pdf:$id".toUri())
+            val intent = Intent(context, PdfService::class.java).setData("pdf:${UUID.randomUUID()}".toUri())
             context.bindService(intent, there, Context.BIND_AUTO_CREATE)
             val pdf = Pdf(context, there)
             var isOpen = false
             try {
                 pdf.pages = withTimeoutOrNull(10_000) { answer.await() } ?: throw Broken()
-                val count = withContext(Dispatchers.IO) {
-                    ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                        pdf.ask { pdf.pages.open(fd) }
-                    }
-                }
-                if (count == PdfService.LOCKED) throw Locked()
+                val count = withContext(Dispatchers.IO) { pdf.ask { pdf.pages.open(file, password) } }
+                if (count == PdfService.LOCKED) throw Locked(password != null)
                 if (count == null || count < 1) throw Broken()
                 pdf.count = count
                 isOpen = true
                 return pdf
             } finally {
+                file.close()
                 if (!isOpen) pdf.close()
             }
         }

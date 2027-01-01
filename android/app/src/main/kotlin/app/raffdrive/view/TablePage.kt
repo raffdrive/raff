@@ -81,6 +81,7 @@ fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, m
     var known by remember(item.version) { mutableStateOf<Table?>(null) }
     var trouble by remember(item.version) { mutableStateOf<IOException?>(null) }
     var tries by remember { mutableIntStateOf(0) }
+    var password by remember(item.version) { mutableStateOf<String?>(null) }
     // Below it stands all of the value that somebody pressed.
     var chosen by remember(known) { mutableStateOf(known?.cellWith(marks)) }
     // Which sheet a search meant, only the sheets themselves know.
@@ -102,13 +103,20 @@ fun TablePage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, m
         LaunchedEffect(item.version, sheet, tries) {
             if (known?.sheet == sheet) return@LaunchedEffect
             try {
-                known = answers.table(item.id, item.version, sheet)
+                known = answers.table(item.id, item.version, sheet, password)
+                trouble = null
             } catch (error: IOException) {
-                trouble = if (error is Refused && error.status == 404) Broken() else error
+                trouble = if (error is Refused) error.of(password) else error
             }
         }
     }
     trouble?.let {
+        if (it is Locked) {
+            return Unlock(it) { typed ->
+                password = typed
+                tries += 1
+            }
+        }
         return Failed(item, frame, it) {
             trouble = null
             tries += 1

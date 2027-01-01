@@ -10,12 +10,15 @@ struct TablePage: View {
     @State private var chosen: Cell?
     @State private var trouble: (any Error)?
     @State private var tries = 0
+    @State private var password: String?
 
     struct Cell: Equatable { var row, column: Int }
 
     var body: some View {
         Group {
-            if let trouble {
+            if let trouble, statusOf(trouble) == 423 {
+                Unlock(wasWrong: password != nil) { password = $0; await load() }
+            } else if let trouble {
                 // Without the server, or with a file that it cannot read, iOS tries it.
                 if statusOf(trouble) == 404 || raff.copies.have(item) != nil {
                     Loaded(item: item) { OtherPage(item: item, file: $0) }
@@ -39,8 +42,8 @@ struct TablePage: View {
     private func load() async {
         do {
             let question = ["version": item.version, "sheet": "\(sheet)", "short": "true"]
-            let new: Sheet = try await raff.login.api.patient().get("files/\(item.id)/table", question)
-            (table, chosen) = (new, mark.flatMap(new.cell))
+            let new: Sheet = try await raff.login.api.patient().get("files/\(item.id)/table", question, password: password)
+            (table, chosen, trouble) = (new, mark.flatMap(new.cell), nil)
         } catch { if !isCancelled(error) { trouble = error } }
     }
 

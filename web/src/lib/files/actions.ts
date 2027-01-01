@@ -330,3 +330,7 @@ export const sourceAt = (at: string, zip?: string): Source => {
   };
 };
 export const mine = sourceAt("/api");
+
+/** In a header, because addresses are written into logs. */
+export const withPassword = (password?: string): Record<string, string> =>
+  password === undefined ? {} : { "Raff-Password": encodeURIComponent(password) };

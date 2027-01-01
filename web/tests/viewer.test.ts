@@ -62,7 +62,7 @@ test("one file after the other", async ({ browser }) => {
     "1.png": picture,
     "2.txt": "<b>only words</b>",
     "3.pdf": pdf(["First page", "Second page"]),
-    "4.odt": Buffer.from("PK\x03\x04 and more"),
+    "4.epub": Buffer.from("PK\x03\x04 and more"),
     "5.html": "<script>document.title = 'mine'</script>",
   });
   await page.reload();
@@ -79,12 +79,12 @@ test("one file after the other", async ({ browser }) => {
   await next(page, "3.pdf");
   await expect(dialog.getByText("Second page")).toBeVisible();
   await checkScreen(page);
-  await next(page, "4.odt");
+  await next(page, "4.epub");
   await expect(dialog.getByText("There is no preview")).toBeVisible();
   await checkScreen(page);
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Download" }).last().click();
-  expect((await download).suggestedFilename()).toBe("4.odt");
+  expect((await download).suggestedFilename()).toBe("4.epub");
   await next(page, "5.html");
   await expect(dialog.getByText("document.title = 'mine'"), "never run").toBeVisible();
   await page.keyboard.press("ArrowRight");

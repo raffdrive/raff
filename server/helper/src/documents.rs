@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::fs::File;
-use std::io::{self, BufReader, Read, Write};
+use std::io::{self, BufReader, Read, Seek, SeekFrom, Write};
 use std::sync::Arc;
 
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
@@ -11,7 +11,8 @@ use office_oxide::{Document, DocumentFormat};
 use pdf_oxide::PdfDocument;
 use zip::ZipArchive;
 
-use crate::{Result, xml};
+use crate::pictures::again;
+use crate::{Result, office, xml};
 
 /// So many bytes of words are kept, about a thousand pages. Who looks for a word in a longer file
 /// finds it by its beginning.
@@ -79,15 +80,15 @@ impl Found {
     }
 }
 
-/// Two libraries read the same PDF, so it is in the memory once and not twice.
-pub fn whole(file: &File) -> Result<Arc<Vec<u8>>> {
-    let bytes = file.metadata()?.len();
+/// Not every library can read a file piece by piece.
+pub fn whole(mut file: impl Read + Seek) -> Result<Vec<u8>> {
+    let bytes = file.seek(SeekFrom::End(0))?;
     if bytes > BIGGEST {
         return Err("too big".into());
     }
     let mut all = Vec::with_capacity(usize::try_from(bytes)?);
-    BufReader::new(file).read_to_end(&mut all)?;
-    Ok(Arc::new(all))
+    again(file)?.read_to_end(&mut all)?;
+    Ok(all)
 }
 
 pub fn pdf(pdf: &Arc<Vec<u8>>, found: &mut Found) -> Result<()> {
@@ -114,13 +115,13 @@ pub fn old_office(file: &File, found: &mut Found) -> Result<()> {
     } else if is_sheet || has(&["WordDocument", "PowerPoint Document"]) {
         found.kind = Some(if is_sheet { "sheet" } else { "doc" });
         // Which of the three it is, the library finds out by itself.
-        office(file, DocumentFormat::Doc, found)
+        words_of(file, DocumentFormat::Doc, found)
     } else {
         Ok(()) // Outlook and Windows itself also use this for many things
     }
 }
 
-fn office(file: &File, format: DocumentFormat, found: &mut Found) -> Result<()> {
+fn words_of(file: &File, format: DocumentFormat, found: &mut Found) -> Result<()> {
     Ok(Document::from_reader(file.try_clone()?, format)?.write_plain_text(found)?)
 }
 
@@ -138,11 +139,11 @@ pub fn zip(file: &File, found: &mut Found) -> Result<()> {
         None
     };
     if has("word/") {
-        office(file, DocumentFormat::Docx, found)
+        words_of(file, DocumentFormat::Docx, found)
     } else if has("xl/") {
-        office(file, DocumentFormat::Xlsx, found)
+        words_of(file, DocumentFormat::Xlsx, found)
     } else if has("ppt/") {
-        office(file, DocumentFormat::Pptx, found)
+        words_of(file, DocumentFormat::Pptx, found)
     } else if has("META-INF/container.xml") || is_libre {
         // A book is many small pages, everything of LibreOffice is one file.
         names.retain(|name| {
@@ -152,6 +153,11 @@ pub fn zip(file: &File, found: &mut Found) -> Result<()> {
     } else {
         Ok(()) // any other zip: what is in there are files of their own
     }
+}
+
+pub fn rich(file: &File) -> Result<String> {
+    let words = office::rich_words(&whole(file)?)?.into_bytes();
+    Ok(Found { words, ..Found::default() }.text())
 }
 
 /// Everything a person can read in an editor: notes, code, logs, tables.

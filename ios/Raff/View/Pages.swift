@@ -5,15 +5,15 @@ import WebKit
 
 /// A PDF, with the words marked that somebody searched for.
 struct PdfPage: UIViewRepresentable {
-    let file: URL
     let mark: Mark?
+    let document: () -> PDFDocument?
 
     func makeUIView(context: Context) -> PDFView {
         let view = PDFView()
         view.autoScales = true
         view.displayMode = .singlePageContinuous
         view.backgroundColor = UIColor(Look.panel)
-        view.document = PDFDocument(url: file)
+        view.document = document()
         Task { show(in: view) }
         return view
     }

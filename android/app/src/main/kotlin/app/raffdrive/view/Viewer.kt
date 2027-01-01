@@ -471,7 +471,7 @@ fun Closed(item: Entry, frame: Frame, why: String, canOpen: Boolean = true, tryA
 /** Why something did not come. "Try again" is only there if that can help. */
 @Composable
 fun Failed(item: Entry, frame: Frame, error: IOException, tryAgain: () -> Unit) = when (error) {
-    is Locked -> Closed(item, frame, stringResource(R.string.pdf_locked))
+    is Locked -> Closed(item, frame, stringResource(R.string.pdf_locked_old_phone))
     is Broken -> Closed(item, frame, stringResource(R.string.preview_broken))
     else -> Closed(item, frame, LocalResources.current.explain(error), tryAgain = tryAgain)
 }

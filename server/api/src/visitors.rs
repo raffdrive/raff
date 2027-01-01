@@ -27,7 +27,7 @@ use crate::inside::{SeveralInside, Where, ZipFolder};
 use crate::limits::{Limits, network};
 use crate::login::busy;
 use crate::pictures::Version;
-use crate::previews::{Sheet, Table};
+use crate::previews::{Password, Sheet, Table};
 use crate::scanning::Scanning;
 use crate::turns::Somebody;
 use crate::zips::{Packer, Several};
@@ -228,7 +228,7 @@ async fn visit_zip(
 #[get(
     "/api/links/{link}/files/{id}/table",
     timeout = none,
-    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version, Sheet),
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version, Sheet, ("Raff-Password" = Option<String>, Header)),
     responses(
         (status = 200, body = Table),
         (status = "4XX", body = ApiError),
@@ -241,20 +241,21 @@ async fn visit_table(
     settings: (State<Scanning>, State<Limits>),
     client: Client,
     visitor: Visitor,
-    Query(Version { version }): Query<Version>,
-    Query(sheet): Query<Sheet>,
+    which: (Query<Version>, Query<Sheet>),
+    password: Password,
 ) -> ApiResult<Response> {
     let (State(scanning), State(limits)) = settings;
+    let (Query(Version { version }), Query(sheet)) = which;
     limits.one_more_visit(client.ip)?;
     let (who, _, content) = visitor.opened(&db, &scanning, &client, Some(version)).await?;
-    player.table(who, &content, sheet).await
+    player.table(who, &content, sheet, password).await
 }
 
 /// A document that a public link opens, as a PDF. See `/api/files/{id}/pdf`.
 #[get(
     "/api/links/{link}/files/{id}/pdf",
     timeout = none,
-    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version),
+    params(("link" = Uuid, Path), ("id" = Uuid, Path), Version, ("Raff-Password" = Option<String>, Header)),
     responses(
         (status = 200, content_type = "application/pdf", body = Vec<u8>),
         (status = "4XX", body = ApiError),
@@ -268,11 +269,12 @@ async fn visit_pdf(
     client: Client,
     visitor: Visitor,
     Query(Version { version }): Query<Version>,
+    password: Password,
 ) -> ApiResult<Response> {
     let (State(scanning), State(limits)) = settings;
     limits.one_more_visit(client.ip)?;
     let (who, _, content) = visitor.opened(&db, &scanning, &client, Some(version)).await?;
-    player.pdf(who, &content).await
+    player.pdf(who, &content, password).await
 }
 
 /// Downloads a file that a public link opens. See `/api/files/{id}/content`.

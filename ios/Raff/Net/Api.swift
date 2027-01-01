@@ -115,9 +115,10 @@ nonisolated struct Api: Sendable {
     }
 
     @concurrent private func answer(
-        _ method: String, _ path: String, _ question: [String: String?], _ body: (some Encodable & Sendable)?
+        _ method: String, _ path: String, _ question: [String: String?], _ body: (some Encodable & Sendable)?, password: String? = nil
     ) async throws -> Data {
         var request = request(at(path, question), method)
+        request.unlock(password)
         if let body {
             request.httpBody = try JSONEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -130,8 +131,13 @@ nonisolated struct Api: Sendable {
         }
     }
 
-    @concurrent func get<T: Decodable & Sendable>(_ path: String, _ question: [String: String?] = [:]) async throws -> T {
-        try Self.read(await answer("GET", path, question, nil as String?))
+    @concurrent func get<T: Decodable & Sendable>(_ path: String, _ question: [String: String?] = [:], password: String? = nil) async throws -> T {
+        try Self.read(await answer("GET", path, question, nil as String?, password: password))
+    }
+
+    /// Something that is no JSON. It stays in memory.
+    @concurrent func data(_ path: String, _ question: [String: String?], password: String?) async throws -> Data {
+        try await answer("GET", path, question, nil as String?, password: password)
     }
 
     @concurrent func post<T: Decodable & Sendable>(_ path: String, _ body: (some Encodable & Sendable)?) async throws -> T {
@@ -149,6 +155,15 @@ nonisolated struct Api: Sendable {
 
     @concurrent func tell(_ method: String, _ path: String) async throws {
         _ = try await answer(method, path, [:], nil as String?)
+    }
+}
+
+nonisolated extension URLRequest {
+    /// What opens a locked file. In a header, because addresses are written into logs.
+    mutating func unlock(_ password: String?) {
+        guard let password else { return }
+        let plain = CharacterSet(charactersIn: "a"..."z").union(.init(charactersIn: "A"..."Z")).union(.init(charactersIn: "0"..."9"))
+        setValue(password.addingPercentEncoding(withAllowedCharacters: plain), forHTTPHeaderField: "Raff-Password")
     }
 }
 

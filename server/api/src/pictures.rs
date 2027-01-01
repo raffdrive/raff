@@ -4,6 +4,7 @@ use axkit::axum::http::header;
 use axkit::axum::response::{IntoResponse, Response};
 use axkit::prelude::*;
 use raff_core::cache::Size;
+use raff_core::helper::Nothing;
 use raff_db::Db;
 use raff_db::access::Level;
 use raff_db::files::{self, Stored};
@@ -208,7 +209,8 @@ impl Player {
         };
         let memory = self.turns.memory(film.megabytes).await?;
         let limit = film.megabytes.saturating_mul(3) / 2;
-        let scenes = async move { helper.scenes(file, limit, &film).await };
+        let scenes =
+            async move { Ok(helper.scenes(file, limit, &film).await?.ok_or(Nothing::Cannot)) };
         self.make(stored, (Size::Scenes, true), (one, vec![memory, works]), scenes).await
     }
 }

@@ -155,7 +155,9 @@
     <string name="not_checked_warning">This file could not be checked for viruses. Only open it if you trust who sent it.</string>
     <string name="virus_text">A virus was found in this file, so it stays closed. You can delete it.</string>
     <string name="pdf_page">Page %1$,d of %2$,d</string>
-    <string name="pdf_locked">This file is locked with a password. Another app can ask you for it.</string>
+    <string name="pdf_locked">This file is locked with a password</string>
+    <string name="pdf_locked_old_phone">This file is locked with a password. Another app can ask you for it.</string>
+    <string name="pdf_wrong_password">This password is wrong.</string>
     <string name="text_more">This is only the beginning. Open the file in another app to see all of it.</string>
     <string name="pages_slow">Getting it ready. That can take a moment.</string>
     <string name="table_empty">This sheet is empty.</string>

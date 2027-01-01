@@ -112,7 +112,7 @@ class Copies(
         while (part.length() < item.bytes || !part.exists()) {
             val before = part.length()
             try {
-                api().bring(address, before, { FileOutputStream(part, it) }, tell)
+                api().bring(address, before, { FileOutputStream(part, it) }, tell = tell)
                 if (part.length() < item.bytes) throw IOException("it ended too early")
             } catch (error: IOException) {
                 currentCoroutineContext().ensureActive()

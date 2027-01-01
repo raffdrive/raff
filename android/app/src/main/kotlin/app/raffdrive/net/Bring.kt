@@ -17,9 +17,15 @@ fun Api.contentOf(file: String, version: String?): HttpUrl =
  * Brings a file to this phone, or the rest of it if so many bytes are here already. `open` hears
  * whether it is only the rest, and `tell` how many bytes are here.
  */
-suspend fun Api.bring(address: HttpUrl, here: Long, open: (isRest: Boolean) -> OutputStream, tell: (Long) -> Unit) {
+suspend fun Api.bring(
+    address: HttpUrl,
+    here: Long,
+    open: (isRest: Boolean) -> OutputStream,
+    password: String? = null,
+    tell: (Long) -> Unit
+) {
     val asked = currentCoroutineContext()
-    val request = request(address)
+    val request = request(address).unlock(password)
     if (here > 0) request.header("Range", "bytes=$here-")
     send(request.build()) { answer ->
         val isRest = answer.code == 206

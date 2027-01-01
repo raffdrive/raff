@@ -89,7 +89,7 @@ export const isZip = (item: Named & { isFolder: boolean }) =>
 
 /** What the server can make a PDF of. */
 const isOffice = (file: Named) =>
-  kindOf(file) === "doc" && /^(doc|docx|docm|ppt|pptx|pptm)$/.test(endingOf(file.name));
+  kindOf(file) === "doc" && /^(docx?|docm|odt|rtf|pptx?|pptm|odp)$/.test(endingOf(file.name));
 
 export const isSlides = ({ name }: Named) => /^(ppt|pptx|pptm|odp|key)$/.test(endingOf(name));
 

@@ -25,7 +25,14 @@ jpeg-decoder = { version = "0.3", default-features = false }
 kamadak-exif = "0.6.2"
 landlock = "0.4"
 moxcms = "0.8"
+msoffice-crypto = { version = "0.1", features = ["legacy-binary"] }
+odf-crypto = { version = "0.1", features = ["crypto-ops"] }
 office_oxide = "0.1"
+oficrab-core = "=0.3.0"
+oficrab-layout = "=0.3.0"
+oficrab-odf = "=0.3.0"
+oficrab-pdf = "=0.3.0"
+oficrab-rtf = "=0.3.0"
 pdf_oxide = { version = "0.3", default-features = false, features = ["legacy-crypto"] }
 quick-xml = "0.43"
 rustix = { version = "1", features = ["process"] }

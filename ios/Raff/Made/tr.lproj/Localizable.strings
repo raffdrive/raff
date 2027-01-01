@@ -119,7 +119,9 @@
 "not_checked_warning" = "Bu dosyada virüs taraması yapılamadı. Yalnızca gönderene güveniyorsanız açın.";
 "virus_text" = "Bu dosyada virüs bulunduğu için dosya açılamaz. Dosyayı silebilirsiniz.";
 "pdf_page" = "Sayfa %1$lld / %2$lld";
-"pdf_locked" = "Bu dosya şifreyle korunuyor. Başka bir uygulama şifreyi sorabilir.";
+"pdf_locked" = "Bu dosya şifreyle korunuyor";
+"pdf_locked_old_phone" = "Bu dosya şifreyle korunuyor. Başka bir uygulama şifreyi sorabilir.";
+"pdf_wrong_password" = "Bu şifre yanlış.";
 "text_more" = "Bu yalnızca başlangıcı. Tamamını görmek için dosyayı başka bir uygulamada açın.";
 "pages_slow" = "Hazırlanıyor. Bu biraz sürebilir.";
 "table_empty" = "Bu sayfa boş.";

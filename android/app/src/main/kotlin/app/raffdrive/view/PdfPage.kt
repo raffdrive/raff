@@ -1,6 +1,7 @@
 package app.raffdrive.view
 
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
@@ -62,6 +63,7 @@ import app.raffdrive.R
 import app.raffdrive.files.isOffice
 import app.raffdrive.raff
 import app.raffdrive.store.Entry
+import java.io.File
 import java.io.IOException
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -79,16 +81,21 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, mar
     var trouble by remember(item.version) { mutableStateOf<IOException?>(null) }
     var coming by remember(item.version) { mutableStateOf<Coming?>(null) }
     var tries by remember { mutableIntStateOf(0) }
+    var password by remember(item.version) { mutableStateOf<String?>(null) }
     if (isHere) {
         LaunchedEffect(item.version, tries) {
             if (pdf != null) return@LaunchedEffect
             try {
-                val file = if (item.isOffice) {
-                    pagesOf(context, item)
-                } else {
-                    context.raff.copies.getOrOlder(item) { coming = Coming(it, item.bytes) }
+                val typed = password
+                val file = when {
+                    !item.isOffice -> context.raff.copies.getOrOlder(item) { coming = Coming(it, item.bytes) }.toRead()
+                    typed == null -> pagesOf(context, item).toRead()
+                    else -> unlockedPagesOf(context, item, typed)
                 }
-                pdf = Pdf.open(context, file, item.version ?: item.id).also { first = it.height(0) ?: first }
+                // A document was opened by the server already.
+                val key = typed.takeUnless { item.isOffice }
+                pdf = Pdf.open(context, file, key).also { first = it.height(0) ?: first }
+                trouble = null
             } catch (error: IOException) {
                 trouble = error
             }
@@ -101,6 +108,11 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, mar
     val error = trouble
     val now = pdf
     when {
+        error is Locked && (item.isOffice || canUnlock) -> Unlock(error) {
+            password = it
+            tries += 1
+        }
+
         error != null -> Failed(item, frame, error) {
             trouble = null
             tries += 1
@@ -111,6 +123,8 @@ fun PdfPage(item: Entry, frame: Frame, isHere: Boolean, room: PaddingValues, mar
         else -> Pages(now, first, frame, isHere, room, marks?.page ?: 1)
     }
 }
+
+private fun File.toRead() = ParcelFileDescriptor.open(this, ParcelFileDescriptor.MODE_READ_ONLY)
 
 private const val MOST_ZOOM = 5f
 

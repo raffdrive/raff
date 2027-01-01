@@ -1,10 +1,17 @@
+<script module lang="ts">
+  /** So that nobody gets what somebody else opened before with the right password. */
+  let allTries = 0;
+</script>
+
 <script lang="ts">
   import { createQuery } from "@tanstack/svelte-query";
   import { untrack } from "svelte";
   import type { Table } from "#lib/api/index.ts";
-  import { ask } from "#lib/ask.ts";
+  import { ask, Refused } from "#lib/ask.ts";
   import { m } from "#lib/texts.ts";
   import Skeleton from "#lib/ui/Skeleton.svelte";
+  import { withPassword } from "./actions.ts";
+  import Locked from "./Locked.svelte";
   import type { Reading } from "./reading.svelte.ts";
   import SearchBar from "./SearchBar.svelte";
   import Coming from "./Coming.svelte";
@@ -21,18 +28,26 @@
   let sheet = $state(0);
   /** What a search found can be on another sheet, until somebody chooses one. */
   let isLooking = true;
+  /** What somebody typed. It is gone when the file is closed. */
+  let password = $state.raw<string>();
+  let tries = $state(0);
   const query = createQuery(() => ({
-    queryKey: ["table", src(sheet)],
-    queryFn: ({ signal }) => ask<Table>(src(sheet), { signal, patience: 120_000 }),
+    queryKey: ["table", src(sheet), tries],
+    queryFn: ({ signal }) =>
+      ask<Table>(src(sheet), { signal, patience: 120_000, headers: withPassword(password) }),
     staleTime: Infinity, // a version never changes
-    gcTime: 60_000,
+    gcTime: tries ? 0 : 60_000,
     // The names of the sheets stay where they are.
     placeholderData: (before: Table | undefined) => before,
   }));
   const table = $derived(query.data);
   const isOther = $derived(query.isPlaceholderData);
+  const isLocked = $derived(query.error instanceof Refused && query.error.status === 423);
+  let isAsking = $state(false);
   $effect(() => {
-    if (query.error) onfail();
+    if (isLocked) isAsking = true;
+    else if (query.error) onfail();
+    else if (table) isAsking = false;
   });
 
   // The names of the columns stand above them all the time, and not a second time as the first line.
@@ -180,7 +195,18 @@
 
 <SearchBar {reading} {found} onsearch={(now) => (words = now)} onmove={another} />
 
-{#if !table || isOther}
+{#if isAsking}
+  <div class="relative min-h-0 flex-1">
+    <Locked
+      isWrong={tries > 0}
+      busy={!isLocked}
+      onsend={(typed) => {
+        password = typed;
+        tries = ++allTries;
+      }}
+    />
+  </div>
+{:else if !table || isOther}
   <div class="relative min-h-0 flex-1 overflow-hidden bg-paper">
     <Skeleton>
       {#each { length: 30 }, line}

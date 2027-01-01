@@ -607,7 +607,41 @@ async fn a_letter_has_a_picture_and_becomes_a_pdf() {
     );
     assert!(pdf.starts_with(b"%PDF-"));
     assert_eq!(lit.ida.ask("GET", &path, &[], Body::empty()).await.2, pdf, "it is kept");
+    let needless = [("raff-password", "open")];
+    let (_, headers, same) = lit.ida.ask("GET", &path, &needless, Body::empty()).await;
+    assert_eq!(same, pdf);
+    assert_ne!(headers[header::CACHE_CONTROL], "no-store", "nobody made it again");
     let max = person(&lit.db, "max").await;
     let mut max = Browser::logged_in(&lit.ida.raff(), &lit.db, max).await;
     assert_eq!(max.ask("GET", &path, &[], Body::empty()).await.0, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_file_with_a_password() {
+    const LETTER: &[u8] = include_bytes!("../../../helper/tests/files/locked/locked.odt");
+    const TABLE: &[u8] = include_bytes!("../../../helper/tests/files/locked/locked.xlsx");
+    let mut lit = lit().await;
+    let top = lit.top.clone();
+    lit.ida.upload_bytes(&top, "letter.odt", LETTER).await;
+    lit.ida.upload_bytes(&top, "costs.xlsx", TABLE).await;
+    for (name, job) in [("letter.odt", "pdf"), ("costs.xlsx", "table")] {
+        let item = lit.item(name).await;
+        let [id, version] = ["id", "version"].map(|key| item[key].as_str().unwrap().to_owned());
+        let path = format!("/api/files/{id}/{job}?version={version}");
+        // "öffne مرحبا"
+        let right = [("raff-password", "%C3%B6ffne%20%D9%85%D8%B1%D8%AD%D8%A8%D8%A7")];
+        let wrong = [("raff-password", "open")];
+        let strange = [("raff-password", "a%00b")];
+        for other in [&[][..], &wrong, &strange, &[]] {
+            let (status, _, _) = lit.ida.ask("GET", &path, other, Body::empty()).await;
+            assert_eq!(status, StatusCode::LOCKED, "{name}, {other:?}");
+        }
+        let (status, headers, _) = lit.ida.ask("GET", &path, &right, Body::empty()).await;
+        assert_eq!(
+            (status, &headers[header::CACHE_CONTROL]),
+            (StatusCode::OK, &"no-store".parse().unwrap())
+        );
+        let (status, _, _) = lit.ida.ask("GET", &path, &[], Body::empty()).await;
+        assert_eq!(status, StatusCode::LOCKED, "nobody kept it");
+    }
 }

@@ -1,5 +1,6 @@
 package app.raffdrive.net
 
+import android.net.Uri
 import app.raffdrive.api.models.ApiError
 import app.raffdrive.api.models.Changes
 import app.raffdrive.api.models.ComeIn
@@ -62,6 +63,9 @@ fun httpClient(name: String, fit: MutableStateFlow<Fit>, language: () -> String)
     }
     .addInterceptor(watch(fit))
     .build()
+
+/** What opens a locked file. In a header, because addresses are written into logs. */
+fun Request.Builder.unlock(password: String?) = apply { password?.let { header("Raff-Password", Uri.encode(it)) } }
 
 /** All questions to one server. With the key of this phone they are asked by the person who logged in. */
 class Api(
@@ -128,12 +132,13 @@ class Api(
         method: String,
         path: String,
         body: RequestBody? = null,
-        vararg question: Pair<String, String?>
+        vararg question: Pair<String, String?>,
+        password: String? = null
     ): T {
         val sent = body ?: if (method == "GET") null else ByteArray(0).toRequestBody()
         val url = at(path).newBuilder()
         for ((name, value) in question) if (value != null) url.addQueryParameter(name, value)
-        val request = request(url.build()).method(method, sent).build()
+        val request = request(url.build()).method(method, sent).unlock(password).build()
         val text = try {
             send(request) { it.body.string() }
         } catch (error: Refused) {

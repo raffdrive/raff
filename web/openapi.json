@@ -7038,6 +7038,17 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Raff-Password",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -7079,7 +7090,7 @@
             "device": []
           }
         ],
-        "summary": "A letter or slides as a PDF: Word and PowerPoint, also from before 2007. It is made when somebody\nasks for it the first time.",
+        "summary": "A letter or slides as a PDF: Word and PowerPoint, also from before 2007, LibreOffice and RTF. It is\nmade when somebody asks for it the first time. If the file is locked and the password is missing or\nwrong, the answer is 423.",
         "tags": [
           "files"
         ]
@@ -7272,6 +7283,17 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "in": "header",
+            "name": "Raff-Password",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -7308,7 +7330,7 @@
             "device": []
           }
         ],
-        "summary": "What is in a table: Excel, OpenDocument or CSV. Numbers look as the file says.",
+        "summary": "What is in a table: Excel, OpenDocument or CSV. Numbers look as the file says. If the file is locked\nand the password is missing or wrong, the answer is 423.",
         "tags": [
           "files"
         ]
@@ -9434,6 +9456,17 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "in": "header",
+            "name": "Raff-Password",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
           }
         ],
         "responses": {
@@ -9679,6 +9712,17 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Raff-Password",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
             }
           }
         ],

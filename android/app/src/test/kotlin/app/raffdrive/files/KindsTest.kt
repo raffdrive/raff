@@ -30,7 +30,7 @@ class KindsTest {
             "id", name, "", false, "top", "d", Level.view, 10, 0, null, "1", kind, null,
             hasSmall = false, hasLarge = false, hasLink = false, isStarred = false, sharedWith = 0
         )
-        assertEquals(listOf(true, true, false), listOf("a.docx", "a.pptx", "a.odt").map { entry(it).isOffice })
+        assertEquals(listOf(true, true, false), listOf("a.docx", "a.odp", "a.epub").map { entry(it).isOffice })
         assertEquals(listOf(true, true, false), listOf("a.xlsx", "a.csv", "a.docx").map { entry(it).isTable })
         assertEquals(listOf(true, true, false), listOf("a.zip", "a.cbz", "a.rar").map { entry(it, FileKind.zip).isZip })
         assertEquals(listOf(true, false), listOf("Read me.MD", "a.txt").map { entry(it).isMarkdown })

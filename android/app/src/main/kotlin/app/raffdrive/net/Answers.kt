@@ -104,13 +104,14 @@ class Answers(private val api: () -> Api) {
         of<PhotoAbout>("photo $file $version") { api().get("files/$file/about") }
 
     /** One sheet of a table, as much of it as a phone has room for. */
-    suspend fun table(file: String, version: String?, sheet: Int): Table = api().patient().ask(
+    suspend fun table(file: String, version: String?, sheet: Int, password: String?): Table = api().patient().ask(
         "GET",
         "files/$file/table",
         null,
         "version" to version,
         "sheet" to "$sheet",
-        "short" to "true"
+        "short" to "true",
+        password = password
     )
 
     /** What somebody should hear about, the newest first. */

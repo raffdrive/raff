@@ -137,8 +137,12 @@ fun TextStyle.asWritten(): TextStyle {
 
 /** For what is dark in every theme: pictures, films and all that lies on them. */
 @Composable
-fun OnDark(content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalColours provides LocalHue.current.dark, content)
+fun OnDark(content: @Composable () -> Unit) {
+    val colours = LocalHue.current.dark
+    CompositionLocalProvider(LocalColours provides colours) {
+        MaterialTheme(schemeOf(colours, isDark = true), content = content)
+    }
+}
 
 /** What is in here has less room, because something else is beside it. */
 @Composable
@@ -146,26 +150,27 @@ fun Narrower(by: Dp, content: @Composable () -> Unit) =
     CompositionLocalProvider(LocalRoom provides Look.room.run { DpSize(width - by, height) }, content)
 
 /** Google's own parts take our colours too, and never those of the wallpaper. */
+private fun schemeOf(colours: Colours, isDark: Boolean) = (if (isDark) darkColorScheme() else lightColorScheme()).copy(
+    primary = colours.accent, onPrimary = if (isDark) colours.barOnInk else colours.buttonInk,
+    primaryContainer = colours.soft, onPrimaryContainer = colours.softInk,
+    secondaryContainer = colours.soft, onSecondaryContainer = colours.softInk,
+    background = colours.paper, onBackground = colours.ink,
+    surface = colours.paper, onSurface = colours.ink,
+    surfaceVariant = colours.panel, onSurfaceVariant = colours.mute,
+    surfaceContainerLowest = colours.paper, surfaceContainerLow = colours.paper,
+    surfaceContainer = colours.paper, surfaceContainerHigh = colours.paper,
+    surfaceContainerHighest = colours.track, surfaceTint = Color.Transparent,
+    outline = colours.field, outlineVariant = colours.line,
+    error = colours.danger, onError = colours.paper, scrim = colours.shade,
+    inverseSurface = colours.ink, inverseOnSurface = colours.paper, inversePrimary = colours.track
+)
+
 @Composable
 fun Look(theme: Theme = Theme.System, hue: Hue = Hue.Blue, content: @Composable () -> Unit) {
     val isDark = if (theme == Theme.System) isSystemInDarkTheme() else theme == Theme.Dark
     val colours = if (isDark) hue.dark else hue.light
     val context = LocalContext.current
     val words = remember(LocalConfiguration.current) { Words(context) }
-    val scheme = (if (isDark) darkColorScheme() else lightColorScheme()).copy(
-        primary = colours.accent, onPrimary = if (isDark) colours.barOnInk else colours.buttonInk,
-        primaryContainer = colours.soft, onPrimaryContainer = colours.softInk,
-        secondaryContainer = colours.soft, onSecondaryContainer = colours.softInk,
-        background = colours.paper, onBackground = colours.ink,
-        surface = colours.paper, onSurface = colours.ink,
-        surfaceVariant = colours.panel, onSurfaceVariant = colours.mute,
-        surfaceContainerLowest = colours.paper, surfaceContainerLow = colours.paper,
-        surfaceContainer = colours.paper, surfaceContainerHigh = colours.paper,
-        surfaceContainerHighest = colours.track, surfaceTint = Color.Transparent,
-        outline = colours.field, outlineVariant = colours.line,
-        error = colours.danger, onError = colours.paper, scrim = colours.shade,
-        inverseSurface = colours.ink, inverseOnSurface = colours.paper, inversePrimary = colours.track
-    )
     val type = Typography(
         headlineSmall = Look.title, titleLarge = Look.title, titleMedium = Look.subtitle,
         bodyLarge = Look.name, bodyMedium = Look.body, bodySmall = Look.small,
@@ -178,7 +183,7 @@ fun Look(theme: Theme = Theme.System, hue: Hue = Hue.Blue, content: @Composable 
         LocalLayoutDirection provides words.direction
     ) {
         MaterialTheme(
-            colorScheme = scheme,
+            colorScheme = schemeOf(colours, isDark),
             typography = type,
             shapes = Shapes(Look.icon, Look.control, Look.panel, Look.panel, Look.panel),
             content = {
