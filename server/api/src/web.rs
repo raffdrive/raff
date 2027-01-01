@@ -3,11 +3,15 @@
 use axkit::ApiError;
 use axkit::axum::http::{HeaderMap, StatusCode, Uri, header};
 use axkit::axum::response::{IntoResponse, Response};
+use rust_embed::EmbeddedFile;
 
 #[derive(rust_embed::Embed)]
 #[folder = "../../web/build"]
 #[allow_missing = true]
 struct Files;
+
+/// In `app.html`.
+const WHO: &str = r#"<link rel="preload" href="/api/start" as="fetch" crossorigin="anonymous" />"#;
 
 /// A file of the website. Any other address is a page that the browser draws, so it gets the start
 /// file.
@@ -27,6 +31,25 @@ pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
             }
         },
     };
+    send(file, &uri, &headers)
+}
+
+/// The port for public links: their page, and the files of the website that it needs. Every page
+/// asks ahead who is logged in, but here nobody is.
+pub async fn link_page(uri: Uri, headers: HeaderMap) -> Response {
+    let file = if uri.path() == "/s" {
+        Files::get("200.html").map(|mut page| {
+            page.data = String::from_utf8_lossy(&page.data).replace(WHO, "").into_bytes().into();
+            page
+        })
+    } else {
+        Files::get(uri.path().trim_start_matches('/'))
+    };
+    file.map_or_else(|| StatusCode::NOT_FOUND.into_response(), |file| send(file, &uri, &headers))
+}
+
+fn send(file: EmbeddedFile, uri: &Uri, headers: &HeaderMap) -> Response {
+    let path = uri.path().trim_start_matches('/');
     let etag = format!("\"{}\"", hex(&file.metadata.sha256_hash()));
     // Vite puts a fingerprint in these names, so the same name never changes. The words in every
     // language have the version of the website in their address instead.
@@ -57,6 +80,8 @@ fn hex(bytes: &[u8]) -> String {
 
 #[cfg(test)]
 mod tests {
+    use axkit::axum::body::to_bytes;
+
     use super::*;
 
     async fn get(path: &str, known: Option<&str>) -> Response {
@@ -81,6 +106,18 @@ mod tests {
         assert_eq!(page.headers()[header::CACHE_CONTROL], "no-cache");
         let known = page.headers()[header::ETAG].to_str().unwrap();
         assert_eq!(get("/", Some(known)).await.status(), StatusCode::NOT_MODIFIED);
+    }
+
+    #[tokio::test]
+    async fn the_page_of_a_link_does_not_ask_who_is_logged_in() {
+        assert!(include_str!("../../../web/src/app.html").contains(WHO));
+        for (path, is_there) in [("/s", true), ("/icon.svg", true), ("/", false), ("/login", false)]
+        {
+            let answer = link_page(path.parse().unwrap(), HeaderMap::new()).await;
+            assert_eq!(answer.status().is_success(), is_there && Files::get("200.html").is_some());
+            let text = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
+            assert!(!String::from_utf8_lossy(&text).contains("/api/start"), "{path}");
+        }
     }
 
     #[tokio::test]

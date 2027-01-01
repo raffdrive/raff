@@ -55,6 +55,42 @@ RAFF_PORT=8480          # for every device in the network, not only this compute
 RAFF__HTTP__PROXIES=0   # nothing is in front, so believe nobody who says otherwise
 ```
 
+## Share with people outside
+
+If everybody can reach your Raff from the internet, public links just work. If it stays at home, only the links can go outside: give them a port of their own. Put this into `.env`:
+
+```sh
+RAFF__LINKS__PORT=8481
+RAFF__LINKS__ADDRESS=https://share.example.com   # what people outside open
+```
+
+Behind that port are the public links and nothing else: no login, no settings, and everything else is a plain 404, also for an admin. Links that you sent before keep working at the address they have.
+
+Now one proxy has to lead `share.example.com` to that port. Use one that leads nowhere else: if the proxy for all of Raff is open to the internet, so is all of Raff. It has to be exactly one, so Raff can tell visitors apart when one of them tries many passwords.
+
+**With a tunnel** your router needs no open port. For [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/), make a file `compose.override.yaml` next to `compose.yaml`, and choose `http://raff:8481` as the service for `share.example.com` at Cloudflare. Cloudflare can see what passes through.
+
+```yaml
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: tunnel run
+    environment: { TUNNEL_TOKEN: "${TUNNEL_TOKEN}" } # from Cloudflare, put it into .env
+    restart: unless-stopped
+```
+
+**With a proxy of your own** the settings are the same as [above](#with-https), only with 8481 instead of 8480. If it does not run in Docker, this `compose.override.yaml` opens the port for it. Leave `RAFF_PORT` as it is, because that one always leads to all of Raff.
+
+```yaml
+services:
+  raff:
+    ports: ["127.0.0.1:8481:8481"] # only for this computer
+```
+
+The proxy runs on another computer? Write `8481:8481` there, and let only the proxy reach that port.
+
+At the end, run `docker compose up --wait`. Admin, Server shows the address of public links.
+
 ## Your own folder
 
 Without any settings, Docker keeps the files in a volume of its own. If you want them in a normal folder, for example on a big disk, put this into `.env` before the first start:

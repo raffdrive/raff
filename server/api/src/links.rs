@@ -15,6 +15,7 @@ use time::{OffsetDateTime, serde::rfc3339};
 use uuid::Uuid;
 
 use crate::device::LoggedIn;
+use crate::env;
 use crate::files::need;
 use crate::login::{address, busy};
 
@@ -56,9 +57,18 @@ fn open_key(vault: &Vault, link: &Link) -> ApiResult<String> {
 }
 
 /// The key comes after a `#`, so the browser never sends it and no proxy writes it down.
-async fn show(db: impl PgExecutor<'_>, link: Link, key: &str) -> ApiResult<PublicLink> {
+async fn show(
+    db: impl PgExecutor<'_>,
+    public: env::Links,
+    link: Link,
+    key: &str,
+) -> ApiResult<PublicLink> {
+    let address = match public.address {
+        Some(address) => address,
+        None => address(db).await?,
+    };
     Ok(PublicLink {
-        address: format!("{}/s#{key}", address(db).await?),
+        address: format!("{address}/s#{key}"),
         has_password: link.password_hash.is_some(),
         expires_at: link.expires_at,
         created_by: link.created_by,
@@ -72,13 +82,14 @@ async fn show(db: impl PgExecutor<'_>, link: Link, key: &str) -> ApiResult<Publi
 async fn get_link(
     State(db): State<Db>,
     State(vault): State<Vault>,
+    State(public): State<env::Links>,
     me: LoggedIn,
     Path(id): Path<Uuid>,
 ) -> ApiResult<Json<Option<PublicLink>>> {
     need_item(&db, &me, id).await?;
     let Some(link) = links::of(&db, id).await? else { return Ok(Json(None)) };
     let key = open_key(&vault, &link)?;
-    Ok(Json(Some(show(&db, link, &key).await?)))
+    Ok(Json(Some(show(&db, public, link, &key).await?)))
 }
 
 #[derive(Deserialize, ToSchema)]
@@ -104,6 +115,7 @@ fn a_new_end<'de, D: Deserializer<'de>>(
 async fn set_link(
     State(db): State<Db>,
     State(vault): State<Vault>,
+    State(public): State<env::Links>,
     me: LoggedIn,
     Path(id): Path<Uuid>,
     Json(rules): Json<LinkRules>,
@@ -153,7 +165,7 @@ async fn set_link(
     let expires_at = link.expires_at.map(|at| at.to_string());
     let detail = json!({ "name": node.name, "hasPassword": link.password_hash.is_some(), "expiresAt": expires_at });
     actions::add_about(&mut *tx, me.who(), what, &node, detail).await?;
-    let shown = show(&mut *tx, link, &key).await?;
+    let shown = show(&mut *tx, public, link, &key).await?;
     tx.commit().await?;
     Ok(Json(shown))
 }

@@ -14,6 +14,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use crate::device::{API, Admin, Client, LoggedIn, Proof, log_in, only_sso, renew};
+use crate::env;
 use crate::limits::Limits;
 use crate::scanning::Scanning;
 use crate::step::{self, Step};
@@ -50,12 +51,18 @@ pub async fn address(db: impl PgExecutor<'_>) -> ApiResult<String> {
 #[derive(Serialize, ToSchema)]
 struct Address {
     address: String,
+    /// What public links begin with, if an environment variable gives them an address of their own.
+    links: Option<String>,
 }
 
 /// Where people reach this Raff. Links, SSO and passkeys need it.
 #[get("/api/admin/address")]
-async fn get_address(State(db): State<Db>, _: Admin) -> ApiResult<Json<Address>> {
-    Ok(Json(Address { address: address(&db).await? }))
+async fn get_address(
+    State(db): State<Db>,
+    State(links): State<env::Links>,
+    _: Admin,
+) -> ApiResult<Json<Address>> {
+    Ok(Json(Address { address: address(&db).await?, links: links.address }))
 }
 
 /// From now on people reach Raff at the address where this admin has it open.

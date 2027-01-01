@@ -82,7 +82,9 @@
     if (item.scan === "infected") return { icon: Bug, text: m.check_virus(), look: "text-danger" };
     if (item.scan === "not_scannable")
       return { icon: ShieldQuestion, text: m.check_impossible(), look: "" };
-    return page.data.scansFiles ? { icon: Shield, text: m.check_waiting(), look: "" } : undefined;
+    return place.source.scansFiles
+      ? { icon: Shield, text: m.check_waiting(), look: "" }
+      : undefined;
   });
 </script>
 

@@ -109,7 +109,7 @@ export const trashOf = (drive: string) =>
 export const again = (query: { state: { data?: unknown } }) => {
   const known = query.state.data as Listing | undefined;
   const waits = known?.items.some(({ isFolder, scan }) => !isFolder && !scan);
-  return page.data.scansFiles && waits ? 5000 : false;
+  return waits ? 5000 : false;
 };
 
 const folders = () => client.getQueryCache().findAll({ queryKey: ["folder"] });

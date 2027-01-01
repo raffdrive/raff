@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import {
   checkScreen,
@@ -13,6 +14,8 @@ import {
 } from "./screens.ts";
 
 const dialogOf = (page: Page) => page.getByRole("dialog");
+const sample = (name: string) => Buffer.from(readFileSync(`../server/helper/tests/files/${name}`));
+const trip = Buffer.from(readFileSync("tests/files/trip.zip"));
 
 test("a public link to a folder, with a password and an end", async ({ browser }) => {
   const { page } = await newPerson(browser);
@@ -124,6 +127,7 @@ test("a public link to one file, and the list of all links", async ({ browser })
   const visitor = await newBrowser(browser);
   await visitor.goto(link);
   await expect(dialogOf(visitor).getByText("Dear all")).toBeVisible();
+  await expect(visitor).toHaveURL(link);
   const details = detailsIn(visitor);
   await dialogOf(visitor)
     .getByRole("button", { name: /^More options/ })
@@ -135,6 +139,80 @@ test("a public link to one file, and the list of all links", async ({ browser })
   await visitor.keyboard.press("Escape");
   await expect(visitor.getByRole("heading", { name: "Letter.txt" })).toBeVisible();
   await checkScreen(visitor);
+  await visitor.getByRole("button", { name: "Open", exact: true }).click();
+  await expect(dialogOf(visitor).getByText("Dear all")).toBeVisible();
+  await visitor.goBack();
+  await expect(dialogOf(visitor)).toHaveCount(0);
+  await expect(visitor).toHaveURL(link);
   await visitor.goto(link.replace(/#.*/, ""));
   await expect(visitor.getByText("This link does not work")).toBeVisible();
+});
+
+test("the address for public links has all that a visitor needs, and nothing else", async ({
+  browser,
+}) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, {
+    "Trip/1.jpg": sample("place.jpg"),
+    "Trip/2.pdf": sample("letter.pdf"),
+    "Trip/3.docx": sample("trip.docx"),
+    "Trip/4.xls": sample("old.xls"),
+    "Trip/5.txt": "Dear all",
+    "Trip/6.zip": trip,
+  });
+  await page.reload();
+  await choose(page, "Trip", "Share");
+  await dialogOf(page).getByRole("button", { name: "Create a link" }).click();
+  const shown = dialogOf(page).getByLabel("Public link", { exact: true });
+  const link = (await shown.textContent())!.trim();
+  expect(link).toMatch(/^http:\/\/share\.example\.com\/s#/);
+
+  const visitor = await newBrowser(browser);
+  const missing = new Set<string>();
+  visitor.on("response", (answer) => {
+    if (answer.status() >= 400) missing.add(new URL(answer.url()).pathname);
+  });
+  await visitor.goto(link);
+  await line(visitor, "1.jpg").getByRole("link").click();
+  const open = dialogOf(visitor);
+  await expect(open.getByRole("img", { name: "1.jpg" })).toHaveJSProperty("complete", true);
+  for (const words of ["lighthouse", "Summer trip", "date", "Dear all"]) {
+    await visitor.keyboard.press("ArrowRight");
+    await expect(open.getByText(words).first()).toBeVisible();
+  }
+  await visitor.keyboard.press("Escape");
+  await line(visitor, "6.zip").getByRole("link").click();
+  await expect(line(visitor, "Trip")).toBeVisible();
+  // Every page asks for it ahead, see app.html. A visitor needs no answer.
+  missing.delete("/api/start");
+  expect([...missing]).toEqual([]);
+
+  const home = await visitor.goto("http://share.example.com/");
+  expect(home!.status()).toBe(404);
+  // Where all of Raff is, the same link works too.
+  await visitor.goto(new URL(link).pathname + new URL(link).hash);
+  await expect(line(visitor, "1.jpg")).toBeVisible();
+});
+
+test("another link in the same tab", async ({ browser }) => {
+  const { page } = await newPerson(browser);
+  await putFiles(page, { "Letter.txt": "Dear all", "Trip.zip": trip });
+  const { me } = await (await page.request.get("/api/start")).json();
+  const { items } = await (await page.request.get(`/api/folders/${me.folder}`)).json();
+  const [letter, zip] = await Promise.all(
+    items.map(async ({ id }: { id: string }) => {
+      const answer = await page.request.put(`/api/items/${id}/link`, { data: {} });
+      return (await answer.json()).address;
+    }),
+  );
+
+  const visitor = await newBrowser(browser);
+  await visitor.goto(letter);
+  await expect(dialogOf(visitor).getByText("Dear all")).toBeVisible();
+  // Only what comes after the # is another one, so the browser itself opens nothing.
+  await visitor.evaluate((link) => void (location.href = link), zip);
+  await expect(visitor.getByRole("heading", { name: "Trip.zip" })).toBeVisible();
+  await expect(dialogOf(visitor)).toHaveCount(0);
+  await visitor.goBack();
+  await expect(dialogOf(visitor).getByText("Dear all")).toBeVisible();
 });

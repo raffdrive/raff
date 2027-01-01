@@ -1,9 +1,10 @@
-//! What environment variables say about logging in and the search. At every start they are written
-//! into the database, so everything else looks only there. While one is set, admins see it on the
-//! website but cannot change it.
+//! What environment variables say about logging in, the search and public links. At every start the
+//! first two are written into the database, so everything else looks only there. While one is set,
+//! admins see it on the website but cannot change it.
 
 use std::time::Duration;
 
+use axkit::axum::http::Uri;
 use raff_db::{Db, learning, reading, sso};
 use serde::{Deserialize, Serialize};
 use tokio::time::sleep;
@@ -105,9 +106,65 @@ impl Search {
     }
 }
 
+/// The variables that start with `RAFF__LINKS__`.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Links {
+    /// A second port with nothing but public links behind it, so only that one needs the internet.
+    pub port: Option<u16>,
+    /// What public links begin with, such as `https://share.example.com`. Without it: like all of
+    /// Raff.
+    pub address: Option<String>,
+}
+
+impl Links {
+    /// Before anybody can make a link that leads nowhere.
+    pub fn check(self) -> Result<Self, String> {
+        let wrong = || "RAFF__LINKS__ADDRESS has to look like https://share.example.com";
+        let address = self.address.map(|address| origin(&address).ok_or_else(wrong)).transpose()?;
+        if self.port.is_some() && address.is_none() {
+            return Err("RAFF__LINKS__PORT needs RAFF__LINKS__ADDRESS too, such as \
+                        https://share.example.com"
+                .into());
+        }
+        Ok(Self { address, ..self })
+    }
+}
+
+/// Like a browser writes it: no slash at the end, and nothing after it.
+fn origin(address: &str) -> Option<String> {
+    let address: Uri = address.trim().parse().ok()?;
+    let scheme = address.scheme_str().filter(|scheme| ["http", "https"].contains(scheme))?;
+    let host = address.authority()?;
+    let is_all = address.path() == "/" && address.query().is_none();
+    is_all.then(|| format!("{scheme}://{host}"))
+}
+
 /// People often paste the longer address of the description of an SSO, or they have one slash too
 /// many or too few at the end.
 pub fn tidy(address: &str) -> &str {
     let address = address.trim().trim_end_matches('/');
     address.trim_end_matches("/.well-known/openid-configuration").trim_end_matches('/')
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn public_links_need_an_address_that_leads_to_them() {
+        let links = |port, address: Option<&str>| {
+            Links { port, address: address.map(Into::into) }.check().map(|links| links.address)
+        };
+        assert_eq!(links(None, None), Ok(None));
+        for good in ["https://share.example.com", " https://share.example.com/ "] {
+            assert_eq!(links(None, Some(good)), Ok(Some("https://share.example.com".into())));
+        }
+        let home = "http://192.168.1.5:8481";
+        assert_eq!(links(Some(8481), Some(home)), Ok(Some(home.into())));
+        assert!(links(Some(8481), None).unwrap_err().contains("RAFF__LINKS__ADDRESS"));
+        for bad in ["", "share.example.com", "ftp://share.example.com", "https://example.com/s"] {
+            assert!(links(None, Some(bad)).is_err(), "{bad}");
+        }
+    }
 }

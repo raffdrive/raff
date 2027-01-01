@@ -35,8 +35,12 @@ pub async fn start(db: &Db, sso: &Sso) -> Router {
 }
 
 pub async fn start_with(db: &Db, sso: &Sso, scanning: Scanning) -> Router {
-    let looking = Looking::new(Cache::new("/no-cache".into(), 0), None, Models::default());
-    start_looking(db, sso, scanning, looking).await
+    start_looking(db, sso, scanning, blind()).await
+}
+
+/// Raff without the helper that looks into files.
+pub fn blind() -> Looking {
+    Looking::new(Cache::new("/no-cache".into(), 0), None, Models::default())
 }
 
 pub async fn start_looking(db: &Db, sso: &Sso, scanning: Scanning, looking: Looking) -> Router {
@@ -45,6 +49,17 @@ pub async fn start_looking(db: &Db, sso: &Sso, scanning: Scanning, looking: Look
 }
 
 pub async fn start_env(db: &Db, env: Env, scanning: Scanning, looking: Looking) -> Router {
+    start_ports(db, env, scanning, looking, Proxies(1)).await.0
+}
+
+/// The port for everything, and the one for public links.
+pub async fn start_ports(
+    db: &Db,
+    env: Env,
+    scanning: Scanning,
+    looking: Looking,
+    proxies: Proxies,
+) -> (Router, Router) {
     let sso = &env.sso;
     let vault = Vault::open(env!("CARGO_TARGET_TMPDIR").as_ref()).unwrap();
     sso.start(db).await.unwrap();
@@ -52,8 +67,9 @@ pub async fn start_env(db: &Db, env: Env, scanning: Scanning, looking: Looking) 
     let code = SetupCode(CODE.into());
     let limit = FixedLimit(None);
     let storage = Storage { disk: disk(), keep: KeepDays(30), limit, scanning, looking };
-    let raff = raff_api::server(db.clone(), vault, storage, Proxies(1), code, env);
-    raff.unwrap().check_responses().into_router()
+    let raff = raff_api::server(db.clone(), vault, storage, proxies, code, env).unwrap();
+    let links = raff.links.check_responses().into_router();
+    (raff.everything.check_responses().into_router(), links)
 }
 
 /// All tests use the same folder. No two files in it have the same name.

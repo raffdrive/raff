@@ -192,6 +192,7 @@ class WholeAppTest {
             canBeRead("Admin, $theme")
             press("Server")
             see(By.text("Server address"))
+            see(By.text("http://share.example.com"))
             canBeRead("Server, $theme")
             phone.pressBack()
             press("Files")

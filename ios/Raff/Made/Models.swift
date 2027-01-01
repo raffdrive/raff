@@ -49,6 +49,8 @@ nonisolated struct Added: Codable, Hashable, Sendable {
 
 nonisolated struct Address: Codable, Hashable, Sendable {
     var address: String
+    /// What public links begin with, if an environment variable gives them an address of their own.
+    var links: String?
 }
 
 /// Error body returned by every route: `{ "message": "..." }` with a matching status code.
@@ -842,6 +844,8 @@ nonisolated struct OpenedLink: Codable, Hashable, Sendable {
     var item: Item?
     /// Ask again, with the password. Everything else is empty.
     var needsPassword: Bool
+    /// A new file is checked for viruses. Until then it does not open.
+    var scansFiles: Bool
 }
 
 /// What became of one file.

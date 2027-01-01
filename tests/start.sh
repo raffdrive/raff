@@ -40,7 +40,13 @@ half=$(compose run --rm -e RAFF__SSO__ADDRESS=https://sso.example.com raff 2>&1 
 [[ $half == *"needs RAFF__SSO__ADDRESS and"* ]] || fail "half an SSO in the settings, and nobody says so: $half"
 echo "ok  settings from environment variables, and it says what is missing"
 
-# A PDF, photos, an old Excel file, a letter and slides. Only the table has no picture.
+links=$(compose port raff 8481)
+[[ $(curl -s -o /dev/null -w '%{http_code}' "http://$links/s") == 200 ]] || fail "no page for public links"
+[[ $(curl -s -w '%{http_code}' -b "$cookies" "http://$links/api/start") == 404 ]] ||
+  fail "the port for public links has more than that"
+echo "ok  a second port with public links and nothing else"
+
+# A PDF, photos, an old Excel file, a letter and slides. All have a picture, except the locked ones.
 files=$(find server/helper/tests/files -type f | wc -l)
 compose run --rm --volume "$PWD/server/helper/tests/files:/import:ro" raff \
   raff import /import sam@example.com 2>&1 | grep -q "$files files are new" || fail "the import does not work"
@@ -52,7 +58,8 @@ for _ in $(seq 100); do
 done
 [[ $inside == *letter.pdf* ]] || fail "the words in a PDF are not found: $inside"
 folder=$(get /api/start | grep -oP '"folder":"\K[^"]+' | head -1)
-[[ $(get "/api/folders/$folder" | grep -o '"hasSmall":true' | wc -l) == $((files - 1)) ]] || fail "no pictures"
+open=$(find server/helper/tests/files -maxdepth 1 -type f | wc -l) # the locked ones are in a folder
+[[ $(get "/api/folders/$folder" | grep -o '"hasSmall":true' | wc -l) == "$open" ]] || fail "no pictures"
 echo "ok  files from a folder, the words in them, and small pictures"
 
 compose kill postgres 2>/dev/null

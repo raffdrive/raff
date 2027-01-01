@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axkit::axum::Router;
+use axkit::axum::middleware::from_fn;
 use raff_core::disk::Disk;
 use raff_core::vault::Vault;
 use raff_db::Db;
@@ -110,6 +111,14 @@ pub struct Env {
     pub push: push::Rules,
     pub search: env::Search,
     pub newest: Newest,
+    pub links: env::Links,
+}
+
+/// Raff can be reached at one port or two.
+pub struct Ports {
+    pub everything: axkit::Server,
+    /// Only what somebody with a public link needs, for the internet. Behind exactly one proxy.
+    pub links: axkit::Server,
 }
 
 /// Everything Raff answers to.
@@ -119,15 +128,34 @@ pub fn server(
     Storage { disk, keep, limit, scanning, looking }: Storage,
     proxies: Proxies,
     setup_code: SetupCode,
-    Env { sso, mail, push, search, newest }: Env,
-) -> Result<axkit::Server, String> {
+    Env { sso, mail, push, search, newest, links }: Env,
+) -> Result<Ports, String> {
     let limits = Limits::default();
     let (wake, turns) = (Wake::default(), Turns::default());
     let post = Post::new(vault.clone(), mail);
     let push =
         Push::new(vault.clone(), push).map_err(|e| format!("cannot prepare for push: {e}"))?;
     let oidc = Oidc::new(vault.clone()).map_err(|e| format!("cannot prepare for SSO: {e}"))?;
-    let server = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
+    let player = Player {
+        disk: disk.clone(),
+        looking: looking.clone(),
+        turns: turns.clone(),
+        known: Arc::default(),
+    };
+    // Whoever tries passwords at one port is also slower at the other: both have the same limits.
+    let public = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
+        .only(visitors::ROUTES)
+        .router(Router::new().fallback(web::link_page))
+        .layer(|all| all.layer(from_fn(languages::speak)))
+        .state(player.clone())
+        .state(db.clone())
+        .state(Proxies(1))
+        .state(limits.clone())
+        .state(vault.clone())
+        .state(disk.clone())
+        .state(scanning.clone())
+        .state(looking.clone());
+    let everything = axkit::Server::new("Raff", env!("CARGO_PKG_VERSION"))
         .router(Router::new().fallback(web::page))
         .ready("database", {
             let db = db.clone();
@@ -240,17 +268,13 @@ pub fn server(
         })
         // After the time limit of all others: a big file takes as long as it takes.
         .layer(|all| all.merge(network::routes()))
-        .state(Player {
-            disk: disk.clone(),
-            looking: looking.clone(),
-            turns: turns.clone(),
-            known: Arc::default(),
-        })
-        .layer(|all| all.layer(axkit::axum::middleware::from_fn(languages::speak)))
+        .state(player)
+        .layer(|all| all.layer(from_fn(languages::speak)))
         .state(turns)
         .state(db)
         .state(sso)
         .state(search)
+        .state(links)
         .state(newest)
         .state(post)
         .state(push)
@@ -267,5 +291,5 @@ pub fn server(
         .state(uploads::Running::default())
         .state(bundles::Places::default())
         .state(oidc);
-    Ok(server)
+    Ok(Ports { everything, links: public })
 }

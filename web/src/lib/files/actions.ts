@@ -20,6 +20,7 @@ import {
   untagItem,
 } from "#lib/api/index.ts";
 import { goto } from "$app/navigation";
+import { page } from "$app/state";
 import { client } from "#lib/client.ts";
 import { tell, tellWhile } from "#lib/notices.svelte.ts";
 import { m } from "#lib/texts.ts";
@@ -306,6 +307,8 @@ export interface Source {
   at: string;
   /** Of a zip. Much of what is in it only opens after it is unpacked. */
   isInside: boolean;
+  /** Whether a new file waits for the virus scanner. */
+  scansFiles: boolean;
 }
 /** For what is in a zip with the version of the zip, or an empty one until we know it. */
 export const sourceAt = (at: string, zip?: string): Source => {
@@ -313,6 +316,9 @@ export const sourceAt = (at: string, zip?: string): Source => {
   return {
     at,
     isInside,
+    get scansFiles() {
+      return !!page.data.scansFiles;
+    },
     file: (id, version) => `${at}/files/${id}/content` + (version ? `?version=${version}` : ""),
     film: isInside
       ? undefined

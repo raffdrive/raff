@@ -1,6 +1,7 @@
 <script lang="ts">
   import Building from "@lucide/svelte/icons/building";
   import Globe from "@lucide/svelte/icons/globe";
+  import Link from "@lucide/svelte/icons/link";
   import Plus from "@lucide/svelte/icons/plus";
   import {
     createGetAddress,
@@ -30,7 +31,7 @@
 
 <Section title={m.address()} text={m.address_text()}>
   <Loaded name="address" query={address} rows={1}>
-    {#snippet children({ address })}
+    {#snippet children({ address, links })}
       <ul>
         <Row icon={Globe} name={address} />
         {#if address !== location.origin}
@@ -40,6 +41,7 @@
             </Button>
           </Row>
         {/if}
+        {#if links}<Row icon={Link} name={links} text={line([m.links(), m.sso_fixed()])} />{/if}
       </ul>
     {/snippet}
   </Loaded>

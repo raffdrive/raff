@@ -10,7 +10,7 @@ use raff_api::env::Sso;
 use raff_api::scanning::Scanning;
 use raff_core::scanner::Scanner;
 use raff_db::{Db, testing};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{sleep, timeout};
@@ -120,6 +120,13 @@ async fn others_wait_for_the_scan_and_nobody_gets_a_virus() {
         assert_eq!(ida.open(file).await, StatusCode::OK, "my own files open at once");
         assert_eq!(leo.open(file).await, StatusCode::FORBIDDEN);
     }
+    // Nobody tells a visitor when the scan is done. So they hear that there is one, and look again.
+    raff_db::settings::set(&db, "address", "https://files.example.com").await.unwrap();
+    let link = ida.must("PUT", &format!("/api/items/{}/link", ids[0]), json!({})).await;
+    let key = link["address"].as_str().unwrap().split_once('#').unwrap().1;
+    let mut visitor = Browser::new(&ida.raff());
+    let (_, opened) = visitor.send("POST", "/api/links/open", json!({ "key": key })).await;
+    assert_eq!(opened["scansFiles"], true);
 
     let scanner = tokio::spawn(scanning.clone().run(db.clone(), disk()));
     scanned(&db).await;
