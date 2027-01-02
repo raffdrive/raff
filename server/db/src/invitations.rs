@@ -1,6 +1,6 @@
 //! Links that let somebody in who has no password yet, or who forgot it.
 
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use uuid::Uuid;
 
 pub struct Invited {
@@ -47,6 +47,18 @@ pub async fn use_up(db: impl PgExecutor<'_>, key_hash: &[u8]) -> Result<bool> {
 
 pub async fn remove(db: impl PgExecutor<'_>, person: Uuid) -> Result<()> {
     query!("delete from invitations where person_id = $1", person).execute(db).await.map(drop)
+}
+
+/// Does this person have a link that still works?
+pub async fn is_open(db: impl PgExecutor<'_>, person: Uuid) -> Result<bool> {
+    query_scalar!(
+        r#"select exists (
+             select from invitations where person_id = $1 and expires_at > now()
+           ) as "is!""#,
+        person
+    )
+    .fetch_one(db)
+    .await
 }
 
 pub async fn forget_old(db: impl PgExecutor<'_>) -> Result<()> {

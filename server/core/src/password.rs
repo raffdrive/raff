@@ -7,6 +7,14 @@ use tokio::{sync::Semaphore, task::spawn_blocking, time::timeout};
 /// Each check needs about 20 MB of memory, so many logins at once wait in line.
 static AT_ONCE: Semaphore = Semaphore::const_new(4);
 
+/// How older clouds lock the password of a public link.
+const BCRYPT: &str = "$2";
+
+/// Can [`is_right`] check passwords that are locked like this? For those that come from elsewhere.
+pub fn is_known(hash: &str) -> bool {
+    hash.starts_with(BCRYPT) || hash.starts_with("$argon2")
+}
+
 /// What is wrong with a new password? Length is what counts, so there are no rules about symbols.
 pub fn problem(password: &str) -> Option<&'static str> {
     match password.chars().count() {
@@ -30,7 +38,12 @@ pub async fn is_right(mut password: String, hash: Option<String>) -> Option<bool
     slowly(move || {
         let known = hash.is_some();
         let hash = hash.as_ref().unwrap_or(&NOBODY);
-        password_auth::verify_password(password, hash).is_ok() && known
+        let is_right = if hash.starts_with(BCRYPT) {
+            bcrypt::verify(password, hash).unwrap_or(false)
+        } else {
+            password_auth::verify_password(password, hash).is_ok()
+        };
+        is_right && known
     })
     .await
 }
@@ -55,6 +68,19 @@ mod tests {
         assert!(is_right("correct horse".into(), Some(hash.clone())).await.unwrap());
         assert!(!is_right("correct  horse".into(), Some(hash)).await.unwrap());
         assert!(!is_right("".into(), None).await.unwrap(), "nobody has no password");
+    }
+
+    #[tokio::test]
+    async fn passwords_of_older_clouds_work_too() {
+        let bcrypt = bcrypt::hash("boat", 4).unwrap();
+        // Written by the `password_hash` of PHP.
+        let argon = "$argon2i$v=19$m=1024,t=2,p=1$dFp3ZEZQU3JtM1NRZzVldA$xqfREry69N2SaVTXVFAXCrtKrsvGGO7VMDLGOg8+NcA";
+        for hash in [bcrypt.replace("$2b$", "$2y$"), bcrypt.replace("$2b$", "$2a$"), argon.into()] {
+            assert!(is_known(&hash));
+            assert!(is_right("boat".into(), Some(hash.clone())).await.unwrap(), "{hash}");
+            assert!(!is_right("Boat".into(), Some(hash)).await.unwrap());
+        }
+        assert!(!is_known("5baa61e4c9b93f3f0682250b6cf8331b7ee68fd8"));
     }
 
     #[test]

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select node_id from links where key_hash = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "node_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "links",
+            "name": "node_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bytea"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a6623ad2fe87b37715bcce7540f1bca0dd25d77864c75f95eef50d6f92f33ed4"
+}

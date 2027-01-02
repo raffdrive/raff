@@ -1,6 +1,6 @@
 //! Public links: whoever has one can look at a file or folder without an account.
 
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -30,6 +30,13 @@ pub async fn of(db: impl PgExecutor<'_>, item: Uuid) -> Result<Option<Link>> {
     )
     .fetch_optional(db)
     .await
+}
+
+/// The item with this key, also if it is in the bin.
+pub async fn with_key(db: impl PgExecutor<'_>, key_hash: &[u8]) -> Result<Option<Uuid>> {
+    query_scalar!("select node_id from links where key_hash = $1", key_hash)
+        .fetch_optional(db)
+        .await
 }
 
 /// Saves how the link of this item is now. Whoever changes it is responsible for it from now on.

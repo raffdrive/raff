@@ -1,10 +1,12 @@
 //! Older versions of a file. They stay for some days after a newer one replaced them.
 
 use serde::Serialize;
-use sqlx::{PgExecutor, Result, query, query_as};
+use sqlx::{PgExecutor, Result, query, query_as, query_scalar};
 use time::{OffsetDateTime, serde::rfc3339};
 use utoipa::ToSchema;
 use uuid::Uuid;
+
+use crate::saving::Files;
 
 #[derive(Debug, Serialize, ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -77,5 +79,58 @@ pub async fn find_old(
         days
     )
     .fetch_optional(db)
+    .await
+}
+
+/// Which of these are there already as an older version, with exactly this date? Counted from 1.
+pub async fn known(
+    db: impl PgExecutor<'_>,
+    files: &[Uuid],
+    bytes: &[i64],
+    changed_at: &[OffsetDateTime],
+) -> Result<Vec<i64>> {
+    query_scalar!(
+        r#"select at as "at!" from unnest($1::uuid[], $2::bigint[], $3::timestamptz[])
+             with ordinality asked (file, bytes, changed_at, at)
+           where exists (
+             select from versions v join contents c on c.id = v.content_id
+             where v.node_id = asked.file and c.bytes = asked.bytes
+               and v.changed_at = asked.changed_at and v.replaced_at is not null
+           )"#,
+        files,
+        bytes,
+        changed_at
+    )
+    .fetch_all(db)
+    .await
+}
+
+/// Versions from before these files came into Raff. Their days begin now, so nobody loses them on
+/// the day after moving. One that came before, when it was still the newest, does not come again:
+/// some clouds forget the part of a second when a version gets old. Says how many are new.
+pub async fn add_old(db: impl PgExecutor<'_>, person: Uuid, files: &Files) -> Result<i64> {
+    query_scalar!(
+        r#"with new as (
+           insert into versions
+             (created_by, id, node_id, content_id, changed_at, created_at, replaced_at)
+           select $1, version, id, content, changed_at, changed_at, now()
+           from unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::timestamptz[])
+             new (version, id, content, changed_at)
+           where not exists (
+             select from versions v where v.node_id = new.id and v.content_id = new.content
+               and date_trunc('second', v.changed_at) = date_trunc('second', new.changed_at)
+           )
+           returning node_id
+         ), done as (
+           update nodes set has_old = true where id in (select node_id from new)
+         )
+         select count(*) as "count!" from new"#,
+        person,
+        &files.versions,
+        &files.ids,
+        &files.contents,
+        &files.changed_at as _
+    )
+    .fetch_one(db)
     .await
 }

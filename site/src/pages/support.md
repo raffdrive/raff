@@ -24,7 +24,7 @@ Ask an admin of your server. Your account is only there, so we cannot see or del
 
 ## I run a server
 
-The [documentation](https://github.com/raffdrive/raff/tree/main/docs) has everything about installing, updates, backups and moving from Nextcloud.
+The [documentation](https://github.com/raffdrive/raff/tree/main/docs) has everything about installing, updates, backups and [moving from Nextcloud or OpenCloud](https://github.com/raffdrive/raff/blob/main/docs/move.md).
 
 ## I found a security hole
 

@@ -1,50 +1,43 @@
 # Move your files in and out
 
-How to move from another program, how to open Raff like a drive on your computer, and how to leave again.
-
 ## Move to Raff
 
-`raff import` copies a folder with everything in it, and the dates stay. It changes nothing in the old place. First give the person an account, because the files come into their drive.
+### From Nextcloud or OpenCloud
 
-**From Nextcloud**, on the same computer. It keeps the files of a person in `data/<name>/files`, and Nextcloud All-in-One directly in `<name>/files`. If it runs in Docker, this shows where on the disk that is:
+One command copies everyone's files, plus shares, public links and older versions if you want: [Move from Nextcloud or OpenCloud](move.md).
 
-```sh
-docker volume ls | grep nextcloud
-docker volume inspect -f '{{ .Mountpoint }}' nextcloud_aio_nextcloud_data   # the name from the line before
-```
+### From a folder
 
-Then, in the folder of Raff:
+`raff import` copies a folder into one person's drive, keeping modification dates and leaving the source untouched. Create their account first, then run this from Raff's folder:
 
 ```sh
-docker compose run --rm --volume /path/to/data/ida/files:/import:ro raff raff import /import ida@example.com
+docker compose run --rm --volume /path/to/the/folder:/import:ro raff raff import /import ida@example.com
 ```
 
-**From OpenCloud** it is the same. The files of a person are in `storage/users/users/<id>`.
+- You can run it again: only new and changed files are copied.
+- Files edited in Raff since then are not overwritten. Files moved, renamed or deleted in Raff are copied again.
+- "Permission denied"? Raff reads as user 65532 (or `RAFF_USER`). Grant read access with `sudo setfacl -R -m u:65532:rX /path/to/the/folder`
 
-**From anything else**, or from another computer: any program that can copy to a [network drive](#network-drive). With [rclone](https://rclone.org/webdav/), choose WebDAV and the vendor `owncloud` for Raff, so the dates stay. `My files` is your own drive, and the shared drives are beside it:
+### From anything else
+
+Use any WebDAV client over the [network drive](#network-drive). In [rclone](https://rclone.org/webdav/), choose WebDAV with vendor `owncloud` to keep modification dates. `My files` is your drive, with shared drives alongside it:
 
 ```sh
-rclone copy nextcloud: "raff:My files" --progress
+rclone copy old-cloud: "raff:My files" --progress
 ```
-
-- You can do it again as often as you like, also while people work: only what is new comes. So first take everything, try Raff for some days, and then take the rest.
-- With `raff import`, a file that was changed in Raff meanwhile stays as it is. One that you moved, renamed or deleted in Raff is copied again.
-- "Permission denied"? Raff reads as the user 65532, or as `RAFF_USER`. This lets it read a folder, and changes nothing else: `sudo setfacl -R -m u:65532:rX /path/to/the/folder`
-- Files that Nextcloud encrypted on the server have to be decrypted there first.
-- Older versions, shares, links and what is in the bin stay behind.
 
 ## Network drive
 
-Settings, "Network drive" makes a password for one computer or program, and says where to enter it. Any program that speaks WebDAV can use it: the file managers of Windows, Mac and Linux, LibreOffice, rclone, and many apps for phones. The address is that of your Raff with `/dav` at the end.
+Create a password for a computer or app under **Settings > Network drive**. Any WebDAV client works: Windows, macOS and Linux file managers, LibreOffice, rclone, and mobile apps. The URL is your Raff address plus `/dav`.
 
-- Whoever has the password sees the same files as you, and nothing else: no settings, no other people. Every program is a line under Devices. Remove it there, and it is out.
-- What is deleted goes into the bin, and a file that is saved again gets a newer version.
-- A file that is open in LibreOffice or Word is locked for everybody else, also when they came to it through a shared folder. In the browser, Raff still saves it, as a newer version.
+- The password grants access to your files only, not your settings. Each connection is listed under Devices, where you can remove it.
+- Deleted files go to the bin, and saving over a file creates a new version.
+- Files open in LibreOffice or Word are locked for everyone else, including in shared folders. In the browser, Raff still saves edits as a new version.
 - Windows needs [https](install.md#with-https), and only opens files up to 50 MB by default. Its registry value `FileSizeLimitInBytes` under `WebClient\Parameters` raises that.
 
-## Take everything out
+## Export your files
 
-On the disk, small files are packed together. This writes everything as normal files and folders, one folder for every person and every shared drive:
+On disk, Raff packs small files together. This writes everything as standard files and folders, one folder per person and shared drive:
 
 ```sh
 mkdir export

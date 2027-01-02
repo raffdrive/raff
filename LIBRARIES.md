@@ -53,6 +53,11 @@ The rule: a very good library wins, unless our own is about twice as good.
 | `icu_normalizer` | One way to write "é" in a file name, and none at all when searching | The rules of Unicode, from its own makers; already inside |
 | `walkdir` | Goes through all folders of an import | No limit in depth or number, and it knows what can go wrong; already inside |
 | `indicatif` | How far an import is: size, speed, time left | Every terminal is different, and a good guess of the time is hard |
+| `clap` | The commands of `raff`, and their `--help` | Nearly every program in Rust uses it, and it explains a typing mistake |
+| `xattr` | What OpenCloud writes onto its files: shares, tags and more | Rust itself cannot read it, and asking the system needs unsafe code |
+| `rmp-serde` | The same, where OpenCloud packed it into a file (MessagePack) | The usual one; goes with `serde` |
+| `serde_bytes` | Bytes in these files | By the author of `serde`, already inside |
+| `bcrypt` | Checks the password of a public link that came from another cloud | Never write this yourself |
 | `dav-server` | The network drive: speaks WebDAV with file managers and office programs. What the words mean, and who holds a lock, is our own code | A 20 year old protocol, and every program has its own idea of it. It passes the official tests (litmus) |
 | `xmltree` | Keeps what a program writes into its lock | `dav-server` hands it over like this |
 | `httpdate` | Says when a file was changed, in the way of HTTP | Already inside |

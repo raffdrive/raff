@@ -13,7 +13,7 @@ use crate::files::need;
 use crate::lists::all;
 
 /// More would not fit into any list to choose from.
-const MOST: i64 = 200;
+pub const MOST: i64 = 200;
 const LONGEST: usize = 50;
 
 /// All my tags, by name.
@@ -32,7 +32,7 @@ struct NewTag {
     id: Uuid,
 }
 
-fn checked(name: &str) -> ApiResult<&str> {
+pub fn checked(name: &str) -> ApiResult<&str> {
     let name = name.trim();
     let is_good = (1..=LONGEST).contains(&name.chars().count()) && !name.contains(char::is_control);
     let text = || ApiError::bad_request(format!("A tag has 1 to {LONGEST} characters."));
@@ -97,7 +97,7 @@ async fn tag_item(
     Path((id, item)): Path<(Uuid, Uuid)>,
 ) -> ApiResult<StatusCode> {
     need(&db, &me, item, Level::View).await?;
-    let is_there = tags::put_on(&db, me.session.person, id, item).await?;
+    let is_there = tags::put_on(&db, me.session.person, id, item).await?.is_some();
     is_there.then_some(StatusCode::NO_CONTENT).ok_or_else(no_tag)
 }
 

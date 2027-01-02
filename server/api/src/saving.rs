@@ -140,6 +140,47 @@ pub async fn save_version(
     Ok(new)
 }
 
+/// An older version of a file, whose bytes are on the disk.
+#[derive(Debug)]
+pub struct Old {
+    pub file: Uuid,
+    pub changed_at: OffsetDateTime,
+    pub content: Content,
+}
+
+/// Saves older versions of files in this folder, from before they came into Raff. Says how many are new.
+pub async fn save_old(
+    db: &Db,
+    disk: &Disk,
+    me: &LoggedIn,
+    folder: Uuid,
+    arrived: Arrived<'_>,
+    old: &[Old],
+) -> ApiResult<usize> {
+    let (mut tx, folder) = hold_folder(db, me, folder).await?;
+    let drive = folder.drive;
+    let contents = old.iter().map(|old| (old.content.hash, &old.content)).collect();
+    let mut files = Files {
+        ids: old.iter().map(|old| old.file).collect(),
+        versions: old.iter().map(|_| Uuid::now_v7()).collect(),
+        hashes: old.iter().map(|old| old.content.hash).collect(),
+        changed_at: old.iter().map(|old| Some(old.changed_at)).collect(),
+        ..Files::default()
+    };
+    let mut step = Step { tx: &mut tx, me, folder, arrived };
+    let is_needed = step.contents(&contents, [&mut files, &mut Files::default()]).await?;
+    let count = versions::add_old(&mut *tx, me.session.person, &files).await?;
+    changes::add(&mut *tx, drive, &files.ids, Kind::Saved).await?;
+    if is_needed {
+        saving::finish(&mut tx, arrived.on_disk.id, arrived.bytes.cast_signed()).await?;
+    }
+    tx.commit().await?;
+    if !is_needed {
+        forget(db, disk, arrived.on_disk).await;
+    }
+    Ok(usize::try_from(count).unwrap_or(0))
+}
+
 /// The newest version of `new` becomes the newest version of `old`, a file in the same drive, with
 /// the date it has. If it `moves`, then `new` itself is gone, or in the trash if it has older versions.
 pub async fn replace_with(

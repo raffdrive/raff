@@ -39,6 +39,13 @@ pub async fn add(db: impl PgExecutor<'_>, name: &str) -> Result<Option<Uuid>> {
         .await
 }
 
+/// Big and small letters are the same.
+pub async fn find(db: impl PgExecutor<'_>, name: &str) -> Result<Option<Uuid>> {
+    query_scalar!("select id from groups where lower(name) = lower($1)", name)
+        .fetch_optional(db)
+        .await
+}
+
 pub async fn name(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<String>> {
     query_scalar!("select name from groups where id = $1", id).fetch_optional(db).await
 }

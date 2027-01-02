@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into person_nodes as p (person_id, node_id, starred_at) values ($1, $2, now())\n         on conflict (person_id, node_id)\n           do update set starred_at = now() where p.starred_at is null",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "51dd8ae28542e76c5a6518e5483ed4c3cd7a7345066f61903dc0f0ae42e03d05"
+}

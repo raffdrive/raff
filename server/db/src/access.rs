@@ -1,7 +1,7 @@
 //! Who may do what with a file or folder, and with everything in it.
 
 use serde::{Deserialize, Serialize};
-use sqlx::{Error, PgExecutor, Result, query_as, query_scalar};
+use sqlx::{Error, PgExecutor, Result, query, query_as, query_scalar};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -149,6 +149,27 @@ pub async fn give(
         Err(Error::Database(e)) if e.is_foreign_key_violation() => Ok(Given::NoSuchPerson),
         Err(error) => Err(error),
     }
+}
+
+/// Opens something for a person or a group, but changes nothing if they have a line here already.
+/// Says whether it did.
+pub async fn add(
+    db: impl PgExecutor<'_>,
+    item: Uuid,
+    (person, group): (Option<Uuid>, Option<Uuid>),
+    level: Level,
+    by: Option<Uuid>,
+) -> Result<bool> {
+    let done = query!(
+        "insert into access (node_id, person_id, group_id, level, created_by)
+         values ($1, $2, $3, $4, $5) on conflict do nothing",
+        item,
+        person,
+        group,
+        i16::from(level),
+        by
+    );
+    Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
 /// Closes it again. Says for which person or group. Nothing if there is no such line here, or if it

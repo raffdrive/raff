@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with recursive way as (\n             select at, string_to_array(path, '/') as names, 1 as depth, $1::uuid as folder\n             from unnest($2::text[]) with ordinality asked (path, at)\n             union all\n             select at, names, depth + 1, n.id\n             from way join nodes n on n.parent_id = way.folder\n               and n.name collate \"C\" = names[depth] and n.trashed_at is null\n             where depth < cardinality(names)\n           )\n           select way.at as \"at!\", n.id, n.kind = 'file' as \"is_file!\",\n             coalesce(n.kind = 'file' and n.bytes = ($3::bigint[])[way.at] and not c.is_damaged\n               and n.changed_at = ($4::timestamptz[])[way.at], false) as \"is_same!\",\n             coalesce(n.kind = 'file' and not c.is_damaged\n               and n.changed_at > ($4::timestamptz[])[way.at], false) as \"is_newer!\"\n           from way join nodes n on n.parent_id = way.folder\n             and n.name collate \"C\" = names[depth] and n.trashed_at is null\n           left join versions v on v.id = n.version_id\n           left join contents c on c.id = v.content_id\n           where depth = cardinality(names)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "at!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "nodes",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "is_file!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "is_same!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "is_newer!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      null,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ffeb51d900ba222a8752f0f21981b807e4aa3cf493ecce693ba5a79e7b01182e"
+}

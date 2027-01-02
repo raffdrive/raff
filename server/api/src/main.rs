@@ -1,7 +1,8 @@
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use axkit::telemetry;
+use clap::{Parser, Subcommand};
 use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
@@ -10,6 +11,7 @@ use raff_api::import::{Done, Import};
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::looking::Looking;
 use raff_api::mail::MailServer;
+use raff_api::migrate::{Migration, Report, Wishes, nextcloud, opencloud};
 use raff_api::newest::Newest;
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
@@ -18,7 +20,7 @@ use raff_api::{Env, Ports, Storage, env, push};
 use raff_core::cache::Cache;
 use raff_core::disk::{Disk, cannot_use};
 use raff_core::{helper::Helper, key, password, scanner::Scanner, vault::Vault};
-use raff_db::cleaning;
+use raff_db::{Db, cleaning};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -132,66 +134,72 @@ impl Default for Database {
     }
 }
 
+/// Raff, a file drive. Starts the server if no command is given.
+#[derive(Parser)]
+#[command(name = "raff", version)]
+struct Words {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Check whether the server is ready (for Docker)
+    Health,
+    /// Verify every file on disk against the database
+    Check,
+    /// Create a login link for a user who cannot log in
+    Link { email: String },
+    /// Export all users' files into an empty folder
+    Export { folder: PathBuf },
+    /// Import a folder into one user's drive
+    Import { folder: PathBuf, email: String },
+    /// Migrate from another cloud (see docs/move.md)
+    #[command(subcommand)]
+    Migrate(Cloud),
+}
+
+#[derive(Subcommand)]
+enum Cloud {
+    /// Print the export script to run inside Nextcloud
+    Script,
+    /// Migrate from Nextcloud. Re-run anytime to copy only new data
+    Nextcloud(Move),
+    /// Migrate from OpenCloud. Re-run anytime to copy only new data
+    Opencloud(Move),
+}
+
+#[derive(clap::Args)]
+struct Move {
+    /// Data folder of the old cloud (not modified)
+    data: PathBuf,
+    /// File with users, groups, and shares
+    known: PathBuf,
+    #[command(flatten)]
+    wishes: Wishes,
+}
+
 #[tokio::main]
 async fn main() -> Result<(), String> {
+    let command = Words::parse().command;
+    if let Some(Command::Migrate(Cloud::Script)) = command {
+        print!("{}", nextcloud::SCRIPT);
+        return Ok(());
+    }
     let config: Config = axkit::config::load("RAFF", &[]).map_err(|e| e.to_string())?;
-    let words: Vec<String> = std::env::args().skip(1).collect();
-    let words: Vec<_> = words.iter().map(String::as_str).collect();
-    if words == ["health"] {
+    if let Some(Command::Health) = command {
         return health(config.http.address.port()).await;
     }
     let _logs = telemetry::init("raff", &config.telemetry);
     let db = raff_db::connect(&config.database.url)
         .await
         .map_err(|e| format!("cannot open the database: {e}"))?;
-    match words[..] {
-        [] => {}
-        // For the only admin who lost their password: whoever has the server gets in again.
-        ["link", email] => {
-            println!("{}", link_for(&db, email).await.map_err(|e| e.to_string())?);
-            return Ok(());
-        }
-        ["check"] => {
-            return check(&Cleaner { db, disk: config.disk()?, days: 0 }).await;
-        }
-        ["export", folder] => {
-            let done = Export { db, disk: config.disk()? }.all(folder.as_ref()).await?;
-            println!("{} files are in {folder:?} now.", done.files);
-            return match done.missing {
-                0 => Ok(()),
-                missing => Err(format!("{missing} things are missing, see above")),
-            };
-        }
-        ["import", folder, email] => {
-            let import = Import::new(db, config.disk()?, folder.as_ref(), email).await?;
-            let mut done = Done::default();
-            let all = import.all(&mut done).await;
-            done.missing.iter().for_each(|missing| println!("missing: {missing}"));
-            println!("{} files are new. {} were there already.", done.files, done.before);
-            if done.newer > 0 {
-                println!("{} were changed in Raff since then, and stay as they are.", done.newer);
-            }
-            all.map_err(|e| e.message)?;
-            return match done.missing.len() {
-                0 => Ok(()),
-                missing => Err(format!("{missing} things are missing, see above")),
-            };
-        }
-        _ => {
-            let words = [
-                "raff",
-                "raff health",
-                "raff check",
-                "raff link <email>",
-                "raff export <folder>",
-                "raff import <folder> <email>",
-            ];
-            return Err(format!("use: {}", words.join(", or ")));
-        }
+    if let Some(command) = command {
+        return run(command, &config, db).await;
     }
     let links = config.links.clone().check()?;
     let update = raff_db::update(&db).await;
-    update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
+    update.map_err(|e| format!("update failed; the previous version still works: {e}"))?;
     config.sso.start(&db).await?;
     config.search.start(&db).await?;
     let limit = config.storage.drive_limit_gb.map(|gb| i64::from(gb) * 1024 * 1024 * 1024);
@@ -205,11 +213,14 @@ async fn main() -> Result<(), String> {
     let newest = cleaning::newest(&db).await.map_err(|e| e.to_string())?;
     if !newest.is_empty() && !newest.iter().any(|path| disk.has(path)) {
         let data = &config.data;
-        return Err(format!("the files of this database are not in {data:?}. Is the disk there?"));
+        return Err(format!("files for this database are not in {data:?}. Is the disk mounted?"));
     }
     let code = SetupCode(key::to_type(2).map_err(|e| e.to_string())?.into());
     if !is_set_up(&db).await.map_err(|e| e.to_string())? {
-        tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
+        tracing::warn!(
+            "Raff is not set up yet. Open it in a browser and enter this code: {}",
+            code.0
+        );
     }
     password::is_right(String::new(), None).await; // the first one is slower, so do it now
     let scanner = config.scanner.clamav;
@@ -240,16 +251,81 @@ async fn main() -> Result<(), String> {
     everything.serve(address).await
 }
 
+/// Everything but the server itself.
+async fn run(command: Command, config: &Config, db: Db) -> Result<(), String> {
+    match command {
+        // For the only admin who lost their password: whoever has the server gets in again.
+        Command::Link { email } => {
+            println!("{}", link_for(&db, &email).await.map_err(|e| e.to_string())?);
+            Ok(())
+        }
+        Command::Check => check(&Cleaner { db, disk: config.disk()?, days: 0 }).await,
+        Command::Export { folder } => {
+            let done = Export { db, disk: config.disk()? }.all(&folder).await?;
+            println!("Exported {} files to {folder:?}.", done.files);
+            nothing_missing(done.missing)
+        }
+        Command::Import { folder, email } => {
+            let import = Import::new(db, config.disk()?, &folder, &email).await?;
+            let mut done = Done::default();
+            let all = import.all(&mut done).await;
+            say(&done);
+            all.map_err(|e| e.message)?;
+            nothing_missing(done.missing.len())
+        }
+        Command::Migrate(Cloud::Nextcloud(it)) => migrate(nextcloud::read, it, config, db).await,
+        Command::Migrate(Cloud::Opencloud(it)) => migrate(opencloud::read, it, config, db).await,
+        Command::Health | Command::Migrate(Cloud::Script) => Ok(()), // they need no database
+    }
+}
+
+fn nothing_missing(missing: usize) -> Result<(), String> {
+    match missing {
+        0 => Ok(()),
+        missing => Err(format!("{missing} items missing (see above)")),
+    }
+}
+
+fn say(done: &Done) {
+    done.missing.iter().for_each(|missing| println!("missing: {missing}"));
+    println!("{} new files, {} already in Raff.", done.files, done.before);
+    if !done.newer.is_empty() {
+        println!("{} changed in Raff (left unchanged).", done.newer.len());
+    }
+}
+
+/// `raff migrate`: everybody of an old cloud at once.
+async fn migrate(
+    read: impl Fn(&Path, &str) -> Result<raff_api::migrate::Cloud, String>,
+    Move { data, known, wishes }: Move,
+    config: &Config,
+    db: Db,
+) -> Result<(), String> {
+    let text = std::fs::read_to_string(&known).map_err(|e| cannot_use(&known, &e))?;
+    let cloud = read(&data, &text)?;
+    let vault = Vault::open(&config.data).map_err(|e| cannot_use(&config.data, &e))?;
+    let is_dry = wishes.dry_run;
+    let migration = Migration { db, disk: config.disk()?, vault, cloud, wishes };
+    let mut report = Report::default();
+    let all = migration.run(&mut report).await;
+    print!("{report}");
+    all.map_err(|e| e.message)?;
+    if is_dry {
+        println!("\nDry run: no changes made. Run without --dry-run to apply.");
+    }
+    nothing_missing(report.files.missing.len())
+}
+
 /// `raff check`: does the disk have what the database says?
 async fn check(cleaner: &Cleaner) -> Result<(), String> {
     let unknown = cleaner.unknown().await.map_err(|e| e.to_string())?;
     if !unknown.is_empty() {
-        println!("These files came after the backup that was restored. Nobody can open them:");
+        println!("These files are newer than the restored backup and cannot be opened:");
         unknown.iter().for_each(|path| println!("  files/{path}"));
     }
     match cleaner.check_all().await.map_err(|e| e.to_string())? {
-        0 => println!("Every byte is still what was saved."),
-        damaged => return Err(format!("{damaged} files on the disk are damaged")),
+        0 => println!("All files are intact."),
+        damaged => return Err(format!("{damaged} files on disk are damaged")),
     }
     Ok(())
 }
