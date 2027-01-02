@@ -70,7 +70,7 @@ fn nextcloud_files() -> Folder {
 
 fn shared(kind: u32, with: Option<&str>, at: &str, permissions: u32) -> Value {
     json!({
-        "type": kind, "with": with, "at": at, "name": at, "owner": "ida", "permissions": permissions,
+        "type": kind, "with": with, "at": at, "name": at, "owner": "ida", "by": "ida", "is_dead": false, "permissions": permissions,
         "until": null, "no_download": false, "token": null, "password": null,
     })
 }
@@ -81,7 +81,7 @@ fn nextcloud_known() -> Value {
     // "boat", as the `password_hash` of PHP writes it.
     link["password"] = "1|$2y$04$z9lHEU0cIomYHtJ9ckZFXe0UcgEqutYBCBbVmpgr3DDZkogRb8ale".into();
     link["until"] = day(50_000).into();
-    let person = |id: &str, home| json!({ "id": id, "name": id, "email": format!("{id}@example.com"), "is_off": false, "home": home, "is_elsewhere": false });
+    let person = |id: &str, home| json!({ "id": id, "name": id, "email": format!("{id}@example.com"), "is_off": false, "is_guest": false, "home": home, "is_elsewhere": false });
     json!({
         "people": [person("ida", Some("ida")), person("omar", Some("omar")), person("zoe", None)],
         "groups": [{ "id": "family", "name": "Family", "people": ["ida", "omar"] }],
@@ -91,7 +91,7 @@ fn nextcloud_known() -> Value {
         "shares": [shared(0, Some("omar"), "ida/files/Trip", 31), shared(1, Some("family"), "ida/files/budget.txt", 1), link],
         "stars": [{ "person": "omar", "at": "ida/files/Trip" }],
         "tags": [{ "name": "summer", "at": "ida/files/budget.txt" }],
-        "rules": [], "locked": [], "external": [], "are_links_off": false,
+        "rules": [], "locked": [], "strangers": [], "external": [], "are_links_off": false,
         "versions": [{ "of": "__groupfolders/1/files/one.txt", "file": "__groupfolders/1/versions/7/172800", "changed_at": 172_800 }],
     })
 }
@@ -108,7 +108,14 @@ async fn a_whole_nextcloud_moves() {
 
     // First only a look: it says the same, and nothing is there afterwards.
     let look = migrate(&db, nextcloud(&data, &known), Wishes { dry_run: true, ..all() }).await;
-    assert_eq!(look.spaces, ["ida: 2 new, 11 B", "omar: 1 new, 2 B", "Choir: 1 new, 6 B"]);
+    assert_eq!(
+        look.spaces,
+        [
+            "ida, now ida@example.com: 2 new, 11 B",
+            "omar, now omar@example.com: 1 new, 2 B",
+            "Choir: 1 new, 6 B"
+        ]
+    );
     assert_eq!(testing::count(&db, "select count(*) from people").await, 1);
     assert_eq!(testing::count(&db, "select count(*) from drives where person_id is null").await, 0);
 
@@ -186,7 +193,10 @@ async fn only_what_was_asked_for() {
     crate::browser::person(&db, "ida").await;
     let (data, known) = (nextcloud_files(), nextcloud_known());
     let done = migrate(&db, nextcloud(&data, &known), Wishes::default()).await;
-    assert_eq!((done.spaces.as_slice(), done.came.len()), (&["ida: 2 new".to_owned()][..], 0));
+    assert_eq!(
+        (done.spaces.as_slice(), done.came.len()),
+        (&["ida, now ida@example.com: 2 new".to_owned()][..], 0)
+    );
     let parts: Vec<_> = done.not_asked.iter().map(|(part, count)| (*part, *count)).collect();
     let expected = [
         (Part::Accounts, 2),
@@ -217,7 +227,10 @@ async fn only_what_was_asked_for() {
     // Somebody else has this email there, or it is another one here.
     let person = vec![("omar".into(), "sam@example.com".into())];
     let done = migrate(&db, nextcloud(&data, &known), Wishes { person, ..Wishes::default() }).await;
-    assert_eq!(done.spaces, ["ida: 0 new", "omar: 1 new"]);
+    assert_eq!(
+        done.spaces,
+        ["ida, now ida@example.com: 0 new", "omar, now sam@example.com: 1 new"]
+    );
 }
 
 #[tokio::test]
@@ -252,8 +265,8 @@ async fn nobody_may_do_more_than_before() {
     let expected = [
         "Choir: parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself",
         "Choir: nobody here manages it, so Sam does now",
-        "omar: Music: a folder in it is closed for some people, and Raff has no such rule",
-        "omar: Music: a folder in it is closed for some people, and Raff has no such rule",
+        "omar: Music: a folder in it or above it is closed for some people, and Raff has no such rule",
+        "omar: Music: a folder in it or above it is closed for some people, and Raff has no such rule",
         "ida: Trip: it has more than one link, and only the newest one came",
         "ida: budget.txt: its link has a password that Raff cannot check. Please make a new link",
         "ida: Trip: others could change a part of it. Now they can only look",
@@ -305,6 +318,7 @@ async fn one_name_does_not_open_what_belongs_to_others() {
         format!("The group Team: {twice}"),
         format!("The group team: {twice}"),
         "The group Family: it is in Raff already, and there Sam can open what is shared with it too".into(),
+        "The group Family: it is in Raff already. ida can now open what is shared with it there".into(),
         drives.into(),
         drives.into(),
         "ida: Trip: shared with the group Team, which is not in Raff".into(),
@@ -320,6 +334,52 @@ async fn one_name_does_not_open_what_belongs_to_others() {
     assert_eq!(access(&db).await, ["Choir: Family 10", "Choir: Sam 30", "budget.txt: Family 10"]);
 }
 
+/// Who cannot open something there any more does not get it back by moving.
+#[tokio::test]
+async fn what_is_over_there_stays_over() {
+    let (raff, db) = raff().await;
+    owner(&raff).await;
+    crate::browser::person(&db, "omar").await;
+    let (data, mut known) = (nextcloud_files(), nextcloud_known());
+    let with = |mut share: Value, changes: Value| {
+        share.as_object_mut().unwrap().extend(changes.as_object().unwrap().clone());
+        share
+    };
+    let song = "__groupfolders/1/files/one.txt";
+    known["people"][1]["is_off"] = true.into();
+    known["people"][2]["is_guest"] = true.into();
+    known["groups"][0]["people"] = json!(["ida", "omar", "zoe"]);
+    known["strangers"] = json!(["mia"]);
+    known["drives"][0]["members"][0]["permissions"] = (1 + 2).into();
+    known["shares"] = json!([
+        shared(0, Some("omar"), "ida/files/Trip", 1),
+        with(shared(3, None, "ida/files/Trip", 1), json!({ "token": "dead", "is_dead": true })),
+        with(shared(3, None, song, 1), json!({ "token": "left", "by": "zora" })),
+        with(shared(3, None, "ida/files/Trip/plan.txt", 1), json!({ "token": "closed" })),
+    ]);
+    known["rules"] = json!(["ida/files/Trip"]);
+    let done = migrate(&db, nextcloud(&data, &known), all()).await;
+    let dead = "it does not open in Nextcloud any more, for example because whoever shared it is switched off";
+    let closed = "a folder in it or above it is closed for some people, and Raff has no such rule";
+    let expected = [
+        "omar, with all files: switched off there. So only their own files come, and nothing that others shared with them".into(),
+        "zoe: a guest there. Raff has no guests: with an account they could store and share files of their own. Make one if you want that, or send a link".into(),
+        "The group Family: 2 of its people do not come into it, because they have no account in Raff or are switched off".into(),
+        "Choir: nobody here manages it, so Sam does now".into(),
+        format!("ida: Trip: {closed}"),
+        format!("ida: Trip/plan.txt: {closed}"),
+        "mia, with all files: Nextcloud does not know this person. If people come from LDAP: does it answer?".into(),
+        "Choir: others could change a part of it. Now they can only look".into(),
+        format!("ida: Trip: {dead}"),
+        format!("Choir: one.txt: {dead}"),
+    ];
+    assert_eq!(done.behind, expected);
+    assert_eq!(done.spaces[1], "omar, now omar@example.com: 1 new");
+    assert_eq!(access(&db).await, ["Choir: Family 10", "Choir: Sam 30"]);
+    let family = "select p.name from group_members m join people p on p.id = m.person_id";
+    assert_eq!(testing::texts(&db, family).await, ["ida"]);
+}
+
 /// Between two runs people already work in Raff.
 #[tokio::test]
 async fn what_somebody_did_in_raff_meanwhile_counts() {
@@ -331,14 +391,34 @@ async fn what_somebody_did_in_raff_meanwhile_counts() {
     let look = migrate(&db, nextcloud(&data, &known), Wishes { dry_run: true, ..all() }).await;
     assert_eq!((look.came, look.files.before), (BTreeMap::new(), 4));
 
+    // The last run was stopped before it could say the links, and something got stricter there.
+    testing::run(
+        &db,
+        "delete from invitations i using people p where p.id = i.person_id and p.name = 'ida'",
+    )
+    .await;
+    let mut stricter = known.clone();
+    stricter["shares"][0]["permissions"] = 1.into();
+    stricter["shares"][2]["until"] = day(40_000).into();
+    let done = migrate(&db, nextcloud(&data, &stricter), all()).await;
+    let expected = [
+        "Choir: it is in Raff already, and there Sam can do more in it than before",
+        "ida: Trip: omar can do more with it in Raff than there. Change that in Raff if it is wrong",
+        "ida: Trip: its link has another password or end date in Raff than there. Change that in Raff if it is wrong",
+    ];
+    assert_eq!(done.behind, expected);
+    let invited: Vec<_> = done.invited.iter().map(|(email, _)| email.as_str()).collect();
+    assert_eq!(invited, ["ida@example.com"]);
+
     testing::run(&db, "update nodes set name = 'Journey' where name = 'Trip'").await;
     testing::run(&db, "update people set disabled_at = now() where name = 'omar'").await;
     known["rules"] = json!(["__groupfolders/1/files/one.txt"]);
     let done = migrate(&db, nextcloud(&data, &known), all()).await;
     let expected = [
         "omar, with all files: switched off in Raff",
+        "The group Family: 1 of its people do not come into it, because they have no account in Raff or are switched off",
         "Choir: parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself",
-        "Choir: it is in Raff already, and there Sam, Family can open it too",
+        "Choir: it is in Raff already, and there Sam, Family can do more in it than before",
         "ida: Trip: shared with omar, who has no account in Raff",
         "ida: Trip: somebody moved or deleted it in Raff, and its link stays there",
     ];
@@ -373,6 +453,9 @@ async fn a_whole_opencloud_moves() {
     data.write(&format!("{ida}/.Trash/files/old.txt"), b"gone", 1);
     let old = "abcdefgh-1.REV.1970-01-02T00:00:00.5Z".split_at(8).1;
     data.write(&format!("{ida}/.oc-nodes/ab/cd/ef/gh/{old}"), b"plan 1", 1);
+    // Whoever can open this one may not see what was in it before.
+    let secret = old.replace("-1.REV", "-3.REV");
+    data.write(&format!("{ida}/.oc-nodes/ab/cd/ef/gh/{secret}"), b"more money", 1);
     data.write(&format!("{choir}/one.txt"), b"song", 1);
     fs::create_dir_all(data.0.join(choir).join(".oc-nodes")).unwrap();
 
@@ -388,7 +471,7 @@ async fn a_whole_opencloud_moves() {
     );
     write_on(&at(&format!("{ida}/Trip/plan.txt")), &[("id", "abcdefgh-1")]);
     let trip = at(&format!("{ida}/Trip"));
-    let can_edit = "\0t=A:f=:p=txrwaduUq:c=id-of-ida:e=0\n";
+    let can_edit = "\0t=A:f=:p=txrwaduUqv:c=id-of-ida:e=0\n";
     write_on(
         &trip,
         &[("id", "abcdefgh-2"), ("grant.u:id-of-omar", can_edit), ("fav.id-of-ida", "1")],
@@ -443,7 +526,8 @@ async fn a_whole_opencloud_moves() {
         (Part::Starred, 1),
         (Part::Tags, 2),
     ];
-    assert_eq!((done.came, done.behind), (BTreeMap::from(came), vec![]));
+    let hidden = "ida: older versions did not come (1), because others can open these files, and could not see older versions there";
+    assert_eq!((done.came, done.behind), (BTreeMap::from(came), vec![hidden.to_owned()]));
     assert_eq!((done.files.files, done.files.missing.len()), (3, 0), "{:?}", done.files);
     assert_eq!(access(&db).await, ["Choir: omar 30", "Trip: omar 20", "budget.txt: Family 10"]);
     assert_eq!(versions(&db).await, ["plan.txt of 1970-01-02, old", "plan.txt of 1970-01-03, now"]);

@@ -1,6 +1,7 @@
 //! Nextcloud knows nearly everything only in its database, which can be one of four kinds. So a small
 //! program runs inside Nextcloud, [`SCRIPT`], and writes it down as JSON.
 
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,7 @@ pub const SCRIPT: &str = include_str!("nextcloud.php");
 const READ: u32 = 1;
 const CHANGE: u32 = 2;
 const ADD_AND_DELETE: u32 = 4 + 8;
+const SHARE: u32 = 16;
 
 /// What the script writes. Every place is a path in the data folder, or nothing if it is not in there.
 #[derive(Deserialize)]
@@ -31,6 +33,8 @@ struct Known {
     tags: Vec<Tag>,
     rules: Vec<Option<String>>,
     locked: Vec<Option<String>>,
+    /// Whose files are there, although Nextcloud does not know them.
+    strangers: Vec<String>,
     /// Folders that are not in Nextcloud itself, such as a network drive.
     external: Vec<String>,
     are_links_off: bool,
@@ -43,6 +47,7 @@ struct Somebody {
     name: String,
     email: Option<String>,
     is_off: bool,
+    is_guest: bool,
     home: Option<PathBuf>,
     /// There are files, but not in the data folder.
     is_elsewhere: bool,
@@ -78,6 +83,10 @@ struct Shared {
     /// What the other one sees.
     name: String,
     owner: String,
+    /// Who shared it.
+    by: String,
+    /// It does not open in Nextcloud any more.
+    is_dead: bool,
     permissions: u32,
     until: Option<i64>,
     no_download: bool,
@@ -122,6 +131,11 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             left.push(Left { part: None, space: None, why });
         }
     }
+    for name in known.strangers {
+        let why = "Nextcloud does not know this person. If people come from LDAP: does it answer?";
+        let why = format!("{name}, with all files: {why}");
+        left.push(Left { part: None, space: None, why });
+    }
     for folder in known.external {
         let why = format!("{folder}: an external storage, so its files are not in Nextcloud");
         left.push(Left { part: None, space: None, why });
@@ -142,8 +156,14 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             let manages = managers
                 .iter()
                 .any(|it| self::who(&it.r#type, it.id.clone()).as_ref() == Some(&who));
-            if let Some(level) = level(member.permissions, true) {
-                let can_manage = manages && level == Level::Edit;
+            let level = level(member.permissions, true);
+            if level != Some(Level::Edit) && member.permissions & (CHANGE | ADD_AND_DELETE) != 0 {
+                let now = if level.is_some() { "only look" } else { "not open it" };
+                let why = format!("{name}: others could change a part of it. Now they can {now}");
+                left.push(Left { part: Some(Part::SharedDrives), space: None, why });
+            }
+            if let Some(level) = level {
+                let can_manage = manages && level == Level::Edit && member.permissions & SHARE != 0;
                 all.push((who, if can_manage { Level::Manage } else { level }));
             }
         }
@@ -162,12 +182,25 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         Left { part: None, space: None, why }
     }));
 
+    let folders: HashMap<_, _> =
+        spaces.iter().enumerate().map(|(at, space)| (space.folder.as_path(), at)).collect();
     let place = |at: Option<&String>| {
         let at = data.join(at?);
-        spaces.iter().enumerate().find_map(|(space, it)| {
-            let path = at.strip_prefix(&it.folder).ok()?.to_str()?.to_owned();
-            Some(Place { space, path })
-        })
+        let (top, space) = at.ancestors().find_map(|it| Some((it, *folders.get(it)?)))?;
+        Some(Place { space, path: at.strip_prefix(top).ok()?.to_str()?.to_owned() })
+    };
+    // Who is in which group, to see who can open a team folder.
+    let in_group: HashSet<_> = known
+        .groups
+        .iter()
+        .flat_map(|group| group.people.iter().map(|person| (group.id.as_str(), person.as_str())))
+        .collect();
+    let can_open = |space: &Space, person: &str| {
+        space.owner.is_some()
+            || space.members.iter().any(|(who, _)| match who {
+                Who::Person(id) => id == person,
+                Who::Group(id) => in_group.contains(&(id.as_str(), person)),
+            })
     };
     let (mut shares, mut links) = (Vec::new(), Vec::new());
     if known.are_links_off {
@@ -197,6 +230,13 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             no("shared, but not in the files of a person or a team folder");
             continue;
         };
+        let is_gone = spaces.get(at.space).is_some_and(|space| !can_open(space, &share.by));
+        if share.is_dead || is_gone {
+            no(
+                "it does not open in Nextcloud any more, for example because whoever shared it is switched off",
+            );
+            continue;
+        }
         let can = level(share.permissions, share_is_folder(data, share.at.as_ref()));
         let Some(can) = can else {
             no("others could add files there without seeing them. Raff has nothing like that");
@@ -289,7 +329,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             space.owner.as_ref().and(space.folder.parent()).map(|home| home.join("files_versions"))
         })
         .collect();
-    let versions = move |space: usize| {
+    let versions = move |space: usize, is_wanted: bool| {
         let mut all = match homes.get(space) {
             Some(Some(folder)) => versions(folder),
             _ => {
@@ -299,9 +339,12 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
                     file: file.clone(),
                     changed_at: *changed_at,
                 });
-                Versions { found: here.collect(), missing: vec![] }
+                Versions { found: here.collect(), ..Versions::default() }
             }
         };
+        if !is_wanted {
+            return all; // to look into each would take long
+        }
         // Nextcloud decrypts only the files themselves.
         let encrypted = all.found.extract_if(.., |version| is_encrypted(&version.file));
         let why = |version: Version| format!("{}: Nextcloud encrypted it", version.file.display());
@@ -315,6 +358,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         name: person.name,
         email: person.email,
         is_off: person.is_off,
+        is_guest: person.is_guest,
     });
     let groups = known.groups.into_iter().filter(|group| !group.people.is_empty());
     let groups = groups.map(|Members { id, name, people }| Group { id, name, people });
@@ -366,5 +410,5 @@ fn versions(folder: &Path) -> Versions {
         let changed_at = OffsetDateTime::from_unix_timestamp(date.parse().ok()?).ok()?;
         Some(Version { path: path.into(), changed_at, file })
     };
-    Versions { found: files.into_iter().filter_map(version).collect(), missing }
+    Versions { found: files.into_iter().filter_map(version).collect(), missing, hidden: 0 }
 }

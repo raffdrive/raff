@@ -4,7 +4,7 @@ One command moves everybody at once: all people with all their files and dates. 
 
 **Let an AI do it.** On the server, give this to an AI that can run commands there, such as Claude Code:
 
-> Move my Nextcloud to Raff. Follow https://github.com/raffdrive/raff/blob/main/docs/move.md, steps 1 to 4. Ask me what should come besides the files. Show me what `--dry-run` says, and wait for my yes before you move anything. Do step 5 only when I say so. Never change or delete files of the old cloud.
+> Move my Nextcloud to Raff. Follow https://github.com/raffdrive/raff/blob/main/docs/move.md, steps 1 to 4. Ask me what should come besides the files. Show me everything that `--dry-run` says, above all who can open more than before, and wait for my yes before you move anything. Do step 5 only when I say so. Never change or delete files of the old cloud, and never use `chmod`, `chown` or `:Z` on them.
 
 ## Who gets which files
 
@@ -42,11 +42,13 @@ old=/path/to/the/data/folder
 sudo setfacl -R -m u:65532:rX "$old"   # or the user in RAFF_USER, if you changed that
 ```
 
+Do not use `chmod` or `chown` instead. The old cloud may not start any more after that.
+
 ## 2. Write down what the old cloud knows
 
-Who the people are and what they share is not in the files. Run this in the folder of Raff. It only reads, and makes the file `known.json`.
+Who the people are and what they share is not in the files. Run this in the folder of Raff while the old cloud is running. It makes the file `known.json`.
 
-**Nextcloud.** A small program of Raff runs inside Nextcloud:
+**Nextcloud.** A small program of Raff runs inside Nextcloud. It only reads:
 
 ```sh
 # Nextcloud. For All-in-One, write nextcloud-aio-nextcloud instead of nextcloud
@@ -59,7 +61,7 @@ docker compose run --rm -T raff raff migrate script | docker exec -i -u abc -w /
 docker compose run --rm -T raff raff migrate script | (cd /var/www/nextcloud && sudo -u www-data php) > known.json
 ```
 
-**OpenCloud.** It tells an admin. The password that this makes works for one hour:
+**OpenCloud.** It tells an admin. This makes a password in OpenCloud that works for one hour, and changes nothing else:
 
 ```sh
 cloud=https://cloud.example.com
@@ -70,7 +72,7 @@ curl -fsS -u "admin:$password" "$cloud/graph/v1.0/groups?\$expand=members" >> kn
 
 ## 3. Look first
 
-With `--dry-run` nothing happens. Raff only says what would come, what cannot come, and why. Write `opencloud` instead of `nextcloud` if you come from there:
+With `--dry-run` nothing happens. Raff only says what would come, what cannot come, and why. Check two things: does everybody become the right person (`ida, now ida@example.com`), and is there enough room? The dry run does not look at the room, and a few stars and tags less may come than it says. Write `opencloud` instead of `nextcloud` if you come from there:
 
 ```sh
 docker compose run --rm --volume "$old:/old:ro" --volume ./known.json:/known.json:ro raff \
@@ -86,7 +88,7 @@ The files always come. You choose the rest with `--with`:
 | `shared-drives` | Team folders of Nextcloud and spaces of OpenCloud, with who may open them. If nobody manages one, the first admin of Raff does |
 | `shares` | What people shared with each other and with groups |
 | `links` | Public links, with their passwords and end dates. [Old links go on working](#old-links) |
-| `versions` | Older versions of files. Most people do not need them, and they can take a lot of room. Raff keeps them for 30 days from now on, or as long as `RAFF__STORAGE__KEEP_DELETED_DAYS` says |
+| `versions` | Older versions of files. Most people do not need them, and they can take a lot of room. From OpenCloud, they do not come for files that are open to somebody who could not see older versions there. Raff keeps them for 30 days from now on, or as long as `RAFF__STORAGE__KEEP_DELETED_DAYS` says |
 | `starred` | Favourites |
 | `tags` | Tags. In Raff only you see your tags, so they go to the owner of the file |
 | `all` | All of these |
@@ -100,7 +102,9 @@ More to choose:
 
 ## 4. Move
 
-The same command without `--dry-run`. At the end it says what did not come, and it has a link for each new person. Keep this text to yourself: whoever has a link can open that account. Each link works once, for 7 days. Later, make a new one under Admin, People.
+The same command without `--dry-run`. At the end it says what did not come, and it has a link for each new person. Keep this text to yourself: whoever has a link can open that account. If an AI runs the command, it reads the links too. Each link works once, for 7 days. Later, make a new one under Admin, People.
+
+If you will use both for some time, move only `accounts` and the files now, and everything else on the last day. Raff never takes away what it has: if somebody stops sharing something in the old cloud after this step, it stays shared in Raff.
 
 Have a look around in Raff. You can use both for some days. Delete `known.json` now, because the scrambled passwords of public links are in it. You write a new one on the last day.
 
@@ -109,9 +113,10 @@ Have a look around in Raff. You can use both for some days. Delete `known.json` 
 Run everything once more. Only what is new comes, so it is fast.
 
 - If a file was changed in both, the later change counts. If that is the one from the old cloud, the one from Raff becomes an older version.
+- What somebody deleted, moved or renamed in the old cloud since then also stays in Raff as it was. Rights and links that got stricter there do not get stricter in Raff. The command names them if they are still there. It cannot know about those that are gone.
 - What somebody deleted, moved or renamed in Raff comes again if it is still in the old cloud. That is also true for shares. So leave out the parts of `--with` that people have already changed in Raff.
 
-1. Write `known.json` again, like in step 2.
+1. Write `known.json` again, like in step 2. Do it before you stop the old cloud.
 2. Stop the old cloud, so nobody saves anything there any more. OpenCloud: stop its container. Nextcloud: `docker exec -u www-data nextcloud php occ maintenance:mode --on`, with the same user and folder as in step 2.
 3. Let Raff read the new files: the `setfacl` from step 1.
 4. Move, like in step 4, and delete `known.json`.
@@ -137,16 +142,21 @@ Nobody can do more in Raff than before. If Raff does not have the same right, pe
 - A link through which others could change or upload something: now they can look and download. A link only for uploading does not come.
 - Shares for people that end on a day, or that forbid downloading, do not come.
 - A file with several links keeps the newest one.
+- Shares and links that do not open in the old cloud any more do not come, for example because whoever made them is switched off.
+- Somebody is switched off in the old cloud, but has an account in Raff: they get their own files, and nothing of others.
+- Guests of Nextcloud get no account. Send them a link instead.
 - Parts of a team folder are closed for some people (advanced permissions): only who manages it can open it in Raff, until you share it yourself. Shares and links of folders with closed parts do not come.
+- Rules of other apps, such as File access control, do not count in Raff.
 - Shares with other servers, with teams of Nextcloud and in Talk do not come.
 
-A group or a shared drive that is in Raff already is used, and the command names everybody who can open more because of that. If two groups or two shared drives of the old cloud have the same name, none of them comes until you rename one.
+A group or a shared drive that is in Raff already is used, and the command names everybody who can open more because of that. A folder that is in Raff already is used too. So if it is shared, others also see what was in it before. If two groups or two shared drives of the old cloud have the same name, none of them comes until you rename one.
 
 What is in the bin stays behind, and so do external storages of Nextcloud, comments, limits for how much somebody may store, and everything that is not a file, such as calendars, contacts and passwords of people.
 
 ## If it does not work
 
 - **Permission denied:** run the `setfacl` from step 1 once more. New files of the old cloud need it too.
+- **`setfacl` says "Operation not supported":** the disk has no such rights. On ZFS, `sudo zfs set acltype=posixacl` with the name of the dataset switches them on. On a network drive, run `setfacl` on the computer that has the disk.
 - **Nextcloud encrypts its files:** make a backup, then decrypt them there with `occ encryption:decrypt-all`.
 - **The files are in S3 or another object storage**, or OpenCloud uses `decomposed` instead of `posix` for its files: then `raff migrate` cannot read them. Copy the files of each person with [rclone](files.md#from-anything-else).
-- **It stopped in the middle:** run it again. It goes on where it was.
+- **It stopped in the middle:** run it again. It goes on where it was, and says the links for new people at the end.

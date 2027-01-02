@@ -55,8 +55,8 @@ pub struct Done {
     pub files: u64,
     /// So many were there already.
     pub before: usize,
-    /// So many were changed in Raff after that, and stay as they are.
-    pub newer: usize,
+    /// These were changed in Raff after that, and stay as they are.
+    pub newer: Vec<PathBuf>,
     /// Older versions of files.
     pub versions: usize,
     /// What did not come, and why.
@@ -381,12 +381,16 @@ async fn next(
     let mut there = saving::there(db, to, &paths, &bytes, &dates).await?;
     // Whoever goes on working in Raff does not get an old version back.
     there.retain(|there| there.is_same || there.is_newer);
-    let newer = there.iter().filter(|there| there.is_newer).count();
-    done.newer += newer;
-    done.before += there.len() - newer;
-    let there: HashSet<_> = there.iter().map(|there| there.at).collect();
-    let new = files.into_iter().zip(1..).filter(|(_, at)| !there.contains(at));
-    Ok(Some((folders, new.map(|(file, _)| file).collect())))
+    let there: HashMap<_, _> = there.iter().map(|there| (there.at, there.is_newer)).collect();
+    let mut new = Vec::new();
+    for (file, at) in files.into_iter().zip(1..) {
+        match there.get(&at) {
+            None => new.push(file),
+            Some(true) => done.newer.push(file.path),
+            Some(false) => done.before += 1,
+        }
+    }
+    Ok(Some((folders, new)))
 }
 
 /// The older versions that are not there yet, and those of files that are not there.

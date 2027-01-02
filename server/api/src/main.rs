@@ -286,8 +286,8 @@ fn nothing_missing(missing: usize) -> Result<(), String> {
 fn say(done: &Done) {
     done.missing.iter().for_each(|missing| println!("missing: {missing}"));
     println!("{} files are new. {} were there already.", done.files, done.before);
-    if done.newer > 0 {
-        println!("{} were changed in Raff since then, and stay as they are.", done.newer);
+    if !done.newer.is_empty() {
+        println!("{} were changed in Raff since then, and stay as they are.", done.newer.len());
     }
 }
 

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_bytes::ByteBuf;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
-use walkdir::WalkDir;
+use walkdir::{DirEntry, WalkDir};
 
 use super::{
     Cloud, Group, Left, OldLink, Part, Person, Place, Share, Space, Version, Versions, Who, walk,
@@ -108,6 +108,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         name: person.display_name,
         email: person.mail.filter(|mail| !mail.is_empty()),
         is_off: person.account_enabled == Some(false),
+        is_guest: false,
     });
     let groups = groups.into_iter().filter(|group| !group.members.is_empty());
     let groups = groups.map(|group| Group {
@@ -125,7 +126,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         tags: vec![],
         rules: vec![],
         left: vec![],
-        versions: Box::new(|_| Versions::default()),
+        versions: Box::new(|_, _| Versions::default()),
     };
     let files = data.join("storage/users");
     let all = WalkDir::new(&files).max_depth(4).sort_by_file_name().into_iter();
@@ -154,16 +155,23 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
     });
     let with_link: HashSet<_> =
         links.iter().map(|(link, _)| link.resource_id.opaque_id.clone()).collect();
-    let mut ids = HashMap::new();
+    let (mut ids, mut hidden) = (HashMap::new(), HashSet::new());
     for at in 0..cloud.spaces.len() {
-        cloud.attributes(at, &with_link, &mut ids);
+        cloud.attributes(at, &with_link, &mut ids, &mut hidden);
     }
     for (link, hash) in links {
         cloud.link(link, hash, &ids);
     }
     let folders: Vec<_> = cloud.spaces.iter().map(|space| space.folder.clone()).collect();
-    cloud.versions =
-        Box::new(move |space| folders.get(space).map(|it| versions(it)).unwrap_or_default());
+    cloud.versions = Box::new(move |space, _| {
+        let mut all = folders.get(space).map(|it| versions(it)).unwrap_or_default();
+        let is_hidden = |version: &mut Version| {
+            let mut above = Path::new(&version.path).ancestors();
+            above.any(|it| it.to_str().is_some_and(|it| hidden.contains(&(space, it.to_owned()))))
+        };
+        all.hidden = all.found.extract_if(.., is_hidden).count();
+        all
+    });
     Ok(cloud)
 }
 
@@ -205,10 +213,19 @@ impl Cloud {
         at: usize,
         with_link: &HashSet<String>,
         ids: &mut HashMap<String, Place>,
+        hidden: &mut HashSet<(usize, String)>,
     ) {
         let Some(top) = self.spaces.get(at).map(|space| space.folder.clone()) else { return };
         for (file, path) in files(&top) {
             let place = Place { space: at, path };
+            let file = match file {
+                Ok(file) => file,
+                Err(why) => {
+                    self.left.push(Left { part: None, space: Some(at), why });
+                    self.rules.push(place);
+                    continue;
+                }
+            };
             let about = match attributes(&top, &file) {
                 Ok(about) => about,
                 Err(_) if !file.exists() => continue, // somebody deleted it just now
@@ -228,17 +245,20 @@ impl Cloud {
                     self.tags.extend(tags.map(|tag| (tag.to_owned(), place.clone())));
                 } else if let Some(person) = name.strip_prefix("fav.") {
                     self.stars.push((person.into(), place.clone()));
-                } else if let Some(who) = name.strip_prefix("grant.") {
-                    self.grant(&place, who, value, file.is_dir());
+                } else if let Some(who) = name.strip_prefix("grant.")
+                    && !self.grant(&place, who, value, file.is_dir())
+                {
+                    hidden.insert((at, place.path.clone()));
                 }
             }
         }
     }
 
     /// Somebody may open this. `who` is such as `u:<id>`, and `grant` such as
-    /// `t=A:f=:p=txrwaduUq:c=<who did it>:e=<end>`.
-    fn grant(&mut self, at: &Place, who: &str, grant: &str, is_folder: bool) {
-        let Some(space) = self.spaces.get_mut(at.space) else { return };
+    /// `t=A:f=:p=txrwaduUq:c=<who did it>:e=<end>`. False if they may not see older versions, which
+    /// everybody in Raff may who can open the file.
+    fn grant(&mut self, at: &Place, who: &str, grant: &str, is_folder: bool) -> bool {
+        let Some(space) = self.spaces.get_mut(at.space) else { return true };
         let fields =
             grant.trim_matches(['\0', '\n']).split(':').filter_map(|it| it.split_once('='));
         let fields: HashMap<_, _> = fields.collect();
@@ -250,6 +270,7 @@ impl Cloud {
         let mut no = |why: &str| {
             let why = format!("{what}: {why}");
             self.left.push(Left { part: Some(part), space: Some(at.space), why });
+            true
         };
         let with = match who.split_once(':') {
             Some(("u", id)) => Who::Person(id.into()),
@@ -257,11 +278,11 @@ impl Cloud {
             _ => return no("shared with a guest who has no account"),
         };
         if space.owner.as_deref().is_some_and(|owner| with == Who::Person(owner.into())) {
-            return;
+            return true;
         }
         if field("t") != "A" || field("p").is_empty() {
             self.rules.push(at.clone());
-            return;
+            return true;
         }
         let until: i128 = field("e").parse().unwrap_or_default();
         if until != 0 {
@@ -270,7 +291,7 @@ impl Cloud {
             {
                 no("shared only until some day. In Raff only links have an end");
             }
-            return;
+            return true;
         }
         let level = match can("r") {
             false if !can("w") && !can("a") => {
@@ -293,6 +314,7 @@ impl Cloud {
         } else {
             self.shares.push(Share { at: at.clone(), with, level });
         }
+        can("v")
     }
 
     fn link(
@@ -332,17 +354,20 @@ impl Cloud {
     }
 }
 
-/// The space itself and everything in it that people see, each with its path in the space.
-fn files(top: &Path) -> impl Iterator<Item = (PathBuf, String)> + use<'_> {
+/// The space itself and everything in it that people see, each with its path in the space. If it
+/// cannot be read: why.
+fn files(top: &Path) -> impl Iterator<Item = (Result<PathBuf, String>, String)> + use<'_> {
     let all = WalkDir::new(top).sort_by_file_name().into_iter();
     let is_theirs = |name: &OsStr| OF_OPENCLOUD.iter().any(|it| name == *it);
     let all = all.filter_entry(move |it| it.depth() != 1 || !is_theirs(it.file_name()));
-    let all =
-        all.filter_map(Result::ok).filter(|it| it.file_type().is_file() || it.file_type().is_dir());
     all.filter_map(move |entry| {
-        let file = entry.into_path();
-        let path = file.strip_prefix(top).ok()?.to_str()?.to_owned();
-        Some((file, path))
+        let file = match &entry {
+            Ok(it) if !(it.file_type().is_file() || it.file_type().is_dir()) => return None,
+            Ok(it) => it.path(),
+            Err(error) => error.path().filter(|it| it.exists())?, // or somebody deleted it just now
+        };
+        let path = file.strip_prefix(top).ok()?.to_string_lossy().into_owned();
+        Some((entry.map(DirEntry::into_path).map_err(|e| e.to_string()), path))
     })
 }
 
@@ -438,16 +463,16 @@ fn versions(top: &Path) -> Versions {
     });
     let old: Vec<_> = old.collect();
     if old.is_empty() {
-        return Versions { found: vec![], missing };
+        return Versions { missing, ..Versions::default() };
     }
     let paths: HashMap<_, _> = files(top)
         .filter_map(|(file, path)| {
-            let id = xattr::get(&file, "user.oc.id").ok()??;
+            let id = xattr::get(file.ok()?, "user.oc.id").ok()??;
             Some((String::from_utf8(id).ok()?, path))
         })
         .collect();
     let old = old.into_iter().filter_map(|(id, file, changed_at)| {
         Some(Version { path: paths.get(&id)?.clone(), file, changed_at })
     });
-    Versions { found: old.collect(), missing }
+    Versions { found: old.collect(), missing, hidden: 0 }
 }

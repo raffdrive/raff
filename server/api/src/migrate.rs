@@ -17,7 +17,7 @@ use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, Node};
 use raff_db::links::{self, Link};
-use raff_db::{Db, Tx, drives, groups, lists, people, saving, tags};
+use raff_db::{Db, Tx, drives, groups, invitations, lists, people, saving, tags};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -30,7 +30,8 @@ use crate::login::{checked_email, checked_name};
 use crate::people::link_for;
 use crate::tags::{MOST, checked};
 
-const CLOSED: &str = "a folder in it is closed for some people, and Raff has no such rule";
+const CLOSED: &str =
+    "a folder in it or above it is closed for some people, and Raff has no such rule";
 
 pub mod nextcloud;
 pub mod opencloud;
@@ -100,8 +101,9 @@ pub struct Cloud {
     /// Here somebody may do less than in the folder above. Raff has no such rule.
     pub rules: Vec<Place>,
     pub left: Vec<Left>,
-    /// The older versions in one of the spaces.
-    pub versions: Box<dyn Fn(usize) -> Versions + Send + Sync>,
+    /// The older versions in one of the spaces. The second word says whether they are wanted, or
+    /// only counted.
+    pub versions: Box<dyn Fn(usize, bool) -> Versions + Send + Sync>,
 }
 
 #[derive(Default)]
@@ -109,6 +111,8 @@ pub struct Versions {
     pub found: Vec<Version>,
     /// What could not be read, and why.
     pub missing: Vec<String>,
+    /// So many belong to files that others can open, who could not see older versions there.
+    pub hidden: usize,
 }
 
 /// Something that cannot come.
@@ -128,6 +132,8 @@ pub struct Person {
     pub name: String,
     pub email: Option<String>,
     pub is_off: bool,
+    /// Somebody from outside, who may only open what is shared with them.
+    pub is_guest: bool,
 }
 
 pub struct Group {
@@ -233,13 +239,11 @@ impl fmt::Display for Report {
         let count = |(part, count): (&Part, &usize)| format!("{}: {count}", part.word());
         let parts: Vec<_> = self.not_asked.keys().map(|part| part.word()).collect();
         let mut files = self.spaces.clone();
-        for (count, what) in [
-            (self.files.before, "were there already"),
-            (self.files.newer, "were changed in Raff since then, and stay as they are"),
-        ] {
-            files.extend((count > 0).then(|| format!("{count} {what}")));
-        }
+        let before = self.files.before;
+        files.extend((before > 0).then(|| format!("{before} were there already")));
         list("Files", files)?;
+        let newer = self.files.newer.iter().map(|file| file.display().to_string());
+        list("Changed in Raff since then, so these stay as they are", newer.collect())?;
         list("Comes too", self.came.iter().map(count).collect())?;
         list("Please look at these. They did not come, or are different now", self.behind.clone())?;
         let title = format!(
@@ -264,6 +268,10 @@ struct Target {
 #[derive(Default)]
 struct Known {
     people: HashMap<String, Uuid>,
+    /// The email of everybody in `people`.
+    emails: HashMap<String, String>,
+    /// Who is switched off there. They get their own files, but nothing of others.
+    off: HashSet<String>,
     groups: HashMap<String, Uuid>,
     /// By the number of the space. Without one, its files do not come.
     targets: HashMap<usize, Target>,
@@ -281,6 +289,7 @@ impl Known {
     /// A person or a group.
     fn who(&self, who: &Who) -> Option<(Option<Uuid>, Option<Uuid>)> {
         match who {
+            Who::Person(id) if self.off.contains(id) => None,
             Who::Person(id) => self.people.get(id).map(|id| (Some(*id), None)),
             Who::Group(id) => self.groups.get(id).map(|id| (None, Some(*id))),
         }
@@ -313,6 +322,24 @@ impl Migration {
                 && left.space.is_none_or(|space| known.targets.contains_key(&space))
             {
                 report.behind.push(left.why.clone());
+            }
+        }
+        self.invitations(&known, report).await
+    }
+
+    /// A link for everybody who cannot log in yet and has none. It comes at the end: if something
+    /// stops the command before that, the next time still says all of them.
+    async fn invitations(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
+        if self.wishes.dry_run || !self.wants(Part::Accounts) {
+            return Ok(());
+        }
+        for person in &self.cloud.people {
+            let found = known.people.get(&person.id).zip(known.emails.get(&person.id));
+            let Some((&id, email)) = found.filter(|_| !person.is_off) else { continue };
+            if !people::can_log_in(&self.db, &[id]).await?
+                && !invitations::is_open(&self.db, id).await?
+            {
+                report.invited.push((email.clone(), link_for(&self.db, email).await?));
             }
         }
         Ok(())
@@ -358,12 +385,13 @@ impl Migration {
             }
         }
         for person in &self.cloud.people {
-            let Person { id, login, name, email, is_off } = person;
+            let Person { id, login, name, email, is_off, is_guest } = person;
             let owns = |space: &Space| space.owner.as_ref() == Some(id) && self.is_asked(space);
             let has_files = self.cloud.spaces.iter().any(owns);
             let mut no = |why: &str| {
-                if has_files {
-                    report.behind.push(format!("{login}, with all files: {why}"));
+                let what = if has_files { ", with all files" } else { "" };
+                if has_files || self.wishes.only.is_empty() {
+                    report.behind.push(format!("{login}{what}: {why}"));
                 }
             };
             let Some(email) = given(person).or(email.as_ref()) else {
@@ -376,17 +404,37 @@ impl Migration {
                 ));
                 continue;
             }
-            if let Some(found) = people::login(&self.db, email).await? {
-                known.people.insert(id.clone(), found.person);
+            let new = if let Some(found) = people::login(&self.db, email).await? {
+                if *is_off {
+                    known.off.insert(id.clone());
+                    no(
+                        "switched off there. So only their own files come, and nothing that others shared with them",
+                    );
+                }
+                found.person
             } else if people::is_email_off(&self.db, email).await? {
                 no("switched off in Raff");
+                continue;
             } else if *is_off {
-                no("switched off there, and no account in Raff. Make one if you want the files");
+                if has_files {
+                    no(
+                        "switched off there, and no account in Raff. Make one if you want the files",
+                    );
+                }
+                continue;
+            } else if *is_guest {
+                no(
+                    "a guest there. Raff has no guests: with an account they could store and share files of their own. Make one if you want that, or send a link",
+                );
+                continue;
             } else if !has_files && !self.wishes.only.is_empty() {
-                // Nobody asked for them.
+                continue; // nobody asked for them
             } else if !self.wants(Part::Accounts) {
-                no(&format!("nobody in Raff has the email {email}"));
+                if has_files {
+                    no(&format!("nobody in Raff has the email {email}"));
+                }
                 report.add(Part::Accounts, false, 1);
+                continue;
             } else {
                 let (Ok(email), Ok(name)) = (checked_email(email), checked_name(name)) else {
                     no("the name or the email looks wrong");
@@ -395,13 +443,13 @@ impl Migration {
                 let new = if self.wishes.dry_run {
                     known.think_of_one()
                 } else {
-                    let new = self.invite(name, email).await?;
-                    report.invited.push((email.into(), link_for(&self.db, email).await?));
-                    new
+                    self.invite(name, email).await?
                 };
-                known.people.insert(id.clone(), new);
                 report.add(Part::Accounts, true, 1);
-            }
+                new
+            };
+            known.people.insert(id.clone(), new);
+            known.emails.insert(id.clone(), email.trim().into());
         }
         Ok(())
     }
@@ -437,13 +485,18 @@ impl Migration {
                 no("another group there has the same name. Give one of them another name first");
                 continue;
             }
+            // Everybody in it who has an account here.
+            let people: Vec<_> = group.people.iter().map(|id| Who::Person(id.clone())).collect();
+            let people: Vec<_> =
+                people.iter().filter_map(|who| Some((who, known.who(who)?.0?))).collect();
             let found = groups::find(&self.db, name).await?;
+            let mut inside = HashSet::new();
             if let Some(found) = found {
                 known.groups.insert(group.id.clone(), found);
-                let before: HashSet<_> =
-                    group.people.iter().filter_map(|id| known.people.get(id)).collect();
+                let before: HashSet<_> = people.iter().map(|(_, id)| *id).collect();
                 let mut more = Vec::new();
                 for person in groups::members(&self.db, found).await? {
+                    inside.insert(person.id);
                     if !before.contains(&person.id)
                         && !people::is_email_off(&self.db, &person.email).await?
                     {
@@ -456,6 +509,20 @@ impl Migration {
                         some(&more)
                     ));
                 }
+                let new = people.iter().filter(|(_, id)| !inside.contains(id));
+                let new: Vec<_> = new.map(|(who, _)| self.called(who)).collect();
+                if is_wanted && !new.is_empty() {
+                    no(&format!(
+                        "it is in Raff already. {} can now open what is shared with it there",
+                        some(&new)
+                    ));
+                }
+            }
+            let without = group.people.len() - people.len();
+            if is_wanted && without > 0 {
+                no(&format!(
+                    "{without} of its people do not come into it, because they have no account in Raff or are switched off"
+                ));
             }
             report.add(Part::Groups, is_wanted, usize::from(found.is_none()));
             if !is_wanted {
@@ -480,7 +547,7 @@ impl Migration {
                     id
                 }
             };
-            for person in group.people.iter().filter_map(|id| known.people.get(id)) {
+            for (_, person) in people.iter().filter(|(_, id)| !inside.contains(id)) {
                 if groups::add_member(&mut *tx, id, *person).await? {
                     let detail = json!({ "group": id, "name": name, "person": person });
                     let who = actions::Who::default();
@@ -531,18 +598,32 @@ impl Migration {
                     None if !self.wishes.dry_run => Some(self.drive(name).await?),
                     found => found,
                 };
-                self.members(folder, space, at, known, report).await?;
+                self.members(folder, found.is_some(), (at, space), known, report).await?;
                 (self.manager(space, folder, admin, known, report).await?, folder)
             }
         };
         let me = LoggedIn::on_the_server(person);
         let wants_versions = self.wants(Part::Versions);
-        let Versions { found: versions, missing } = (self.cloud.versions)(at);
+        let Versions { found: versions, missing, hidden } =
+            (self.cloud.versions)(at, wants_versions);
         if wants_versions {
             report.files.missing.extend(missing);
+            if hidden > 0 {
+                let why =
+                    "because others can open these files, and could not see older versions there";
+                report
+                    .behind
+                    .push(format!("{}: older versions did not come ({hidden}), {why}", space.name));
+            }
         } else {
             report.add(Part::Versions, false, versions.len());
         }
+        // So that it is clear who gets what: a wrong email would give them to somebody else.
+        let email = space.owner.as_ref().and_then(|owner| known.emails.get(owner));
+        let title = match email {
+            Some(email) => format!("{}, now {email}", space.name),
+            None => space.name.clone(),
+        };
         if self.wishes.dry_run {
             if wants_versions {
                 let done = &mut report.files;
@@ -552,7 +633,7 @@ impl Migration {
             let (files, bytes) =
                 Import::count(&self.db, &space.folder, folder, &mut report.files).await?;
             let (files, bytes) = (HumanCount(files), DecimalBytes(bytes));
-            report.spaces.push(format!("{}: {files} new, {bytes}", space.name));
+            report.spaces.push(format!("{title}: {files} new, {bytes}"));
             known.targets.insert(at, Target { me, folder });
             return Ok(());
         }
@@ -586,7 +667,7 @@ impl Migration {
             done => done?,
         }
         let files = HumanCount(report.files.files - before);
-        report.spaces.push(format!("{}: {files} new", space.name));
+        report.spaces.push(format!("{title}: {files} new"));
         known.targets.insert(at, Target { me: import.me, folder: Some(to) });
         Ok(())
     }
@@ -605,8 +686,8 @@ impl Migration {
     async fn members(
         &self,
         folder: Option<Uuid>,
-        space: &Space,
-        at: usize,
+        is_there: bool,
+        (at, space): (usize, &Space),
         known: &Known,
         report: &mut Report,
     ) -> ApiResult<()> {
@@ -615,28 +696,36 @@ impl Migration {
             let why = "parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself";
             report.behind.push(format!("{}: {why}", space.name));
         }
-        let mut expected = HashSet::new();
-        for (who, level) in &space.members {
+        let before = match folder {
+            Some(folder) => access::list(&self.db, folder).await?,
+            None => vec![],
+        };
+        let (mut expected, mut new) = (HashMap::new(), Vec::new());
+        for (member, level) in &space.members {
             if has_rules && *level < Level::Manage {
                 continue;
             }
-            let Some(who) = known.who(who) else {
-                report.behind.push(self.nobody(&space.name, who));
+            let Some(who) = known.who(member) else {
+                report.behind.push(self.nobody(&space.name, member));
                 continue;
             };
-            expected.insert(who);
+            let most = expected.entry(who).or_insert(*level);
+            *most = (*most).max(*level);
+            if !before.iter().any(|it| (it.person, it.group) == who) {
+                new.push(self.called(member));
+            }
             if let (Some(folder), false) = (folder, self.wishes.dry_run) {
                 access::add(&self.db, folder, who, *level, None).await?;
             }
         }
         // Nobody should be surprised who can see these files.
-        if let Some(folder) = folder {
-            let now = access::list(&self.db, folder).await?.into_iter();
-            let more = now.filter(|it| !expected.contains(&(it.person, it.group)));
-            let more: Vec<_> = more.map(|it| it.name).collect();
-            if !more.is_empty() {
-                let why =
-                    format!("it is in Raff already, and there {} can open it too", some(&more));
+        let more = before.into_iter().filter(|it| {
+            expected.get(&(it.person, it.group)).is_none_or(|level| it.level > *level)
+        });
+        let more: Vec<_> = more.map(|it| it.name).collect();
+        for (names, why) in [(more, "can do more in it than before"), (new, "can open it now")] {
+            if is_there && !names.is_empty() {
+                let why = format!("it is in Raff already, and there {} {why}", some(&names));
                 report.behind.push(format!("{}: {why}", space.name));
             }
         }
@@ -670,17 +759,24 @@ impl Migration {
         Ok(admin.0)
     }
 
-    fn nobody(&self, what: &str, who: &Who) -> String {
+    /// The name of somebody, or of a group, in the old cloud.
+    fn called(&self, who: &Who) -> String {
         let (people, groups) = (&self.cloud.people, &self.cloud.groups);
+        let name = match who {
+            Who::Person(id) => people.iter().find(|it| it.id == *id).map_or(id, |it| &it.login),
+            Who::Group(id) => groups.iter().find(|it| it.id == *id).map_or(id, |it| &it.name),
+        };
+        name.clone()
+    }
+
+    fn nobody(&self, what: &str, who: &Who) -> String {
+        let name = self.called(who);
         match who {
-            Who::Person(id) => {
-                let name = people.iter().find(|it| it.id == *id).map_or(id, |it| &it.login);
-                format!("{what}: shared with {name}, who has no account in Raff")
+            Who::Person(id) if self.cloud.people.iter().any(|it| it.is_off && it.id == *id) => {
+                format!("{what}: shared with {name}, who is switched off there")
             }
-            Who::Group(id) => {
-                let name = groups.iter().find(|it| it.id == *id).map_or(id, |it| &it.name);
-                format!("{what}: shared with the group {name}, which is not in Raff")
-            }
+            Who::Person(_) => format!("{what}: shared with {name}, who has no account in Raff"),
+            Who::Group(_) => format!("{what}: shared with the group {name}, which is not in Raff"),
         }
     }
 
@@ -767,18 +863,27 @@ impl Migration {
                 let detail = json!({ "name": node.name, "to": who.0.or(who.1), "level": level });
                 actions::add_about(&mut *tx, me.who(), What::AccessGiven, &node, detail).await?;
                 report.add(Part::Shares, true, 1);
+            } else {
+                let now = access::list(&mut *tx, node.id).await?.into_iter();
+                let mut now = now.filter(|it| it.is_here && (it.person, it.group) == who);
+                if now.any(|it| it.level > *level) {
+                    let name = self.called(with);
+                    report.behind.push(format!("{what}: {name} can do more with it in Raff than there. Change that in Raff if it is wrong"));
+                }
             }
             self.end(tx).await?;
         }
         Ok(())
     }
 
-    /// Is a folder in there closed for somebody?
+    /// Is this, something in it, or a folder above it closed for somebody?
     fn has_closed(&self, at: &Place) -> bool {
+        let is_in = |path: &str, folder: &str| {
+            let rest = path.strip_prefix(folder);
+            rest.is_some_and(|it| folder.is_empty() || it.is_empty() || it.starts_with('/'))
+        };
         self.cloud.rules.iter().any(|rule| {
-            let rest = rule.path.strip_prefix(&at.path);
-            let is_in = |rest: &str| at.path.is_empty() || rest.is_empty() || rest.starts_with('/');
-            rule.space == at.space && rest.is_some_and(is_in)
+            rule.space == at.space && (is_in(&rule.path, &at.path) || is_in(&at.path, &rule.path))
         })
     }
 
@@ -810,7 +915,19 @@ impl Migration {
             } else {
                 let has_link = links::with_key(&self.db, &key::fingerprint(&old.token)).await?;
                 match has_link {
-                    Some(item) if item == node.id => continue,
+                    Some(item) if item == node.id => {
+                        let now = links::of(&self.db, node.id).await?;
+                        let is_same = now.is_none_or(|it| {
+                            (it.password_hash, it.expires_at)
+                                == (old.password_hash.clone(), old.expires_at)
+                        });
+                        if is_same {
+                            continue;
+                        }
+                        Some(
+                            "its link has another password or end date in Raff than there. Change that in Raff if it is wrong",
+                        )
+                    }
                     Some(_) => {
                         Some("somebody moved or deleted it in Raff, and its link stays there")
                     }

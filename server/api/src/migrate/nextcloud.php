@@ -3,8 +3,6 @@
 // links, favourites and tags. It only reads. `raff migrate script` prints this file, and docs/move.md
 // says how to run it. The JSON has the scrambled passwords of public links in it, so delete it afterwards.
 
-ini_set('display_errors', 'stderr'); // only JSON on the way out
-
 function stop(string $why): never
 {
     file_put_contents('php://stderr', "$why\n");
@@ -12,7 +10,10 @@ function stop(string $why): never
 }
 
 is_file('lib/base.php') || stop('Run this in the folder of Nextcloud, where occ is.');
+define('OC_CONSOLE', 1); // like occ. Otherwise Nextcloud checks itself, and writes down what it finds
 require_once getcwd() . '/lib/base.php';
+ini_set('display_errors', 'stderr'); // only JSON on the way out
+ini_set('memory_limit', '-1');
 
 use OCP\App\IAppManager;
 use OCP\Encryption\IManager;
@@ -21,13 +22,17 @@ use OCP\IDBConnection;
 use OCP\IGroupManager;
 use OCP\IUserManager;
 use OCP\Server;
+use OCP\Share\IManager as ISharing;
 
+$config = Server::get(IConfig::class);
+if ($config->getSystemValue('maintenance', false)) {
+    stop('Nextcloud is in maintenance mode, so it does not know everybody. Switch that off first: occ maintenance:mode --off');
+}
 // People from LDAP and the like.
 method_exists(IAppManager::class, 'loadApps')
     ? Server::get(IAppManager::class)->loadApps()
     : OC_App::loadApps();
 
-$config = Server::get(IConfig::class);
 $db = Server::get(IDBConnection::class);
 if ($config->getSystemValue('objectstore', null) || $config->getSystemValue('objectstore_multibucket', null)) {
     stop('This Nextcloud keeps its files in an object storage, so they are no files on a disk. Move them with rclone instead.');
@@ -58,6 +63,7 @@ Server::get(IUserManager::class)->callForAllUsers(function ($user) use (&$people
         'name' => $user->getDisplayName(),
         'email' => $user->getEMailAddress() ?: null,
         'is_off' => !$user->isEnabled(),
+        'is_guest' => $user->getBackendClassName() === 'Guests',
         'home' => $has_files ? $inside($home) : null,
         'is_elsewhere' => $has_files && $inside($home) === null,
     ];
@@ -76,9 +82,12 @@ foreach ($team_folders as $row) {
     $paths[$name("local::$folder/")] = $folder;
 }
 $storages = [];
+$strangers = []; // there are files of somebody, but nobody knows who that is
 foreach ($rows('select numeric_id, id from *PREFIX*storages') as ['numeric_id' => $number, 'id' => $id]) {
     if (isset($paths[$id])) {
         $storages[$number] = $paths[$id];
+    } elseif (str_starts_with($id, 'home::') && is_dir($data . '/' . substr($id, 6) . '/files')) {
+        $strangers[] = substr($id, 6);
     }
 }
 
@@ -190,6 +199,17 @@ $no_download = function (array $share): bool {
     }
     return (bool) ($share['hide_download'] ?? false);
 };
+// Nextcloud keeps shares and links that do not open any more.
+$sharing = Server::get(ISharing::class);
+$is_dead = function (array $share) use ($config, $sharing): bool {
+    $owner = Server::get(IUserManager::class)->get($share['uid_owner']);
+    $by = Server::get(IUserManager::class)->get($share['uid_initiator'] ?: $share['uid_owner']);
+    $until = $share['password_expiration_time'] ?? null;
+    return $config->getAppValue('core', 'shareapi_enabled', 'yes') !== 'yes'
+        || !$owner?->isEnabled() || !$by?->isEnabled()
+        || ($until && new DateTime($until) < new DateTime())
+        || (in_array((int) $share['share_type'], [3, 4], true) && !$sharing->shareApiAllowLinks($owner));
+};
 $known = [
     'people' => $people,
     'groups' => $groups,
@@ -200,6 +220,8 @@ $known = [
         'at' => $at($share['file_source']),
         'name' => (string) $share['file_target'],
         'owner' => $share['uid_owner'],
+        'by' => $share['uid_initiator'] ?: $share['uid_owner'],
+        'is_dead' => $is_dead($share),
         'permissions' => (int) $share['permissions'],
         'until' => $share['expiration'] ? (new DateTime($share['expiration']))->getTimestamp() : null,
         'no_download' => $no_download($share),
@@ -210,6 +232,7 @@ $known = [
     'tags' => array_map(fn ($tag) => ['name' => $tag['name'], 'at' => $at($tag['objectid'])], $tags),
     'rules' => $closed,
     'locked' => $locked,
+    'strangers' => $strangers,
     'external' => array_column($rows_if('external_mounts'), 'mount_point'),
     'are_links_off' => $config->getAppValue('core', 'shareapi_allow_links', 'yes') !== 'yes',
     'versions' => array_map(fn ($version) => [...$version, 'of' => $at($version['of'])], $versions),

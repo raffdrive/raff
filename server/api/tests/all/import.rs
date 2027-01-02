@@ -53,7 +53,10 @@ async fn a_folder_comes_and_later_only_what_is_new() {
     from.write("film.mp4", &vec![7; 9 * 1024 * 1024], 1);
     fs::create_dir_all(from.0.join("Nothing/in/here")).unwrap();
     let done = import(&db, &from).await;
-    assert_eq!(done, Done { files: 4, newer: 1, ..Done::default() });
+    assert_eq!(
+        done,
+        Done { files: 4, newer: vec![from.0.join("Trip/plan.txt")], ..Done::default() }
+    );
     let expected = [
         "Nothing/",
         "Nothing/in/",
@@ -74,14 +77,20 @@ async fn a_folder_comes_and_later_only_what_is_new() {
     from.write("notes.txt", b"two", 2);
     from.write("more.txt", b"new", 2);
     let done = import(&db, &from).await;
-    assert_eq!(done, Done { files: 2, before: 3, newer: 1, ..Done::default() });
+    assert_eq!(
+        done,
+        Done { files: 2, before: 3, newer: vec![from.0.join("Trip/plan.txt")], ..Done::default() }
+    );
     let now = files(&db).await;
     assert!(now.contains(&"notes.txt: two".into()) && now.contains(&"more.txt: new".into()));
     let versions = "select count(*) from versions v join nodes n on n.id = v.node_id
         where n.name = 'notes.txt' and v.changed_at in ('1970-01-02Z', '1970-01-03Z')";
     assert_eq!(testing::count(&db, versions).await, 2);
     let done = import(&db, &from).await;
-    assert_eq!(done, Done { before: 5, newer: 1, ..Done::default() });
+    assert_eq!(
+        done,
+        Done { before: 5, newer: vec![from.0.join("Trip/plan.txt")], ..Done::default() }
+    );
 }
 
 #[tokio::test]
