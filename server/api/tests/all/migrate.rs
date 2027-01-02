@@ -132,7 +132,7 @@ async fn a_whole_nextcloud_moves() {
     ]);
     assert_eq!((done.came, look.came), (came.clone(), came));
     assert_eq!((done.files.files, done.files.missing.len()), (4, 0), "{:?}", done.files);
-    assert_eq!(done.behind, ["Choir: nobody here manages it, so Sam does now"]);
+    assert_eq!(done.behind, ["Choir: no manager in Raff; Sam manages it now"]);
     assert!(done.invited.iter().all(|(_, link)| link.contains("/invited#")), "{:?}", done.invited);
 
     let expected = ["Choir: Family 20", "Choir: Sam 30", "Trip: omar 20", "budget.txt: Family 10"];
@@ -209,18 +209,15 @@ async fn only_what_was_asked_for() {
         (Part::Tags, 1),
     ];
     assert_eq!(parts, expected);
-    assert_eq!(
-        done.behind,
-        ["omar, with all files: nobody in Raff has the email omar@example.com"]
-    );
+    assert_eq!(done.behind, ["omar (and all files): no Raff account has email omar@example.com"]);
     assert!(access(&db).await.is_empty());
 
     // Omar has no account, so there is nobody to share with.
     let wishes = Wishes { with: vec![Part::Shares], only: vec!["ida".into()], ..Wishes::default() };
     let done = migrate(&db, nextcloud(&data, &known), wishes).await;
     let expected = [
-        "ida: Trip: shared with omar, who has no account in Raff",
-        "ida: budget.txt: shared with the group Family, which is not in Raff",
+        "ida: Trip: shared with omar (no account in Raff)",
+        "ida: budget.txt: shared with group Family (not in Raff)",
     ];
     assert_eq!(done.behind, expected);
 
@@ -263,18 +260,18 @@ async fn nobody_may_do_more_than_before() {
     known["rules"] = json!(["omar/files/Music/a.txt", "__groupfolders/1/files/one.txt"]);
     let done = migrate(&db, nextcloud(&data, &known), all()).await;
     let expected = [
-        "Choir: parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself",
-        "Choir: nobody here manages it, so Sam does now",
-        "omar: Music: a folder in it or above it is closed for some people, and Raff has no such rule",
-        "omar: Music: a folder in it or above it is closed for some people, and Raff has no such rule",
-        "ida: Trip: it has more than one link, and only the newest one came",
-        "ida: budget.txt: its link has a password that Raff cannot check. Please make a new link",
-        "ida: Trip: others could change a part of it. Now they can only look",
-        "ida: Trip: others could add files there without seeing them. Raff has nothing like that",
-        "ida: Trip: shared only until some day. In Raff only links have an end",
-        "ida: Trip: shared without the right to download. Raff cannot promise that",
-        "ida: Trip: shared with a team of Nextcloud. Raff has only groups",
-        "ida: Trip: whoever has the link could also change something. Now they can only look and download",
+        "Choir: parts of it restrict access for some users (not supported in Raff). Only its managers have access; share it manually",
+        "Choir: no manager in Raff; Sam manages it now",
+        "omar: Music: a parent or subfolder restricts access for some users (not supported in Raff)",
+        "omar: Music: a parent or subfolder restricts access for some users (not supported in Raff)",
+        "ida: Trip: has multiple public links; only the newest was migrated",
+        "ida: budget.txt: public link has a password Raff cannot verify; create a new link",
+        "ida: Trip: others had partial edit permissions; changed to Can view",
+        "ida: Trip: upload-only (file drop) is not supported in Raff",
+        "ida: Trip: share had an expiry date; in Raff only public links expire",
+        "ida: Trip: shared without download permission; Raff cannot enforce that",
+        "ida: Trip: shared with a Nextcloud team (Raff only supports groups)",
+        "ida: Trip: public link allowed editing; now view and download only",
     ];
     let mut behind = done.behind.clone();
     behind.sort();
@@ -311,17 +308,17 @@ async fn one_name_does_not_open_what_belongs_to_others() {
     testing::run(&db, sam).await;
     let person = vec![("ida".into(), "ida@example.com".into())];
     let done = migrate(&db, nextcloud(&data, &known), Wishes { person, ..all() }).await;
-    let twice = "another group there has the same name. Give one of them another name first";
-    let drives = "Choir: another one there has the same name, so none of them came. Give one of them another name first";
+    let twice = "duplicate group name in the old cloud; rename one first";
+    let drives = "Choir: duplicate shared drive name in the old cloud, so none were migrated; rename one first";
     let expected = [
-        "omar, with all files: somebody else there has the email ida@example.com too. Say who is who with --person omar=<email>".into(),
-        format!("The group Team: {twice}"),
-        format!("The group team: {twice}"),
-        "The group Family: it is in Raff already, and there Sam can open what is shared with it too".into(),
-        "The group Family: it is in Raff already. ida can now open what is shared with it there".into(),
+        "omar (and all files): duplicate email ida@example.com in the old cloud; set with --person omar=<email>".into(),
+        format!("Group Team: {twice}"),
+        format!("Group team: {twice}"),
+        "Group Family: already in Raff, where Sam can also access what is shared with it".into(),
+        "Group Family: already in Raff; ida can now access its existing Raff shares".into(),
         drives.into(),
         drives.into(),
-        "ida: Trip: shared with the group Team, which is not in Raff".into(),
+        "ida: Trip: shared with group Team (not in Raff)".into(),
     ];
     assert_eq!(done.behind, expected);
     assert_eq!(access(&db).await, ["budget.txt: Family 10"]);
@@ -362,21 +359,20 @@ async fn what_is_over_there_stays_over() {
     ]);
     known["rules"] = json!(["ida/files/Trip"]);
     let done = migrate(&db, nextcloud(&data, &known), all()).await;
-    let dead =
-        "it does not open in the old cloud any more, or whoever shared it is switched off there";
-    let closed = "a folder in it or above it is closed for some people, and Raff has no such rule";
+    let dead = "no longer accessible in the old cloud, or the user who shared it is disabled";
+    let closed = "a parent or subfolder restricts access for some users (not supported in Raff)";
     let expected = [
-        "omar, with all files: switched off there. So only their own files come, and nothing that others shared with them. What came before stays open, so perhaps switch them off in Raff too".into(),
-        "zoe: a guest there. Raff has no guests: with an account they could store and share files of their own. Make one if you want that, or send a link".into(),
-        "The group Family: 2 of its people do not come into it, because they have no account in Raff or are switched off".into(),
-        "Choir: nobody here manages it, so Sam does now".into(),
+        "omar (and all files): disabled in the old cloud; only their own files are migrated, not items shared with them. Earlier access remains in Raff; disable them in Raff too if needed".into(),
+        "zoe: guest in the old cloud. Raff has no guests; an account lets them store and share files. Create one if needed, or send a public link".into(),
+        "Group Family: 2 of its members skipped (no Raff account or disabled)".into(),
+        "Choir: no manager in Raff; Sam manages it now".into(),
         format!("ida: Trip: {closed}"),
         format!("Choir: one.txt: {dead}"),
         format!("ida: Trip/plan.txt: {closed}"),
         format!("Choir: one.txt: {dead}"),
         format!("ida: Trip: {dead}"),
-        "mia, with all files: Nextcloud does not know this person. If people come from LDAP: does it answer?".into(),
-        "Choir: others could change a part of it. Now they can only look".into(),
+        "mia (and all files): user not found in Nextcloud (if using LDAP, check that it is reachable)".into(),
+        "Choir: others had partial edit permissions; now they can only view it".into(),
     ];
     assert_eq!(done.behind, expected);
     assert_eq!(done.spaces[1], "omar, now omar@example.com: 1 new");
@@ -408,11 +404,11 @@ async fn what_somebody_did_in_raff_meanwhile_counts() {
     stricter["shares"][2]["until"] = day(40_000).into();
     let done = migrate(&db, nextcloud(&data, &stricter), all()).await;
     let expected = [
-        "Choir: it is in Raff already, and there Sam can do more in it than before",
-        "ida: Trip: omar can do more with it in Raff than there. Change that in Raff if it is wrong",
-        "ida: budget.txt: it does not open in the old cloud any more, or whoever shared it is switched off there. But it came before, and is still open in Raff. Close it there if that is wrong",
-        "ida: Trip: its link has another password or end date in Raff than there. Change that in Raff if it is wrong",
-        "2 people got a link before and have not used it yet. If one is lost, make a new one under Admin, People",
+        "Choir: already in Raff, where Sam can do more than before",
+        "ida: Trip: omar can do more in Raff than before; change in Raff if needed",
+        "ida: budget.txt: no longer accessible in the old cloud, or the user who shared it is disabled. It was migrated earlier and is still accessible in Raff; stop sharing it there if needed",
+        "ida: Trip: public link has a different password or expiry date in Raff; change in Raff if needed",
+        "2 users have unused invitations. To replace a lost one, go to Admin > People",
     ];
     assert_eq!(done.behind, expected);
     let invited: Vec<_> = done.invited.iter().map(|(email, _)| email.as_str()).collect();
@@ -423,13 +419,13 @@ async fn what_somebody_did_in_raff_meanwhile_counts() {
     known["rules"] = json!(["__groupfolders/1/files/one.txt"]);
     let done = migrate(&db, nextcloud(&data, &known), all()).await;
     let expected = [
-        "omar, with all files: switched off in Raff",
-        "The group Family: 1 of its people do not come into it, because they have no account in Raff or are switched off",
-        "Choir: parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself",
-        "Choir: it is in Raff already, and there Sam, Family can do more in it than before",
-        "ida: Trip: shared with omar, who has no account in Raff",
-        "ida: Trip: somebody moved or deleted it in Raff, and its link stays there",
-        "2 people got a link before and have not used it yet. If one is lost, make a new one under Admin, People",
+        "omar (and all files): disabled in Raff",
+        "Group Family: 1 of its members skipped (no Raff account or disabled)",
+        "Choir: parts of it restrict access for some users (not supported in Raff). Only its managers have access; share it manually",
+        "Choir: already in Raff, where Sam, Family can do more than before",
+        "ida: Trip: shared with omar (no account in Raff)",
+        "ida: Trip: moved or deleted in Raff; its public link stays where it is",
+        "2 users have unused invitations. To replace a lost one, go to Admin > People",
     ];
     assert_eq!(done.behind, expected);
     assert!(done.invited.is_empty());
@@ -535,7 +531,8 @@ async fn a_whole_opencloud_moves() {
         (Part::Starred, 1),
         (Part::Tags, 2),
     ];
-    let hidden = "ida: older versions did not come (1), because others can open these files, and could not see older versions there";
+    let hidden =
+        "ida: older versions skipped (1): others have access in Raff who could not see them before";
     assert_eq!((done.came, done.behind), (BTreeMap::from(came), vec![hidden.to_owned()]));
     assert_eq!((done.files.files, done.files.missing.len()), (3, 0), "{:?}", done.files);
     assert_eq!(access(&db).await, ["Choir: omar 30", "Trip: omar 20", "budget.txt: Family 10"]);
@@ -549,11 +546,11 @@ async fn a_whole_opencloud_moves() {
 fn a_wrong_folder_or_a_wrong_file_is_said() {
     let (data, known) = (Folder::new(), nextcloud_known().to_string());
     let why = nextcloud::read(&data.0, &known).err().unwrap();
-    assert!(why.contains("Is this the data folder?"), "{why}");
+    assert!(why.contains("Check the data folder"), "{why}");
     let why = nextcloud::read(&data.0, "PHP Warning").err().unwrap();
     assert!(why.contains("raff migrate script"), "{why}");
     let why = opencloud::read(&data.0, "Unauthorized").err().unwrap();
-    assert!(why.contains("what OpenCloud says"), "{why}");
+    assert!(why.contains("invalid OpenCloud"), "{why}");
     let why = opencloud::read(&data.0, r#"{"value":[]}{"value":[]}"#).err().unwrap();
     assert!(why.contains("rclone"), "{why}");
 }

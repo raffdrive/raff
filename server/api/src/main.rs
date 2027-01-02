@@ -134,7 +134,7 @@ impl Default for Database {
     }
 }
 
-/// Raff, a drive for all your files. Without a command it starts the server.
+/// Raff, a file drive. Starts the server if no command is given.
 #[derive(Parser)]
 #[command(name = "raff", version)]
 struct Words {
@@ -144,36 +144,36 @@ struct Words {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Is the server in this container ready? For Docker
+    /// Check whether the server is ready (for Docker)
     Health,
-    /// Read every file again. Is the disk as the database says?
+    /// Verify every file on disk against the database
     Check,
-    /// Make a link for somebody who cannot log in any more
+    /// Create a login link for a user who cannot log in
     Link { email: String },
-    /// Write all files of everybody into an empty folder
+    /// Export all users' files into an empty folder
     Export { folder: PathBuf },
-    /// Take all files of one folder into the drive of one person
+    /// Import a folder into one user's drive
     Import { folder: PathBuf, email: String },
-    /// Move everybody from another cloud. docs/move.md says how, step by step
+    /// Migrate from another cloud (see docs/move.md)
     #[command(subcommand)]
     Migrate(Cloud),
 }
 
 #[derive(Subcommand)]
 enum Cloud {
-    /// Print the program that writes down what Nextcloud knows. It runs inside Nextcloud
+    /// Print the export script to run inside Nextcloud
     Script,
-    /// Move from Nextcloud. Run it again whenever you like: then only what is new comes
+    /// Migrate from Nextcloud. Re-run anytime to copy only new data
     Nextcloud(Move),
-    /// Move from OpenCloud. Run it again whenever you like: then only what is new comes
+    /// Migrate from OpenCloud. Re-run anytime to copy only new data
     Opencloud(Move),
 }
 
 #[derive(clap::Args)]
 struct Move {
-    /// The folder with all data of the old cloud. Nothing in it is changed
+    /// Data folder of the old cloud (not modified)
     data: PathBuf,
-    /// The file with its people, groups and shares
+    /// File with users, groups, and shares
     known: PathBuf,
     #[command(flatten)]
     wishes: Wishes,
@@ -199,7 +199,7 @@ async fn main() -> Result<(), String> {
     }
     let links = config.links.clone().check()?;
     let update = raff_db::update(&db).await;
-    update.map_err(|e| format!("the update failed. The version before still works: {e}"))?;
+    update.map_err(|e| format!("update failed; the previous version still works: {e}"))?;
     config.sso.start(&db).await?;
     config.search.start(&db).await?;
     let limit = config.storage.drive_limit_gb.map(|gb| i64::from(gb) * 1024 * 1024 * 1024);
@@ -213,11 +213,14 @@ async fn main() -> Result<(), String> {
     let newest = cleaning::newest(&db).await.map_err(|e| e.to_string())?;
     if !newest.is_empty() && !newest.iter().any(|path| disk.has(path)) {
         let data = &config.data;
-        return Err(format!("the files of this database are not in {data:?}. Is the disk there?"));
+        return Err(format!("files for this database are not in {data:?}. Is the disk mounted?"));
     }
     let code = SetupCode(key::to_type(2).map_err(|e| e.to_string())?.into());
     if !is_set_up(&db).await.map_err(|e| e.to_string())? {
-        tracing::warn!("this Raff is new. Open it in a browser and type this code: {}", code.0);
+        tracing::warn!(
+            "Raff is not set up yet. Open it in a browser and enter this code: {}",
+            code.0
+        );
     }
     password::is_right(String::new(), None).await; // the first one is slower, so do it now
     let scanner = config.scanner.clamav;
@@ -259,7 +262,7 @@ async fn run(command: Command, config: &Config, db: Db) -> Result<(), String> {
         Command::Check => check(&Cleaner { db, disk: config.disk()?, days: 0 }).await,
         Command::Export { folder } => {
             let done = Export { db, disk: config.disk()? }.all(&folder).await?;
-            println!("{} files are in {folder:?} now.", done.files);
+            println!("Exported {} files to {folder:?}.", done.files);
             nothing_missing(done.missing)
         }
         Command::Import { folder, email } => {
@@ -279,15 +282,15 @@ async fn run(command: Command, config: &Config, db: Db) -> Result<(), String> {
 fn nothing_missing(missing: usize) -> Result<(), String> {
     match missing {
         0 => Ok(()),
-        missing => Err(format!("{missing} things are missing, see above")),
+        missing => Err(format!("{missing} items missing (see above)")),
     }
 }
 
 fn say(done: &Done) {
     done.missing.iter().for_each(|missing| println!("missing: {missing}"));
-    println!("{} files are new. {} were there already.", done.files, done.before);
+    println!("{} new files, {} already in Raff.", done.files, done.before);
     if !done.newer.is_empty() {
-        println!("{} were changed in Raff since then, and stay as they are.", done.newer.len());
+        println!("{} changed in Raff (left unchanged).", done.newer.len());
     }
 }
 
@@ -308,9 +311,7 @@ async fn migrate(
     print!("{report}");
     all.map_err(|e| e.message)?;
     if is_dry {
-        println!(
-            "\nThis was only a look. Nothing has changed. Without --dry-run it really happens."
-        );
+        println!("\nDry run: no changes made. Run without --dry-run to apply.");
     }
     nothing_missing(report.files.missing.len())
 }
@@ -319,12 +320,12 @@ async fn migrate(
 async fn check(cleaner: &Cleaner) -> Result<(), String> {
     let unknown = cleaner.unknown().await.map_err(|e| e.to_string())?;
     if !unknown.is_empty() {
-        println!("These files came after the backup that was restored. Nobody can open them:");
+        println!("These files are newer than the restored backup and cannot be opened:");
         unknown.iter().for_each(|path| println!("  files/{path}"));
     }
     match cleaner.check_all().await.map_err(|e| e.to_string())? {
-        0 => println!("Every byte is still what was saved."),
-        damaged => return Err(format!("{damaged} files on the disk are damaged")),
+        0 => println!("All files are intact."),
+        damaged => return Err(format!("{damaged} files on disk are damaged")),
     }
     Ok(())
 }

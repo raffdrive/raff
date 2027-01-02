@@ -99,7 +99,7 @@ const known = new Set(server("en").keys());
 const said =
   /ApiError::(?!internal)[a-z_]+\(\s*"([^"]+)"|StatusCode::[A-Z_]+,\s*"([^"]+)"|\bsay\(\s*"([^"]+)"|(?:format!\(|Some\(|=>|text =)\s*"([^"]+[.])"|"([A-Z][^"]+[.])"\.(?:into|to_owned)\(\)/g;
 /** These only write into the terminal of whoever runs the server, or are the tests of a file. */
-const terminal = ["main.rs", "import.rs", "export.rs"];
+const terminal = ["main.rs", "import.rs", "export.rs", "migrate.rs"];
 /** Only a broken program hears these. */
 const silent = [/SHA-256/, /list of files/, /Which file/, /bytes/, /does not go on there/, /not installed/, /works here/, /a number/, /not that long/, /too slow/];
 /** `{MOST}` in the code can be `{most}` in the list: only what is around it counts. */

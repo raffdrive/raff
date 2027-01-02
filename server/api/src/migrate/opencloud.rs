@@ -100,7 +100,10 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
     let mut answers = serde_json::Deserializer::from_str(known).into_iter::<Answer>();
     let mut answer = || answers.next()?.ok().map(|answer| answer.value);
     let (Some(people), Some(groups)) = (answer(), answer()) else {
-        return Err("this is not what OpenCloud says about its people and groups. Look into the file: most of the time it says what went wrong".into());
+        return Err(
+            "invalid OpenCloud users/groups export. Open the file; it usually shows the error"
+                .into(),
+        );
     };
     let people = people.into_iter().map(|person| Person {
         login: person.on_premises_sam_account_name.unwrap_or_else(|| person.id.clone()),
@@ -133,7 +136,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
     let all = all.filter_entry(|entry| !entry.file_name().as_encoded_bytes().starts_with(b"."));
     let nothing = || {
         format!(
-            "no files of people in {files:?}. Either this is not the folder of OpenCloud, or it does not keep them as normal files (STORAGE_USERS_DRIVER is not posix). Then move them with rclone instead"
+            "no user files in {files:?}. Check that this is the OpenCloud data folder. If STORAGE_USERS_DRIVER is not posix, copy the files with rclone instead"
         )
     };
     if !files.is_dir() {
@@ -149,7 +152,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         return Err(nothing());
     }
     let links = public_links(&data.join("storage/metadata")).unwrap_or_else(|why| {
-        let why = format!("Public links: none of them came. {why}");
+        let why = format!("Public links: none migrated. {why}");
         cloud.left.push(Left { part: Some(Part::Links), space: None, why });
         vec![]
     });
@@ -187,7 +190,7 @@ impl Cloud {
             _ => return Ok(()),
         };
         if about.contains_key("dtime") {
-            let why = format!("{name}: this space is switched off there");
+            let why = format!("{name}: space is disabled in OpenCloud");
             self.left.push(Left { part: None, space: None, why });
             return Ok(());
         }
@@ -195,8 +198,7 @@ impl Cloud {
         let name = match &owner {
             Some(id) if let Some(person) = known(id) => person.login.clone(),
             Some(_) => {
-                let why =
-                    format!("{name}, with all files: OpenCloud does not know this person any more");
+                let why = format!("{name} (and all files): user no longer exists in OpenCloud");
                 self.left.push(Left { part: None, space: None, why });
                 return Ok(());
             }
@@ -289,25 +291,23 @@ impl Cloud {
             if OffsetDateTime::from_unix_timestamp_nanos(until)
                 .is_ok_and(|it| it > OffsetDateTime::now_utc())
             {
-                no("shared only until some day. In Raff only links have an end");
+                no("share had an expiry date; in Raff only public links expire");
             }
             return true;
         }
         let level = match can("r") {
             false if !can("w") && !can("a") => {
-                return no("shared without the right to download. Raff cannot promise that");
+                return no("shared without download permission; Raff cannot enforce that");
             }
             false => {
-                return no(
-                    "others could add files there without seeing them. Raff has nothing like that",
-                );
+                return no("upload-only (file drop) is not supported in Raff");
             }
             true if can(if is_folder { "wadC" } else { "wC" }) => Level::Manage,
             true if can(if is_folder { "wad" } else { "w" }) => Level::Edit,
             true => Level::View,
         };
         if level == Level::View && (can("w") || can("a") || can("d")) {
-            no("others could change a part of it. Now they can only look");
+            no("others had partial edit permissions; changed to Can view");
         }
         if part == Part::SharedDrives {
             space.members.push((with, level));
@@ -333,14 +333,10 @@ impl Cloud {
         let Rights { initiate_file_download, initiate_file_upload } = link.permissions.permissions;
         let why = match (initiate_file_download, initiate_file_upload) {
             (true, false) => None,
-            (true, true) => Some(
-                "whoever has the link could also change something. Now they can only look and download",
-            ),
-            (false, true) => {
-                Some("others could add files there without seeing them. Raff has nothing like that")
-            }
+            (true, true) => Some("public link allowed editing; now view and download only"),
+            (false, true) => Some("upload-only (file drop) is not supported in Raff"),
             (false, false) => {
-                Some("its link is only for people with an account. Share it with them")
+                Some("link was for account holders only; share it with them directly")
             }
         };
         if let Some(why) = why {
@@ -373,7 +369,7 @@ fn files(top: &Path) -> impl Iterator<Item = (Result<PathBuf, String>, String)> 
 
 /// What OpenCloud wrote onto a file, without the `user.oc.` in front.
 fn attributes(top: &Path, file: &Path) -> Result<BTreeMap<String, Vec<u8>>, String> {
-    let wrong = |e: &dyn std::fmt::Display| format!("cannot read what is written on {file:?}: {e}");
+    let wrong = |e: &dyn std::fmt::Display| format!("cannot read metadata on {file:?}: {e}");
     let mut all = BTreeMap::new();
     for name in xattr::list(file).map_err(|e| wrong(&e))? {
         if let Some(short) = name.to_str().and_then(|name| name.strip_prefix("user.oc.")) {

@@ -9,7 +9,7 @@ function stop(string $why): never
     exit(1);
 }
 
-is_file('lib/base.php') || stop('Run this in the folder of Nextcloud, where occ is.');
+is_file('lib/base.php') || stop('Run this in your Nextcloud folder, where occ is.');
 define('OC_CONSOLE', 1); // like occ. Otherwise Nextcloud checks itself, and writes down what it finds
 require_once getcwd() . '/lib/base.php';
 ini_set('display_errors', 'stderr'); // only JSON on the way out
@@ -26,7 +26,7 @@ use OCP\Share\IManager as ISharing;
 
 $config = Server::get(IConfig::class);
 if ($config->getSystemValue('maintenance', false)) {
-    stop('Nextcloud is in maintenance mode, so it does not know everybody. Switch that off first: occ maintenance:mode --off');
+    stop('Nextcloud is in maintenance mode and cannot list all users. Disable it first: occ maintenance:mode --off');
 }
 // People from LDAP and the like.
 method_exists(IAppManager::class, 'loadApps')
@@ -35,7 +35,7 @@ method_exists(IAppManager::class, 'loadApps')
 
 $db = Server::get(IDBConnection::class);
 if ($config->getSystemValue('objectstore', null) || $config->getSystemValue('objectstore_multibucket', null)) {
-    stop('This Nextcloud keeps its files in an object storage, so they are no files on a disk. Move them with rclone instead.');
+    stop('This Nextcloud uses object storage, so files are not on disk. Copy them with rclone instead.');
 }
 if (Server::get(IManager::class)->isEnabled()) {
     stop('This Nextcloud encrypts its files. Decrypt them first: occ encryption:decrypt-all');

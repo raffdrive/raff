@@ -31,12 +31,11 @@ use crate::people::link_for;
 use crate::tags::{MOST, checked};
 
 const CLOSED: &str =
-    "a folder in it or above it is closed for some people, and Raff has no such rule";
+    "a parent or subfolder restricts access for some users (not supported in Raff)";
 
-const DEAD: &str =
-    "it does not open in the old cloud any more, or whoever shared it is switched off there";
+const DEAD: &str = "no longer accessible in the old cloud, or the user who shared it is disabled";
 const STILL: &str =
-    "But it came before, and is still open in Raff. Close it there if that is wrong";
+    "It was migrated earlier and is still accessible in Raff; stop sharing it there if needed";
 
 pub mod nextcloud;
 pub mod opencloud;
@@ -44,22 +43,21 @@ pub mod opencloud;
 /// What can come besides the files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, ValueEnum)]
 pub enum Part {
-    /// An account for everybody who has none yet. At the end there is a link for each of them, to
-    /// choose a password or log in with an SSO
+    /// Missing accounts (prints an invitation link for each to set a password or log in with SSO)
     Accounts,
-    /// Groups with the people in them
+    /// Groups and their members
     Groups,
-    /// Team folders of Nextcloud and spaces of OpenCloud, with who may open them
+    /// Nextcloud team folders and OpenCloud spaces, with permissions
     SharedDrives,
-    /// What people shared with other people and groups
+    /// User and group shares
     Shares,
-    /// Public links, with their passwords and end dates
+    /// Public links, with passwords and expiry dates
     Links,
-    /// Older versions of files. They can need a lot of room
+    /// Older versions of files (can use a lot of disk space)
     Versions,
-    /// What people marked as a favourite
+    /// Starred items
     Starred,
-    /// Tags. In Raff a tag belongs to one person: to the owner of the file
+    /// Tags (in Raff, tags belong to the file owner)
     Tags,
     /// All of the above
     All,
@@ -74,23 +72,22 @@ impl Part {
 
 #[derive(Debug, Default, Args)]
 pub struct Wishes {
-    /// What comes besides the files, with commas: `--with accounts,shares`
+    /// What to migrate besides files, comma-separated: `--with accounts,shares`
     #[arg(long, value_enum, value_delimiter = ',', value_name = "PARTS")]
     pub with: Vec<Part>,
-    /// Only the files of this person, or of this shared drive. Can be there more than once
+    /// Only migrate files for this user or shared drive (can be repeated)
     #[arg(long, value_name = "NAME")]
     pub only: Vec<String>,
-    /// Somebody has another email in Raff, or none in the old cloud: `--person ida=ida@example.com`.
-    /// Can be there more than once
+    /// Map a user to their Raff email: `--person ida=ida@example.com` (can be repeated)
     #[arg(long, value_name = "NAME=EMAIL", value_parser = two)]
     pub person: Vec<(String, String)>,
-    /// Only say what would happen, and change nothing
+    /// Show what would happen without making changes
     #[arg(long)]
     pub dry_run: bool,
 }
 
 fn two(text: &str) -> Result<(String, String), String> {
-    let (name, email) = text.rsplit_once('=').ok_or("write it as name=email")?;
+    let (name, email) = text.rsplit_once('=').ok_or("expected name=email")?;
     Ok((name.into(), checked_email(email).map_err(|e| e.message)?.into()))
 }
 
@@ -247,20 +244,17 @@ impl fmt::Display for Report {
         let parts: Vec<_> = self.not_asked.keys().map(|part| part.word()).collect();
         let mut files = self.spaces.clone();
         let before = self.files.before;
-        files.extend((before > 0).then(|| format!("{before} were there already")));
+        files.extend((before > 0).then(|| format!("{before} already in Raff")));
         list("Files", files)?;
         let newer = self.files.newer.iter().map(|file| file.display().to_string());
-        list("Changed in Raff since then, so these stay as they are", newer.collect())?;
+        list("Changed in Raff (left unchanged)", newer.collect())?;
         list("Comes too", self.came.iter().map(count).collect())?;
-        list("Please look at these. They did not come, or are different now", self.behind.clone())?;
-        let title = format!(
-            "Stays in the old cloud, because you did not ask for it. Bring it with --with {}",
-            parts.join(",")
-        );
+        list("Needs review (skipped or changed)", self.behind.clone())?;
+        let title = format!("Not selected. Include with --with {}", parts.join(","));
         list(&title, self.not_asked.iter().map(count).collect())?;
         list("Went wrong", self.files.missing.clone())?;
         let links = self.invited.iter().map(|(email, link)| format!("{email}  {link}"));
-        list("New accounts. Give everybody their link. It works once, for 7 days", links.collect())
+        list("New accounts. Send each invitation link (valid once, 7 days)", links.collect())
     }
 }
 
@@ -308,9 +302,7 @@ impl Migration {
     pub async fn run(&self, report: &mut Report) -> ApiResult<()> {
         self.check_names()?;
         let admin = people::first_admin(&self.db).await?.ok_or_else(|| {
-            ApiError::conflict(
-                "This Raff is new. Open it in a browser first and make your account.",
-            )
+            ApiError::conflict("Raff is not set up yet. Create your account in a browser first.")
         })?;
         let mut known = Known::default();
         self.people(&mut known, report).await?;
@@ -359,7 +351,9 @@ impl Migration {
             }
         }
         if count > 0 {
-            report.behind.push(format!("{count} people got a link before and have not used it yet. If one is lost, make a new one under Admin, People"));
+            report.behind.push(format!(
+                "{count} users have unused invitations. To replace a lost one, go to Admin > People"
+            ));
         }
         Ok(())
     }
@@ -380,7 +374,7 @@ impl Migration {
         let wrong = self.wishes.person.iter().map(|(name, _)| name).find(|it| !people.contains(it));
         let wrong = wrong.or_else(|| self.wishes.only.iter().find(|it| !spaces.contains(it)));
         wrong.map_or(Ok(()), |name| {
-            Err(ApiError::not_found(format!("There is nobody and nothing called {name:?} there.")))
+            Err(ApiError::not_found(format!("{name:?} was not found in the old cloud.")))
         })
     }
 
@@ -408,18 +402,18 @@ impl Migration {
             let owns = |space: &Space| space.owner.as_ref() == Some(id) && self.is_asked(space);
             let has_files = self.cloud.spaces.iter().any(owns);
             let mut no = |why: &str| {
-                let what = if has_files { ", with all files" } else { "" };
+                let what = if has_files { " (and all files)" } else { "" };
                 if has_files || self.wishes.only.is_empty() {
                     report.behind.push(format!("{login}{what}: {why}"));
                 }
             };
             let Some(email) = given(person).or(email.as_ref()) else {
-                no(&format!("no email there. Say it with --person {login}=<email>"));
+                no(&format!("no email in the old cloud; set with --person {login}=<email>"));
                 continue;
             };
             if count.get(&(given(person).is_some(), email.to_lowercase())) != Some(&1) {
                 no(&format!(
-                    "somebody else there has the email {email} too. Say who is who with --person {login}=<email>"
+                    "duplicate email {email} in the old cloud; set with --person {login}=<email>"
                 ));
                 continue;
             }
@@ -427,36 +421,36 @@ impl Migration {
                 if *is_off {
                     known.off.insert(id.clone());
                     no(
-                        "switched off there. So only their own files come, and nothing that others shared with them. What came before stays open, so perhaps switch them off in Raff too",
+                        "disabled in the old cloud; only their own files are migrated, not items shared with them. Earlier access remains in Raff; disable them in Raff too if needed",
                     );
                 }
                 found.person
             } else if people::is_email_off(&self.db, email).await? {
-                no("switched off in Raff");
+                no("disabled in Raff");
                 continue;
             } else if *is_off {
                 if has_files {
                     no(
-                        "switched off there, and no account in Raff. Make one if you want the files",
+                        "disabled in the old cloud; no account in Raff. Create one to migrate files",
                     );
                 }
                 continue;
             } else if *is_guest {
                 no(
-                    "a guest there. Raff has no guests: with an account they could store and share files of their own. Make one if you want that, or send a link",
+                    "guest in the old cloud. Raff has no guests; an account lets them store and share files. Create one if needed, or send a public link",
                 );
                 continue;
             } else if !has_files && !self.wishes.only.is_empty() {
                 continue; // nobody asked for them
             } else if !self.wants(Part::Accounts) {
                 if has_files {
-                    no(&format!("nobody in Raff has the email {email}"));
+                    no(&format!("no Raff account has email {email}"));
                 }
                 report.add(Part::Accounts, false, 1);
                 continue;
             } else {
                 let (Ok(email), Ok(name)) = (checked_email(email), checked_name(name)) else {
-                    no("the name or the email looks wrong");
+                    no("invalid name or email");
                     continue;
                 };
                 let new = if self.wishes.dry_run {
@@ -493,15 +487,15 @@ impl Migration {
         }
         for group in &self.cloud.groups {
             let mut no = |why: &str| {
-                report.behind.extend(is_said.then(|| format!("The group {}: {why}", group.name)));
+                report.behind.extend(is_said.then(|| format!("Group {}: {why}", group.name)));
             };
             let Ok(name) = checked_name(&group.name) else {
-                no("Raff cannot have a group with this name");
+                no("invalid group name in Raff");
                 continue;
             };
             // Together, each would see what belongs to the other.
             if count.get(&name.to_lowercase()) != Some(&1) {
-                no("another group there has the same name. Give one of them another name first");
+                no("duplicate group name in the old cloud; rename one first");
                 continue;
             }
             // Everybody in it who has an account here.
@@ -524,7 +518,7 @@ impl Migration {
                 }
                 if !more.is_empty() {
                     no(&format!(
-                        "it is in Raff already, and there {} can open what is shared with it too",
+                        "already in Raff, where {} can also access what is shared with it",
                         some(&more)
                     ));
                 }
@@ -532,16 +526,14 @@ impl Migration {
                 let new: Vec<_> = new.map(|(who, _)| self.called(who)).collect();
                 if is_wanted && !new.is_empty() {
                     no(&format!(
-                        "it is in Raff already. {} can now open what is shared with it there",
+                        "already in Raff; {} can now access its existing Raff shares",
                         some(&new)
                     ));
                 }
             }
             let without = group.people.len() - people.len();
             if is_wanted && without > 0 {
-                no(&format!(
-                    "{without} of its people do not come into it, because they have no account in Raff or are switched off"
-                ));
+                no(&format!("{without} of its members skipped (no Raff account or disabled)"));
             }
             report.add(Part::Groups, is_wanted, usize::from(found.is_none()));
             if !is_wanted {
@@ -558,7 +550,7 @@ impl Migration {
             let id = match found {
                 Some(id) => id,
                 None => {
-                    let gone = || ApiError::conflict("Somebody made the same group right now.");
+                    let gone = || ApiError::conflict("Someone just created this group.");
                     let id = groups::add(&mut *tx, name).await?.ok_or_else(gone)?;
                     let detail = json!({ "group": id, "name": name });
                     actions::add(&mut *tx, actions::Who::default(), What::GroupAdded, detail)
@@ -600,14 +592,14 @@ impl Migration {
             }
             None => {
                 let Ok(name) = checked_name(&space.name) else {
-                    let why = "Raff cannot have a shared drive with this name";
+                    let why = "invalid shared drive name in Raff";
                     report.behind.push(format!("{:?}: {why}", space.name));
                     return Ok(());
                 };
                 let same = |it: &&Space| it.owner.is_none() && it.name.trim() == name;
                 if self.cloud.spaces.iter().filter(same).count() > 1 {
                     // Together, everybody would see the files of both.
-                    let why = "another one there has the same name, so none of them came. Give one of them another name first";
+                    let why = "duplicate shared drive name in the old cloud, so none were migrated; rename one first";
                     report.behind.push(format!("{name}: {why}"));
                     return Ok(());
                 }
@@ -628,11 +620,10 @@ impl Migration {
         if wants_versions {
             report.files.missing.extend(missing);
             if hidden > 0 {
-                let why =
-                    "because others can open these files, and could not see older versions there";
+                let why = "others have access in Raff who could not see them before";
                 report
                     .behind
-                    .push(format!("{}: older versions did not come ({hidden}), {why}", space.name));
+                    .push(format!("{}: older versions skipped ({hidden}): {why}", space.name));
             }
         } else {
             report.add(Part::Versions, false, versions.len());
@@ -712,7 +703,7 @@ impl Migration {
     ) -> ApiResult<()> {
         let has_rules = self.cloud.rules.iter().any(|rule| rule.space == at);
         if has_rules {
-            let why = "parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself";
+            let why = "parts of it restrict access for some users (not supported in Raff). Only its managers have access; share it manually";
             report.behind.push(format!("{}: {why}", space.name));
         }
         let before = match folder {
@@ -747,12 +738,12 @@ impl Migration {
             }
         }
         for (names, why) in [
-            (more, "can do more in it than before"),
-            (less, "can do less in it than before"),
-            (new, "can open it now"),
+            (more, "can do more than before"),
+            (less, "can do less than before"),
+            (new, "can now access it"),
         ] {
             if is_there && !names.is_empty() {
-                let why = format!("it is in Raff already, and there {} {why}", some(&names));
+                let why = format!("already in Raff, where {} {why}", some(&names));
                 report.behind.push(format!("{}: {why}", space.name));
             }
         }
@@ -780,7 +771,7 @@ impl Migration {
         let will =
             |(who, level): &(Who, Level)| *level == Level::Manage && known.who(who).is_some();
         if !(self.wishes.dry_run && space.members.iter().any(will)) {
-            let why = format!("nobody here manages it, so {} does now", admin.1);
+            let why = format!("no manager in Raff; {} manages it now", admin.1);
             report.behind.push(format!("{}: {why}", space.name));
         }
         Ok(admin.0)
@@ -800,10 +791,10 @@ impl Migration {
         let name = self.called(who);
         match who {
             Who::Person(id) if self.cloud.people.iter().any(|it| it.is_off && it.id == *id) => {
-                format!("{what}: shared with {name}, who is switched off there")
+                format!("{what}: shared with {name} (disabled in the old cloud)")
             }
-            Who::Person(_) => format!("{what}: shared with {name}, who has no account in Raff"),
-            Who::Group(_) => format!("{what}: shared with the group {name}, which is not in Raff"),
+            Who::Person(_) => format!("{what}: shared with {name} (no account in Raff)"),
+            Who::Group(_) => format!("{what}: shared with group {name} (not in Raff)"),
         }
     }
 
@@ -850,10 +841,7 @@ impl Migration {
             });
         }
         if node.is_none() {
-            report
-                .files
-                .missing
-                .push(format!("{what}: not in Raff, so its {} did not come", part.word()));
+            report.files.missing.push(format!("{what}: not in Raff ({} skipped)", part.word()));
         }
         Ok(node.map(|node| (what, node, &target.me)))
     }
@@ -902,7 +890,9 @@ impl Migration {
                 if now != *level {
                     let (name, how) =
                         (self.called(with), if now > *level { "more" } else { "less" });
-                    report.behind.push(format!("{what}: {name} can do {how} with it in Raff than there. Change that in Raff if it is wrong"));
+                    report.behind.push(format!(
+                        "{what}: {name} can do {how} in Raff than before; change in Raff if needed"
+                    ));
                 }
             }
             self.end(tx).await?;
@@ -961,11 +951,11 @@ impl Migration {
                 continue;
             }
             let why = if node.parent.is_none() {
-                Some("Raff has no links to a whole drive")
+                Some("public links to a whole drive are not supported")
             } else if old.password_hash.as_deref().is_some_and(|hash| !password::is_known(hash)) {
-                Some("its link has a password that Raff cannot check. Please make a new link")
+                Some("public link has a password Raff cannot verify; create a new link")
             } else if !seen.insert(&old.at) {
-                Some("it has more than one link, and only the newest one came")
+                Some("has multiple public links; only the newest was migrated")
             } else {
                 let has_link = links::with_key(&self.db, &key::fingerprint(&old.token)).await?;
                 match has_link {
@@ -979,14 +969,12 @@ impl Migration {
                             continue;
                         }
                         Some(
-                            "its link has another password or end date in Raff than there. Change that in Raff if it is wrong",
+                            "public link has a different password or expiry date in Raff; change in Raff if needed",
                         )
                     }
-                    Some(_) => {
-                        Some("somebody moved or deleted it in Raff, and its link stays there")
-                    }
+                    Some(_) => Some("moved or deleted in Raff; its public link stays where it is"),
                     None if links::of(&self.db, node.id).await?.is_some() => {
-                        Some("it has another link in Raff already, so the old one does not work")
+                        Some("already has another public link in Raff; the old link will not work")
                     }
                     None => None,
                 }
@@ -1005,7 +993,7 @@ impl Migration {
             let key_locked = self.vault.lock(&place(id), &old.token);
             let link = Link {
                 id,
-                key_locked: key_locked.ok_or_else(|| ApiError::internal("cannot lock a key"))?,
+                key_locked: key_locked.ok_or_else(|| ApiError::internal("cannot lock key"))?,
                 password_hash: old.password_hash.clone(),
                 expires_at: old.expires_at,
                 created_by: String::new(),
@@ -1048,7 +1036,7 @@ impl Migration {
                 continue;
             };
             let Ok(name) = checked(tag) else {
-                report.behind.push(format!("{what}: the tag {tag:?} is too long"));
+                report.behind.push(format!("{what}: tag {tag:?} is too long"));
                 continue;
             };
             if node.id.is_nil() {
@@ -1057,7 +1045,7 @@ impl Migration {
             }
             let (mut tx, person) = (self.db.begin().await?, me.session.person);
             let Some(id) = tags::add(&mut *tx, person, name, MOST).await? else {
-                let why = format!("the tag {tag:?}, because one person can have {MOST} tags");
+                let why = format!("tag {tag:?} skipped (limit of {MOST} tags per user)");
                 report.behind.push(format!("{what}: {why}"));
                 continue;
             };

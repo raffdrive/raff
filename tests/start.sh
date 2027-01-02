@@ -49,7 +49,7 @@ echo "ok  a second port with public links and nothing else"
 # A PDF, photos, an old Excel file, a letter and slides. All have a picture, except the locked ones.
 files=$(find server/helper/tests/files -type f | wc -l)
 compose run --rm --volume "$PWD/server/helper/tests/files:/import:ro" raff \
-  raff import /import sam@example.com 2>&1 | grep -q "$files files are new" || fail "the import does not work"
+  raff import /import sam@example.com 2>&1 | grep -q "$files new files" || fail "the import does not work"
 get() { curl -sf -b "$cookies" "http://$address$1"; }
 for _ in $(seq 100); do
   inside=$(get "/api/search/inside?text=lighthouse")
@@ -76,5 +76,5 @@ compose start raff 2>/dev/null
 address=$(compose port raff 8480)
 until_status /readyz 200
 logged_in || fail "Sam was logged out by a restart"
-[[ $(compose logs raff | grep -c "this Raff is new") == 1 ]] || fail "asks for a setup again"
+[[ $(compose logs raff | grep -c "Raff is not set up yet") == 1 ]] || fail "asks for a setup again"
 echo "ok  killed and ready again after $((($(date +%s%N) - started) / 1000000)) ms, Docker included"

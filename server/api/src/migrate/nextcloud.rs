@@ -114,7 +114,7 @@ struct Old {
 /// `data` is the folder with the files, `known` what the script wrote.
 pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
     let known: Known = serde_json::from_str(known)
-        .map_err(|e| format!("this is not what `raff migrate script` writes: {e}"))?;
+        .map_err(|e| format!("invalid output from `raff migrate script`: {e}"))?;
     let mut spaces = Vec::new();
     let mut left = Vec::new();
     // Who is in which group, to see who can open a team folder.
@@ -131,18 +131,18 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             spaces.push(Space { folder, owner, name: person.id.clone(), members: vec![] });
         }
         if person.is_elsewhere {
-            let why = "these files are not in the data folder. Copy them with rclone";
-            let why = format!("{}, with all files: {why}", person.id);
+            let why = "files are not in the data folder; copy them with rclone";
+            let why = format!("{} (and all files): {why}", person.id);
             left.push(Left { part: None, space: None, why });
         }
     }
     for name in known.strangers {
-        let why = "Nextcloud does not know this person. If people come from LDAP: does it answer?";
-        let why = format!("{name}, with all files: {why}");
+        let why = "user not found in Nextcloud (if using LDAP, check that it is reachable)";
+        let why = format!("{name} (and all files): {why}");
         left.push(Left { part: None, space: None, why });
     }
     for folder in known.external {
-        let why = format!("{folder}: an external storage, so its files are not in Nextcloud");
+        let why = format!("{folder}: external storage; files are not in Nextcloud");
         left.push(Left { part: None, space: None, why });
     }
     for drive in known.drives {
@@ -155,7 +155,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         for member in members {
             let Some(who) = who(&member.r#type, member.id) else {
                 let why =
-                    format!("{name}: a team of Nextcloud could open it. Raff has only groups");
+                    format!("{name}: a Nextcloud team had access (Raff only supports groups)");
                 left.push(Left { part: Some(Part::SharedDrives), space: None, why });
                 continue;
             };
@@ -165,8 +165,9 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
                 .any(|it| self::who(&it.r#type, it.id.clone()).as_ref() == Some(&who));
             let level = level(member.permissions, true);
             if level != Some(Level::Edit) && member.permissions & (CHANGE | ADD_AND_DELETE) != 0 {
-                let now = if level.is_some() { "only look" } else { "not open it" };
-                let why = format!("{name}: others could change a part of it. Now they can {now}");
+                let now = if level.is_some() { "only view it" } else { "no longer access it" };
+                let why =
+                    format!("{name}: others had partial edit permissions; now they can {now}");
                 left.push(Left { part: Some(Part::SharedDrives), space: None, why });
             }
             if let Some(level) = level {
@@ -180,12 +181,12 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         spaces.into_iter().partition(|space| space.folder.is_dir());
     if let (true, Some(space)) = (spaces.is_empty(), missing.first()) {
         return Err(format!(
-            "{:?} is not there. Is this the data folder? And may Raff read it?",
+            "{:?} not found. Check the data folder path and read permissions.",
             space.folder
         ));
     }
     left.extend(missing.into_iter().map(|Space { name, folder, .. }| {
-        let why = format!("{name}, with all files: the folder {folder:?} is not there");
+        let why = format!("{name} (and all files): folder {folder:?} not found");
         Left { part: None, space: None, why }
     }));
 
@@ -207,7 +208,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
     };
     let (mut shares, mut links) = (Vec::new(), Vec::new());
     if known.are_links_off {
-        let why = "Public links: they are switched off in Nextcloud, so none of them came".into();
+        let why = "Public links: disabled in Nextcloud; none migrated".into();
         left.push(Left { part: Some(Part::Links), space: None, why });
     }
     for share in known.shares {
@@ -230,7 +231,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             continue; // over, also in Nextcloud
         }
         let Some(at) = at.clone() else {
-            no("shared, but not in the files of a person or a team folder");
+            no("shared, but not in any user's files or a team folder");
             continue;
         };
         // A link needs the right to share for ever, and a share only once.
@@ -239,20 +240,18 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         let is_dead = share.is_dead || spaces.get(at.space).is_some_and(is_gone);
         let can = level(share.permissions, share_is_folder(data, share.at.as_ref()));
         let Some(can) = can else {
-            no("others could add files there without seeing them. Raff has nothing like that");
+            no("upload-only (file drop) is not supported in Raff");
             continue;
         };
         if share.no_download {
-            no("shared without the right to download. Raff cannot promise that");
+            no("shared without download permission; Raff cannot enforce that");
             continue;
         }
         let can_change = share.permissions & (CHANGE | ADD_AND_DELETE) != 0;
         if is_link {
             let Some(token) = share.token else { continue };
             if can_change && !is_dead {
-                no(
-                    "whoever has the link could also change something. Now they can only look and download",
-                );
+                no("public link allowed editing; now view and download only");
             }
             // "3|$argon2id$..." says which way of Nextcloud it is.
             let hash = share.password.map(|hash| match hash.split_once('|') {
@@ -267,34 +266,34 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             0 => Who::Person(with),
             1 => Who::Group(with),
             6 | 9 => {
-                no(&format!("shared with {with} on another server. Raff has nothing like that"));
+                no(&format!("shared with {with} on another server (not supported in Raff)"));
                 continue;
             }
             7 => {
-                no("shared with a team of Nextcloud. Raff has only groups");
+                no("shared with a Nextcloud team (Raff only supports groups)");
                 continue;
             }
             10 => {
-                no("shared in a conversation of Talk");
+                no("shared in Nextcloud Talk");
                 continue;
             }
             _ => {
-                no("shared in a way that Raff does not know");
+                no("unsupported share type");
                 continue;
             }
         };
         if until.is_some() {
-            no("shared only until some day. In Raff only links have an end");
+            no("share had an expiry date; in Raff only public links expire");
             continue;
         }
         if can == Level::View && can_change && !is_dead {
-            no("others could change a part of it. Now they can only look");
+            no("others had partial edit permissions; changed to Can view");
         }
         shares.push(Share { at, with, level: can, is_dead });
     }
     for at in known.locked.iter().filter_map(|at| place(at.as_ref())) {
         let Some(space) = spaces.get(at.space) else { continue };
-        let why = "only the apps of Nextcloud can read what is in there (end-to-end encryption). It comes as it is, and nobody can open it. Move it with one of these apps";
+        let why = "end-to-end encrypted by Nextcloud. Copied as is, so nobody can open it in Raff; move it using a Nextcloud app";
         let why = format!("{}: {why}", space.says(&at.path));
         left.push(Left { part: None, space: Some(at.space), why });
     }
@@ -309,7 +308,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         [(Part::Starred, all_stars - stars.len()), (Part::Tags, all_tags - tags.len())]
     {
         if count > 0 {
-            let why = "on files in the bin or in an external storage";
+            let why = "on files in the bin or external storage";
             let why = format!("{}: {count} {why}", part.word());
             left.push(Left { part: Some(part), space: None, why });
         }
@@ -347,7 +346,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         }
         // Nextcloud decrypts only the files themselves.
         let encrypted = all.found.extract_if(.., |version| is_encrypted(&version.file));
-        let why = |version: Version| format!("{}: Nextcloud encrypted it", version.file.display());
+        let why = |version: Version| format!("{}: encrypted by Nextcloud", version.file.display());
         all.missing.extend(encrypted.map(why));
         all
     };
