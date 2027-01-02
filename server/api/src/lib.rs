@@ -62,6 +62,7 @@ pub mod login;
 pub mod looking;
 mod made;
 pub mod mail;
+pub mod migrate;
 mod network;
 pub mod newest;
 mod news;

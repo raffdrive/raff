@@ -33,7 +33,8 @@ pub async fn home(db: &Db, person: Uuid) -> Result<Uuid> {
     find_home(db, person).await?.ok_or(Error::RowNotFound)
 }
 
-async fn find_home(db: impl PgExecutor<'_>, person: Uuid) -> Result<Option<Uuid>> {
+/// The same, but it makes nothing.
+pub async fn find_home(db: impl PgExecutor<'_>, person: Uuid) -> Result<Option<Uuid>> {
     query_scalar!(
         "select n.id from drives d join nodes n on n.drive_id = d.id and n.parent_id is null
          where d.person_id = $1",
@@ -220,6 +221,28 @@ pub async fn add_shared(
         limit_bytes
     );
     new.fetch_one(db).await.map(|new| (new.drive_id, new.id))
+}
+
+/// The top folder of the oldest shared drive with this name.
+pub async fn named(db: impl PgExecutor<'_>, name: &str) -> Result<Option<Uuid>> {
+    query_scalar!(
+        "select n.id from drives d join nodes n on n.drive_id = d.id and n.parent_id is null
+         where d.person_id is null and d.name = $1 order by d.id limit 1",
+        name
+    )
+    .fetch_optional(db)
+    .await
+}
+
+/// Somebody who may manage this folder, best an admin.
+pub async fn manager(db: impl PgExecutor<'_>, folder: Uuid) -> Result<Option<Uuid>> {
+    query_scalar!(
+        "select id from people where disabled_at is null and access_of(id, $1) >= 30
+         order by is_admin desc, id limit 1",
+        folder
+    )
+    .fetch_optional(db)
+    .await
 }
 
 /// Changes the limit, and the name of a shared drive. Says whether there is such a drive.

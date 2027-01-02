@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "with new as (\n           insert into versions\n             (created_by, id, node_id, content_id, changed_at, created_at, replaced_at)\n           select $1, version, id, content, changed_at, changed_at, now()\n           from unnest($2::uuid[], $3::uuid[], $4::bigint[], $5::timestamptz[])\n             new (version, id, content, changed_at)\n           where not exists (\n             select from versions v where v.node_id = new.id and v.content_id = new.content\n               and date_trunc('second', v.changed_at) = date_trunc('second', new.changed_at)\n           )\n           returning node_id\n         ), done as (\n           update nodes set has_old = true where id in (select node_id from new)\n         )\n         select count(*) as \"count!\" from new",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "UuidArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "03e64146f56178a72cc40ba0728197310c8660a19f3abde9270a08a186a0a703"
+}

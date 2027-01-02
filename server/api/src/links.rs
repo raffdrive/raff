@@ -40,7 +40,7 @@ struct PublicLink {
 }
 
 /// For which place in the database its key is locked.
-fn place(id: Uuid) -> String {
+pub fn place(id: Uuid) -> String {
     format!("link {id}")
 }
 

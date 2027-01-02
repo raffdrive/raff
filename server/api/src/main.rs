@@ -1,7 +1,8 @@
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use axkit::telemetry;
+use clap::{Parser, Subcommand};
 use raff_api::cleaning::Cleaner;
 use raff_api::device::Proxies;
 use raff_api::drives::FixedLimit;
@@ -10,6 +11,7 @@ use raff_api::import::{Done, Import};
 use raff_api::login::{SetupCode, is_set_up};
 use raff_api::looking::Looking;
 use raff_api::mail::MailServer;
+use raff_api::migrate::{Migration, Report, Wishes, nextcloud, opencloud};
 use raff_api::newest::Newest;
 use raff_api::people::link_for;
 use raff_api::scanning::Scanning;
@@ -18,7 +20,7 @@ use raff_api::{Env, Ports, Storage, env, push};
 use raff_core::cache::Cache;
 use raff_core::disk::{Disk, cannot_use};
 use raff_core::{helper::Helper, key, password, scanner::Scanner, vault::Vault};
-use raff_db::cleaning;
+use raff_db::{Db, cleaning};
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -132,62 +134,68 @@ impl Default for Database {
     }
 }
 
+/// Raff, a drive for all your files. Without a command it starts the server.
+#[derive(Parser)]
+#[command(name = "raff", version)]
+struct Words {
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Is the server in this container ready? For Docker
+    Health,
+    /// Read every file again. Is the disk as the database says?
+    Check,
+    /// Make a link for somebody who cannot log in any more
+    Link { email: String },
+    /// Write all files of everybody into an empty folder
+    Export { folder: PathBuf },
+    /// Take all files of one folder into the drive of one person
+    Import { folder: PathBuf, email: String },
+    /// Move everybody from another cloud. docs/move.md says how, step by step
+    #[command(subcommand)]
+    Migrate(Cloud),
+}
+
+#[derive(Subcommand)]
+enum Cloud {
+    /// Print the program that writes down what Nextcloud knows. It runs inside Nextcloud
+    Script,
+    /// Move from Nextcloud. Run it again whenever you like: then only what is new comes
+    Nextcloud(Move),
+    /// Move from OpenCloud. Run it again whenever you like: then only what is new comes
+    Opencloud(Move),
+}
+
+#[derive(clap::Args)]
+struct Move {
+    /// The folder with all data of the old cloud. Nothing in it is changed
+    data: PathBuf,
+    /// The file with its people, groups and shares
+    known: PathBuf,
+    #[command(flatten)]
+    wishes: Wishes,
+}
+
 #[tokio::main]
 async fn main() -> Result<(), String> {
+    let command = Words::parse().command;
+    if let Some(Command::Migrate(Cloud::Script)) = command {
+        print!("{}", nextcloud::SCRIPT);
+        return Ok(());
+    }
     let config: Config = axkit::config::load("RAFF", &[]).map_err(|e| e.to_string())?;
-    let words: Vec<String> = std::env::args().skip(1).collect();
-    let words: Vec<_> = words.iter().map(String::as_str).collect();
-    if words == ["health"] {
+    if let Some(Command::Health) = command {
         return health(config.http.address.port()).await;
     }
     let _logs = telemetry::init("raff", &config.telemetry);
     let db = raff_db::connect(&config.database.url)
         .await
         .map_err(|e| format!("cannot open the database: {e}"))?;
-    match words[..] {
-        [] => {}
-        // For the only admin who lost their password: whoever has the server gets in again.
-        ["link", email] => {
-            println!("{}", link_for(&db, email).await.map_err(|e| e.to_string())?);
-            return Ok(());
-        }
-        ["check"] => {
-            return check(&Cleaner { db, disk: config.disk()?, days: 0 }).await;
-        }
-        ["export", folder] => {
-            let done = Export { db, disk: config.disk()? }.all(folder.as_ref()).await?;
-            println!("{} files are in {folder:?} now.", done.files);
-            return match done.missing {
-                0 => Ok(()),
-                missing => Err(format!("{missing} things are missing, see above")),
-            };
-        }
-        ["import", folder, email] => {
-            let import = Import::new(db, config.disk()?, folder.as_ref(), email).await?;
-            let mut done = Done::default();
-            let all = import.all(&mut done).await;
-            done.missing.iter().for_each(|missing| println!("missing: {missing}"));
-            println!("{} files are new. {} were there already.", done.files, done.before);
-            if done.newer > 0 {
-                println!("{} were changed in Raff since then, and stay as they are.", done.newer);
-            }
-            all.map_err(|e| e.message)?;
-            return match done.missing.len() {
-                0 => Ok(()),
-                missing => Err(format!("{missing} things are missing, see above")),
-            };
-        }
-        _ => {
-            let words = [
-                "raff",
-                "raff health",
-                "raff check",
-                "raff link <email>",
-                "raff export <folder>",
-                "raff import <folder> <email>",
-            ];
-            return Err(format!("use: {}", words.join(", or ")));
-        }
+    if let Some(command) = command {
+        return run(command, &config, db).await;
     }
     let links = config.links.clone().check()?;
     let update = raff_db::update(&db).await;
@@ -238,6 +246,73 @@ async fn main() -> Result<(), String> {
         everything = everything.task("links", move |_| links.serve(address));
     }
     everything.serve(address).await
+}
+
+/// Everything but the server itself.
+async fn run(command: Command, config: &Config, db: Db) -> Result<(), String> {
+    match command {
+        // For the only admin who lost their password: whoever has the server gets in again.
+        Command::Link { email } => {
+            println!("{}", link_for(&db, &email).await.map_err(|e| e.to_string())?);
+            Ok(())
+        }
+        Command::Check => check(&Cleaner { db, disk: config.disk()?, days: 0 }).await,
+        Command::Export { folder } => {
+            let done = Export { db, disk: config.disk()? }.all(&folder).await?;
+            println!("{} files are in {folder:?} now.", done.files);
+            nothing_missing(done.missing)
+        }
+        Command::Import { folder, email } => {
+            let import = Import::new(db, config.disk()?, &folder, &email).await?;
+            let mut done = Done::default();
+            let all = import.all(&mut done).await;
+            say(&done);
+            all.map_err(|e| e.message)?;
+            nothing_missing(done.missing.len())
+        }
+        Command::Migrate(Cloud::Nextcloud(it)) => migrate(nextcloud::read, it, config, db).await,
+        Command::Migrate(Cloud::Opencloud(it)) => migrate(opencloud::read, it, config, db).await,
+        Command::Health | Command::Migrate(Cloud::Script) => Ok(()), // they need no database
+    }
+}
+
+fn nothing_missing(missing: usize) -> Result<(), String> {
+    match missing {
+        0 => Ok(()),
+        missing => Err(format!("{missing} things are missing, see above")),
+    }
+}
+
+fn say(done: &Done) {
+    done.missing.iter().for_each(|missing| println!("missing: {missing}"));
+    println!("{} files are new. {} were there already.", done.files, done.before);
+    if done.newer > 0 {
+        println!("{} were changed in Raff since then, and stay as they are.", done.newer);
+    }
+}
+
+/// `raff migrate`: everybody of an old cloud at once.
+async fn migrate(
+    read: impl Fn(&Path, &str) -> Result<raff_api::migrate::Cloud, String>,
+    Move { data, known, wishes }: Move,
+    config: &Config,
+    db: Db,
+) -> Result<(), String> {
+    let text = std::fs::read_to_string(&known).map_err(|e| cannot_use(&known, &e))?;
+    let cloud = read(&data, &text)?;
+    let vault = Vault::open(&config.data).map_err(|e| cannot_use(&config.data, &e))?;
+    let is_dry = wishes.dry_run;
+    let migration = Migration { db, disk: config.disk()?, vault, cloud, wishes };
+    let mut report = Report::default();
+    let all = migration.run(&mut report).await;
+    print!("{report}");
+    all.map_err(|e| e.message)?;
+    if is_dry {
+        println!(
+            "\nThis was only a look. Nothing has changed. Without --dry-run it really happens."
+        );
+    }
+    nothing_missing(report.files.missing.len())
 }
 
 /// `raff check`: does the disk have what the database says?

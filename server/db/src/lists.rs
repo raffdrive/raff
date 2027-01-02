@@ -154,17 +154,16 @@ pub async fn linked(db: impl PgExecutor<'_>, person: Uuid) -> Result<Vec<Uuid>> 
     .await
 }
 
-pub async fn star(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<()> {
-    query!(
+/// Says whether there was no star before.
+pub async fn star(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<bool> {
+    let done = query!(
         "insert into person_nodes as p (person_id, node_id, starred_at) values ($1, $2, now())
          on conflict (person_id, node_id)
-           do update set starred_at = coalesce(p.starred_at, now())",
+           do update set starred_at = now() where p.starred_at is null",
         person,
         id
-    )
-    .execute(db)
-    .await
-    .map(drop)
+    );
+    Ok(done.execute(db).await?.rows_affected() == 1)
 }
 
 pub async fn unstar(db: impl PgExecutor<'_>, person: Uuid, id: Uuid) -> Result<()> {

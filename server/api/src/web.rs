@@ -13,9 +13,23 @@ struct Files;
 /// In `app.html`.
 const WHO: &str = r#"<link rel="preload" href="/api/start" as="fetch" crossorigin="anonymous" />"#;
 
+/// Nextcloud and OpenCloud wrote their public links in this way. Raff can have taken over their
+/// address, and a link that moved has the same key. So old links still open.
+fn old_link(path: &str) -> Option<Response> {
+    let path = path.strip_prefix("/index.php").unwrap_or(path);
+    let key = path.strip_prefix("/s/")?.split('/').next()?;
+    let is_key =
+        !key.is_empty() && key.bytes().all(|it| it.is_ascii_alphanumeric() || b"-_".contains(&it));
+    let to = [(header::LOCATION, format!("/s#{key}"))];
+    is_key.then(|| (StatusCode::FOUND, to).into_response())
+}
+
 /// A file of the website. Any other address is a page that the browser draws, so it gets the start
 /// file.
 pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
+    if let Some(answer) = old_link(uri.path()) {
+        return answer;
+    }
     let path = uri.path().trim_start_matches('/');
     let file = match Files::get(path) {
         Some(file) => file,
@@ -37,6 +51,9 @@ pub async fn page(uri: Uri, headers: HeaderMap) -> Response {
 /// The port for public links: their page, and the files of the website that it needs. Every page
 /// asks ahead who is logged in, but here nobody is.
 pub async fn link_page(uri: Uri, headers: HeaderMap) -> Response {
+    if let Some(answer) = old_link(uri.path()) {
+        return answer;
+    }
     let file = if uri.path() == "/s" {
         Files::get("200.html").map(|mut page| {
             page.data = String::from_utf8_lossy(&page.data).replace(WHO, "").into_bytes().into();
@@ -117,6 +134,26 @@ mod tests {
             assert_eq!(answer.status().is_success(), is_there && Files::get("200.html").is_some());
             let text = to_bytes(answer.into_body(), usize::MAX).await.unwrap();
             assert!(!String::from_utf8_lossy(&text).contains("/api/start"), "{path}");
+        }
+    }
+
+    #[tokio::test]
+    async fn links_of_an_old_cloud_still_open() {
+        for (path, to) in [
+            ("/s/B7bcMrMyMeeambY", Some("/s#B7bcMrMyMeeambY")),
+            ("/index.php/s/B7bcMrMyMeeambY/download", Some("/s#B7bcMrMyMeeambY")),
+            ("/s/", None),
+            ("/s/../api/start", None),
+            ("/s/%0d%0aSet-Cookie", None),
+            ("/shared/abc", None),
+        ] {
+            let uri: Uri = path.parse().unwrap();
+            for answer in
+                [page(uri.clone(), HeaderMap::new()).await, link_page(uri, HeaderMap::new()).await]
+            {
+                let location = answer.headers().get(header::LOCATION);
+                assert_eq!(location.map(|it| it.to_str().unwrap()), to, "{path}");
+            }
         }
     }
 

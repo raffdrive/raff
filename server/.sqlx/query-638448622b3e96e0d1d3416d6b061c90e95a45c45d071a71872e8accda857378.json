@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "insert into access (node_id, person_id, group_id, level, created_by)\n         values ($1, $2, $3, $4, $5) on conflict do nothing",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int2",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "638448622b3e96e0d1d3416d6b061c90e95a45c45d071a71872e8accda857378"
+}

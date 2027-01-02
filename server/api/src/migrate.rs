@@ -1,0 +1,923 @@
+//! `raff migrate nextcloud` and `raff migrate opencloud`: everybody of an old cloud moves together.
+//! Their files always come. What else comes is up to whoever moves, and what cannot come is said.
+//! It changes nothing in the old cloud, and it can run again and again.
+
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
+use std::path::{Path, PathBuf};
+
+use axkit::prelude::{ApiError, ApiResult, StatusCode};
+use clap::{Args, ValueEnum};
+use indicatif::{DecimalBytes, HumanCount};
+use raff_core::disk::Disk;
+use raff_core::vault::Vault;
+use raff_core::{key, name, password};
+use raff_db::access::{self, Level};
+use raff_db::actions::{self, What};
+use raff_db::changes::{self, Kind};
+use raff_db::files::{self, Node};
+use raff_db::links::{self, Link};
+use raff_db::{Db, Tx, drives, groups, lists, people, saving, tags};
+use serde_json::json;
+use time::OffsetDateTime;
+use uuid::Uuid;
+use walkdir::WalkDir;
+
+use crate::device::LoggedIn;
+use crate::import::{Done, Import};
+use crate::links::place;
+use crate::login::{checked_email, checked_name};
+use crate::people::link_for;
+use crate::tags::{MOST, checked};
+
+const CLOSED: &str = "a folder in it is closed for some people, and Raff has no such rule";
+
+pub mod nextcloud;
+pub mod opencloud;
+
+/// What can come besides the files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, ValueEnum)]
+pub enum Part {
+    /// An account for everybody who has none yet. At the end there is a link for each of them, to
+    /// choose a password or log in with an SSO
+    Accounts,
+    /// Groups with the people in them
+    Groups,
+    /// Team folders of Nextcloud and spaces of OpenCloud, with who may open them
+    SharedDrives,
+    /// What people shared with other people and groups
+    Shares,
+    /// Public links, with their passwords and end dates
+    Links,
+    /// Older versions of files. They can need a lot of room
+    Versions,
+    /// What people marked as a favourite
+    Starred,
+    /// Tags. In Raff a tag belongs to one person: to the owner of the file
+    Tags,
+    /// All of the above
+    All,
+}
+
+impl Part {
+    /// As it is typed.
+    pub fn word(self) -> String {
+        self.to_possible_value().map(|value| value.get_name().to_owned()).unwrap_or_default()
+    }
+}
+
+#[derive(Debug, Default, Args)]
+pub struct Wishes {
+    /// What comes besides the files, with commas: `--with accounts,shares`
+    #[arg(long, value_enum, value_delimiter = ',', value_name = "PARTS")]
+    pub with: Vec<Part>,
+    /// Only the files of this person, or of this shared drive. Can be there more than once
+    #[arg(long, value_name = "NAME")]
+    pub only: Vec<String>,
+    /// Somebody has another email in Raff, or none in the old cloud: `--person ida=ida@example.com`.
+    /// Can be there more than once
+    #[arg(long, value_name = "NAME=EMAIL", value_parser = two)]
+    pub person: Vec<(String, String)>,
+    /// Only say what would happen, and change nothing
+    #[arg(long)]
+    pub dry_run: bool,
+}
+
+fn two(text: &str) -> Result<(String, String), String> {
+    let (name, email) = text.rsplit_once('=').ok_or("write it as name=email")?;
+    Ok((name.into(), checked_email(email).map_err(|e| e.message)?.into()))
+}
+
+/// Everything an old cloud knows, besides what is in the files. The same for every cloud.
+pub struct Cloud {
+    pub people: Vec<Person>,
+    pub groups: Vec<Group>,
+    pub spaces: Vec<Space>,
+    pub shares: Vec<Share>,
+    pub links: Vec<OldLink>,
+    pub stars: Vec<(String, Place)>,
+    pub tags: Vec<(String, Place)>,
+    /// Here somebody may do less than in the folder above. Raff has no such rule.
+    pub rules: Vec<Place>,
+    pub left: Vec<Left>,
+    /// The older versions in one of the spaces.
+    pub versions: Box<dyn Fn(usize) -> Versions + Send + Sync>,
+}
+
+#[derive(Default)]
+pub struct Versions {
+    pub found: Vec<Version>,
+    /// What could not be read, and why.
+    pub missing: Vec<String>,
+}
+
+/// Something that cannot come.
+pub struct Left {
+    /// Only said if this part is wanted. Without one: always.
+    pub part: Option<Part>,
+    /// Only said if the files of this space come.
+    pub space: Option<usize>,
+    /// What it is, and why it cannot come.
+    pub why: String,
+}
+
+pub struct Person {
+    pub id: String,
+    /// What they type to log in.
+    pub login: String,
+    pub name: String,
+    pub email: Option<String>,
+    pub is_off: bool,
+}
+
+pub struct Group {
+    pub id: String,
+    pub name: String,
+    pub people: Vec<String>,
+}
+
+/// The files of one person, or of a team.
+#[derive(Debug)]
+pub struct Space {
+    pub folder: PathBuf,
+    /// The ID of a person. Nobody: it becomes a shared drive.
+    pub owner: Option<String>,
+    pub name: String,
+    /// Who may open a shared drive.
+    pub members: Vec<(Who, Level)>,
+}
+
+impl Space {
+    /// As people know it: "ida: Trip/plan.txt".
+    pub fn says(&self, path: &str) -> String {
+        if path.is_empty() { self.name.clone() } else { format!("{}: {path}", self.name) }
+    }
+}
+
+/// A person or a group of the old cloud, by ID.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Who {
+    Person(String),
+    Group(String),
+}
+
+/// A file or folder in one of the spaces.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Place {
+    pub space: usize,
+    pub path: String,
+}
+
+pub struct Share {
+    pub at: Place,
+    pub with: Who,
+    pub level: Level,
+}
+
+pub struct OldLink {
+    pub at: Place,
+    pub token: String,
+    pub password_hash: Option<String>,
+    pub expires_at: Option<OffsetDateTime>,
+}
+
+pub struct Version {
+    /// Of which file in the space.
+    pub path: String,
+    pub file: PathBuf,
+    pub changed_at: OffsetDateTime,
+}
+
+pub struct Migration {
+    pub db: Db,
+    pub disk: Disk,
+    pub vault: Vault,
+    pub cloud: Cloud,
+    pub wishes: Wishes,
+}
+
+/// What happened. In a dry run: what would happen.
+#[derive(Debug, Default)]
+pub struct Report {
+    pub files: Done,
+    /// A line for each person and each shared drive.
+    pub spaces: Vec<String>,
+    /// How many of each part came. What was there already does not count.
+    pub came: BTreeMap<Part, usize>,
+    /// How many of each part could come, but nobody asked for them.
+    pub not_asked: BTreeMap<Part, usize>,
+    /// What stays in the old cloud although somebody asked for it, and why.
+    pub behind: Vec<String>,
+    /// New accounts, each with its link.
+    pub invited: Vec<(String, String)>,
+}
+
+impl Report {
+    fn add(&mut self, part: Part, is_wanted: bool, count: usize) {
+        let parts = if is_wanted { &mut self.came } else { &mut self.not_asked };
+        if count > 0 {
+            *parts.entry(part).or_default() += count;
+        }
+    }
+}
+
+impl fmt::Display for Report {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut list = |title: &str, lines: Vec<String>| {
+            if lines.is_empty() {
+                return Ok(());
+            }
+            writeln!(f, "\n{title}")?;
+            lines.iter().try_for_each(|line| writeln!(f, "  {line}"))
+        };
+        let count = |(part, count): (&Part, &usize)| format!("{}: {count}", part.word());
+        let parts: Vec<_> = self.not_asked.keys().map(|part| part.word()).collect();
+        let mut files = self.spaces.clone();
+        for (count, what) in [
+            (self.files.before, "were there already"),
+            (self.files.newer, "were changed in Raff since then, and stay as they are"),
+        ] {
+            files.extend((count > 0).then(|| format!("{count} {what}")));
+        }
+        list("Files", files)?;
+        list("Comes too", self.came.iter().map(count).collect())?;
+        list("Please look at these. They did not come, or are different now", self.behind.clone())?;
+        let title = format!(
+            "Stays in the old cloud, because you did not ask for it. Bring it with --with {}",
+            parts.join(",")
+        );
+        list(&title, self.not_asked.iter().map(count).collect())?;
+        list("Went wrong", self.files.missing.clone())?;
+        let links = self.invited.iter().map(|(email, link)| format!("{email}  {link}"));
+        list("New accounts. Give everybody their link. It works once, for 7 days", links.collect())
+    }
+}
+
+/// Where a space goes, and who puts it there: somebody who may manage it.
+struct Target {
+    me: LoggedIn,
+    /// Nothing in a dry run, if it is not there yet.
+    folder: Option<Uuid>,
+}
+
+/// Who and what of the old cloud is which in Raff.
+#[derive(Default)]
+struct Known {
+    people: HashMap<String, Uuid>,
+    groups: HashMap<String, Uuid>,
+    /// By the number of the space. Without one, its files do not come.
+    targets: HashMap<usize, Target>,
+    /// People and groups that a dry run only thinks of.
+    made_up: HashSet<Uuid>,
+}
+
+impl Known {
+    fn think_of_one(&mut self) -> Uuid {
+        let id = Uuid::now_v7();
+        self.made_up.insert(id);
+        id
+    }
+
+    /// A person or a group.
+    fn who(&self, who: &Who) -> Option<(Option<Uuid>, Option<Uuid>)> {
+        match who {
+            Who::Person(id) => self.people.get(id).map(|id| (Some(*id), None)),
+            Who::Group(id) => self.groups.get(id).map(|id| (None, Some(*id))),
+        }
+    }
+}
+
+impl Migration {
+    /// If something is wrong with one file or one share, the others still come.
+    pub async fn run(&self, report: &mut Report) -> ApiResult<()> {
+        self.check_names()?;
+        let admin = people::first_admin(&self.db).await?.ok_or_else(|| {
+            ApiError::conflict(
+                "This Raff is new. Open it in a browser first and make your account.",
+            )
+        })?;
+        let mut known = Known::default();
+        self.people(&mut known, report).await?;
+        self.groups(&mut known, report).await?;
+        for (at, space) in self.cloud.spaces.iter().enumerate() {
+            if self.is_asked(space) {
+                self.space(at, space, &admin, &mut known, report).await?;
+            }
+        }
+        self.shares(&known, report).await?;
+        self.links(&known, report).await?;
+        self.stars(&known, report).await?;
+        self.tags(&known, report).await?;
+        for left in &self.cloud.left {
+            if left.part.is_none_or(|part| self.wants(part))
+                && left.space.is_none_or(|space| known.targets.contains_key(&space))
+            {
+                report.behind.push(left.why.clone());
+            }
+        }
+        Ok(())
+    }
+
+    fn wants(&self, part: Part) -> bool {
+        self.wishes.with.contains(&part) || self.wishes.with.contains(&Part::All)
+    }
+
+    fn is_asked(&self, space: &Space) -> bool {
+        self.wishes.only.is_empty() || self.wishes.only.contains(&space.name)
+    }
+
+    /// A name with a mistake in it must not look as if there was nothing to move.
+    fn check_names(&self) -> ApiResult<()> {
+        let people = self.cloud.people.iter().map(|person| &person.login);
+        let people: HashSet<_> = people.collect();
+        let spaces: HashSet<_> = self.cloud.spaces.iter().map(|space| &space.name).collect();
+        let wrong = self.wishes.person.iter().map(|(name, _)| name).find(|it| !people.contains(it));
+        let wrong = wrong.or_else(|| self.wishes.only.iter().find(|it| !spaces.contains(it)));
+        wrong.map_or(Ok(()), |name| {
+            Err(ApiError::not_found(format!("There is nobody and nothing called {name:?} there.")))
+        })
+    }
+
+    /// Finds out by the email who has an account here, and makes the missing ones if that is wanted.
+    async fn people(&self, known: &mut Known, report: &mut Report) -> ApiResult<()> {
+        let given = |person: &Person| {
+            self.wishes
+                .person
+                .iter()
+                .find(|(name, _)| *name == person.login)
+                .map(|(_, email)| email)
+        };
+        // What `--person` says counts more than what the old cloud says.
+        let mut count = HashMap::<_, usize>::new();
+        for person in &self.cloud.people {
+            if let Some(email) = given(person).or(person.email.as_ref()) {
+                let kinds = if given(person).is_some() { &[true, false][..] } else { &[false] };
+                for kind in kinds {
+                    *count.entry((*kind, email.to_lowercase())).or_default() += 1;
+                }
+            }
+        }
+        for person in &self.cloud.people {
+            let Person { id, login, name, email, is_off } = person;
+            let owns = |space: &Space| space.owner.as_ref() == Some(id) && self.is_asked(space);
+            let has_files = self.cloud.spaces.iter().any(owns);
+            let mut no = |why: &str| {
+                if has_files {
+                    report.behind.push(format!("{login}, with all files: {why}"));
+                }
+            };
+            let Some(email) = given(person).or(email.as_ref()) else {
+                no(&format!("no email there. Say it with --person {login}=<email>"));
+                continue;
+            };
+            if count.get(&(given(person).is_some(), email.to_lowercase())) != Some(&1) {
+                no(&format!(
+                    "somebody else there has the email {email} too. Say who is who with --person {login}=<email>"
+                ));
+                continue;
+            }
+            if let Some(found) = people::login(&self.db, email).await? {
+                known.people.insert(id.clone(), found.person);
+            } else if people::is_email_off(&self.db, email).await? {
+                no("switched off in Raff");
+            } else if *is_off {
+                no("switched off there, and no account in Raff. Make one if you want the files");
+            } else if !has_files && !self.wishes.only.is_empty() {
+                // Nobody asked for them.
+            } else if !self.wants(Part::Accounts) {
+                no(&format!("nobody in Raff has the email {email}"));
+                report.add(Part::Accounts, false, 1);
+            } else {
+                let (Ok(email), Ok(name)) = (checked_email(email), checked_name(name)) else {
+                    no("the name or the email looks wrong");
+                    continue;
+                };
+                let new = if self.wishes.dry_run {
+                    known.think_of_one()
+                } else {
+                    let new = self.invite(name, email).await?;
+                    report.invited.push((email.into(), link_for(&self.db, email).await?));
+                    new
+                };
+                known.people.insert(id.clone(), new);
+                report.add(Part::Accounts, true, 1);
+            }
+        }
+        Ok(())
+    }
+
+    async fn invite(&self, name: &str, email: &str) -> ApiResult<Uuid> {
+        let mut tx = self.db.begin().await?;
+        let taken = || ApiError::conflict("There is already an account with this email.");
+        let person = people::add(&mut *tx, name, email, false).await?.ok_or_else(taken)?;
+        let detail = json!({ "person": person, "name": name, "isAdmin": false });
+        actions::add(&mut *tx, actions::Who::default(), What::PersonAdded, detail).await?;
+        tx.commit().await?;
+        Ok(person)
+    }
+
+    /// A group with the same name is the same group.
+    async fn groups(&self, known: &mut Known, report: &mut Report) -> ApiResult<()> {
+        let is_wanted = self.wants(Part::Groups);
+        let is_said = is_wanted || self.wants(Part::Shares) || self.wants(Part::SharedDrives);
+        let mut count = HashMap::<_, usize>::new();
+        for group in &self.cloud.groups {
+            *count.entry(group.name.trim().to_lowercase()).or_default() += 1;
+        }
+        for group in &self.cloud.groups {
+            let mut no = |why: &str| {
+                report.behind.extend(is_said.then(|| format!("The group {}: {why}", group.name)));
+            };
+            let Ok(name) = checked_name(&group.name) else {
+                no("Raff cannot have a group with this name");
+                continue;
+            };
+            // Together, each would see what belongs to the other.
+            if count.get(&name.to_lowercase()) != Some(&1) {
+                no("another group there has the same name. Give one of them another name first");
+                continue;
+            }
+            let found = groups::find(&self.db, name).await?;
+            if let Some(found) = found {
+                known.groups.insert(group.id.clone(), found);
+                let before: HashSet<_> =
+                    group.people.iter().filter_map(|id| known.people.get(id)).collect();
+                let mut more = Vec::new();
+                for person in groups::members(&self.db, found).await? {
+                    if !before.contains(&person.id)
+                        && !people::is_email_off(&self.db, &person.email).await?
+                    {
+                        more.push(person.name);
+                    }
+                }
+                if !more.is_empty() {
+                    no(&format!(
+                        "it is in Raff already, and there {} can open what is shared with it too",
+                        some(&more)
+                    ));
+                }
+            }
+            report.add(Part::Groups, is_wanted, usize::from(found.is_none()));
+            if !is_wanted {
+                continue;
+            }
+            if self.wishes.dry_run {
+                if found.is_none() {
+                    let new = known.think_of_one();
+                    known.groups.insert(group.id.clone(), new);
+                }
+                continue;
+            }
+            let mut tx = self.db.begin().await?;
+            let id = match found {
+                Some(id) => id,
+                None => {
+                    let gone = || ApiError::conflict("Somebody made the same group right now.");
+                    let id = groups::add(&mut *tx, name).await?.ok_or_else(gone)?;
+                    let detail = json!({ "group": id, "name": name });
+                    actions::add(&mut *tx, actions::Who::default(), What::GroupAdded, detail)
+                        .await?;
+                    id
+                }
+            };
+            for person in group.people.iter().filter_map(|id| known.people.get(id)) {
+                if groups::add_member(&mut *tx, id, *person).await? {
+                    let detail = json!({ "group": id, "name": name, "person": person });
+                    let who = actions::Who::default();
+                    actions::add(&mut *tx, who, What::GroupPersonAdded, detail).await?;
+                }
+            }
+            tx.commit().await?;
+            known.groups.insert(group.id.clone(), id);
+        }
+        Ok(())
+    }
+
+    /// The files of one person or one team, with their older versions.
+    async fn space(
+        &self,
+        at: usize,
+        space: &Space,
+        admin: &(Uuid, String),
+        known: &mut Known,
+        report: &mut Report,
+    ) -> ApiResult<()> {
+        let (person, folder) = match &space.owner {
+            Some(owner) => {
+                let Some(&person) = known.people.get(owner) else { return Ok(()) }; // it is said
+                let home = drives::find_home(&self.db, person).await?;
+                (person, home)
+            }
+            None if !self.wants(Part::SharedDrives) => {
+                report.add(Part::SharedDrives, false, 1);
+                return Ok(());
+            }
+            None => {
+                let Ok(name) = checked_name(&space.name) else {
+                    let why = "Raff cannot have a shared drive with this name";
+                    report.behind.push(format!("{:?}: {why}", space.name));
+                    return Ok(());
+                };
+                let same = |it: &&Space| it.owner.is_none() && it.name.trim() == name;
+                if self.cloud.spaces.iter().filter(same).count() > 1 {
+                    // Together, everybody would see the files of both.
+                    let why = "another one there has the same name, so none of them came. Give one of them another name first";
+                    report.behind.push(format!("{name}: {why}"));
+                    return Ok(());
+                }
+                let found = drives::named(&self.db, name).await?;
+                report.add(Part::SharedDrives, true, usize::from(found.is_none()));
+                let folder = match found {
+                    None if !self.wishes.dry_run => Some(self.drive(name).await?),
+                    found => found,
+                };
+                self.members(folder, space, at, known, report).await?;
+                (self.manager(space, folder, admin, known, report).await?, folder)
+            }
+        };
+        let me = LoggedIn::on_the_server(person);
+        let wants_versions = self.wants(Part::Versions);
+        let Versions { found: versions, missing } = (self.cloud.versions)(at);
+        if wants_versions {
+            report.files.missing.extend(missing);
+        } else {
+            report.add(Part::Versions, false, versions.len());
+        }
+        if self.wishes.dry_run {
+            if wants_versions {
+                let done = &mut report.files;
+                let count = Import::count_versions(&self.db, &versions, folder, done).await?;
+                report.add(Part::Versions, true, count);
+            }
+            let (files, bytes) =
+                Import::count(&self.db, &space.folder, folder, &mut report.files).await?;
+            let (files, bytes) = (HumanCount(files), DecimalBytes(bytes));
+            report.spaces.push(format!("{}: {files} new, {bytes}", space.name));
+            known.targets.insert(at, Target { me, folder });
+            return Ok(());
+        }
+        let to = match folder {
+            Some(folder) => folder,
+            None => drives::home(&self.db, person).await?,
+        };
+        let import = Import {
+            db: self.db.clone(),
+            disk: self.disk.clone(),
+            me,
+            from: space.folder.clone(),
+            to,
+            name: space.name.clone(),
+        };
+        let (before, versions_before) = (report.files.files, report.files.versions);
+        let done = async {
+            import.all(&mut report.files).await?;
+            if wants_versions {
+                import.versions(versions, &mut report.files).await?;
+            }
+            Ok(())
+        };
+        let done = done.await;
+        report.add(Part::Versions, true, report.files.versions - versions_before);
+        match done {
+            // Only this drive is full. The others still come.
+            Err(ApiError { status: StatusCode::INSUFFICIENT_STORAGE, message, .. }) => {
+                report.files.missing.push(format!("{}: {message}", space.name));
+            }
+            done => done?,
+        }
+        let files = HumanCount(report.files.files - before);
+        report.spaces.push(format!("{}: {files} new", space.name));
+        known.targets.insert(at, Target { me: import.me, folder: Some(to) });
+        Ok(())
+    }
+
+    /// Makes a shared drive and says where its top folder is.
+    async fn drive(&self, name: &str) -> ApiResult<Uuid> {
+        let mut tx = self.db.begin().await?;
+        let (id, folder) = drives::add_shared(&mut *tx, name, None).await?;
+        let detail = json!({ "drive": id, "name": name, "limitBytes": null });
+        actions::add(&mut *tx, actions::Who::default(), What::DriveAdded, detail).await?;
+        tx.commit().await?;
+        Ok(folder)
+    }
+
+    /// Opens a shared drive for everybody who could open it before.
+    async fn members(
+        &self,
+        folder: Option<Uuid>,
+        space: &Space,
+        at: usize,
+        known: &Known,
+        report: &mut Report,
+    ) -> ApiResult<()> {
+        let has_rules = self.cloud.rules.iter().any(|rule| rule.space == at);
+        if has_rules {
+            let why = "parts of it are closed for some people, and Raff has no such rule. So only who manages it can open it. Please share it yourself";
+            report.behind.push(format!("{}: {why}", space.name));
+        }
+        let mut expected = HashSet::new();
+        for (who, level) in &space.members {
+            if has_rules && *level < Level::Manage {
+                continue;
+            }
+            let Some(who) = known.who(who) else {
+                report.behind.push(self.nobody(&space.name, who));
+                continue;
+            };
+            expected.insert(who);
+            if let (Some(folder), false) = (folder, self.wishes.dry_run) {
+                access::add(&self.db, folder, who, *level, None).await?;
+            }
+        }
+        // Nobody should be surprised who can see these files.
+        if let Some(folder) = folder {
+            let now = access::list(&self.db, folder).await?.into_iter();
+            let more = now.filter(|it| !expected.contains(&(it.person, it.group)));
+            let more: Vec<_> = more.map(|it| it.name).collect();
+            if !more.is_empty() {
+                let why =
+                    format!("it is in Raff already, and there {} can open it too", some(&more));
+                report.behind.push(format!("{}: {why}", space.name));
+            }
+        }
+        Ok(())
+    }
+
+    /// Somebody has to manage it. If nobody does, that is the admin.
+    async fn manager(
+        &self,
+        space: &Space,
+        folder: Option<Uuid>,
+        admin: &(Uuid, String),
+        known: &Known,
+        report: &mut Report,
+    ) -> ApiResult<Uuid> {
+        if let Some(folder) = folder {
+            if let Some(person) = drives::manager(&self.db, folder).await? {
+                return Ok(person);
+            }
+            if !self.wishes.dry_run {
+                let (person, level) = (Some(admin.0), Level::Manage);
+                access::give(&self.db, folder, person, None, level, admin.0).await?;
+            }
+        }
+        let will =
+            |(who, level): &(Who, Level)| *level == Level::Manage && known.who(who).is_some();
+        if !(self.wishes.dry_run && space.members.iter().any(will)) {
+            let why = format!("nobody here manages it, so {} does now", admin.1);
+            report.behind.push(format!("{}: {why}", space.name));
+        }
+        Ok(admin.0)
+    }
+
+    fn nobody(&self, what: &str, who: &Who) -> String {
+        let (people, groups) = (&self.cloud.people, &self.cloud.groups);
+        match who {
+            Who::Person(id) => {
+                let name = people.iter().find(|it| it.id == *id).map_or(id, |it| &it.login);
+                format!("{what}: shared with {name}, who has no account in Raff")
+            }
+            Who::Group(id) => {
+                let name = groups.iter().find(|it| it.id == *id).map_or(id, |it| &it.name);
+                format!("{what}: shared with the group {name}, which is not in Raff")
+            }
+        }
+    }
+
+    /// Everything of one part, if its files come: what it is called, where it is, and who owns it.
+    /// Nothing if nobody asked for this part, or if the file is not in Raff.
+    async fn find<'a>(
+        &self,
+        part: Part,
+        at: &Place,
+        known: &'a Known,
+        report: &mut Report,
+    ) -> ApiResult<Option<(String, Node, &'a LoggedIn)>> {
+        let Some(space) = self.cloud.spaces.get(at.space).filter(|it| self.is_asked(it)) else {
+            return Ok(None);
+        };
+        if !self.wants(part) {
+            report.add(part, false, 1);
+            return Ok(None);
+        }
+        let Some(target) = known.targets.get(&at.space) else { return Ok(None) };
+        let what = space.says(&at.path);
+        let me = target.me.session.person;
+        let mut node = match target.folder {
+            Some(folder) if at.path.is_empty() => files::find(&self.db, me, folder).await?,
+            Some(folder) => {
+                let path = name::normal(&at.path);
+                let there = saving::there(&self.db, folder, &[path], &[], &[]).await?;
+                match there.first() {
+                    Some(there) => files::find(&self.db, me, there.id).await?,
+                    None => None,
+                }
+            }
+            None => None,
+        };
+        // It would be there.
+        if node.is_none() && self.wishes.dry_run && space.folder.join(&at.path).exists() {
+            node = Some(Node {
+                id: Uuid::nil(),
+                drive: Uuid::nil(),
+                parent: (!at.path.is_empty()).then(Uuid::nil),
+                is_folder: true,
+                name: String::new(),
+                level: Level::Owner,
+            });
+        }
+        if node.is_none() {
+            report
+                .files
+                .missing
+                .push(format!("{what}: not in Raff, so its {} did not come", part.word()));
+        }
+        Ok(node.map(|node| (what, node, &target.me)))
+    }
+
+    async fn shares(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
+        let mut shares: Vec<_> = self.cloud.shares.iter().collect();
+        shares.sort_by_key(|share| std::cmp::Reverse(share.level)); // the one that allows most counts
+        let mut seen = HashSet::new();
+        for Share { at, with, level } in shares {
+            if !seen.insert((at, with)) {
+                continue;
+            }
+            let Some((what, node, me)) = self.find(Part::Shares, at, known, report).await? else {
+                continue;
+            };
+            if self.has_closed(at) {
+                report.behind.push(format!("{what}: {CLOSED}"));
+                continue;
+            }
+            let Some(who) = known.who(with) else {
+                report.behind.push(self.nobody(&what, with));
+                continue;
+            };
+            if who.0 == Some(me.session.person) {
+                continue;
+            }
+            if node.id.is_nil() || who.0.or(who.1).is_some_and(|id| known.made_up.contains(&id)) {
+                report.add(Part::Shares, true, 1);
+                continue;
+            }
+            let mut tx = self.db.begin().await?;
+            if access::add(&mut *tx, node.id, who, *level, Some(me.session.person)).await? {
+                changes::add(&mut *tx, node.drive, &[node.id], Kind::Shared).await?;
+                let detail = json!({ "name": node.name, "to": who.0.or(who.1), "level": level });
+                actions::add_about(&mut *tx, me.who(), What::AccessGiven, &node, detail).await?;
+                report.add(Part::Shares, true, 1);
+            }
+            self.end(tx).await?;
+        }
+        Ok(())
+    }
+
+    /// Is a folder in there closed for somebody?
+    fn has_closed(&self, at: &Place) -> bool {
+        self.cloud.rules.iter().any(|rule| {
+            let rest = rule.path.strip_prefix(&at.path);
+            let is_in = |rest: &str| at.path.is_empty() || rest.is_empty() || rest.starts_with('/');
+            rule.space == at.space && rest.is_some_and(is_in)
+        })
+    }
+
+    /// A dry run tries everything too, but does not keep it.
+    async fn end(&self, tx: Tx) -> ApiResult<()> {
+        if !self.wishes.dry_run {
+            tx.commit().await?;
+        }
+        Ok(())
+    }
+
+    /// The key of the new link is that of the old one. So old links go on working if Raff gets the
+    /// old address.
+    async fn links(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
+        let mut seen = HashSet::new();
+        for old in self.cloud.links.iter().rev() {
+            let Some((what, node, me)) = self.find(Part::Links, &old.at, known, report).await?
+            else {
+                continue;
+            };
+            let why = if node.parent.is_none() {
+                Some("Raff has no links to a whole drive")
+            } else if old.password_hash.as_deref().is_some_and(|hash| !password::is_known(hash)) {
+                Some("its link has a password that Raff cannot check. Please make a new link")
+            } else if self.has_closed(&old.at) {
+                Some(CLOSED)
+            } else if !seen.insert(&old.at) {
+                Some("it has more than one link, and only the newest one came")
+            } else {
+                let has_link = links::with_key(&self.db, &key::fingerprint(&old.token)).await?;
+                match has_link {
+                    Some(item) if item == node.id => continue,
+                    Some(_) => {
+                        Some("somebody moved or deleted it in Raff, and its link stays there")
+                    }
+                    None if links::of(&self.db, node.id).await?.is_some() => {
+                        Some("it has another link in Raff already, so the old one does not work")
+                    }
+                    None => None,
+                }
+            };
+            if let Some(why) = why {
+                report.behind.push(format!("{what}: {why}"));
+                continue;
+            }
+            report.add(Part::Links, true, 1);
+            if self.wishes.dry_run {
+                continue;
+            }
+            let mut tx = self.db.begin().await?;
+            files::lock(&mut *tx, node.id).await?;
+            let id = Uuid::now_v7();
+            let key_locked = self.vault.lock(&place(id), &old.token);
+            let link = Link {
+                id,
+                key_locked: key_locked.ok_or_else(|| ApiError::internal("cannot lock a key"))?,
+                password_hash: old.password_hash.clone(),
+                expires_at: old.expires_at,
+                created_by: String::new(),
+                opened: 0,
+                last_opened_at: None,
+            };
+            let (key, person) = (key::fingerprint(&old.token), me.session.person);
+            links::save(&mut *tx, node.id, &link, &key, person).await?;
+            changes::add(&mut *tx, node.drive, &[node.id], Kind::Shared).await?;
+            let expires_at = link.expires_at.map(|at| at.to_string());
+            let detail = json!({ "name": node.name, "hasPassword": link.password_hash.is_some(), "expiresAt": expires_at });
+            actions::add_about(&mut *tx, me.who(), What::LinkMade, &node, detail).await?;
+            tx.commit().await?;
+        }
+        Ok(())
+    }
+
+    async fn stars(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
+        for (person, at) in &self.cloud.stars {
+            let found = self.find(Part::Starred, at, known, report).await?;
+            let (Some((_, node, _)), Some(&person)) = (found, known.people.get(person)) else {
+                continue;
+            };
+            if files::find(&self.db, person, node.id).await?.is_none() {
+                // What somebody cannot open any more needs no star.
+                report.add(Part::Starred, true, usize::from(self.wishes.dry_run));
+                continue;
+            }
+            let mut tx = self.db.begin().await?;
+            let is_new = lists::star(&mut *tx, person, node.id).await?;
+            self.end(tx).await?;
+            report.add(Part::Starred, true, usize::from(is_new));
+        }
+        Ok(())
+    }
+
+    async fn tags(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
+        for (tag, at) in &self.cloud.tags {
+            let Some((what, node, me)) = self.find(Part::Tags, at, known, report).await? else {
+                continue;
+            };
+            let Ok(name) = checked(tag) else {
+                report.behind.push(format!("{what}: the tag {tag:?} is too long"));
+                continue;
+            };
+            if node.id.is_nil() {
+                report.add(Part::Tags, true, 1);
+                continue;
+            }
+            let (mut tx, person) = (self.db.begin().await?, me.session.person);
+            let Some(id) = tags::add(&mut *tx, person, name, MOST).await? else {
+                let why = format!("the tag {tag:?}, because one person can have {MOST} tags");
+                report.behind.push(format!("{what}: {why}"));
+                continue;
+            };
+            let is_new = tags::put_on(&mut *tx, person, id, node.id).await?;
+            self.end(tx).await?;
+            report.add(Part::Tags, true, usize::from(is_new == Some(true)));
+        }
+        Ok(())
+    }
+}
+
+/// All files in a folder, and what could not be read. Nothing if there is no such folder.
+fn walk(folder: &Path) -> (Vec<PathBuf>, Vec<String>) {
+    let (mut files, mut missing) = (Vec::new(), Vec::new());
+    if folder.symlink_metadata().is_ok_and(|about| about.is_dir()) {
+        for entry in WalkDir::new(folder) {
+            match entry {
+                Ok(entry) if entry.file_type().is_file() => files.push(entry.into_path()),
+                Ok(_) => {}
+                Err(error) => missing.push(error.to_string()),
+            }
+        }
+    }
+    (files, missing)
+}
+
+/// "Ida, Omar and 3 more".
+fn some(names: &[String]) -> String {
+    let first: Vec<_> = names.iter().take(5).map(String::as_str).collect();
+    match names.len().saturating_sub(first.len()) {
+        0 => first.join(", "),
+        more => format!("{} and {more} more", first.join(", ")),
+    }
+}

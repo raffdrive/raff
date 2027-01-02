@@ -49,7 +49,8 @@ Open http://localhost:8480 and enter the code. There is no settings file to edit
 ## Documentation
 
 - [Install](docs/install.md): https, your own folder, updates
-- [Move your files](docs/files.md): from Nextcloud, OpenCloud or a folder, the network drive, and out again
+- [Move from Nextcloud or OpenCloud](docs/move.md): everybody at once, with shares and links
+- [Files](docs/files.md): from a folder, the network drive, and out again
 - [Log in](docs/login.md): SSO, invitations and email
 - [Backup](docs/backup.md), and how to bring it back
 - [Settings](docs/settings.md): all of them, and the virus scanner

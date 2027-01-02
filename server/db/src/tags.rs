@@ -75,17 +75,24 @@ pub async fn remove(db: impl PgExecutor<'_>, person: Uuid, tag: Uuid) -> Result<
         .map(drop)
 }
 
-/// False if this person has no such tag.
-pub async fn put_on(db: impl PgExecutor<'_>, person: Uuid, tag: Uuid, node: Uuid) -> Result<bool> {
-    let done = query!(
-        "insert into node_tags as n (person_id, node_id, tag_id)
+/// Says whether it was not there before. Nothing if this person has no such tag.
+pub async fn put_on(
+    db: impl PgExecutor<'_>,
+    person: Uuid,
+    tag: Uuid,
+    node: Uuid,
+) -> Result<Option<bool>> {
+    query_scalar!(
+        r#"insert into node_tags as n (person_id, node_id, tag_id)
          select person_id, $3, id from tags where id = $2 and person_id = $1
-         on conflict (person_id, node_id, tag_id) do update set at = n.at",
+         on conflict (person_id, node_id, tag_id) do update set at = n.at
+         returning xmax = 0 as "is_new!""#,
         person,
         tag,
         node
-    );
-    Ok(done.execute(db).await?.rows_affected() == 1)
+    )
+    .fetch_optional(db)
+    .await
 }
 
 pub async fn take_off(db: impl PgExecutor<'_>, person: Uuid, tag: Uuid, node: Uuid) -> Result<()> {

@@ -4,34 +4,29 @@ How to move from another program, how to open Raff like a drive on your computer
 
 ## Move to Raff
 
-`raff import` copies a folder with everything in it, and the dates stay. It changes nothing in the old place. First give the person an account, because the files come into their drive.
+### From Nextcloud or OpenCloud
 
-**From Nextcloud**, on the same computer. It keeps the files of a person in `data/<name>/files`, and Nextcloud All-in-One directly in `<name>/files`. If it runs in Docker, this shows where on the disk that is:
+One command moves everybody at once, with shares, links and older versions if you want them: [Move from Nextcloud or OpenCloud](move.md).
 
-```sh
-docker volume ls | grep nextcloud
-docker volume inspect -f '{{ .Mountpoint }}' nextcloud_aio_nextcloud_data   # the name from the line before
-```
+### From a folder
 
-Then, in the folder of Raff:
+`raff import` copies a folder with everything in it into the drive of one person, and the dates stay. It changes nothing in the old place. First give the person an account. Then, in the folder of Raff:
 
 ```sh
-docker compose run --rm --volume /path/to/data/ida/files:/import:ro raff raff import /import ida@example.com
+docker compose run --rm --volume /path/to/the/folder:/import:ro raff raff import /import ida@example.com
 ```
 
-**From OpenCloud** it is the same. The files of a person are in `storage/users/users/<id>`.
-
-**From anything else**, or from another computer: any program that can copy to a [network drive](#network-drive). With [rclone](https://rclone.org/webdav/), choose WebDAV and the vendor `owncloud` for Raff, so the dates stay. `My files` is your own drive, and the shared drives are beside it:
-
-```sh
-rclone copy nextcloud: "raff:My files" --progress
-```
-
-- You can do it again as often as you like, also while people work: only what is new comes. So first take everything, try Raff for some days, and then take the rest.
-- With `raff import`, a file that was changed in Raff meanwhile stays as it is. One that you moved, renamed or deleted in Raff is copied again.
+- You can do it again as often as you like: only what is new comes.
+- A file that was changed in Raff meanwhile stays as it is. One that you moved, renamed or deleted in Raff is copied again.
 - "Permission denied"? Raff reads as the user 65532, or as `RAFF_USER`. This lets it read a folder, and changes nothing else: `sudo setfacl -R -m u:65532:rX /path/to/the/folder`
-- Files that Nextcloud encrypted on the server have to be decrypted there first.
-- Older versions, shares, links and what is in the bin stay behind.
+
+### From anything else
+
+Or from another computer: any program that can copy to a [network drive](#network-drive). With [rclone](https://rclone.org/webdav/), choose WebDAV and the vendor `owncloud` for Raff, so the dates stay. `My files` is your own drive, and the shared drives are beside it:
+
+```sh
+rclone copy old-cloud: "raff:My files" --progress
+```
 
 ## Network drive
 

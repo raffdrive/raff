@@ -26,6 +26,7 @@ mod lists;
 mod login;
 mod looking;
 mod mail;
+mod migrate;
 mod moving;
 mod network;
 mod newest;

@@ -304,7 +304,7 @@ async fn the_second_port_has_public_links_and_nothing_else() {
         assert!(status.is_client_error(), "{method} {path} misses something: {status}");
     }
     assert!(closed.len() > 100, "the description is empty");
-    let pages = "/ /login /invited /folder/1 /s/ /s/more /dav /dav/ /healthz /readyz /docs \
+    let pages = "/ /login /invited /folder/1 /s/ /dav /dav/ /healthz /readyz /docs \
                  /api/openapi.json /api/nothing /api/links //api/start /s/../api/start";
     closed.extend(pages.split_whitespace().map(|path| ("GET".into(), path)));
     for (method, path) in closed {

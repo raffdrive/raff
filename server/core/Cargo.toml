@@ -9,6 +9,7 @@ workspace = true
 
 [dependencies]
 base64 = "0.22"
+bcrypt = { version = "0.19", default-features = false, features = ["std"] }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "getrandom"] }
 crc32fast = "1"
 getrandom = "0.4"

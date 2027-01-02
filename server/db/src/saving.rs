@@ -320,6 +320,8 @@ pub async fn taken(db: impl PgExecutor<'_>, folder: Uuid, names: &[String]) -> R
 pub struct There {
     /// Which of the asked files it is, counted from 1.
     pub at: i64,
+    pub id: Uuid,
+    pub is_file: bool,
     /// It looks like the same file: as many bytes, and changed at the same moment.
     pub is_same: bool,
     /// It was changed after the other one.
@@ -345,7 +347,7 @@ pub async fn there(
                and n.name collate "C" = names[depth] and n.trashed_at is null
              where depth < cardinality(names)
            )
-           select way.at as "at!",
+           select way.at as "at!", n.id, n.kind = 'file' as "is_file!",
              coalesce(n.kind = 'file' and n.bytes = ($3::bigint[])[way.at] and not c.is_damaged
                and n.changed_at = ($4::timestamptz[])[way.at], false) as "is_same!",
              coalesce(n.kind = 'file' and not c.is_damaged

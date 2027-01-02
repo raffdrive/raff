@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "select at as \"at!\" from unnest($1::uuid[], $2::bigint[], $3::timestamptz[])\n             with ordinality asked (file, bytes, changed_at, at)\n           where exists (\n             select from versions v join contents c on c.id = v.content_id\n             where v.node_id = asked.file and c.bytes = asked.bytes\n               and v.changed_at = asked.changed_at and v.replaced_at is not null\n           )",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "at!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray",
+        "Int8Array",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "412df810ac8a78a028ce0b2c7580efe02c33ce217330dcba27fafb18c67f8e88"
+}

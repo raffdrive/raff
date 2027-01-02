@@ -13,7 +13,7 @@ use crate::sharing::three;
 
 impl Folder {
     /// Changed so many days after the beginning of 1970.
-    fn write(&self, path: &str, bytes: &[u8], day: u32) {
+    pub fn write(&self, path: &str, bytes: &[u8], day: u32) {
         let path = self.0.join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(&path, bytes).unwrap();

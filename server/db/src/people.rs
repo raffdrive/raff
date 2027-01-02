@@ -65,6 +65,14 @@ pub async fn add(
     .await
 }
 
+/// The ID and the name of the first admin.
+pub async fn first_admin(db: impl PgExecutor<'_>) -> Result<Option<(Uuid, String)>> {
+    let admin = query!(
+        "select id, name from people where is_admin and disabled_at is null order by id limit 1"
+    );
+    Ok(admin.fetch_optional(db).await?.map(|it| (it.id, it.name)))
+}
+
 /// Finds who wants to log in. Big and small letters in an email are the same.
 pub async fn login(db: impl PgExecutor<'_>, email: &str) -> Result<Option<Login>> {
     query_as!(
