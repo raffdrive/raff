@@ -68,6 +68,13 @@ test("somebody comes in with an SSO", async ({ page, browser }) => {
   await nora.getByRole("button", { name: "Connect Dex" }).click();
   await atTheSso(nora);
   await expect(nora.getByRole("button", { name: "Disconnect" })).toBeVisible();
+
+  // The SSO has to ask who they are, or it would only send the same account again.
+  const other = await newBrowser(browser);
+  await other.goto("/login?problem=EmailTaken");
+  const left = other.waitForRequest(/\/api\/sso\/.*\/start$/);
+  await other.getByRole("button", { name: "Continue with Dex" }).click();
+  expect((await left).postDataJSON()).toMatchObject({ another: true });
 });
 
 test("the way back from the SSO works only in the browser that left", async ({ browser }) => {
