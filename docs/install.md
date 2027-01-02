@@ -1,6 +1,6 @@
 # Install
 
-You need [Docker](https://docs.docker.com/get-docker/) with Compose, on a computer that is always on, best with Linux. A small one is enough: 2 GB of memory, and a 64-bit processor from Intel, AMD or ARM.
+You need [Docker](https://docs.docker.com/get-docker/) with Compose on an always-on computer, ideally Linux. A small one is enough: 2 GB of memory, and a 64-bit processor from Intel, AMD or ARM.
 
 ```sh
 mkdir raff && cd raff
@@ -9,7 +9,7 @@ docker compose up --wait           # then open http://localhost:8480
 docker compose logs raff           # shows the code for the setup
 ```
 
-Is that a server without a screen, such as a rented one? Then set up [https](#with-https) first and open Raff there. Or run `ssh -L 8480:localhost:8480 your-server` on your own computer, and open the same address.
+Installing on a remote server? Set up [https](#with-https) first and open Raff there. Or run `ssh -L 8480:localhost:8480 your-server` on your own computer, and open the same address.
 
 There is no settings file to edit. If you want to change something, put it into a file named `.env` next to `compose.yaml`. All that can be in it: [Settings](settings.md).
 
@@ -23,7 +23,7 @@ files.example.com {
 }
 ```
 
-Other proxies work too, if they pass on two things: the address that people typed, and the address of whoever is asking. Caddy does so without any settings. For nginx:
+Other proxies work too if they forward the requested host and the client IP address. Caddy does this by default. For nginx:
 
 ```
 proxy_pass http://localhost:8480;
@@ -33,7 +33,7 @@ client_max_body_size 0;       # otherwise it refuses files over 1 MB
 proxy_request_buffering off;  # otherwise it collects every upload first
 ```
 
-**The proxy runs in Docker too?** Then `localhost` is the container of the proxy itself. Let it into the network of Raff, and use `raff:8480` as the address:
+**Proxy also in Docker?** Then `localhost` is the proxy container itself. Connect it to Raff's network and use `raff:8480`:
 
 ```sh
 docker network connect raff_default caddy   # the name of your proxy's container
@@ -42,7 +42,7 @@ docker restart caddy
 
 To keep it after an update of the proxy, add `raff_default` as an `external` network to its own compose file. **The proxy runs on another computer?** Put `RAFF_PORT=8480` into `.env`, and let only the proxy reach that port.
 
-Traefik ends an upload after 60 seconds, which is too short for a big file through a slow line. Give its entry point `transport.respondingTimeouts.readTimeout: 0`.
+Traefik times out uploads after 60 seconds, which breaks large uploads on slow connections. Give its entry point `transport.respondingTimeouts.readTimeout: 0`.
 
 Open Raff there and do the setup, so it knows its address. Did you set it up somewhere else? Admin, Server, "Use this address from now on".
 
@@ -70,7 +70,7 @@ RAFF__LINKS__ADDRESS=https://share.example.com   # what people outside open
 
 Nothing else of your Raff is there, not even a login page.
 
-**2. Lead `share.example.com` to that port.**
+**2. Point `share.example.com` to that port.**
 
 With [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/) your router needs no open port, but Cloudflare can see what passes through. The service there is `http://raff:8481`. In `compose.override.yaml`:
 
@@ -95,7 +95,7 @@ services:
 
 Good to know:
 
-- Lead the public address only to 8481, and leave `RAFF_PORT` alone: 8480 is all of Raff.
+- Point the public address only to 8481; leave `RAFF_PORT` alone: 8480 is all of Raff.
 - Use one proxy, not two in a row, so Raff can tell who is guessing passwords.
 - Links you sent before keep their old address.
 
@@ -110,7 +110,7 @@ RAFF_DATABASE=/srv/raff-db # only if you want it on another disk than Docker
 RAFF_CACHE=/srv/fast        # small pictures and the search, if you want them on another disk
 ```
 
-Make every folder you name there yourself, and give `RAFF_DATA` and `RAFF_CACHE` to that user, such as `sudo install -d -o 1000 -g 1000 /srv/raff`. If you leave it to Docker, they belong to root and Raff cannot write into them.
+Create each folder yourself and make that user the owner of `RAFF_DATA` and `RAFF_CACHE`, such as `sudo install -d -o 1000 -g 1000 /srv/raff`. If Docker creates them, root owns them and Raff cannot write to them.
 
 The files can be on a big, slow hard disk. The database belongs on an SSD: otherwise everything takes about five times as long.
 
@@ -133,4 +133,4 @@ docker compose pull
 docker compose up --wait
 ```
 
-If an update fails, it has changed nothing: put the version before into `.env`, such as `RAFF_VERSION=0.1.0`, and run `docker compose up --wait` again. The same line keeps Raff at one version until you change it.
+If an update fails, nothing changes: put the previous version in `.env` (such as `RAFF_VERSION=0.1.0`) and run `docker compose up --wait` again. The same line keeps Raff at one version until you change it.

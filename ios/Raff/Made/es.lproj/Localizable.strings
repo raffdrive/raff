@@ -106,7 +106,7 @@
 "search_only" = "Solo «%1$@»: %2$@";
 "similar" = "Similares";
 "similar_files" = "Archivos similares";
-"similar_to" = "Similar a %@";
+"similar_to" = "Similares a %@";
 "similar_none" = "No hay archivos similares";
 "found_no_words" = "Nada con estas palabras exactas";
 "inside_files" = "Dentro de los archivos";
@@ -148,10 +148,10 @@
 "film_lost" = "No se puede conectar con Raff en este momento. Seguirá en cuanto vuelva la conexión.";
 "film_converting" = "Procesando…";
 "add_menu" = "Añadir";
-"add_photos" = "Fotos y videos";
+"add_photos" = "Fotos y vídeos";
 "add_files" = "Archivos";
 "add_folder" = "Carpeta con todo su contenido";
-"add_camera" = "Tomar una foto";
+"add_camera" = "Hacer una foto";
 "new_folder" = "Nueva carpeta";
 "create" = "Crear";
 "cancel" = "Cancelar";
@@ -374,13 +374,13 @@
 "save_not_allowed" = "Raff no tiene permiso para guardar archivos en este dispositivo. Puedes dárselo en los ajustes del teléfono.";
 "send_copy" = "Enviar una copia";
 "handing" = "Preparando %1$@";
-"keep" = "Conservar en este dispositivo";
+"keep" = "Guardar en este dispositivo";
 "keep_not" = "Quitar de este dispositivo";
 "kept" = "En este dispositivo";
 "keep_short" = "Conservar";
 "keep_not_short" = "Quitar";
 "empty_kept" = "Todavía no hay nada en este dispositivo";
-"empty_kept_text" = "Conserva archivos y carpetas en este dispositivo para abrirlos sin conexión.";
+"empty_kept_text" = "Guarda archivos y carpetas en este dispositivo para abrirlos sin conexión.";
 "settings" = "Ajustes";
 "storage" = "Almacenamiento";
 "show" = "Mostrar";
@@ -423,7 +423,7 @@
 "log_out_others" = "Cerrar sesión en los demás dispositivos";
 "log_out_others_title" = "¿Cerrar sesión en todos los demás dispositivos?";
 "log_out_others_text" = "Quien los use tendrá que volver a iniciar sesión. Las unidades de red dejarán de funcionar y necesitarán una contraseña nueva.";
-"log_out_device_title" = "¿Cerrar la sesión de %1$@?";
+"log_out_device_title" = "¿Cerrar sesión en %1$@?";
 "log_out_device_text" = "Quien lo use tendrá que volver a iniciar sesión.";
 "program_remove_title" = "¿Quitar %1$@?";
 "program_remove_text" = "Su contraseña dejará de funcionar. Los archivos se quedan como están.";
@@ -585,7 +585,7 @@
 "link_open_text" = "Cualquiera que tenga el enlace podrá abrirlo.";
 "link_open_yes" = "Quitar contraseña";
 "link_lasting_title" = "¿Quitar la fecha de caducidad?";
-"link_lasting_text" = "El enlace funcionará hasta que lo quites.";
+"link_lasting_text" = "El enlace funcionará hasta que lo elimines.";
 "link_lasting_yes" = "Quitar fecha";
 "upload" = "Subir";
 "given_title" = "Subir a Raff";

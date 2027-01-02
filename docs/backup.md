@@ -1,6 +1,6 @@
 # Backup
 
-Use any tool you like. Everything is in [your own folder](install.md#your-own-folder). You can leave out `cache`, because Raff makes that again in a short time. Only the database needs a program that can copy it while it runs. With [restic](https://restic.net), every night:
+Use any tool you like. Everything is in [your own folder](install.md#your-own-folder). You can skip `cache`, as Raff rebuilds it quickly. Only the database needs a live dump. With [restic](https://restic.net), every night:
 
 ```sh
 #!/bin/sh -e
@@ -10,12 +10,12 @@ mv /srv/raff/database.new /srv/raff/database.dump
 restic backup /srv/raff --exclude /srv/raff/cache
 ```
 
-Raff can stay on, and people can go on working. Two things count:
+Raff can stay running during backups. Two rules:
 
 - First the database, then the files. Raff never changes a file on the disk, and deletes it a week after nobody needs it. So everything that is in the database is also in the copy, if that is done within a week.
 - A copy of the folder `RAFF_DATABASE` is no backup.
 
-And back: put the folder where it was, or anywhere else, with `compose.yaml` and `.env` as before and an empty database: an empty `RAFF_DATABASE`, or without the old Docker volume. Do not start Raff before these lines. If the second one shows an error, nothing was restored:
+To restore: place your data folder with `compose.yaml`, `.env`, and an empty database (an empty `RAFF_DATABASE`, or no old Docker volume). Do not start Raff first. If the second command fails, nothing was restored:
 
 ```sh
 docker compose up --wait postgres
@@ -24,6 +24,6 @@ docker compose up --wait
 docker compose exec raff raff check   # reads every file again
 ```
 
-Raff builds the search and the small pictures again, about a thousand files a minute. What took longer, like reading scans and learning what files are about, is in the database. `raff check` also names files that came after the backup. You can delete them, nobody can open them any more.
+Raff rebuilds thumbnails and the search index at about 1,000 files a minute (scan text and search-by-meaning data stay in the database). `raff check` also lists files added after the backup; you can delete them.
 
-`raff check` can also run at any other time. Raff also does it automatically once a month, and writes into its log if a file is damaged. Such a file comes back from a backup: copy it to where it was. Uploading the same file again works too.
+`raff check` can also run at any other time. Raff also does it automatically once a month, and writes into its log if a file is damaged. Restore a damaged file from backup, or upload the same file again.

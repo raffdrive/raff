@@ -67,7 +67,7 @@
   "log_out_others": "Cerrar sesión en los demás dispositivos",
   "log_out_others_title": "¿Cerrar sesión en todos los demás dispositivos?",
   "log_out_others_text": "Quien los use tendrá que volver a iniciar sesión. Las unidades de red dejarán de funcionar y necesitarán una contraseña nueva.",
-  "log_out_device_title": "¿Cerrar la sesión de {name}?",
+  "log_out_device_title": "¿Cerrar sesión en {name}?",
   "log_out_device_text": "Quien lo use tendrá que volver a iniciar sesión.",
   "network": "Unidad de red",
   "network_text": "Tus archivos en el explorador de archivos de tu equipo y en otros programas.",
@@ -189,7 +189,7 @@
   "only_sso": "Solo SSO",
   "only_sso_off": "También se puede entrar con contraseña o llave de acceso",
   "only_sso_on": "Las contraseñas y las llaves de acceso están desactivadas",
-  "only_sso_title": "¿Permitir solo el SSO?",
+  "only_sso_title": "¿Permitir solo SSO?",
   "only_sso_text": "Las contraseñas, las apps de autenticación y las llaves de acceso dejarán de funcionar para todo el mundo. Las sesiones abiertas se mantienen.",
   "only_sso_without": "Quienes no hayan conectado un SSO aún pueden hacerlo donde tengan la sesión abierta. Las demás personas necesitarán que les envíes un enlace nuevo.",
   "sso_too_late": "Pasó demasiado tiempo. Inténtalo de nuevo.",
@@ -197,7 +197,7 @@
   "sso_silent": "Raff no puede conectar con {name}. Inténtalo de nuevo en unos minutos. Si sigue igual, quien administra el servidor puede ver el motivo en el registro.",
   "sso_broken": "{name} te dejó entrar, pero Raff no pudo completar el inicio de sesión. Hay un error en la configuración del SSO. Quien administra el servidor puede ver cuál es en el registro.",
   "sso_not_invited": "Todavía no tienes una cuenta aquí. Pide una invitación a quien administra Raff.",
-  "sso_no_email": "El SSO no envió tu correo. Quien lo administra puede permitirlo en el SSO.",
+  "sso_no_email": "El SSO no envió tu correo. Quien administra Raff puede permitirlo en el SSO.",
   "sso_email_taken": "Ya hay una cuenta con este correo. Si es tuya, inicia sesión con tu contraseña y conecta el SSO en los ajustes.",
   "sso_email_taken_only": "Ya hay una cuenta con este correo. Si es tuya, pide un enlace nuevo a quien administra Raff.",
   "sso_other_person": "Esta cuenta de SSO ya está conectada a otra persona.",
@@ -242,8 +242,8 @@
   "filter_type": "Tipo",
   "changed_by": "Modificado por",
   "filter_remove": "Quitar el filtro «{name}»",
-  "days_title": "Elegir días",
-  "days_own": "Elegir días…",
+  "days_title": "Elegir fechas",
+  "days_own": "Elegir fechas…",
   "days_choose": "Mostrar",
   "found_count": "Encontrados: {count}",
   "found_elsewhere": "{count} más en todos los archivos",
@@ -260,7 +260,7 @@
   "search_only": "Solo «{name}»: {count}",
   "similar": "Similares",
   "similar_files": "Archivos similares",
-  "similar_to": "Similar a {name}",
+  "similar_to": "Similares a {name}",
   "similar_none": "No hay archivos similares",
   "found_no_words": "Nada con estas palabras exactas",
   "inside_files": "Dentro de los archivos",
@@ -269,9 +269,9 @@
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
       "selectors": ["many"],
       "match": {
-        "many=one": "Hay un archivo nuevo sin leer que puede faltar aquí.",
+        "many=one": "Raff todavía no ha leído un archivo nuevo y puede faltar aquí.",
         "many=many": "Hay {number} de archivos nuevos sin leer que pueden faltar aquí.",
-        "many=other": "Hay {number} archivos nuevos sin leer que pueden faltar aquí."
+        "many=other": "Raff todavía no ha leído {number} archivos nuevos y pueden faltar aquí."
       }
     }
   ],
@@ -282,7 +282,7 @@
   "used_and_free": "{used} en uso, {free} libres",
   "offline": "Sin conexión",
   "yesterday": "Ayer",
-  "just_now": "ahora mismo",
+  "just_now": "hace un momento",
   "folders": "Carpetas",
   "files": "Archivos",
   "place": "Ubicación",
@@ -561,7 +561,7 @@
       }
     }
   ],
-  "check_clean": "Limpio",
+  "check_clean": "Sin virus",
   "check_virus": "Virus detectado",
   "check_impossible": "No es posible, por ejemplo porque está protegido con contraseña o es muy grande",
   "check_waiting": "Pendiente de análisis",
@@ -768,8 +768,8 @@
   ],
   "delete_text": "Nadie podrá recuperarlo.",
   "deleted_at": "Eliminado",
-  "deleted_when": "Fecha de eliminación: {when}",
-  "deleted_when_by": "Fecha de eliminación: {when}, por {name}",
+  "deleted_when": "Eliminado: {when}",
+  "deleted_when_by": "Eliminado: {when}, por {name}",
   "restored": [
     {
       "declarations": [
@@ -973,7 +973,7 @@
   "task_scanning_done": "Todos los archivos están analizados",
   "task_scanning_off": "Desactivado. Quien instaló Raff puede activarlo: las instrucciones explican cómo.",
   "task_looking": "Búsqueda y vistas previas",
-  "task_looking_done": "Todos los archivos están leídos",
+  "task_looking_done": "Ya se han leído todos los archivos",
   "task_looking_off": "Falta el programa raff-helper, así que los archivos solo se pueden buscar por su nombre.",
   "task_learning": "Búsqueda por significado",
   "task_learning_done": "También encuentra otras palabras y otros idiomas",
@@ -1076,9 +1076,9 @@
       "declarations": ["input count", "local many = count: plural"],
       "selectors": ["many"],
       "match": {
-        "many=one": "Hay un archivo más dañado en el servidor",
+        "many=one": "Hay otro archivo dañado en el servidor",
         "many=many": "Hay {count} de archivos más dañados en el servidor",
-        "many=other": "Hay {count} archivos más dañados en el servidor"
+        "many=other": "Hay otros {count} archivos dañados en el servidor"
       }
     }
   ],
@@ -1124,6 +1124,6 @@
   "field_missing": "Rellena este campo",
   "field_short": "Al menos {count} caracteres",
   "field_email": "No es una dirección de correo",
-  "field_address": "No es una dirección. Empieza por https://",
+  "field_address": "No es una dirección. Debe empezar por https://",
   "field_number": "Este número no es válido aquí"
 }

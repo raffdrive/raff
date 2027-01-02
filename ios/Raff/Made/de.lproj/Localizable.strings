@@ -113,7 +113,7 @@
 "inside_trouble" = "Die Suche im Inhalt von Dateien antwortet nicht.";
 "inside_more" = "Weitere Dateien enthalten diese Wörter. Ein zusätzliches Wort oder ein Filter hilft, die richtige Datei zu finden.";
 "open_with" = "In anderer App öffnen";
-"no_app_for" = "Keine App auf diesem Gerät öffnet diese Art von Datei.";
+"no_app_for" = "Keine App auf diesem Gerät kann diese Art von Datei öffnen.";
 "no_preview" = "Für diese Art von Datei gibt es keine Vorschau.";
 "preview_broken" = "Diese Datei lässt sich hier nicht anzeigen. Vielleicht ist sie beschädigt.";
 "not_checked_warning" = "Diese Datei konnte nicht auf Viren geprüft werden. Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat.";
@@ -184,7 +184,7 @@
 "taken_both" = "Beide behalten";
 "taken_skip" = "Überspringen";
 "step_waiting" = "Wartet";
-"step_now" = "Unterwegs";
+"step_now" = "Wird hochgeladen";
 "step_done" = "Fertig";
 "step_skipped" = "Übersprungen";
 "step_failed" = "Fehlgeschlagen";
@@ -218,7 +218,7 @@
 "photos_choose" = "Wähle mindestens ein Album";
 "photos_start" = "Hochladen starten";
 "photos_all_done" = "Alle Fotos sind hochgeladen";
-"photos_stop_title" = "Keine Fotos mehr hochladen?";
+"photos_stop_title" = "Foto-Upload beenden?";
 "photos_stop_text" = "Was schon hochgeladen ist, bleibt. Neue Fotos werden nicht mehr von selbst hochgeladen.";
 "photos_stop" = "Hochladen beenden";
 "photos_held_title" = "Dein Handy hat Raff gestoppt";
@@ -246,7 +246,7 @@
 "unpacked_some" = "Nicht alles konnte in „%1$@“ entpackt werden.";
 "zip_empty" = "Diese ZIP-Datei ist leer.";
 "zip_more" = "Du siehst nur die ersten 10.000. Für alle anderen lade die ZIP-Datei herunter oder entpacke sie.";
-"zip_locked" = "Diese Datei ist mit einem Passwort geschützt. Öffne %1$@ in einer anderen App, um sie herauszuholen.";
+"zip_locked" = "Diese Datei ist mit einem Passwort geschützt. Öffne %1$@ in einer anderen App, um sie zu entpacken.";
 "zip_no_preview" = "Entpacke die ZIP-Datei, um diese Datei hier zu öffnen.";
 "open" = "Öffnen";
 "star" = "Mit Stern markieren";
@@ -366,7 +366,7 @@
 "delete_text" = "Niemand kann es zurückholen.";
 "downloads" = "Downloads";
 "download" = "Herunterladen";
-"download_reading" = "Ordner wird durchgesehen";
+"download_reading" = "Ordner wird durchsucht";
 "download_none" = "Nichts wurde heruntergeladen";
 "download_show" = "Anzeigen";
 "download_stop" = "Download abbrechen";
@@ -411,7 +411,7 @@
 "hue_brown" = "Braun";
 "hue_grey" = "Grau";
 "lock" = "Mit Fingerabdruck sperren";
-"lock_hint" = "Fragt nach Fingerabdruck, Gesichtserkennung oder Displaysperre, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Andere Apps können deine Dateien dann nicht mehr auflisten.";
+"lock_hint" = "Erfordert Fingerabdruck, Gesichtserkennung oder Displaysperre, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Andere Apps können deine Dateien dann nicht mehr auflisten.";
 "lock_none" = "Dieses Handy hat keine Displaysperre. Richte zuerst in den Handy-Einstellungen eine ein.";
 "lock_title" = "Raff entsperren";
 "locked" = "Raff ist gesperrt";
@@ -433,7 +433,7 @@
 "phone_full" = "Auf diesem Gerät ist kein Platz mehr.";
 "offline_problem" = "Raff ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.";
 "slow_problem" = "Raff antwortet nicht. Versuch es gleich noch einmal.";
-"too_old" = "Diese App und der Server verstehen sich nicht. Aktualisiere die App.";
+"too_old" = "Diese App und der Server passen nicht zusammen. Aktualisiere die App.";
 "app_too_old" = "Diese App ist zu alt für deinen Server. Aktualisiere die App.";
 "server_too_old" = "Dein Server ist zu alt für diese App. Raff muss dort aktualisiert werden.";
 "too_many_tries" = "Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.";
@@ -578,11 +578,11 @@
 "lock_here_hint" = "Erfordert Gesichtserkennung, Fingerabdruck oder Code, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Solange dies aktiviert ist, erscheint Raff nicht in der App „Dateien“.";
 "lock_here_none" = "Dieses iPhone hat keinen Code. Richte zuerst einen in den Einstellungen ein.";
 "network_not_allowed" = "Raff darf nicht auf dein Netzwerk zugreifen. Erlaube es in den Einstellungen dieses iPhones: Raff, Lokales Netzwerk.";
-"photos_some" = "Raff darf nur einige deiner Fotos sehen";
+"photos_some" = "Raff hat nur Zugriff auf ausgewählte Fotos";
 "photos_pick" = "Fotos auswählen";
 "photos_all" = "Zugriff auf alle Fotos erlauben";
 "link_open_title" = "Passwort entfernen?";
-"link_open_text" = "Dann kann ihn jeder mit dem Link öffnen.";
+"link_open_text" = "Dann können alle mit dem Link darauf zugreifen.";
 "link_open_yes" = "Passwort entfernen";
 "link_lasting_title" = "Ablaufdatum entfernen?";
 "link_lasting_text" = "Dann funktioniert der Link, bis du ihn entfernst.";

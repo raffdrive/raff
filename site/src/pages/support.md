@@ -16,7 +16,7 @@ Ask an admin of your server for a new link. If you are the only admin, run [one 
 
 ## The app cannot reach my server
 
-First open the same address in the browser of your phone. If that does not work either, your phone is in another network, or the server only listens to its own computer. [Install](https://github.com/raffdrive/raff/blob/main/docs/install.md) explains both ways: with https, and at home without it.
+First open the address in your phone's browser. If that fails too, your phone is on another network or the server only listens on localhost. [Install](https://github.com/raffdrive/raff/blob/main/docs/install.md) explains both ways: with https, and at home without it.
 
 ## How do I delete my account?
 

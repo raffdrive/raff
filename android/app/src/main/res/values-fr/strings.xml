@@ -159,7 +159,7 @@
     <string name="virus_text">Un virus a été détecté dans ce fichier : il ne peut pas être ouvert. Vous pouvez le supprimer.</string>
     <string name="pdf_page">Page %1$,d sur %2$,d</string>
     <string name="pdf_locked">Ce fichier est protégé par un mot de passe</string>
-    <string name="pdf_locked_old_phone">Ce fichier est protégé par un mot de passe. Une autre application peut vous le demander.</string>
+    <string name="pdf_locked_old_phone">Ce fichier est protégé par un mot de passe. Ouvrez-le dans une autre application pour le déverrouiller.</string>
     <string name="pdf_wrong_password">Ce mot de passe est incorrect.</string>
     <string name="text_more">Ce n’est que le début. Ouvrez le fichier dans une autre application pour voir la suite.</string>
     <string name="pages_slow">Préparation en cours. Cela peut prendre un moment.</string>
@@ -620,7 +620,7 @@
     <string name="this_app">Cette application</string>
     <string name="version">Version</string>
     <string name="version_app">Application</string>
-    <string name="version_newer">%1$s. La version %2$s est sortie.</string>
+    <string name="version_newer">%1$s. La version %2$s est disponible.</string>
     <string name="whats_new">Nouveautés</string>
     <string name="languages">Langue</string>
     <string name="theme">Thème</string>
@@ -633,9 +633,9 @@
     <string name="hue_purple">Violet</string>
     <string name="hue_brown">Marron</string>
     <string name="hue_grey">Gris</string>
-    <string name="lock">Verrouiller avec l’empreinte</string>
+    <string name="lock">Verrouiller par empreinte digitale</string>
     <string name="lock_hint">Demande votre empreinte, votre visage ou le déverrouillage de l’écran à l’ouverture de Raff ou quand vous y revenez après plus d’une minute. Les autres applications ne voient alors plus la liste de vos fichiers.</string>
-    <string name="lock_none">Ce téléphone n’a pas de verrouillage de l’écran. Configurez-en un d’abord dans ses paramètres.</string>
+    <string name="lock_none">Ce téléphone n’a pas de verrouillage d’écran. Configurez-en d’abord un dans ses paramètres.</string>
     <string name="lock_title">Déverrouiller Raff</string>
     <string name="locked">Raff est verrouillé</string>
     <string name="unlock">Déverrouiller</string>
@@ -651,7 +651,7 @@
     <string name="program_remove_title">Supprimer %1$s ?</string>
     <string name="program_remove_text">Son mot de passe ne fonctionnera plus. Les fichiers restent tels quels.</string>
     <string name="program_unused">Pas encore utilisé</string>
-    <string name="log_out_title">Se déconnecter de cet appareil ?</string>
+    <string name="log_out_title">Se déconnecter sur cet appareil ?</string>
     <string name="log_out_text">Vos fichiers restent dans Raff. Les copies conservées sur cet appareil seront supprimées.</string>
     <plurals name="log_out_uploads">
         <item quantity="one">%1$,d fichier n’est pas encore importé et ne le sera pas.</item>
@@ -777,13 +777,13 @@
     <string name="remove_title">Supprimer %1$s ?</string>
     <string name="person_invited">invitation valable jusqu’au %1$s</string>
     <string name="person_seen">dernière visite : %1$s</string>
-    <string name="link_mailed">L’invitation est en route vers %1$s. Ce lien est le même. Il fonctionne une seule fois, pendant 7 jours.</string>
+    <string name="link_mailed">L’invitation a été envoyée à %1$s. Ce lien est le même. Il fonctionne une seule fois, pendant 7 jours.</string>
     <string name="link_text">Envoyez ce lien à %1$s. Il fonctionne une seule fois, pendant 7 jours. Il permet à n’importe qui de se connecter : ne l’envoyez à personne d’autre.</string>
     <string name="link_not_mailed">L’e-mail n’a pas pu être envoyé. %1$s</string>
     <string name="hold_remove_title">Lever la conservation de %1$s ?</string>
     <string name="hold_add_text">La corbeille fonctionne comme d’habitude, mais rien dans %1$s n’est supprimé définitivement.</string>
     <string name="mail_trouble">Le dernier e-mail n’a pas pu être envoyé. %1$s</string>
-    <string name="mail_sent">Un e-mail est en route vers %1$s.</string>
+    <string name="mail_sent">Un e-mail a été envoyé à %1$s.</string>
     <string name="task_speed">%1$s par minute</string>
     <string name="hold_of">%1$s dans %2$s</string>
     <string name="storage_disk_free">%1$s libres sur %2$s</string>
@@ -791,7 +791,7 @@
     <string name="storage_database">Base de données</string>
     <string name="storage_words">Recherche</string>
     <string name="storage_previews">Aperçus</string>
-    <string name="sso_people">utilisé par %1$,d</string>
+    <string name="sso_people">utilisateurs : %1$,d</string>
     <string name="sso_remove_text">Personnes qui l’utilisent : %1$,d. Celles qui n’ont pas de mot de passe auront besoin d’un nouveau lien de votre part.</string>
     <string name="task_failed_more">Voici les %1$,d plus récents sur %2$,d.</string>
     <plurals name="group_people">
@@ -803,7 +803,7 @@
     <string name="task_learning_done">Trouve aussi d’autres mots et d’autres langues</string>
     <string name="task_learning_off">Désactivée : les fichiers ne sont trouvés que par les mots qu’ils contiennent</string>
     <string name="task_learning_start">Activer la recherche par le sens ?</string>
-    <string name="task_learning_start_text">Fichiers en attente : %1$s. Raff n’apprend de quoi ils parlent que lorsqu’il n’a rien d’autre à faire.</string>
+    <string name="task_learning_start_text">Fichiers en attente : %1$s. Raff n’analyse leur contenu que lorsqu’il n’a rien d’autre à faire.</string>
     <string name="task_reading">Texte dans les scans et les photos</string>
     <string name="task_reading_off">Désactivé : ils ne sont trouvés que par leur nom</string>
     <string name="task_reading_done">Trouvés aussi par le texte qu’ils contiennent</string>

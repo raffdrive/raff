@@ -30,7 +30,7 @@ They are optional. Your server encrypts every message, and only your phone or br
 | iPhone and iPad | A small server of ours, and then Apple. Ours sees when a message comes, the IP address of your server and the push token, which is the address that Apple gives your device for this. It writes none of that down. If you switch messages off, it keeps a random number for a year at most, so that nobody can use the old permission. That number says nothing about you. |
 | Browser | The push service of its maker, such as Google, Mozilla or Apple. |
 
-## What a server asks by itself
+## What your server connects to
 
 Once a day, your server asks GitHub for the newest version of Raff. GitHub sees the IP address of your server then. Whoever runs it can switch that off.
 
@@ -38,7 +38,7 @@ If you connect an SSO, a mail server or a virus scanner, your server talks to th
 
 ## This website
 
-It sets no cookies and counts nobody. If you switch between light and dark, only your browser remembers that. Cloudflare delivers it for us, and handles your IP address for that.
+It sets no cookies and tracks nobody. If you switch between light and dark, only your browser remembers that. Cloudflare delivers it for us, and handles your IP address for that.
 
 ## The stores
 

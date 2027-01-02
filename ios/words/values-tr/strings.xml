@@ -13,9 +13,9 @@
     <string name="photos_some">Raff fotoğraflarınızın yalnızca bir kısmını görebiliyor</string>
     <string name="photos_pick">Fotoğraf seç</string>
     <string name="photos_all">Tüm fotoğraflara izin ver</string>
-    <string name="link_open_title">Parola kaldırılsın mı?</string>
+    <string name="link_open_title">Şifre kaldırılsın mı?</string>
     <string name="link_open_text">Bu durumda bağlantıya sahip herkes erişebilir.</string>
-    <string name="link_open_yes">Parolayı kaldır</string>
+    <string name="link_open_yes">Şifreyi kaldır</string>
     <string name="link_lasting_title">Bitiş tarihi kaldırılsın mı?</string>
     <string name="link_lasting_text">Bu durumda bağlantı, siz kaldırana kadar çalışır.</string>
     <string name="link_lasting_yes">Bitiş tarihini kaldır</string>
@@ -29,7 +29,7 @@
         <item quantity="other">%1$d dosya okunamadı. Diğerleri yüklensin mi?</item>
     </plurals>
     <string name="push_settings">Bu iPhone’da Ayarlar’ı aç</string>
-    <string name="news_came">Sizin için yeni bir şey var.</string>
+    <string name="news_came">Yeni bir bildiriminiz var.</string>
     <string name="NSLocalNetworkUsageDescription">Raff’ın evinizdeki bir sunucuya ulaşabilmesi için.</string>
     <string name="NSPhotoLibraryUsageDescription">Raff’ın seçtiğiniz fotoğraf ve videoları yükleyebilmesi için.</string>
     <string name="NSPhotoLibraryAddUsageDescription">Raff’taki bir fotoğrafı veya videoyu bu iPhone’a kaydedebilmeniz için.</string>

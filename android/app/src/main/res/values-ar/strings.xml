@@ -67,7 +67,7 @@
     <string name="empty_links_text">تظهر هنا الملفات والمجلدات التي تشاركها برابط عام.</string>
     <string name="folder_gone">هذا المجلد غير موجود هنا. ربما تم نقله أو حذفه، أو لم تتم مشاركته معك.</string>
 
-    <string name="file_gone">هذا الملف غير موجود هنا. ربما تم نقله أو حذفه، أو لم تعد مشاركته معك قائمة.</string>
+    <string name="file_gone">هذا الملف غير موجود هنا. ربما تم نقله أو حذفه، أو لم يعد مشتركًا معك.</string>
 
     <string name="news">الإشعارات</string>
     <plurals name="news_unseen">
@@ -174,12 +174,12 @@
     <string name="virus_text">تم العثور على فيروس في هذا الملف، لذا لا يمكن فتحه. يمكنك حذفه.</string>
     <string name="pdf_page">الصفحة %1$,d من %2$,d</string>
     <string name="pdf_locked">هذا الملف محمي بكلمة مرور</string>
-    <string name="pdf_locked_old_phone">هذا الملف محمي بكلمة مرور. يمكن لتطبيق آخر أن يطلبها منك.</string>
+    <string name="pdf_locked_old_phone">هذا الملف محمي بكلمة مرور. يمكن لتطبيق آخر طلبها منك لفتحه.</string>
     <string name="pdf_wrong_password">كلمة المرور غير صحيحة.</string>
     <string name="text_more">هذه هي البداية فقط. افتح الملف في تطبيق آخر لرؤيته كاملًا.</string>
     <string name="pages_slow">جارٍ التحضير. قد يستغرق ذلك بعض الوقت.</string>
     <string name="table_empty">هذه الورقة فارغة.</string>
-    <string name="table_more">يستمر الجدول بعد الصف %1$,d. افتح الملف في تطبيق آخر لرؤيته كاملًا.</string>
+    <string name="table_more">هناك صفوف أخرى بعد الصف %1$,d. افتح الملف في تطبيق آخر لرؤيته كاملًا.</string>
     <string name="edit">تعديل</string>
     <string name="edit_picture">تعديل الصورة</string>
     <string name="edit_saving">لا يزال حفظ صورتك جاريًا.</string>
@@ -315,7 +315,7 @@
     <string name="step_now">جارٍ النقل</string>
     <string name="step_done">تم</string>
     <string name="step_skipped">تم التخطي</string>
-    <string name="step_failed">لم ينجح</string>
+    <string name="step_failed">فشل</string>
 
     <string name="upload_logged_out">سجّل الدخول مرة أخرى لمتابعة الرفع</string>
 
@@ -359,10 +359,10 @@
         <item quantity="many">هناك %1$,d صورة لم تُرفع بعد.</item>
         <item quantity="other">هناك %1$,d صورة لم تُرفع بعد.</item>
     </plurals>
-    <string name="photos_held_title">أوقف هاتفك Raff</string>
+    <string name="photos_held_title">أوقف هاتفك تطبيق Raff</string>
     <string name="photos_held_long">مدة انتظار أول صورة: \u2068%1$s\u2069. لم تُفقد أي صورة.</string>
     <string name="photos_held_text">تُوقِف بعض الهواتف التطبيقات عند إزالتها من قائمة التطبيقات المفتوحة، أو بعد بضعة أيام. اترك Raff ضمن التطبيقات المفتوحة واسمح له بالعمل في الخلفية.</string>
-    <string name="photos_allow_background">السماح في الخلفية</string>
+    <string name="photos_allow_background">السماح بالعمل في الخلفية</string>
     <string name="phone_settings">إعدادات الهاتف</string>
     <string name="why">لماذا؟</string>
     <plurals name="photos_held">
@@ -708,7 +708,7 @@
     <string name="save_not_allowed">غير مسموح لتطبيق Raff بحفظ الملفات على هذا الجهاز. يمكنك السماح بذلك من إعدادات الهاتف.</string>
     <string name="send_copy">إرسال نسخة</string>
     <string name="handing">جارٍ تحضير \u2068%1$s\u2069</string>
-    <string name="keep">الاحتفاظ على هذا الجهاز</string>
+    <string name="keep">حفظ على هذا الجهاز</string>
     <string name="keep_not">إزالة من هذا الجهاز</string>
     <string name="kept">على هذا الجهاز</string>
     <string name="keep_short">إبقاء</string>
@@ -929,7 +929,7 @@
     <string name="task_learning_done">يجد أيضًا كلمات أخرى ولغات أخرى</string>
     <string name="task_learning_off">متوقف: لا يمكن العثور على الملفات إلا بكلماتها</string>
     <string name="task_learning_start">هل تريد تشغيل البحث بالمعنى؟</string>
-    <string name="task_learning_start_text">الملفات قيد الانتظار: ⁨%1$s⁩. لا يتعلّم Raff موضوعها إلا عندما لا يكون لديه عمل آخر.</string>
+    <string name="task_learning_start_text">الملفات قيد الانتظار: ⁨%1$s⁩. لا يحلّل Raff محتواها إلا عندما لا يكون لديه عمل آخر.</string>
     <string name="task_reading">النص في المستندات الممسوحة ضوئيًا والصور</string>
     <string name="task_reading_off">متوقف: لا يمكن العثور عليها إلا بأسمائها</string>
     <string name="task_reading_done">يمكن العثور عليها أيضًا بما هو مكتوب فيها</string>

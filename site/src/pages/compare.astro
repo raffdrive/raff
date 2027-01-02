@@ -37,11 +37,11 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
   <section class="wrap">
     <h2>The rest of the numbers</h2>
     <div class="numbers">
-      <Bars title="Upload one file of 1 GB" what="big" unit="s" digits={1} />
-      <Bars title="Open the list of files for the first time" what="opens" unit="s" digits={2} />
-      <Bars title="What the browser loads for that" what="page" unit="MB" digits={1} />
-      <Bars title="Memory while uploading, at most" what="peak" unit="MB" />
-      <Bars title="Memory when nobody uses it" what="idle" unit="MB" />
+      <Bars title="Upload one 1 GB file" what="big" unit="s" digits={1} />
+      <Bars title="First file list load" what="opens" unit="s" digits={2} />
+      <Bars title="Download on first visit" what="page" unit="MB" digits={1} />
+      <Bars title="Peak memory while uploading" what="peak" unit="MB" />
+      <Bars title="Idle memory" what="idle" unit="MB" />
     </div>
   </section>
 
@@ -49,7 +49,7 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
     <div class="wrap">
       <h2>What each of them can do</h2>
       <p class="signs">
-        <span><Check aria-hidden="true" class="yes" /> It comes with it</span>
+        <span><Check aria-hidden="true" class="yes" /> Built in</span>
         <span><Plus aria-hidden="true" class="more" /> With another program, or paid</span>
         <span><Minus aria-hidden="true" class="no" /> No</span>
       </p>
@@ -85,7 +85,7 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
           </table>
         ))
       }
-      <p class="body">The links lead to where we read it. Something is wrong or out of date? <a href={`${GITHUB}/issues`}>Please tell us</a>.</p>
+      <p class="body">Links point to our sources. Something wrong or out of date? <a href={`${GITHUB}/issues`}>Please tell us</a>.</p>
     </div>
   </section>
 
@@ -107,7 +107,7 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
         </div>
         <div>
           <dt>Seafile</dt>
-          <dd>You want the same folders on several computers, kept the same by a program that has done so since 2012.</dd>
+          <dd>You want folders synced across computers by a mature desktop client, around since 2012.</dd>
         </div>
       </dl>
     </div>
@@ -116,7 +116,7 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
   <section class="wrap">
     <h2>And Google Drive, iCloud or Dropbox?</h2>
     <p class="body">
-      They run on somebody else's computers, so a test would only measure the internet connection. What really differs is this.
+      They run on somebody else's computers, so a test would only measure the internet connection.
     </p>
     <table class="versus">
       <thead>
@@ -191,12 +191,12 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
           </div>
           <div>
             <dt>Setup</dt>
-            <dd>In Docker, each like its own documentation says. Nextcloud with Postgres, Redis and its cron container, Seafile with MariaDB and Redis. Only OpenCloud used https, because its login needs it.</dd>
+            <dd>In Docker, following each project's documentation. Nextcloud with Postgres, Redis and its cron container, Seafile with MariaDB and Redis. Only OpenCloud used https, because its login needs it.</dd>
           </div>
           <div>
-            <dt>Switched on</dt>
+            <dt>Defaults</dt>
             <dd>
-              What a new installation switches on by itself, so no virus scanner. Raff also reads the files for its search, by words and by
+              Each server's default settings, so no virus scanner. Raff also reads the files for its search, by words and by
               meaning. It does so after the upload, and that time is not in the bars.
             </dd>
           </div>
@@ -207,8 +207,7 @@ const tested = new Date(day).toLocaleDateString("en", { day: "numeric", month: "
           <div>
             <dt>Measuring</dt>
             <dd>
-              A program used the website of each server like a person, in Chromium. One server ran at a time, three rounds, and the middle
-              one counts. Memory is that of all its containers together. We did not test programs that sync to a computer, because Raff has none.
+              An automated Chromium browser drove each server's web UI, one server at a time, for three runs (taking the median). Memory is the total across all containers. We did not test desktop sync apps because Raff has none.
             </dd>
           </div>
         </dl>
