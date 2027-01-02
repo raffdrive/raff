@@ -82,14 +82,14 @@ foreach ($team_folders as $row) {
     $paths[$name("local::$folder/")] = $folder;
 }
 $storages = [];
-$strangers = []; // there are files of somebody, but nobody knows who that is
 foreach ($rows('select numeric_id, id from *PREFIX*storages') as ['numeric_id' => $number, 'id' => $id]) {
     if (isset($paths[$id])) {
         $storages[$number] = $paths[$id];
-    } elseif (str_starts_with($id, 'home::') && is_dir($data . '/' . substr($id, 6) . '/files')) {
-        $strangers[] = substr($id, 6);
     }
 }
+// Here are files of somebody, but Nextcloud does not know who that is.
+$strangers = array_map('dirname', glob("$data/*/files", GLOB_ONLYDIR));
+$strangers = array_filter($strangers, fn ($home) => !in_array($home, $paths, true));
 
 // Encryption can be off now, and the files of before still encrypted.
 $found = $db->executeQuery('select storage, path from *PREFIX*filecache where encrypted > 0');
@@ -206,7 +206,7 @@ $is_dead = function (array $share) use ($config, $sharing): bool {
     $by = Server::get(IUserManager::class)->get($share['uid_initiator'] ?: $share['uid_owner']);
     $until = $share['password_expiration_time'] ?? null;
     return $config->getAppValue('core', 'shareapi_enabled', 'yes') !== 'yes'
-        || !$owner?->isEnabled() || !$by?->isEnabled()
+        || !$owner?->isEnabled() || $by?->isEnabled() === false
         || ($until && new DateTime($until) < new DateTime())
         || (in_array((int) $share['share_type'], [3, 4], true) && !$sharing->shareApiAllowLinks($owner));
 };
@@ -220,7 +220,6 @@ $known = [
         'at' => $at($share['file_source']),
         'name' => (string) $share['file_target'],
         'owner' => $share['uid_owner'],
-        'by' => $share['uid_initiator'] ?: $share['uid_owner'],
         'is_dead' => $is_dead($share),
         'permissions' => (int) $share['permissions'],
         'until' => $share['expiration'] ? (new DateTime($share['expiration']))->getTimestamp() : null,
@@ -232,7 +231,7 @@ $known = [
     'tags' => array_map(fn ($tag) => ['name' => $tag['name'], 'at' => $at($tag['objectid'])], $tags),
     'rules' => $closed,
     'locked' => $locked,
-    'strangers' => $strangers,
+    'strangers' => array_map('basename', array_values($strangers)),
     'external' => array_column($rows_if('external_mounts'), 'mount_point'),
     'are_links_off' => $config->getAppValue('core', 'shareapi_allow_links', 'yes') !== 'yes',
     'versions' => array_map(fn ($version) => [...$version, 'of' => $at($version['of'])], $versions),

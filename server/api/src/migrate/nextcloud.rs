@@ -83,8 +83,6 @@ struct Shared {
     /// What the other one sees.
     name: String,
     owner: String,
-    /// Who shared it.
-    by: String,
     /// It does not open in Nextcloud any more.
     is_dead: bool,
     permissions: u32,
@@ -119,6 +117,13 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         .map_err(|e| format!("this is not what `raff migrate script` writes: {e}"))?;
     let mut spaces = Vec::new();
     let mut left = Vec::new();
+    // Who is in which group, to see who can open a team folder.
+    let in_group: HashSet<_> = known
+        .groups
+        .iter()
+        .flat_map(|group| group.people.iter().map(|person| (group.id.clone(), person.clone())))
+        .collect();
+    let mut can_open = HashMap::new();
     for person in &known.people {
         if let Some(home) = &person.home {
             let folder = data.join(home).join("files");
@@ -144,6 +149,8 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         let (name, Some(folder)) = (drive.name, drive.folder) else { continue };
         let (managers, members): (Vec<_>, Vec<_>) =
             drive.members.into_iter().partition(|member| member.manages);
+        let about = members.iter().map(|it| (it.r#type.clone(), it.id.clone(), it.permissions));
+        can_open.insert(data.join(&folder), about.collect::<Vec<_>>());
         let mut all = Vec::new();
         for member in members {
             let Some(who) = who(&member.r#type, member.id) else {
@@ -189,18 +196,14 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         let (top, space) = at.ancestors().find_map(|it| Some((it, *folders.get(it)?)))?;
         Some(Place { space, path: at.strip_prefix(top).ok()?.to_str()?.to_owned() })
     };
-    // Who is in which group, to see who can open a team folder.
-    let in_group: HashSet<_> = known
-        .groups
-        .iter()
-        .flat_map(|group| group.people.iter().map(|person| (group.id.as_str(), person.as_str())))
-        .collect();
-    let can_open = |space: &Space, person: &str| {
-        space.owner.is_some()
-            || space.members.iter().any(|(who, _)| match who {
-                Who::Person(id) => id == person,
-                Who::Group(id) => in_group.contains(&(id.as_str(), person)),
+    // May this person still do that in the team folder? In the files of a person: always.
+    let may = |space: &Space, person: &str, right: u32| {
+        can_open.get(&space.folder).is_none_or(|members| {
+            members.iter().any(|(kind, id, rights)| {
+                let is_in = kind == "team" || in_group.contains(&(id.clone(), person.to_owned()));
+                is_in && rights & right == right
             })
+        })
     };
     let (mut shares, mut links) = (Vec::new(), Vec::new());
     if known.are_links_off {
@@ -230,13 +233,10 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             no("shared, but not in the files of a person or a team folder");
             continue;
         };
-        let is_gone = spaces.get(at.space).is_some_and(|space| !can_open(space, &share.by));
-        if share.is_dead || is_gone {
-            no(
-                "it does not open in Nextcloud any more, for example because whoever shared it is switched off",
-            );
-            continue;
-        }
+        // A link needs the right to share for ever, and a share only once.
+        let needed = if is_link { READ | SHARE } else { READ };
+        let is_gone = |space: &Space| !may(space, &share.owner, needed);
+        let is_dead = share.is_dead || spaces.get(at.space).is_some_and(is_gone);
         let can = level(share.permissions, share_is_folder(data, share.at.as_ref()));
         let Some(can) = can else {
             no("others could add files there without seeing them. Raff has nothing like that");
@@ -249,7 +249,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
         let can_change = share.permissions & (CHANGE | ADD_AND_DELETE) != 0;
         if is_link {
             let Some(token) = share.token else { continue };
-            if can_change {
+            if can_change && !is_dead {
                 no(
                     "whoever has the link could also change something. Now they can only look and download",
                 );
@@ -259,7 +259,7 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
                 Some((_, hash)) => hash.to_owned(),
                 None => hash,
             });
-            links.push(OldLink { at, token, password_hash: hash, expires_at: until });
+            links.push(OldLink { at, token, password_hash: hash, expires_at: until, is_dead });
             continue;
         }
         let with = share.with.unwrap_or_default();
@@ -287,10 +287,10 @@ pub fn read(data: &Path, known: &str) -> Result<Cloud, String> {
             no("shared only until some day. In Raff only links have an end");
             continue;
         }
-        if can == Level::View && can_change {
+        if can == Level::View && can_change && !is_dead {
             no("others could change a part of it. Now they can only look");
         }
-        shares.push(Share { at, with, level: can });
+        shares.push(Share { at, with, level: can, is_dead });
     }
     for at in known.locked.iter().filter_map(|at| place(at.as_ref())) {
         let Some(space) = spaces.get(at.space) else { continue };

@@ -17,7 +17,7 @@ use raff_db::actions::{self, What};
 use raff_db::changes::{self, Kind};
 use raff_db::files::{self, Node};
 use raff_db::links::{self, Link};
-use raff_db::{Db, Tx, drives, groups, invitations, lists, people, saving, tags};
+use raff_db::{Db, PgExecutor, Tx, drives, groups, invitations, lists, people, saving, tags};
 use serde_json::json;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -32,6 +32,11 @@ use crate::tags::{MOST, checked};
 
 const CLOSED: &str =
     "a folder in it or above it is closed for some people, and Raff has no such rule";
+
+const DEAD: &str =
+    "it does not open in the old cloud any more, or whoever shared it is switched off there";
+const STILL: &str =
+    "But it came before, and is still open in Raff. Close it there if that is wrong";
 
 pub mod nextcloud;
 pub mod opencloud;
@@ -178,6 +183,7 @@ pub struct Share {
     pub at: Place,
     pub with: Who,
     pub level: Level,
+    pub is_dead: bool,
 }
 
 pub struct OldLink {
@@ -185,6 +191,7 @@ pub struct OldLink {
     pub token: String,
     pub password_hash: Option<String>,
     pub expires_at: Option<OffsetDateTime>,
+    pub is_dead: bool,
 }
 
 pub struct Version {
@@ -333,14 +340,26 @@ impl Migration {
         if self.wishes.dry_run || !self.wants(Part::Accounts) {
             return Ok(());
         }
+        let mut count = 0;
         for person in &self.cloud.people {
+            let owns =
+                |space: &Space| space.owner.as_ref() == Some(&person.id) && self.is_asked(space);
+            if !self.wishes.only.is_empty() && !self.cloud.spaces.iter().any(owns) {
+                continue;
+            }
             let found = known.people.get(&person.id).zip(known.emails.get(&person.id));
             let Some((&id, email)) = found.filter(|_| !person.is_off) else { continue };
-            if !people::can_log_in(&self.db, &[id]).await?
-                && !invitations::is_open(&self.db, id).await?
-            {
+            if people::can_log_in(&self.db, &[id]).await? {
+                continue;
+            }
+            if invitations::is_open(&self.db, id).await? {
+                count += 1;
+            } else {
                 report.invited.push((email.clone(), link_for(&self.db, email).await?));
             }
+        }
+        if count > 0 {
+            report.behind.push(format!("{count} people got a link before and have not used it yet. If one is lost, make a new one under Admin, People"));
         }
         Ok(())
     }
@@ -408,7 +427,7 @@ impl Migration {
                 if *is_off {
                     known.off.insert(id.clone());
                     no(
-                        "switched off there. So only their own files come, and nothing that others shared with them",
+                        "switched off there. So only their own files come, and nothing that others shared with them. What came before stays open, so perhaps switch them off in Raff too",
                     );
                 }
                 found.person
@@ -719,11 +738,19 @@ impl Migration {
             }
         }
         // Nobody should be surprised who can see these files.
-        let more = before.into_iter().filter(|it| {
-            expected.get(&(it.person, it.group)).is_none_or(|level| it.level > *level)
-        });
-        let more: Vec<_> = more.map(|it| it.name).collect();
-        for (names, why) in [(more, "can do more in it than before"), (new, "can open it now")] {
+        let (mut more, mut less) = (Vec::new(), Vec::new());
+        for it in before {
+            match expected.get(&(it.person, it.group)) {
+                Some(level) if it.level == *level => {}
+                Some(level) if it.level < *level => less.push(it.name),
+                _ => more.push(it.name),
+            }
+        }
+        for (names, why) in [
+            (more, "can do more in it than before"),
+            (less, "can do less in it than before"),
+            (new, "can open it now"),
+        ] {
             if is_there && !names.is_empty() {
                 let why = format!("it is in Raff already, and there {} {why}", some(&names));
                 report.behind.push(format!("{}: {why}", space.name));
@@ -833,17 +860,24 @@ impl Migration {
 
     async fn shares(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
         let mut shares: Vec<_> = self.cloud.shares.iter().collect();
-        shares.sort_by_key(|share| std::cmp::Reverse(share.level)); // the one that allows most counts
+        // The one that allows most counts.
+        shares.sort_by_key(|share| (share.is_dead, std::cmp::Reverse(share.level)));
         let mut seen = HashSet::new();
-        for Share { at, with, level } in shares {
+        for Share { at, with, level, is_dead } in shares {
             if !seen.insert((at, with)) {
                 continue;
             }
             let Some((what, node, me)) = self.find(Part::Shares, at, known, report).await? else {
                 continue;
             };
-            if self.has_closed(at) {
-                report.behind.push(format!("{what}: {CLOSED}"));
+            let why = if *is_dead { Some(DEAD) } else { self.has_closed(at).then_some(CLOSED) };
+            if let Some(why) = why {
+                let is_open = match known.who(with) {
+                    Some(who) => self.level(&self.db, node.id, who).await?.is_some(),
+                    None => false,
+                };
+                let still = if is_open { format!(". {STILL}") } else { String::new() };
+                report.behind.push(format!("{what}: {why}{still}"));
                 continue;
             }
             let Some(who) = known.who(with) else {
@@ -864,16 +898,27 @@ impl Migration {
                 actions::add_about(&mut *tx, me.who(), What::AccessGiven, &node, detail).await?;
                 report.add(Part::Shares, true, 1);
             } else {
-                let now = access::list(&mut *tx, node.id).await?.into_iter();
-                let mut now = now.filter(|it| it.is_here && (it.person, it.group) == who);
-                if now.any(|it| it.level > *level) {
-                    let name = self.called(with);
-                    report.behind.push(format!("{what}: {name} can do more with it in Raff than there. Change that in Raff if it is wrong"));
+                let now = self.level(&mut *tx, node.id, who).await?.unwrap_or(*level);
+                if now != *level {
+                    let (name, how) =
+                        (self.called(with), if now > *level { "more" } else { "less" });
+                    report.behind.push(format!("{what}: {name} can do {how} with it in Raff than there. Change that in Raff if it is wrong"));
                 }
             }
             self.end(tx).await?;
         }
         Ok(())
+    }
+
+    /// What somebody may do with this item in Raff, if it is shared with them right there.
+    async fn level(
+        &self,
+        db: impl PgExecutor<'_>,
+        item: Uuid,
+        who: (Option<Uuid>, Option<Uuid>),
+    ) -> ApiResult<Option<Level>> {
+        let mut all = access::list(db, item).await?.into_iter();
+        Ok(all.find(|it| it.is_here && (it.person, it.group) == who).map(|it| it.level))
     }
 
     /// Is this, something in it, or a folder above it closed for somebody?
@@ -900,16 +945,25 @@ impl Migration {
     async fn links(&self, known: &Known, report: &mut Report) -> ApiResult<()> {
         let mut seen = HashSet::new();
         for old in self.cloud.links.iter().rev() {
+            if old.is_dead && !self.wants(Part::Links) {
+                continue;
+            }
             let Some((what, node, me)) = self.find(Part::Links, &old.at, known, report).await?
             else {
                 continue;
             };
+            let closed =
+                if old.is_dead { Some(DEAD) } else { self.has_closed(&old.at).then_some(CLOSED) };
+            if let Some(why) = closed {
+                let item = links::with_key(&self.db, &key::fingerprint(&old.token)).await?;
+                let still = if item.is_some() { format!(". {STILL}") } else { String::new() };
+                report.behind.push(format!("{what}: {why}{still}"));
+                continue;
+            }
             let why = if node.parent.is_none() {
                 Some("Raff has no links to a whole drive")
             } else if old.password_hash.as_deref().is_some_and(|hash| !password::is_known(hash)) {
                 Some("its link has a password that Raff cannot check. Please make a new link")
-            } else if self.has_closed(&old.at) {
-                Some(CLOSED)
             } else if !seen.insert(&old.at) {
                 Some("it has more than one link, and only the newest one came")
             } else {

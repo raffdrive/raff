@@ -70,7 +70,7 @@ fn nextcloud_files() -> Folder {
 
 fn shared(kind: u32, with: Option<&str>, at: &str, permissions: u32) -> Value {
     json!({
-        "type": kind, "with": with, "at": at, "name": at, "owner": "ida", "by": "ida", "is_dead": false, "permissions": permissions,
+        "type": kind, "with": with, "at": at, "name": at, "owner": "ida", "is_dead": false, "permissions": permissions,
         "until": null, "no_download": false, "token": null, "password": null,
     })
 }
@@ -354,28 +354,33 @@ async fn what_is_over_there_stays_over() {
     known["shares"] = json!([
         shared(0, Some("omar"), "ida/files/Trip", 1),
         with(shared(3, None, "ida/files/Trip", 1), json!({ "token": "dead", "is_dead": true })),
-        with(shared(3, None, song, 1), json!({ "token": "left", "by": "zora" })),
+        // Zora is not in the group any more. Ida is, but nobody in it may share.
+        shared(0, Some("ida"), song, 1),
+        with(shared(0, Some("zoe"), song, 1), json!({ "owner": "zora" })),
+        with(shared(3, None, song, 1), json!({ "token": "off" })),
         with(shared(3, None, "ida/files/Trip/plan.txt", 1), json!({ "token": "closed" })),
     ]);
     known["rules"] = json!(["ida/files/Trip"]);
     let done = migrate(&db, nextcloud(&data, &known), all()).await;
-    let dead = "it does not open in Nextcloud any more, for example because whoever shared it is switched off";
+    let dead =
+        "it does not open in the old cloud any more, or whoever shared it is switched off there";
     let closed = "a folder in it or above it is closed for some people, and Raff has no such rule";
     let expected = [
-        "omar, with all files: switched off there. So only their own files come, and nothing that others shared with them".into(),
+        "omar, with all files: switched off there. So only their own files come, and nothing that others shared with them. What came before stays open, so perhaps switch them off in Raff too".into(),
         "zoe: a guest there. Raff has no guests: with an account they could store and share files of their own. Make one if you want that, or send a link".into(),
         "The group Family: 2 of its people do not come into it, because they have no account in Raff or are switched off".into(),
         "Choir: nobody here manages it, so Sam does now".into(),
         format!("ida: Trip: {closed}"),
+        format!("Choir: one.txt: {dead}"),
         format!("ida: Trip/plan.txt: {closed}"),
+        format!("Choir: one.txt: {dead}"),
+        format!("ida: Trip: {dead}"),
         "mia, with all files: Nextcloud does not know this person. If people come from LDAP: does it answer?".into(),
         "Choir: others could change a part of it. Now they can only look".into(),
-        format!("ida: Trip: {dead}"),
-        format!("Choir: one.txt: {dead}"),
     ];
     assert_eq!(done.behind, expected);
     assert_eq!(done.spaces[1], "omar, now omar@example.com: 1 new");
-    assert_eq!(access(&db).await, ["Choir: Family 10", "Choir: Sam 30"]);
+    assert_eq!(access(&db).await, ["Choir: Family 10", "Choir: Sam 30", "one.txt: ida 10"]);
     let family = "select p.name from group_members m join people p on p.id = m.person_id";
     assert_eq!(testing::texts(&db, family).await, ["ida"]);
 }
@@ -399,12 +404,15 @@ async fn what_somebody_did_in_raff_meanwhile_counts() {
     .await;
     let mut stricter = known.clone();
     stricter["shares"][0]["permissions"] = 1.into();
+    stricter["shares"][1]["is_dead"] = true.into();
     stricter["shares"][2]["until"] = day(40_000).into();
     let done = migrate(&db, nextcloud(&data, &stricter), all()).await;
     let expected = [
         "Choir: it is in Raff already, and there Sam can do more in it than before",
         "ida: Trip: omar can do more with it in Raff than there. Change that in Raff if it is wrong",
+        "ida: budget.txt: it does not open in the old cloud any more, or whoever shared it is switched off there. But it came before, and is still open in Raff. Close it there if that is wrong",
         "ida: Trip: its link has another password or end date in Raff than there. Change that in Raff if it is wrong",
+        "2 people got a link before and have not used it yet. If one is lost, make a new one under Admin, People",
     ];
     assert_eq!(done.behind, expected);
     let invited: Vec<_> = done.invited.iter().map(|(email, _)| email.as_str()).collect();
@@ -421,6 +429,7 @@ async fn what_somebody_did_in_raff_meanwhile_counts() {
         "Choir: it is in Raff already, and there Sam, Family can do more in it than before",
         "ida: Trip: shared with omar, who has no account in Raff",
         "ida: Trip: somebody moved or deleted it in Raff, and its link stays there",
+        "2 people got a link before and have not used it yet. If one is lost, make a new one under Admin, People",
     ];
     assert_eq!(done.behind, expected);
     assert!(done.invited.is_empty());

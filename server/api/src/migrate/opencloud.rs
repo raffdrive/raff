@@ -312,7 +312,7 @@ impl Cloud {
         if part == Part::SharedDrives {
             space.members.push((with, level));
         } else {
-            self.shares.push(Share { at: at.clone(), with, level });
+            self.shares.push(Share { at: at.clone(), with, level, is_dead: false });
         }
         can("v")
     }
@@ -349,7 +349,7 @@ impl Cloud {
         }
         if initiate_file_download {
             let (at, token) = (at.clone(), link.token);
-            self.links.push(OldLink { at, token, password_hash, expires_at });
+            self.links.push(OldLink { at, token, password_hash, expires_at, is_dead: false });
         }
     }
 }

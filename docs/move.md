@@ -156,7 +156,7 @@ What is in the bin stays behind, and so do external storages of Nextcloud, comme
 ## If it does not work
 
 - **Permission denied:** run the `setfacl` from step 1 once more. New files of the old cloud need it too.
-- **`setfacl` says "Operation not supported":** the disk has no such rights. On ZFS, `sudo zfs set acltype=posixacl` with the name of the dataset switches them on. On a network drive, run `setfacl` on the computer that has the disk.
+- **`setfacl` says "Operation not supported":** the disk has no such rights. If `zfs get acltype` says `off` for it, `sudo zfs set acltype=posixacl` with the name of the dataset switches them on. If it says `nfsv4`, as on many a NAS, leave that as it is, and let the user of Raff read the folder on the page for rights of your NAS. On a network drive, run `setfacl` on the computer that has the disk.
 - **Nextcloud encrypts its files:** make a backup, then decrypt them there with `occ encryption:decrypt-all`.
 - **The files are in S3 or another object storage**, or OpenCloud uses `decomposed` instead of `posix` for its files: then `raff migrate` cannot read them. Copy the files of each person with [rclone](files.md#from-anything-else).
 - **It stopped in the middle:** run it again. It goes on where it was, and says the links for new people at the end.
