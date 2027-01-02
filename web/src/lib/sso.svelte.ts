@@ -1,4 +1,5 @@
 import { createMutation } from "@tanstack/svelte-query";
+import { page } from "$app/state";
 import { leave, type Leave } from "#lib/api/index.ts";
 
 /** Nothing if the browser allows none. On the home screen of an iPhone nobody is logged in there. */
@@ -15,7 +16,11 @@ export function createTrip(how: () => Leave) {
   // and what they wanted to do goes on by itself.
   let beside: Window | null = null;
   const go = createMutation(() => ({
-    mutationFn: (id: string) => leave(id, { ...how(), ...(beside && { to: "/proved" }) }),
+    mutationFn: (id: string) => {
+      // The SSO still knows who just came back without success, and would send them here again.
+      const another = how().another || page.url.searchParams.has("problem");
+      return leave(id, { ...how(), another, ...(beside && { to: "/proved" }) });
+    },
     onSuccess: ({ url }: { url: string }, id: string) => {
       if (beside) {
         beside.location.assign(url);
