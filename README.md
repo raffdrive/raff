@@ -9,7 +9,7 @@ A file server you run yourself, for a family or a company. Open source, with app
 
 - Upload whole folders, share with people, groups or by link, and get back older versions and deleted files
 - Search in names and in the text of PDFs, Office files, scans and photos
-- Open photos, films, music, PDFs and Office files without another program
+- Open photos, videos, music, PDFs and Office files without another program
 - New photos upload from the phone automatically
 - Password, passkey, authenticator app or your own SSO
 - A network drive for Windows, Mac and Linux
@@ -28,7 +28,7 @@ We installed all four on the same computer and measured them. [All numbers, all 
 | Memory when nobody uses it | 198 MB | **161 MB** | 277 MB | 702 MB |
 | Search inside files | Built in | 3 more apps | With Apache Tika | In the paid edition |
 | Search by meaning | Built in | With Context Chat | Not in its documentation | In the paid edition |
-| A program that syncs to your computer | No, only a network drive | Yes | Yes | Yes |
+| Desktop sync app | No, only a network drive | Yes | Yes | Yes |
 | Edit Office files together | Planned | With Nextcloud Office | With Collabora | With Collabora |
 | End-to-end encryption | No | Yes | Yes | Yes |
 | Calendar, contacts | No | Yes | With Radicale | No |
@@ -51,7 +51,7 @@ Open http://localhost:8480 and enter the code. There is no settings file to edit
 - [Install](docs/install.md): https, your own folder, updates
 - [Move your files](docs/files.md): from Nextcloud, OpenCloud or a folder, the network drive, and out again
 - [Log in](docs/login.md): SSO, invitations and email
-- [Backup](docs/backup.md), and how to bring it back
+- [Backup](docs/backup.md) and restore
 - [Settings](docs/settings.md): all of them, and the virus scanner
 
 The apps: [Android](android/README.md) and [iPhone](ios/README.md).

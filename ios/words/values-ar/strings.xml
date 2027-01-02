@@ -37,7 +37,7 @@
         <item quantity="other">تعذّرت قراءة %1$d ملف. هل تريد رفع الملفات الأخرى؟</item>
     </plurals>
     <string name="push_settings">فتح إعدادات جهاز iPhone هذا</string>
-    <string name="news_came">لديك شيء جديد.</string>
+    <string name="news_came">لديك إشعار جديد.</string>
     <string name="NSLocalNetworkUsageDescription">ليتمكن Raff من الوصول إلى خادم في منزلك.</string>
     <string name="NSPhotoLibraryUsageDescription">ليتمكن Raff من رفع الصور ومقاطع الفيديو التي تختارها.</string>
     <string name="NSPhotoLibraryAddUsageDescription">لتتمكن من حفظ صورة أو مقطع فيديو من Raff على جهاز iPhone هذا.</string>

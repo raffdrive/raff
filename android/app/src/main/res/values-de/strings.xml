@@ -147,7 +147,7 @@
     <string name="inside_more">Weitere Dateien enthalten diese Wörter. Ein zusätzliches Wort oder ein Filter hilft, die richtige Datei zu finden.</string>
 
     <string name="open_with">In anderer App öffnen</string>
-    <string name="no_app_for">Keine App auf diesem Gerät öffnet diese Art von Datei.</string>
+    <string name="no_app_for">Keine App auf diesem Gerät kann diese Art von Datei öffnen.</string>
     <string name="no_preview">Für diese Art von Datei gibt es keine Vorschau.</string>
     <string name="preview_broken">Diese Datei lässt sich hier nicht anzeigen. Vielleicht ist sie beschädigt.</string>
     <string name="not_checked_warning">Diese Datei konnte nicht auf Viren geprüft werden. Öffne sie nur, wenn du der Person vertraust, die sie geschickt hat.</string>
@@ -256,7 +256,7 @@
     <string name="taken_skip">Überspringen</string>
 
     <string name="step_waiting">Wartet</string>
-    <string name="step_now">Unterwegs</string>
+    <string name="step_now">Wird hochgeladen</string>
     <string name="step_done">Fertig</string>
     <string name="step_skipped">Übersprungen</string>
     <string name="step_failed">Fehlgeschlagen</string>
@@ -292,7 +292,7 @@
     <string name="photos_choose">Wähle mindestens ein Album</string>
     <string name="photos_start">Hochladen starten</string>
     <string name="photos_all_done">Alle Fotos sind hochgeladen</string>
-    <string name="photos_stop_title">Keine Fotos mehr hochladen?</string>
+    <string name="photos_stop_title">Foto-Upload beenden?</string>
     <string name="photos_stop_text">Was schon hochgeladen ist, bleibt. Neue Fotos werden nicht mehr von selbst hochgeladen.</string>
     <string name="photos_stop">Hochladen beenden</string>
     <plurals name="photos_not_yet">
@@ -369,7 +369,7 @@
     <string name="unpacked_some">Nicht alles konnte in „%1$s“ entpackt werden.</string>
     <string name="zip_empty">Diese ZIP-Datei ist leer.</string>
     <string name="zip_more">Du siehst nur die ersten 10.000. Für alle anderen lade die ZIP-Datei herunter oder entpacke sie.</string>
-    <string name="zip_locked">Diese Datei ist mit einem Passwort geschützt. Öffne %1$s in einer anderen App, um sie herauszuholen.</string>
+    <string name="zip_locked">Diese Datei ist mit einem Passwort geschützt. Öffne %1$s in einer anderen App, um sie zu entpacken.</string>
     <string name="zip_no_preview">Entpacke die ZIP-Datei, um diese Datei hier zu öffnen.</string>
     <string name="open">Öffnen</string>
     <string name="star">Mit Stern markieren</string>
@@ -532,7 +532,7 @@
 
     <string name="downloads">Downloads</string>
     <string name="download">Herunterladen</string>
-    <string name="download_reading">Ordner wird durchgesehen</string>
+    <string name="download_reading">Ordner wird durchsucht</string>
     <plurals name="download_now">
         <item quantity="one">%1$,d von %2$,d heruntergeladen</item>
         <item quantity="other">%1$,d von %2$,d heruntergeladen</item>
@@ -594,7 +594,7 @@
     <string name="hue_brown">Braun</string>
     <string name="hue_grey">Grau</string>
     <string name="lock">Mit Fingerabdruck sperren</string>
-    <string name="lock_hint">Fragt nach Fingerabdruck, Gesichtserkennung oder Displaysperre, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Andere Apps können deine Dateien dann nicht mehr auflisten.</string>
+    <string name="lock_hint">Erfordert Fingerabdruck, Gesichtserkennung oder Displaysperre, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Andere Apps können deine Dateien dann nicht mehr auflisten.</string>
     <string name="lock_none">Dieses Handy hat keine Displaysperre. Richte zuerst in den Handy-Einstellungen eine ein.</string>
     <string name="lock_title">Raff entsperren</string>
     <string name="locked">Raff ist gesperrt</string>
@@ -621,7 +621,7 @@
     <string name="phone_full">Auf diesem Gerät ist kein Platz mehr.</string>
     <string name="offline_problem">Raff ist nicht erreichbar. Prüfe deine Verbindung und versuch es noch einmal.</string>
     <string name="slow_problem">Raff antwortet nicht. Versuch es gleich noch einmal.</string>
-    <string name="too_old">Diese App und der Server verstehen sich nicht. Aktualisiere die App.</string>
+    <string name="too_old">Diese App und der Server passen nicht zusammen. Aktualisiere die App.</string>
     <string name="app_too_old">Diese App ist zu alt für deinen Server. Aktualisiere die App.</string>
     <string name="server_too_old">Dein Server ist zu alt für diese App. Raff muss dort aktualisiert werden.</string>
     <string name="too_many_tries">Zu viele Versuche. Warte ein paar Minuten und versuch es noch einmal.</string>

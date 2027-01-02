@@ -10,7 +10,7 @@ Raff Drive is free software that you run yourself. Its [licence](https://github.
 
 ## Your server is yours
 
-Whoever runs a Raff server is responsible for it: for the files on it, who may see them, its backups and its updates. If you use the server of somebody else, their rules count as well. We have no access to any server, so we cannot bring back files, reset a password or remove what somebody shared.
+Whoever runs a Raff server is responsible for it: for the files on it, who may see them, its backups and its updates. If you use someone else's server, their rules apply too. We have no access to any server, so we cannot restore files, reset passwords, or remove shared items.
 
 ## No guarantee
 

@@ -39,7 +39,7 @@
     <string name="sort_newest">Önce en yeni</string>
     <string name="sort_oldest">Önce en eski</string>
     <string name="sort_largest">Önce en büyük</string>
-    <string name="view_tiles">Kutucuk olarak göster</string>
+    <string name="view_tiles">Izgara olarak göster</string>
     <string name="view_list">Liste olarak göster</string>
     <string name="more">“%1$s” için diğer seçenekler</string>
     <string name="from_name">paylaşan: %1$s</string>
@@ -156,7 +156,7 @@
     <string name="pdf_locked">Bu dosya şifreyle korunuyor</string>
     <string name="pdf_locked_old_phone">Bu dosya şifreyle korunuyor. Başka bir uygulama şifreyi sorabilir.</string>
     <string name="pdf_wrong_password">Bu şifre yanlış.</string>
-    <string name="text_more">Bu yalnızca başlangıcı. Tamamını görmek için dosyayı başka bir uygulamada açın.</string>
+    <string name="text_more">Dosyanın yalnızca başı gösteriliyor. Tamamını görmek için dosyayı başka bir uygulamada açın.</string>
     <string name="pages_slow">Hazırlanıyor. Bu biraz sürebilir.</string>
     <string name="table_empty">Bu sayfa boş.</string>
     <string name="table_more">Tablo %1$,d. satırdan sonra devam ediyor. Tamamını görmek için dosyayı başka bir uygulamada açın.</string>
@@ -245,7 +245,7 @@
     <string name="upload_keep">Yüklemeye devam et</string>
     <string name="upload_drop_title">Bu yüklemeler kaldırılsın mı?</string>
     <string name="upload_drop">Kaldır</string>
-    <string name="upload_drop_not">Sakla</string>
+    <string name="upload_drop_not">Kalsın</string>
     <string name="upload_unreadable">Bu dosya cihazınızda taşınmış, değiştirilmiş veya silinmiş. Yeniden seçin.</string>
     <plurals name="taken_title">
         <item quantity="one">“%2$s” zaten var</item>
@@ -278,7 +278,7 @@
     <string name="photos_loose_title">Doğrudan “%1$s” klasörüne yüklensin mi?</string>
     <string name="photos_loose_text">Fotoğraflarınız oradaki diğer her şeyin arasına karışır. Ayrı bir klasörde onları bulmak ve paylaşmak daha kolaydır.</string>
     <string name="photos_loose">Evet, “%1$s” klasörüne</string>
-    <string name="photos_background_title">Raff kapalıyken de yüklemeye devam edin</string>
+    <string name="photos_background_title">Raff kapalıyken de yüklemeye devam etsin</string>
     <string name="photos_background_text">Telefonunuz birazdan Raff\'ın her zaman arka planda çalışıp çalışamayacağını soracak. İzin vermezseniz yükleme birkaç gün sonra durur.</string>
     <string name="not_now">Şimdi değil</string>
     <string name="photos_no_name">Adsız</string>
@@ -368,9 +368,9 @@
     </plurals>
     <string name="unpacked_some">Bazı dosyalar “%1$s” klasörüne ayıklanamadı.</string>
     <string name="zip_empty">Bu zip boş.</string>
-    <string name="zip_more">Yalnızca ilk 10.000 dosya gösteriliyor. Diğerlerini görmek için zip\'i indirin veya ayıklayın.</string>
+    <string name="zip_more">Yalnızca ilk 10.000 dosya gösteriliyor. Diğerlerini görmek için ZIP dosyasını indirin veya ayıklayın.</string>
     <string name="zip_locked">Bu dosya şifreyle korunuyor. Çıkarmak için “%1$s” dosyasını başka bir uygulamada açın.</string>
-    <string name="zip_no_preview">Bu dosyayı burada açmak için zip\'i ayıklayın.</string>
+    <string name="zip_no_preview">Bu dosyayı burada açmak için ZIP dosyasını ayıklayın.</string>
     <string name="open">Aç</string>
     <string name="star">Yıldızlılara ekle</string>
     <string name="unstar">Yıldızlılardan kaldır</string>
@@ -734,7 +734,7 @@
     <string name="drive_limit_change">Sınırı değiştir</string>
     <string name="mail_remove_title">E-posta sunucusu kaldırılsın mı?</string>
     <string name="remove_title">“%1$s” silinsin mi?</string>
-    <string name="person_invited">davet için son gün: %1$s</string>
+    <string name="person_invited">%1$s tarihine kadar davetli</string>
     <string name="person_seen">son görülme: %1$s</string>
     <string name="link_mailed">Davet şu adrese gönderiliyor: %1$s. Buradaki bağlantı, davettekiyle aynıdır. 7 gün geçerlidir ve bir kez kullanılabilir.</string>
     <string name="link_text">Bu bağlantıyı şu kişiye gönderin: %1$s. Bağlantı 7 gün geçerlidir ve bir kez kullanılabilir. Bağlantıya sahip herkes giriş yapabilir, bu yüzden başka kimseye göndermeyin.</string>
@@ -761,12 +761,12 @@
     <string name="task_learning_done">Başka sözcükleri ve başka dilleri de bulur</string>
     <string name="task_learning_off">Kapalı: dosyalar yalnızca içindeki sözcüklerle bulunur</string>
     <string name="task_learning_start">Anlama göre arama açılsın mı?</string>
-    <string name="task_learning_start_text">Bekleyen dosyalar: %1$s. Raff, dosyaların ne hakkında olduğunu yalnızca başka işi olmadığında öğrenir.</string>
+    <string name="task_learning_start_text">Bekleyen dosyalar: %1$s. Raff, dosyaların ne hakkında olduğunu yalnızca boşta olduğunda öğrenir.</string>
     <string name="task_reading">Taramalar ve fotoğraflardaki yazılar</string>
     <string name="task_reading_off">Kapalı: yalnızca adlarıyla bulunur</string>
     <string name="task_reading_done">İçlerindeki yazılarla da bulunur</string>
     <string name="task_reading_start">Taramalardaki ve fotoğraflardaki yazılar okunsun mu?</string>
-    <string name="task_reading_start_text">Bekleyen dosyalar: %1$s. Bir sayfa yaklaşık bir saniye sürer ve Raff yalnızca başka işi olmadığında okur. İstediğiniz zaman kapatabilirsiniz.</string>
+    <string name="task_reading_start_text">Bekleyen dosyalar: %1$s. Bir sayfa yaklaşık bir saniye sürer ve Raff yalnızca boşta olduğunda okur. İstediğiniz zaman kapatabilirsiniz.</string>
     <plurals name="task_left">
         <item quantity="one">%1$,d dosya kaldı</item>
         <item quantity="other">%1$,d dosya kaldı</item>

@@ -17,7 +17,7 @@
     <string name="link_open_text">Cualquiera que tenga el enlace podrá abrirlo.</string>
     <string name="link_open_yes">Quitar contraseña</string>
     <string name="link_lasting_title">¿Quitar la fecha de caducidad?</string>
-    <string name="link_lasting_text">El enlace funcionará hasta que lo quites.</string>
+    <string name="link_lasting_text">El enlace funcionará hasta que lo elimines.</string>
     <string name="link_lasting_yes">Quitar fecha</string>
     <string name="upload">Subir</string>
     <string name="given_title">Subir a Raff</string>

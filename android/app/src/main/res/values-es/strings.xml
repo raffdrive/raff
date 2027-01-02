@@ -139,7 +139,7 @@
     <string name="search_only">Solo «%1$s»: %2$s</string>
     <string name="similar">Similares</string>
     <string name="similar_files">Archivos similares</string>
-    <string name="similar_to">Similar a %s</string>
+    <string name="similar_to">Similares a %s</string>
     <string name="similar_none">No hay archivos similares</string>
     <string name="found_no_words">Nada con estas palabras exactas</string>
     <string name="inside_files">Dentro de los archivos</string>
@@ -188,10 +188,10 @@
     <string name="film_converting">Procesando…</string>
 
     <string name="add_menu">Añadir</string>
-    <string name="add_photos">Fotos y videos</string>
+    <string name="add_photos">Fotos y vídeos</string>
     <string name="add_files">Archivos</string>
     <string name="add_folder">Carpeta con todo su contenido</string>
-    <string name="add_camera">Tomar una foto</string>
+    <string name="add_camera">Hacer una foto</string>
     <string name="new_folder">Nueva carpeta</string>
     <string name="create">Crear</string>
     <string name="cancel">Cancelar</string>
@@ -591,7 +591,7 @@
     <string name="save_not_allowed">Raff no tiene permiso para guardar archivos en este dispositivo. Puedes dárselo en los ajustes del teléfono.</string>
     <string name="send_copy">Enviar una copia</string>
     <string name="handing">Preparando %1$s</string>
-    <string name="keep">Conservar en este dispositivo</string>
+    <string name="keep">Guardar en este dispositivo</string>
     <string name="keep_not">Quitar de este dispositivo</string>
     <string name="kept">En este dispositivo</string>
     <string name="keep_short">Conservar</string>
@@ -602,7 +602,7 @@
         <item quantity="other">%1$,d archivos, %2$s</item>
     </plurals>
     <string name="empty_kept">Todavía no hay nada en este dispositivo</string>
-    <string name="empty_kept_text">Conserva archivos y carpetas en este dispositivo para abrirlos sin conexión.</string>
+    <string name="empty_kept_text">Guarda archivos y carpetas en este dispositivo para abrirlos sin conexión.</string>
 
     <string name="settings">Ajustes</string>
     <string name="storage">Almacenamiento</string>
@@ -646,7 +646,7 @@
     <string name="log_out_others">Cerrar sesión en los demás dispositivos</string>
     <string name="log_out_others_title">¿Cerrar sesión en todos los demás dispositivos?</string>
     <string name="log_out_others_text">Quien los use tendrá que volver a iniciar sesión. Las unidades de red dejarán de funcionar y necesitarán una contraseña nueva.</string>
-    <string name="log_out_device_title">¿Cerrar la sesión de %1$s?</string>
+    <string name="log_out_device_title">¿Cerrar sesión en %1$s?</string>
     <string name="log_out_device_text">Quien lo use tendrá que volver a iniciar sesión.</string>
     <string name="program_remove_title">¿Quitar %1$s?</string>
     <string name="program_remove_text">Su contraseña dejará de funcionar. Los archivos se quedan como están.</string>

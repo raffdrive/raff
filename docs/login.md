@@ -4,7 +4,7 @@ People log in with a password, a passkey, an authenticator app, or the SSO of yo
 
 ## Log in with your SSO
 
-Admin, Server, "Add an SSO". It shows the address that your SSO wants to know (redirect URL). Then Raff needs its address and a client ID, and one of these two:
+Admin, Server, "Add an SSO". Copy the redirect URL shown there into your SSO. Then enter your SSO's issuer URL, a client ID, and one of these:
 
 - **Client secret.** The best choice if your SSO gives you one. Raff uses PKCE as well, by itself.
 - **PKCE.** For an SSO that gives you no secret, for example an app of the type "PKCE" in Zitadel or a "public" client elsewhere.
@@ -16,11 +16,11 @@ For people both are the same, and how long they stay logged in is up to Raff, no
 | Kanidm | `https://idm.example.com/oauth2/openid/raff` |
 | Keycloak | `https://sso.example.com/realms/NAME` |
 | Authentik | `https://sso.example.com/application/o/raff/` |
-| Zitadel | `https://sso.example.com`, without anything behind it. Make an app of the type "Web", with the method "PKCE" or "Code" |
+| Zitadel | `https://sso.example.com`, with no path. Create a "Web" app using "PKCE" or "Code" |
 | Google | `https://accounts.google.com` |
-| Another one | whatever it calls issuer. It has to speak OpenID Connect |
+| Any other | Its issuer URL (must support OpenID Connect) |
 
-**SSO only.** Most homes want one way to log in. Admin, Server, "SSO only" switches off passwords, authenticator apps and passkeys for everybody. Whoever has not connected the SSO yet needs a new link from an admin.
+**SSO only.** Admin, Server, "SSO only" switches off passwords, authenticator apps and passkeys for everybody. Whoever has not connected the SSO yet needs a new link from an admin.
 
 **In a file instead.** All of this also works as environment variables, for example in `.env`. A new Raff then needs no password at all, not even for the setup:
 
@@ -33,15 +33,15 @@ RAFF__SSO__NEW_PEOPLE=true    # everybody there gets an account, without an invi
 RAFF__SSO__ONLY=true          # no passwords, authenticator apps or passkeys
 ```
 
-The SSO wants to know a redirect URL: the address of your Raff with `/api/sso/callback` at the end. What is set here is shown in the browser, but can only be changed here. If you take a line away, the last value stays, and an admin can change it in the browser again.
+Set the redirect URL in your SSO to your Raff URL plus `/api/sso/callback`. Values set here appear read-only in the browser. If you remove a line, the last value stays and an admin can edit it again.
 
-Does your SSO have a certificate from your own authority? Add its file to the `volumes` of `raff` in `compose.yaml`, such as `./ca.pem:/ca.pem:ro`, and put `SSL_CERT_FILE=/ca.pem` into `.env`. It replaces the usual list for everything that Raff connects to, such as mail servers and push services, so the file needs the usual certificates too.
+Does your SSO use a private CA certificate? Mount it under `volumes` for `raff` in `compose.yaml` (for example `./ca.pem:/ca.pem:ro`) and set `SSL_CERT_FILE=/ca.pem` in `.env`. This replaces the system CA bundle for all outbound connections (mail, push, etc.), so include standard CAs in that file too.
 
 If the SSO is down, everybody who is logged in stays logged in.
 
 ## Email
 
-Admin, Server, "Email". Any mail server works, such as the one of your provider. Then Raff sends invitations, and tells people about what they have not seen yet. Everybody chooses in Settings what they want to hear about. Without a mail server you pass invitations on yourself.
+Admin, Server, "Email". Any mail server works, such as your provider's. Raff then sends invitations and unread activity emails (users choose which in Settings). Without a mail server, share invitation links yourself.
 
 The same as environment variables:
 

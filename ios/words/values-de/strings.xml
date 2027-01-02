@@ -10,11 +10,11 @@
     <string name="lock_here_hint">Erfordert Gesichtserkennung, Fingerabdruck oder Code, wenn du Raff öffnest oder nach mehr als einer Minute zurückkommst. Solange dies aktiviert ist, erscheint Raff nicht in der App „Dateien“.</string>
     <string name="lock_here_none">Dieses iPhone hat keinen Code. Richte zuerst einen in den Einstellungen ein.</string>
     <string name="network_not_allowed">Raff darf nicht auf dein Netzwerk zugreifen. Erlaube es in den Einstellungen dieses iPhones: Raff, Lokales Netzwerk.</string>
-    <string name="photos_some">Raff darf nur einige deiner Fotos sehen</string>
+    <string name="photos_some">Raff hat nur Zugriff auf ausgewählte Fotos</string>
     <string name="photos_pick">Fotos auswählen</string>
     <string name="photos_all">Zugriff auf alle Fotos erlauben</string>
     <string name="link_open_title">Passwort entfernen?</string>
-    <string name="link_open_text">Dann kann ihn jeder mit dem Link öffnen.</string>
+    <string name="link_open_text">Dann können alle mit dem Link darauf zugreifen.</string>
     <string name="link_open_yes">Passwort entfernen</string>
     <string name="link_lasting_title">Ablaufdatum entfernen?</string>
     <string name="link_lasting_text">Dann funktioniert der Link, bis du ihn entfernst.</string>

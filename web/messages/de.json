@@ -80,7 +80,7 @@
   "program_windows": "Klicke im Explorer mit der rechten Maustaste auf „Dieser PC“ und wähle „Netzlaufwerk verbinden“. Gib die Adresse als Ordner ein. Windows öffnet so nur Dateien bis 50 MB, größere öffnest du auf der Website.",
   "program_mac": "Wähle im Finder „Gehe zu“ und dann „Mit Server verbinden“. Gib dort die Adresse ein.",
   "program_gnome": "Öffne in „Dateien“ den Punkt „Netzwerk“ oder „Andere Orte“ und gib die Adresse ein.",
-  "program_kde": "Drücke in Dolphin Strg+L und gib die Adresse ein. Damit sie unter „Netzwerk“ bleibt, wähle dort „Netzwerkordner hinzufügen“ und „Web-Ordner“ und gib Server, Port und Ordner ein.",
+  "program_kde": "Drücke in Dolphin Strg+L und gib die Adresse ein. Damit der Ordner unter „Netzwerk“ bleibt, wähle dort „Netzwerkordner hinzufügen“ und „Webordner“ und gib Server, Port und Ordner ein.",
   "program_kde_https": "Setze zuerst den Haken bei „Verschlüsselung verwenden“, das ändert den Port.",
   "program_other_text": "Mit diesen drei Angaben kann sich jedes Programm verbinden, das WebDAV unterstützt.",
   "program_address": "Adresse",
@@ -91,7 +91,7 @@
   "program_once": "Du siehst dieses Passwort nur jetzt. Für das nächste Programm erstellst du ein neues.",
   "program_no_https": "Diese Adresse hat kein https, deshalb verbindet sich Windows nicht. Bitte die Person, die Raff betreibt, https zu aktivieren.",
   "program_remove_title": "{name} entfernen?",
-  "program_remove_text": "Das Passwort gilt dann nicht mehr. Die Dateien bleiben, wie sie sind.",
+  "program_remove_text": "Das Passwort funktioniert dann nicht mehr. Die Dateien bleiben, wie sie sind.",
   "program_unused": "Noch nicht verwendet",
   "cancel": "Abbrechen",
   "close": "Schließen",
@@ -157,7 +157,7 @@
   "link": "Link",
   "link_text": "Schick diesen Link an {name}. Er funktioniert einmal und ist 7 Tage gültig. Wer ihn hat, kann sich damit anmelden, also gib ihn sonst niemandem.",
   "link_new": "Neuen Link erstellen",
-  "link_new_text": "Wenn Einladung, Passwort oder Handy verloren sind. Sobald der Link benutzt wurde, gelten das alte Passwort, Passkeys, SSO-Verbindungen und Geräte nicht mehr.",
+  "link_new_text": "Wenn Einladung, Passwort oder Handy verloren sind. Sobald der Link benutzt wurde, funktionieren das alte Passwort, Passkeys, SSO-Verbindungen und angemeldete Geräte nicht mehr.",
   "link_new_save": "Speichere zuerst deine Änderungen.",
   "address": "Serveradresse",
   "address_text": "Für Links und SSO. Passkeys funktionieren nur unter dieser Adresse.",
@@ -221,7 +221,7 @@
   "key_open": "Öffnen",
   "key_arrows": "Durch die Liste gehen",
   "key_more": "Mehrere auswählen",
-  "key_letters": "Zu einem Namen springen: Anfang tippen",
+  "key_letters": "Zu einem Namen springen: Anfangsbuchstaben tippen",
   "key_pick": "Auswählen oder abwählen",
   "key_all": "Alle auswählen",
   "key_star": "Stern setzen oder entfernen",
@@ -242,8 +242,8 @@
   "filter_type": "Typ",
   "changed_by": "Geändert von",
   "filter_remove": "Filter „{name}“ entfernen",
-  "days_title": "Tage auswählen",
-  "days_own": "Tage auswählen…",
+  "days_title": "Zeitraum auswählen",
+  "days_own": "Zeitraum auswählen…",
   "days_choose": "Anzeigen",
   "found_count": "{count} gefunden",
   "found_elsewhere": "{count} weitere in allen Dateien",
@@ -269,8 +269,8 @@
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
       "selectors": ["many"],
       "match": {
-        "many=one": "Eine neue Datei ist noch nicht gelesen und fehlt hier vielleicht.",
-        "many=other": "{number} neue Dateien sind noch nicht gelesen und fehlen hier vielleicht."
+        "many=one": "Eine neue Datei wurde noch nicht eingelesen und fehlt hier vielleicht.",
+        "many=other": "{number} neue Dateien wurden noch nicht eingelesen und fehlen hier vielleicht."
       }
     }
   ],
@@ -409,7 +409,7 @@
   "tag_remove_text": "Die Dateien und Ordner bleiben. Sie verlieren nur dieses Tag.",
   "empty_tags": "Noch keine Tags",
   "empty_tags_text": "Öffne das Menü einer Datei und wähle „Tags“.",
-  "empty_tag": "Nichts hat dieses Tag",
+  "empty_tag": "Keine Einträge mit diesem Tag",
   "remove_file": "In den Papierkorb",
   "new_folder": "Neuer Ordner",
   "create": "Erstellen",
@@ -547,7 +547,7 @@
       }
     }
   ],
-  "check_clean": "Sauber",
+  "check_clean": "Kein Virus gefunden",
   "check_virus": "Virus gefunden",
   "check_impossible": "Nicht möglich, zum Beispiel wegen eines Passworts oder der Größe",
   "check_waiting": "Noch nicht geprüft",
@@ -668,7 +668,7 @@
   "pdf_locked": "Diese Datei ist mit einem Passwort geschützt",
   "pdf_wrong_password": "Dieses Passwort ist falsch.",
   "edit_picture": "Bild bearbeiten",
-  "edit_not_there": "Das Bild ist nicht angekommen.",
+  "edit_not_there": "Das Bild konnte nicht übertragen werden.",
   "edit_saving": "Dein Bild wird noch gespeichert.",
   "edit_saved": "Gespeichert",
   "edit_saved_beside": "Als neues Bild gespeichert",
@@ -777,8 +777,8 @@
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
       "selectors": ["many"],
       "match": {
-        "many=one": "{number} Datei wird durchgesehen",
-        "many=other": "{number} Dateien werden durchgesehen"
+        "many=one": "{number} Datei wird geprüft",
+        "many=other": "{number} Dateien werden geprüft"
       }
     }
   ],
@@ -836,7 +836,7 @@
     }
   ],
   "upload_no_empty": "Dein Browser lässt leere Ordner weg.",
-  "upload_drop_instead": "Zieh den Ordner hierher, dann kommen auch sie mit.",
+  "upload_drop_instead": "Zieh den Ordner hierher, dann werden sie mit hochgeladen.",
   "upload_nothing": "Schon vorhanden",
   "upload_same": [
     {
@@ -860,7 +860,7 @@
       }
     }
   ],
-  "upload_empty": "Da ist nichts drin",
+  "upload_empty": "Enthält keine Dateien",
   "upload_failed": [
     {
       "declarations": ["input count", "local many = count: plural", "local number = count: number"],
@@ -928,7 +928,7 @@
   "storage_free": "Frei",
   "storage_biggest": "Größte zuerst",
   "old_versions": "Ältere Versionen",
-  "old_versions_text": "Ältere Versionen von Dateien verschwinden von selbst.",
+  "old_versions_text": "Ältere Dateiversionen werden automatisch gelöscht.",
   "empty_storage": "Noch keine Dateien",
   "empty_storage_folders": "Noch keine Ordner",
   "storage_disk": "Festplatte des Servers",
@@ -942,9 +942,9 @@
   "tasks": "Hintergrundaufgaben",
   "task_scanning": "Virenscanner",
   "task_scanning_done": "Alle Dateien sind geprüft",
-  "task_scanning_off": "Aus. Wer Raff installiert hat, kann es einschalten: In der Anleitung steht, wie.",
+  "task_scanning_off": "Aus. Wer Raff installiert hat, kann ihn einschalten: In der Anleitung steht, wie.",
   "task_looking": "Suche und Vorschau",
-  "task_looking_done": "Alle Dateien sind gelesen",
+  "task_looking_done": "Alle Dateien sind eingelesen",
   "task_looking_off": "Das Programm raff-helper fehlt, deshalb sind Dateien nur über ihren Namen zu finden.",
   "task_learning": "Suche nach Bedeutung",
   "task_learning_done": "Findet auch andere Wörter und andere Sprachen",
@@ -983,11 +983,11 @@
   "task_failed_places": "Kopien: {count}",
   "task_failed_title": "Dateien, die nicht gelesen werden konnten",
   "task_failed_more": "Das sind die neuesten {shown} von {count}.",
-  "task_failed_none": "Sie sind alle im Papierkorb oder ältere Versionen.",
+  "task_failed_none": "Sie liegen alle im Papierkorb oder sind ältere Versionen.",
   "show": "Anzeigen",
   "storage_limit_text": "Gilt für alle eigenen und geteilten Ablagen ohne eigenes Limit.",
   "storage_limit_gb": "Limit in GB",
-  "storage_limit_hint": "Leer lassen für kein Limit.",
+  "storage_limit_hint": "Ohne Eingabe gilt kein Limit.",
   "groups": "Gruppen",
   "group_add": "Neue Gruppe",
   "group_none": "Noch keine Gruppen",
@@ -1091,6 +1091,6 @@
   "field_missing": "Bitte ausfüllen",
   "field_short": "Mindestens {count} Zeichen",
   "field_email": "Das ist keine E-Mail-Adresse",
-  "field_address": "Das ist keine Adresse. Sie beginnt mit https://",
-  "field_number": "Diese Zahl geht hier nicht"
+  "field_address": "Das ist keine Adresse. Adressen beginnen mit https://",
+  "field_number": "Diese Zahl ist hier nicht gültig"
 }
